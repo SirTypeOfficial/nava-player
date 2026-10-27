@@ -90,3 +90,10 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Tests added and passing: `QueueBuilderTest`, `ResumeTest`, `SettingsRepositoryTest.nextUpAndSongSortRoundTrip`, `LibraryViewModelTest.sorts by file name and queues the same album`, `SettingsViewModelTest.next up rule updates state`, `PlayerControllerTest` play-next insert and paused restore.
 - Open: no folder or playlist screen yet, so those taps are not wired. `QueueContext.Folder` stores only `FolderIds.hash`. Search query is not written to the resume file. Not run on a device.
 - Next: `.\gradlew.bat :shared:player:api:testAndroidHostTest --tests io.github.sirtypeofficial.nava.player.QueueBuilderTest --tests io.github.sirtypeofficial.nava.player.ResumeTest :shared:settings:testAndroidHostTest --tests io.github.sirtypeofficial.nava.settings.SettingsRepositoryTest.nextUpAndSongSortRoundTrip :android:player:testDebugUnitTest --tests io.github.sirtypeofficial.nava.player.platform.PlayerControllerTest :android:app:testFossDebugUnitTest --tests io.github.sirtypeofficial.nava.ui.library.LibraryViewModelTest --tests io.github.sirtypeofficial.nava.ui.settings.SettingsViewModelTest --console=plain`
+
+### 2026-10-28 — docs1 roadmap and feature specs
+- Status: done on docs/roadmap-1.0. Docs only.
+- Files: docs/ROADMAP.md; docs/features/ (queue-context, playlists, smart-playlists, now-playing-ui, settings, telegram, crash-reporting); docs/PLAN.md (two decision notes); docs/PROGRESS.md
+- Tests: none
+- Next: 0.4.0 TDLib Java/JNI (native build already running)
+- Open: specs live in docs/features/ (there is no docs/tickets/). HANDBOOK section 9, ADR-0002 and TDLIB_VERSION.md still describe td_json; they get updated with the TDLib Java/JNI integration. README has no roadmap link yet.

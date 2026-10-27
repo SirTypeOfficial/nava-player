@@ -111,6 +111,11 @@ GramMusicApp.swift ─► NocturneShell (تب‌ها، mini-player، dock)
 
 ## ۲. استک پیشنهادی (اندروید، آماده برای iOS)
 
+> **Decision note (2026-10-28).** The table and section 2.2 below stay as the original proposal. [ADR-0002](adr/0002-tdlib-packaging.md) is unchanged so that history stays intact.
+>
+> - **Android TDLib, milestone 0.4.0:** official Java/JNI (`org.drinkless.tdlib.TdApi` and `libtdjni.so`), version **1.8.69** ([TDLIB_VERSION.md](TDLIB_VERSION.md)). This is the Android path. The `td_json` client plus generated Kotlin remains the recorded option for a later shared iOS client, not the Android implementation.
+> - **Firebase:** `gms` only, Crashlytics only, off until the user opts in. No Analytics. The `foss` build does not link Firebase. See the note in section 6 and [RELEASING.md](RELEASING.md). Versioned milestones are in [ROADMAP.md](ROADMAP.md).
+
 ### ۲.۱ جدول استک
 
 | لایه | انتخاب | چرا | جایگزین |
@@ -418,6 +423,8 @@ build-logic/                    (convention plugins: kmp-library، android-app،
 ---
 
 ## ۶. Firebase و حریم خصوصی
+
+> **Decision note (2026-10-28).** The bullets below proposed Crashlytics and Analytics together on `gms`. The decision since then is narrower: Crashlytics only, on `gms` only, collection off by default, opt-in under Settings > Privacy. Reports carry the error type and stack, not messages, paths, titles, or phone numbers. Turning the switch off deletes unsent reports. Analytics is not shipped. `foss` stays free of Firebase. Wiring and consent are in [RELEASING.md](RELEASING.md) and [features/crash-reporting.md](features/crash-reporting.md).
 
 - پیشنهاد: **دو flavor**:
   - `foss`: بدون Firebase و Google Play Services. مناسب F-Droid/GitHub Releases و سازگار با روح GPL.
