@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
+import io.github.sirtypeofficial.nava.model.CrashReporter
 import io.github.sirtypeofficial.nava.designsystem.ThemeAccentSwatches
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemePreset
@@ -56,7 +57,11 @@ import org.koin.core.context.GlobalContext
 fun SettingsRoute() {
     val koin = remember { GlobalContext.get() }
     val viewModel = viewModel {
-        SettingsViewModel(settings = koin.get(), repository = koin.get())
+        SettingsViewModel(
+            settings = koin.get(),
+            repository = koin.get(),
+            crashReportsAvailable = koin.get<CrashReporter>().isAvailable,
+        )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     SettingsScreen(
@@ -66,6 +71,7 @@ fun SettingsRoute() {
         onAmoled = viewModel::setAmoled,
         onThemeSource = viewModel::setThemeSource,
         onArtworkColors = viewModel::setArtworkColors,
+        onCrashReports = viewModel::setCrashReportsEnabled,
     )
 }
 
@@ -77,6 +83,7 @@ fun SettingsScreen(
     onAmoled: (Boolean) -> Unit,
     onThemeSource: (ThemeSource) -> Unit,
     onArtworkColors: (Boolean) -> Unit,
+    onCrashReports: (Boolean) -> Unit,
     dynamicColorAvailable: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
 ) {
     val darkPossible = state.themeMode == ThemeMode.Dark ||
@@ -223,6 +230,15 @@ fun SettingsScreen(
                     modifier = Modifier.padding(horizontal = NavaSpacing.lg),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (state.crashReportsAvailable) {
+                SectionTitle(stringResource(R.string.settings_privacy))
+                SettingSwitch(
+                    title = stringResource(R.string.settings_crash_reports),
+                    body = stringResource(R.string.settings_crash_reports_body),
+                    checked = state.crashReportsEnabled,
+                    onCheckedChange = onCrashReports,
                 )
             }
         }

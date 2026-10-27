@@ -101,6 +101,12 @@ internal class FakeSettings(initial: Boolean = false) : SettingsRepository {
     override suspend fun setArtworkColors(enabled: Boolean) {
         artwork.value = enabled
     }
+
+    private val crashReports = MutableStateFlow(false)
+    override val crashReportsEnabled: Flow<Boolean> = crashReports
+    override suspend fun setCrashReportsEnabled(enabled: Boolean) {
+        crashReports.value = enabled
+    }
 }
 
 internal class FakePermissions(var granted: Boolean) : DevicePermissions {

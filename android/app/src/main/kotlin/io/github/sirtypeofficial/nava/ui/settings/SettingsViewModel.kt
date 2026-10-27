@@ -24,11 +24,14 @@ data class SettingsUiState(
     val themeSource: ThemeSource = ThemeSource.Preset(ThemePreset.Ink.id),
     val rememberedPresetId: String = ThemePreset.Ink.id,
     val artworkColors: Boolean = false,
+    val crashReportsEnabled: Boolean = false,
+    val crashReportsAvailable: Boolean = false,
 )
 
 class SettingsViewModel(
     private val settings: SettingsRepository,
     repository: LibraryRepository,
+    private val crashReportsAvailable: Boolean = false,
 ) : ViewModel() {
     private val appearance = combine(
         settings.themeMode,
@@ -44,7 +47,8 @@ class SettingsViewModel(
         settings.hideDuplicates,
         repository.observeSummary(),
         appearance,
-    ) { hide, summary, look ->
+        settings.crashReportsEnabled,
+    ) { hide, summary, look, crashReports ->
         SettingsUiState(
             hideDuplicates = hide,
             duplicateGroups = summary.clusterCount,
@@ -53,6 +57,8 @@ class SettingsViewModel(
             themeSource = look.source,
             rememberedPresetId = look.presetId,
             artworkColors = look.artworkColors,
+            crashReportsEnabled = crashReports,
+            crashReportsAvailable = crashReportsAvailable,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
@@ -74,6 +80,10 @@ class SettingsViewModel(
 
     fun setArtworkColors(enabled: Boolean) {
         viewModelScope.launch { settings.setArtworkColors(enabled) }
+    }
+
+    fun setCrashReportsEnabled(enabled: Boolean) {
+        viewModelScope.launch { settings.setCrashReportsEnabled(enabled) }
     }
 }
 
