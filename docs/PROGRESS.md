@@ -60,3 +60,10 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: Firuze from design-system.md is not in the picker. No WCAG contrast test and no S19 preview strip. Gapless skipped. Not run on a device.
 - Next: `.\gradlew.bat :shared:ui:designsystem:testAndroidHostTest :shared:settings:testAndroidHostTest :android:app:testFossDebugUnitTest --tests io.github.sirtypeofficial.nava.ui.settings.SettingsViewModelTest :android:local:testDebugUnitTest --tests io.github.sirtypeofficial.nava.local.platform.MediaStoreMusicSourceTest :android:app:assembleFossDebug --console=plain`
 - M3 operator build: 87 unit tests pass (0 failures); assembleFossDebug and assembleFossRelease (R8, arm64-v8a, v2-signed, 4.0 MB) succeed; no new R8 keep rules needed.
+
+### 2026-10-27 — P1/P2 first-launch ANR and incremental scan
+- Status: implemented on `fix/startup-anr-scan`. Gradle was not run (operator builds).
+- Cause: `LibraryViewModel` called `scanner.scan` on Main; `MediaStoreMusicSource.sync` walked the cursor and read 128 KiB per file on that same thread.
+- Fix: injected IO dispatcher; Mutex coalesces a second sync into one follow-up; reuse `fastHash` when size and mtime match (null hash is retried); API 30+ generation skip unless `UserRefresh`, stored in existing `library_meta`; metadata batches of 500, then hash batches of 100, dedup once; `ScanProgress` bar on the library screen; StrictMode `penaltyLog` when debuggable; observer registration is posted to IO.
+- Tests added, not executed: `MediaStoreMusicSourceTest` (unchanged size/mtime, changed mtime, serialized syncs), `LocalScanRepositoryTest.storedHashIsKeptUntilTheFileChanges`.
+- Open: not run on a device. No Room migration (generation already lives in `library_meta`). Debug StrictMode will also log the existing Room open on the main thread in `onCreate`.
