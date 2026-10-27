@@ -1,15 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Nava contributors
 
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-
 package io.github.sirtypeofficial.nava.ui
 
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Search
@@ -19,7 +16,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -35,11 +31,12 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.sirtypeofficial.nava.R
-import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.ui.library.AlbumRoute
 import io.github.sirtypeofficial.nava.ui.library.ArtistRoute
 import io.github.sirtypeofficial.nava.ui.library.LibraryRoute
 import io.github.sirtypeofficial.nava.ui.player.MiniPlayer
+import io.github.sirtypeofficial.nava.ui.search.SearchRoute
+import io.github.sirtypeofficial.nava.ui.settings.SettingsRoute
 import io.github.sirtypeofficial.nava.ui.player.NowPlayingScreen
 import io.github.sirtypeofficial.nava.ui.player.NowPlayingViewModel
 import org.koin.core.context.GlobalContext
@@ -83,17 +80,12 @@ fun NavaApp() {
                 )
             }
             composable(SEARCH) {
-                PlaceholderScreen(
-                    title = stringResource(R.string.search_placeholder_title),
-                    body = stringResource(R.string.search_placeholder_body),
+                SearchRoute(
+                    onAlbum = { nav.navigate(albumRoute(it)) },
+                    onArtist = { nav.navigate(artistRoute(it)) },
                 )
             }
-            composable(SETTINGS) {
-                PlaceholderScreen(
-                    title = stringResource(R.string.settings_placeholder_title),
-                    body = stringResource(R.string.settings_placeholder_body),
-                )
-            }
+            composable(SETTINGS) { SettingsRoute() }
             composable(
                 route = "album/{id}",
                 arguments = listOf(navArgument("id") { type = NavType.StringType }),
@@ -160,18 +152,6 @@ private fun NavaBottomBar(selected: MainTab, onSelect: (MainTab) -> Unit) {
                 label = { Text(stringResource(tab.label)) },
             )
         }
-    }
-}
-
-@Composable
-private fun PlaceholderScreen(title: String, body: String) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text(title) })
-        Text(
-            text = body,
-            modifier = Modifier.padding(NavaSpacing.lg),
-            style = MaterialTheme.typography.bodyLarge,
-        )
     }
 }
 

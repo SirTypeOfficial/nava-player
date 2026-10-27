@@ -40,3 +40,13 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: album art stays a placeholder (`LibraryRow` has no art URI). Search/Settings are placeholders. Queue edit is move up/down. Previous-at-4s already lives in `AndroidPlayerController` (restart window is 3s). Theme presets, Vazirmatn, and Persian digits stay for the theme/i18n tickets.
 - Build: `:android:app:assembleFossDebug` and `:android:app:testFossDebugUnitTest` green (JDK 21, Windows 11). Merged manifest has NavaPlaybackService with foregroundServiceType=mediaPlayback. Not yet tested on a device.
 - Next: M2 duplicate detection, or Coil album art and FTS search (P0-10).
+
+### 2026-10-27 — M2 album art, folded search, L1–L3 hide
+- Status: implemented on `feat/m2-library-polish-dedup`. Gradle was blocked by the shell hook and was not retried, so this session did not compile or run tests.
+- Versions: Coil 3.6.3 (`io.coil-kt.coil3:coil-compose`), DataStore Preferences core 1.3.0. Search is indexed LIKE on folded title/artist/album (prefix before infix). Room FTS4 was not used.
+- Schema: Room version 2, `Migration1To2` adds the folded columns and `local_audio.media_store_album_id`. `schemas/.../2.json` is written by the Room compiler on the next database build.
+- Files: `:shared:dedup` engine and xxHash64; `:shared:settings` hide-duplicates DataStore; `:shared:library` search plus post-scan rebuild; `:android:app` `AlbumArt`, Search, Settings; `:android:local` MediaStore album id. en + fa strings.
+- Tests added: `DuplicateDetectionTest`, `SettingsRepositoryTest`, `SearchRepositoryTest` (Arabic kaf/yeh, case, prefix rank, hide), `SearchViewModelTest` (200 ms debounce and play), library hide filter.
+- Open: MediaStore scan does not hash file bytes, so `fast_hash` stays null and L2 does not run until a hasher exists. `fastHash(0, empty, empty)` includes the 8-byte size; the empty xxHash64 vector is tested on the helper. L4/L5 are out of scope. Not run on a device.
+- Next: `.\gradlew.bat :android:app:assembleFossDebug :shared:dedup:testAndroidHostTest :shared:settings:testAndroidHostTest :shared:library:testAndroidHostTest :android:local:testDebugUnitTest :android:app:testFossDebugUnitTest --console=plain`
+- M2 operator build: assembleFossDebug, assembleFossRelease and all unit tests green (80 tests). Operator fixed a nullable smart-cast in LibraryRepository, Coil 3 painter.state as StateFlow in AlbumArt, and a dedup test whose default titles formed an L3 edge. L2 needs a scanner-side hasher (fast_hash still null for local files).

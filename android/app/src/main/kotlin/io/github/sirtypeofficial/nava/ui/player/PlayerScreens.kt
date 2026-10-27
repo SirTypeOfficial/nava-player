@@ -62,7 +62,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.player.RepeatMode
-import io.github.sirtypeofficial.nava.ui.components.ArtworkPlaceholder
+import io.github.sirtypeofficial.nava.ui.components.AlbumArt
 import io.github.sirtypeofficial.nava.ui.format.formatClock
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import kotlinx.coroutines.delay
@@ -86,7 +86,7 @@ fun MiniPlayer(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(NavaSpacing.sm),
         ) {
-            ArtworkPlaceholder(Modifier.size(NavaSpacing.touch))
+            AlbumArt(state.mediaStoreAlbumId, Modifier.size(NavaSpacing.touch))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = isolate(state.title.ifBlank { stringResource(R.string.unknown_title) }),
@@ -151,7 +151,7 @@ fun NowPlayingScreen(
             }
             Spacer(modifier = Modifier.weight(1f))
         }
-        ArtworkPlaceholder(Modifier.fillMaxWidth().heightIn(min = 240.dp))
+        AlbumArt(state.mediaStoreAlbumId, Modifier.fillMaxWidth().heightIn(min = 240.dp))
         Text(
             text = isolate(state.title.ifBlank { stringResource(R.string.unknown_title) }),
             style = MaterialTheme.typography.headlineSmall.copy(textDirection = TextDirection.Content),

@@ -50,6 +50,15 @@
     <string name="queue_move_up">Move up</string>
     <string name="queue_move_down">Move down</string>
     <string name="queue_remove">Remove</string>
+    <string name="search_hint">Search titles and artists</string>
+    <string name="search_idle">Search titles, artists, and albums.</string>
+    <string name="empty_search_title">No matches</string>
+    <string name="search_clear">Clear search</string>
+    <string name="search_results_count">%1$d results</string>
+    <string name="settings_library">Library</string>
+    <string name="settings_hide_duplicates">Hide duplicates</string>
+    <string name="settings_hide_duplicates_body">Show one copy of each song.</string>
+    <string name="settings_duplicate_groups">%1$d duplicate groups</string>
     <string name="search_placeholder_title">Search</string>
     <string name="search_placeholder_body">Search arrives in a later update.</string>
     <string name="settings_placeholder_title">Settings</string>

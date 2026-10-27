@@ -31,6 +31,8 @@ data class StoredCopyRow(
     val albumId: String?,
     val manualPreferred: Boolean,
     val memberCount: Int,
+    val mediaStoreAlbumId: Long?,
+    val preferredCopyId: String?,
 )
 
 data class AlbumRow(
@@ -39,6 +41,7 @@ data class AlbumRow(
     val artistName: String?,
     val year: Int?,
     val trackCount: Long,
+    val mediaStoreAlbumId: Long?,
 )
 
 data class ArtistRow(
@@ -46,6 +49,33 @@ data class ArtistRow(
     val name: String,
     val albumCount: Long,
     val trackCount: Long,
+)
+
+data class DedupSourceRow(
+    val id: String,
+    val title: String,
+    val artistDisplay: String,
+    val albumDisplay: String?,
+    val durationMs: Long,
+    val bitrateBps: Int?,
+    val lossless: Boolean,
+    val sizeBytes: Long?,
+    val fastHash: String?,
+    val sourceKind: String,
+    val addedAtMs: Long,
+    val manualPreferred: Boolean,
+    val clusterId: String?,
+    val remoteUniqueId: String?,
+    val fileName: String?,
+    val downloaded: Int,
+    val mediaStoreAlbumId: Long?,
+    val mtimeMs: Long?,
+)
+
+data class ClusterMemberUpdate(
+    val copyId: String,
+    val clusterId: String,
+    val manualPreferred: Boolean,
 )
 
 data class SummaryRow(
@@ -179,7 +209,9 @@ abstract class LibraryDao {
             t.chat_id AS chatId,
             ca.album_id AS albumId,
             c.manual_preferred AS manualPreferred,
-            COALESCE(d.member_count, 1) AS memberCount
+            COALESCE(d.member_count, 1) AS memberCount,
+            l.media_store_album_id AS mediaStoreAlbumId,
+            d.preferred_copy_id AS preferredCopyId
         FROM track_copy c
         LEFT JOIN local_audio l ON l.copy_id = c.id
         LEFT JOIN telegram_audio t ON t.copy_id = c.id
@@ -193,10 +225,12 @@ abstract class LibraryDao {
     @Query(
         """
         SELECT a.id AS id, a.display_name AS title, ar.display_name AS artistName, a.year AS year,
-               COUNT(ca.copy_id) AS trackCount
+               COUNT(ca.copy_id) AS trackCount,
+               MIN(l.media_store_album_id) AS mediaStoreAlbumId
         FROM album a
         LEFT JOIN artist ar ON ar.id = a.artist_id
         LEFT JOIN copy_album ca ON ca.album_id = a.id
+        LEFT JOIN local_audio l ON l.copy_id = ca.copy_id
         GROUP BY a.id
         ORDER BY a.sort_key, a.id
         """,
@@ -235,4 +269,119 @@ abstract class LibraryDao {
 
     @Query("SELECT * FROM track_copy WHERE cluster_id = :clusterId ORDER BY title, id")
     abstract suspend fun tracksInCluster(clusterId: String): List<TrackCopyEntity>
+
+    @Query("SELECT * FROM duplicate_exception")
+    abstract suspend fun duplicateExceptions(): List<DuplicateExceptionEntity>
+
+    @Query("UPDATE track_copy SET cluster_id = NULL, manual_preferred = 0")
+    abstract suspend fun clearClusterMembership()
+
+    @Query("DELETE FROM duplicate_edge")
+    abstract suspend fun deleteDuplicateEdges()
+
+    @Query("DELETE FROM duplicate_cluster")
+    abstract suspend fun deleteDuplicateClusters()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun insertCluster(row: DuplicateClusterEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun insertEdge(row: DuplicateEdgeEntity)
+
+    @Query(
+        "UPDATE track_copy SET cluster_id = :clusterId, manual_preferred = :manual WHERE id = :copyId",
+    )
+    abstract suspend fun assignCluster(copyId: String, clusterId: String, manual: Boolean)
+
+    @Transaction
+    open suspend fun replaceDuplicateGraph(
+        clusters: List<DuplicateClusterEntity>,
+        edges: List<DuplicateEdgeEntity>,
+        members: List<ClusterMemberUpdate>,
+    ) {
+        clearClusterMembership()
+        deleteDuplicateEdges()
+        deleteDuplicateClusters()
+        clusters.forEach { insertCluster(it) }
+        edges.forEach { insertEdge(it) }
+        members.forEach { assignCluster(it.copyId, it.clusterId, it.manualPreferred) }
+    }
+
+    @Query(
+        """
+        SELECT
+            c.id AS id,
+            c.title AS title,
+            c.artist_display AS artistDisplay,
+            c.album_display AS albumDisplay,
+            c.duration_ms AS durationMs,
+            c.bitrate_bps AS bitrateBps,
+            c.lossless AS lossless,
+            c.size_bytes AS sizeBytes,
+            c.fast_hash AS fastHash,
+            c.source_kind AS sourceKind,
+            c.added_at_ms AS addedAtMs,
+            c.manual_preferred AS manualPreferred,
+            c.cluster_id AS clusterId,
+            t.remote_unique_id AS remoteUniqueId,
+            COALESCE(t.file_name, l.display_path) AS fileName,
+            CASE WHEN c.source_kind != 'telegram' OR t.downloaded != 0 THEN 1 ELSE 0 END AS downloaded,
+            l.media_store_album_id AS mediaStoreAlbumId,
+            l.mtime_ms AS mtimeMs
+        FROM track_copy c
+        LEFT JOIN local_audio l ON l.copy_id = c.id
+        LEFT JOIN telegram_audio t ON t.copy_id = c.id
+        """,
+    )
+    abstract suspend fun dedupSources(): List<DedupSourceRow>
+
+    @Query(
+        """
+        SELECT
+            c.id AS id,
+            c.source_kind AS sourceKind,
+            c.account_scope AS accountScope,
+            c.title AS title,
+            c.artist_display AS artistDisplay,
+            c.album_display AS albumDisplay,
+            c.duration_ms AS durationMs,
+            c.bitrate_bps AS bitrateBps,
+            c.codec AS codec,
+            c.lossless AS lossless,
+            c.size_bytes AS sizeBytes,
+            c.cluster_id AS clusterId,
+            c.added_at_ms AS addedAtMs,
+            COALESCE(l.display_path, t.file_name, c.id) AS displayPath,
+            CASE WHEN c.source_kind != 'telegram' OR t.downloaded != 0 THEN 1 ELSE 0 END AS downloaded,
+            l.relative_folder AS relativeFolder,
+            t.chat_id AS chatId,
+            ca.album_id AS albumId,
+            c.manual_preferred AS manualPreferred,
+            COALESCE(d.member_count, 1) AS memberCount,
+            l.media_store_album_id AS mediaStoreAlbumId,
+            d.preferred_copy_id AS preferredCopyId
+        FROM track_copy c
+        LEFT JOIN local_audio l ON l.copy_id = c.id
+        LEFT JOIN telegram_audio t ON t.copy_id = c.id
+        LEFT JOIN copy_album ca ON ca.copy_id = c.id
+        LEFT JOIN duplicate_cluster d ON d.id = c.cluster_id
+        WHERE (
+            c.title_folded LIKE :infix
+            OR c.artist_folded LIKE :infix
+            OR c.album_folded LIKE :infix
+        )
+        AND (:hide = 0 OR c.cluster_id IS NULL OR c.id = d.preferred_copy_id)
+        ORDER BY CASE
+            WHEN c.title_folded LIKE :prefix THEN 0
+            WHEN c.artist_folded LIKE :prefix THEN 1
+            WHEN c.album_folded LIKE :prefix THEN 2
+            WHEN c.title_folded LIKE :infix THEN 3
+            WHEN c.artist_folded LIKE :infix THEN 4
+            WHEN c.album_folded LIKE :infix THEN 5
+            ELSE 6
+        END, c.title, c.id
+        LIMIT 100
+        """,
+    )
+    abstract suspend fun searchCopies(prefix: String, infix: String, hide: Int): List<StoredCopyRow>
 }

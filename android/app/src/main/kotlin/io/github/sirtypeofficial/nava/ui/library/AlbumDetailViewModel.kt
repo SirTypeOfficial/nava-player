@@ -23,6 +23,7 @@ data class AlbumUiState(
     val artistName: String? = null,
     val artistId: String? = null,
     val tracks: List<LibraryRow> = emptyList(),
+    val mediaStoreAlbumId: Long? = null,
 )
 
 class AlbumDetailViewModel(
@@ -49,6 +50,7 @@ class AlbumDetailViewModel(
                 artistName = details.album.artistName,
                 artistId = artistId,
                 tracks = details.tracks,
+                mediaStoreAlbumId = details.album.mediaStoreAlbumId,
             )
         }
     }

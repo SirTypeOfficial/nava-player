@@ -46,7 +46,7 @@ import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.model.AlbumId
 import io.github.sirtypeofficial.nava.model.ArtistId
-import io.github.sirtypeofficial.nava.ui.components.ArtworkPlaceholder
+import io.github.sirtypeofficial.nava.ui.components.AlbumArt
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import org.koin.core.context.GlobalContext
@@ -104,7 +104,10 @@ fun AlbumScreen(
                         modifier = Modifier.padding(NavaSpacing.lg),
                         verticalArrangement = Arrangement.spacedBy(NavaSpacing.sm),
                     ) {
-                        ArtworkPlaceholder(Modifier.width(160.dp).heightIn(min = 160.dp))
+                        AlbumArt(
+                            albumId = state.mediaStoreAlbumId,
+                            modifier = Modifier.width(160.dp).heightIn(min = 160.dp),
+                        )
                         val artist = state.artistName
                         if (!artist.isNullOrBlank()) {
                             val artistId = state.artistId
@@ -144,6 +147,7 @@ fun AlbumScreen(
                         artist = row.copy.artists.joinToString().ifBlank { stringResource(R.string.unknown_artist) },
                         durationMs = row.copy.durationMs,
                         trackNumber = index + 1,
+                        albumId = row.mediaStoreAlbumId,
                         onClick = { onPlayFrom(index) },
                     )
                 }
@@ -232,7 +236,10 @@ fun ArtistScreen(
                                         .clickable { onAlbum(album.id.value) },
                                     verticalArrangement = Arrangement.spacedBy(NavaSpacing.xs),
                                 ) {
-                                    ArtworkPlaceholder(Modifier.width(140.dp).heightIn(min = 140.dp))
+                                    AlbumArt(
+                                        albumId = album.mediaStoreAlbumId,
+                                        modifier = Modifier.width(140.dp).heightIn(min = 140.dp),
+                                    )
                                     Text(
                                         text = isolate(album.title),
                                         style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Content),
@@ -256,6 +263,7 @@ fun ArtistScreen(
                         title = row.copy.title.ifBlank { stringResource(R.string.unknown_title) },
                         artist = row.copy.artists.joinToString().ifBlank { stringResource(R.string.unknown_artist) },
                         durationMs = row.copy.durationMs,
+                        albumId = row.mediaStoreAlbumId,
                         onClick = { onPlayFrom(index) },
                     )
                 }

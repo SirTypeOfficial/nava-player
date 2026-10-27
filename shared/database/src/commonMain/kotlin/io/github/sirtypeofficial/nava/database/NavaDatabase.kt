@@ -7,6 +7,7 @@ import androidx.room.ConstructedBy
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.RoomDatabaseConstructor
+import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import kotlin.coroutines.CoroutineContext
 
@@ -41,7 +42,7 @@ object LibraryMetaKeys {
         PlaybackStateEntity::class,
         LibraryMetaEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @ConstructedBy(NavaDatabaseConstructor::class)
@@ -79,3 +80,25 @@ internal object FavoritesSeed : RoomDatabase.Callback() {
 }
 
 expect fun openInMemoryNavaDatabase(queryContext: CoroutineContext): NavaDatabase
+
+/**
+ * Adds folded search columns and the MediaStore album id used for artwork.
+ * New columns sit at the end of each table so this matches a fresh version-2 create.
+ */
+object Migration1To2 : Migration(1, 2) {
+    override fun migrate(connection: SQLiteConnection) {
+        exec(connection, "ALTER TABLE track_copy ADD COLUMN title_folded TEXT NOT NULL DEFAULT ''")
+        exec(connection, "ALTER TABLE track_copy ADD COLUMN artist_folded TEXT NOT NULL DEFAULT ''")
+        exec(connection, "ALTER TABLE track_copy ADD COLUMN album_folded TEXT NOT NULL DEFAULT ''")
+        exec(connection, "CREATE INDEX IF NOT EXISTS `index_track_copy_title_folded` ON `track_copy` (`title_folded`)")
+        exec(connection, "CREATE INDEX IF NOT EXISTS `index_track_copy_artist_folded` ON `track_copy` (`artist_folded`)")
+        exec(connection, "CREATE INDEX IF NOT EXISTS `index_track_copy_album_folded` ON `track_copy` (`album_folded`)")
+        exec(connection, "ALTER TABLE local_audio ADD COLUMN media_store_album_id INTEGER")
+    }
+
+    private fun exec(connection: SQLiteConnection, sql: String) {
+        connection.prepare(sql).use { statement ->
+            while (statement.step()) Unit
+        }
+    }
+}
