@@ -147,23 +147,33 @@ fun LibraryScreen(
             }
         }
         if (state.scanning) {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            if (state.scanTotal > 0) {
+                val fraction = state.scanDone.toFloat() / state.scanTotal.toFloat()
+                LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+            } else {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+            Text(
+                text = stringResource(R.string.library_scanning, state.scanDone, state.scanTotal),
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
+            )
         }
         Box(modifier = Modifier.weight(1f)) {
             when {
                 state.access == AccessState.NeedsPermission -> PermissionEmpty(onGrant)
-                state.loading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                state.tab == LibraryTab.Songs && state.songs.isEmpty() -> EmptyMessage(
+                state.loading && !state.scanning -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                state.tab == LibraryTab.Songs && state.songs.isEmpty() && !state.scanning -> EmptyMessage(
                     title = stringResource(R.string.empty_library_title),
                     body = stringResource(R.string.empty_library_body),
                 )
-                state.tab == LibraryTab.Albums && state.albums.isEmpty() -> EmptyMessage(
+                state.tab == LibraryTab.Albums && state.albums.isEmpty() && !state.scanning -> EmptyMessage(
                     title = stringResource(R.string.empty_albums_title),
                     body = stringResource(R.string.empty_albums_body),
                     action = stringResource(R.string.action_show_songs),
                     onAction = { onTab(LibraryTab.Songs) },
                 )
-                state.tab == LibraryTab.Artists && state.artists.isEmpty() -> EmptyMessage(
+                state.tab == LibraryTab.Artists && state.artists.isEmpty() && !state.scanning -> EmptyMessage(
                     title = stringResource(R.string.empty_artists_title),
                     body = stringResource(R.string.empty_artists_body),
                     action = stringResource(R.string.action_show_songs),

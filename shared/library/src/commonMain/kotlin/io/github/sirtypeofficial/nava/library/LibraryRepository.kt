@@ -12,10 +12,12 @@ import io.github.sirtypeofficial.nava.database.DedupSourceRow
 import io.github.sirtypeofficial.nava.database.DuplicateClusterEntity
 import io.github.sirtypeofficial.nava.database.DuplicateEdgeEntity
 import io.github.sirtypeofficial.nava.database.DuplicateExceptionEntity
+import io.github.sirtypeofficial.nava.database.FastHashRow
 import io.github.sirtypeofficial.nava.database.LibraryDao
 import io.github.sirtypeofficial.nava.database.LibraryMetaEntity
 import io.github.sirtypeofficial.nava.database.LibraryMetaKeys
 import io.github.sirtypeofficial.nava.database.LocalAudioEntity
+import io.github.sirtypeofficial.nava.database.MediaStoreUpsert
 import io.github.sirtypeofficial.nava.database.StoredCopyRow
 import io.github.sirtypeofficial.nava.database.TrackCopyEntity
 import io.github.sirtypeofficial.nava.dedup.DedupCopy
@@ -92,6 +94,25 @@ data class LocalCopyDraft(
     val relativeFolder: String,
     val mediaStoreAlbumId: Long? = null,
     val fastHash: String? = null,
+    val reuseStoredHash: Boolean = true,
+)
+
+data class MediaStoreCopy(
+    val mediaStoreId: Long,
+    val sizeBytes: Long?,
+    val mtimeEpochMs: Long,
+    val fastHash: String?,
+    val copyId: String,
+    val clusterId: String?,
+    val manualPreferred: Boolean,
+    val hidden: Boolean,
+    val addedAtMs: Long,
+)
+
+data class MediaStoreHashUpdate(
+    val volumeName: String,
+    val mediaStoreId: Long,
+    val fastHash: String?,
 )
 
 interface LibraryRepository {
@@ -113,6 +134,15 @@ interface LibraryRepository {
     suspend fun clearManualPreferred(clusterId: ClusterId)
     suspend fun markNotDuplicates(a: CopyId, b: CopyId)
     suspend fun replaceMediaStoreScan(drafts: List<LocalCopyDraft>, generation: String, nowEpochMs: Long): SyncReport
+    suspend fun loadMediaStoreCopies(): List<MediaStoreCopy>
+    suspend fun writeMediaStoreMetadata(
+        drafts: List<LocalCopyDraft>,
+        known: List<MediaStoreCopy>,
+        nowEpochMs: Long,
+        onWritten: (Int) -> Unit = {},
+    ): SyncReport
+    suspend fun updateMediaStoreHashes(updates: List<MediaStoreHashUpdate>, nowEpochMs: Long)
+    suspend fun finishMediaStoreScan(generation: String, nowEpochMs: Long)
     suspend fun readMeta(key: String): String?
 }
 
@@ -228,25 +258,69 @@ class LibraryRepositoryImpl(
         generation: String,
         nowEpochMs: Long,
     ): SyncReport {
-        val existing = dao.mediaStoreIds().toSet()
-        val incoming = drafts.map { it.copyId().value }.toSet()
-        drafts.chunked(BATCH).forEach { batch ->
-            batch.forEach { draft ->
-                val previous = dao.track(draft.copyId().value)
-                dao.upsertMediaStore(
-                    draft.toCopy(nowEpochMs, previous),
-                    draft.toLocal(),
-                    draft.toArtist(),
-                    draft.toAlbum(),
-                )
-            }
+        val report = writeMediaStoreMetadata(drafts, loadMediaStoreCopies(), nowEpochMs) {}
+        finishMediaStoreScan(generation, nowEpochMs)
+        return report
+    }
+
+    override suspend fun loadMediaStoreCopies(): List<MediaStoreCopy> =
+        dao.mediaStoreSnapshots().mapNotNull { row ->
+            val mediaStoreId = row.mediaStoreId ?: return@mapNotNull null
+            MediaStoreCopy(
+                mediaStoreId = mediaStoreId,
+                sizeBytes = row.sizeBytes,
+                mtimeEpochMs = row.mtimeMs ?: Long.MIN_VALUE,
+                fastHash = row.fastHash,
+                copyId = row.copyId,
+                clusterId = row.clusterId,
+                manualPreferred = row.manualPreferred,
+                hidden = row.hidden,
+                addedAtMs = row.addedAtMs,
+            )
         }
-        val removed = (existing - incoming).toList()
-        removed.chunked(BATCH).forEach { ids -> if (ids.isNotEmpty()) dao.deleteCopies(ids) }
+
+    override suspend fun writeMediaStoreMetadata(
+        drafts: List<LocalCopyDraft>,
+        known: List<MediaStoreCopy>,
+        nowEpochMs: Long,
+        onWritten: (Int) -> Unit,
+    ): SyncReport {
+        val byId = known.associateBy { it.mediaStoreId }
+        val incoming = drafts.map { it.copyId().value }.toSet()
+        val removed = known.map { it.copyId }.filter { it !in incoming }
+        var written = 0
+        drafts.chunked(METADATA_BATCH).forEach { batch ->
+            dao.upsertMediaStoreBatch(
+                batch.map { draft ->
+                    MediaStoreUpsert(
+                        copy = draft.toCopy(nowEpochMs, byId[draft.mediaStoreId]),
+                        local = draft.toLocal(),
+                        artist = draft.toArtist(),
+                        album = draft.toAlbum(),
+                    )
+                },
+            )
+            written += batch.size
+            onWritten(written)
+        }
+        if (drafts.isEmpty()) onWritten(0)
+        removed.chunked(METADATA_BATCH).forEach { ids -> if (ids.isNotEmpty()) dao.deleteCopies(ids) }
+        return SyncReport(upserted = drafts.size, removed = removed.size, failed = 0)
+    }
+
+    override suspend fun updateMediaStoreHashes(updates: List<MediaStoreHashUpdate>, nowEpochMs: Long) {
+        updates.chunked(HASH_BATCH).forEach { batch ->
+            dao.updateFastHashBatch(
+                batch.map { update -> FastHashRow(update.copyId().value, update.fastHash) },
+                nowEpochMs,
+            )
+        }
+    }
+
+    override suspend fun finishMediaStoreScan(generation: String, nowEpochMs: Long) {
         dao.upsertMeta(LibraryMetaEntity(LibraryMetaKeys.MEDIASTORE_GENERATION, generation))
         dao.upsertMeta(LibraryMetaEntity(LibraryMetaKeys.LAST_LOCAL_SCAN_MS, nowEpochMs.toString()))
         rebuildDuplicates(nowEpochMs)
-        return SyncReport(upserted = drafts.size, removed = removed.size, failed = 0)
     }
 
     override suspend fun readMeta(key: String): String? = dao.meta(key)
@@ -321,7 +395,8 @@ class LibraryRepositoryImpl(
     }
 
     private companion object {
-        const val BATCH = 200
+        const val METADATA_BATCH = 500
+        const val HASH_BATCH = 100
     }
 }
 
@@ -336,10 +411,13 @@ private fun orderedPair(a: String, b: String): Pair<String, String> = if (a <= b
 
 private fun LocalCopyDraft.copyId(): CopyId = CopyIds.mediaStore(volumeName, mediaStoreId)
 
-private fun LocalCopyDraft.toCopy(nowEpochMs: Long, existing: TrackCopyEntity?): TrackCopyEntity {
+private fun MediaStoreHashUpdate.copyId(): CopyId = CopyIds.mediaStore(volumeName, mediaStoreId)
+
+private fun LocalCopyDraft.toCopy(nowEpochMs: Long, existing: MediaStoreCopy?): TrackCopyEntity {
     val titleText = title.ifBlank { displayPath.substringAfterLast('/') }
     val artistText = artist.orEmpty()
     val albumText = album?.takeIf { it.isNotBlank() }
+    val hash = fastHash ?: if (reuseStoredHash) existing?.fastHash else null
     return TrackCopyEntity(
         id = copyId().value,
         accountScope = AccountIds.device.value,
@@ -351,7 +429,7 @@ private fun LocalCopyDraft.toCopy(nowEpochMs: Long, existing: TrackCopyEntity?):
         codec = codec.name,
         lossless = lossless,
         sizeBytes = sizeBytes,
-        fastHash = this.fastHash ?: existing?.fastHash,
+        fastHash = hash,
         sourceKind = "mediaStore",
         clusterId = existing?.clusterId,
         manualPreferred = existing?.manualPreferred ?: false,

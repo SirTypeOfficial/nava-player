@@ -12,40 +12,65 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.util.Log
+import io.github.sirtypeofficial.nava.database.LibraryMetaKeys
 import io.github.sirtypeofficial.nava.dedup.fastHash
-import java.io.IOException
-import java.io.InputStream
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.library.LocalCopyDraft
+import io.github.sirtypeofficial.nava.library.MediaStoreCopy
+import io.github.sirtypeofficial.nava.library.MediaStoreHashUpdate
 import io.github.sirtypeofficial.nava.local.MusicSource
+import io.github.sirtypeofficial.nava.local.ScanProgress
 import io.github.sirtypeofficial.nava.local.SourceAvailability
 import io.github.sirtypeofficial.nava.local.SyncReason
 import io.github.sirtypeofficial.nava.local.SyncReport
 import io.github.sirtypeofficial.nava.model.AudioCodec
 import io.github.sirtypeofficial.nava.model.SourceKind
+import java.io.IOException
+import java.io.InputStream
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.coroutines.coroutineContext
+import kotlin.system.measureTimeMillis
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 class MediaStoreMusicSource(
     private val context: Context,
     private val repository: LibraryRepository,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
     private val minDurationMs: Long = 30_000,
     debounceMs: Long = 2_000,
     private val now: () -> Long = System::currentTimeMillis,
+    private val hashContent: (ContentResolver, Uri, Long) -> String? = ::contentFastHash,
 ) : MusicSource {
     override val kind: SourceKind = SourceKind.MediaStore
 
     private val availabilityState = MutableStateFlow(SourceAvailability.Available)
     override val availability: StateFlow<SourceAvailability> = availabilityState.asStateFlow()
 
+    private val progressState = MutableStateFlow<ScanProgress>(ScanProgress.Idle)
+    override val scanProgress: StateFlow<ScanProgress> = progressState.asStateFlow()
+
     private val changeEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     override fun changes(): Flow<Unit> = changeEvents.asSharedFlow()
+
+    private val gate = Mutex()
+    private val followUp = AtomicReference<SyncReason?>(null)
+    @Volatile private var lastReport = SyncReport(0, 0, 0)
 
     private val debounce = ObserverDebounce(scope, debounceMs) { sync(SyncReason.Observer) }
     private val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -57,36 +82,124 @@ class MediaStoreMusicSource(
 
     fun start() {
         if (observing) return
-        context.contentResolver.registerContentObserver(
-            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-            true,
-            observer,
-        )
         observing = true
+        scope.launch(io) {
+            context.contentResolver.registerContentObserver(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                true,
+                observer,
+            )
+        }
     }
 
     fun stop() {
         if (!observing) return
-        context.contentResolver.unregisterContentObserver(observer)
-        debounce.cancel()
         observing = false
+        debounce.cancel()
+        scope.launch(io) {
+            context.contentResolver.unregisterContentObserver(observer)
+        }
     }
 
-    override suspend fun sync(reason: SyncReason): SyncReport {
-        return try {
-            val drafts = readTracks(context.contentResolver)
-            val report = repository.replaceMediaStoreScan(drafts, generation(), now())
-            availabilityState.value = if (drafts.isEmpty()) SourceAvailability.Empty else SourceAvailability.Available
-            changeEvents.tryEmit(Unit)
-            report
-        } catch (error: SecurityException) {
-            availabilityState.value = SourceAvailability.PermissionMissing
-            SyncReport(0, 0, failed = 1)
-        } catch (error: Exception) {
-            if (error is kotlinx.coroutines.CancellationException) throw error
-            availabilityState.value = SourceAvailability.Failed
-            SyncReport(0, 0, failed = 1)
+    override suspend fun sync(reason: SyncReason): SyncReport = withContext(io) {
+        coalesce(reason)
+    }
+
+    private suspend fun coalesce(reason: SyncReason): SyncReport {
+        while (true) {
+            if (!gate.tryLock()) {
+                followUp.set(reason)
+                gate.withLock { }
+                if (followUp.get() == null) return lastReport
+                continue
+            }
+            try {
+                var next: SyncReason? = reason
+                var report = lastReport
+                while (next != null) {
+                    followUp.set(null)
+                    report = runScan(next)
+                    next = followUp.getAndSet(null)
+                }
+                lastReport = report
+                return report
+            } finally {
+                if (followUp.get() == null) progressState.value = ScanProgress.Idle
+                gate.unlock()
+            }
         }
+    }
+
+    private suspend fun runScan(reason: SyncReason): SyncReport = try {
+        scanBody(reason)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: SecurityException) {
+        availabilityState.value = SourceAvailability.PermissionMissing
+        SyncReport(0, 0, failed = 1)
+    } catch (_: Exception) {
+        availabilityState.value = SourceAvailability.Failed
+        SyncReport(0, 0, failed = 1)
+    }
+
+    private suspend fun scanBody(reason: SyncReason): SyncReport {
+        coroutineContext.ensureActive()
+        val generation = generation()
+        val known = knownOrSkip(reason, generation) ?: return SyncReport(0, 0, 0)
+        progressState.value = ScanProgress.Scanning(phase = 1, done = 0, total = 0)
+        val resolver = context.contentResolver
+        var raw = emptyList<LocalCopyDraft>()
+        val queryMs = measureTimeMillis { raw = readTracks(resolver) }
+        Log.d(TAG, "query ${queryMs}ms count=${raw.size}")
+        val knownById = known.associateBy { it.mediaStoreId }
+        val planned = raw.map { draft -> planDraft(draft, knownById[draft.mediaStoreId]) }
+        val needsHash = planned.filter { it.reuseStoredHash.not() }
+        progressState.value = ScanProgress.Scanning(phase = 1, done = 0, total = planned.size)
+        var report = SyncReport(0, 0, 0)
+        val metaMs = measureTimeMillis {
+            report = repository.writeMediaStoreMetadata(planned, known, now()) { written ->
+                progressState.value = ScanProgress.Scanning(phase = 1, done = written, total = planned.size)
+            }
+        }
+        Log.d(TAG, "metadata ${metaMs}ms rows=${planned.size} removed=${report.removed}")
+        var hashed = 0
+        val hashMs = measureTimeMillis {
+            needsHash.chunked(HASH_BATCH).forEach { batch ->
+                coroutineContext.ensureActive()
+                val updates = batch.map { draft ->
+                    MediaStoreHashUpdate(
+                        volumeName = draft.volumeName,
+                        mediaStoreId = draft.mediaStoreId,
+                        fastHash = hashOrNull(resolver, draft, hashContent),
+                    )
+                }
+                repository.updateMediaStoreHashes(updates, now())
+                hashed += batch.size
+                progressState.value = ScanProgress.Scanning(phase = 2, done = hashed, total = needsHash.size)
+            }
+        }
+        Log.d(TAG, "hash ${hashMs}ms files=$hashed")
+        val dedupMs = measureTimeMillis { repository.finishMediaStoreScan(generation, now()) }
+        Log.d(TAG, "dedup ${dedupMs}ms count=${planned.size}")
+        availabilityState.value = if (planned.isEmpty()) SourceAvailability.Empty else SourceAvailability.Available
+        changeEvents.tryEmit(Unit)
+        return report
+    }
+
+    private suspend fun knownOrSkip(reason: SyncReason, generation: String): List<MediaStoreCopy>? {
+        if (reason != SyncReason.UserRefresh) {
+            val stored = repository.readMeta(LibraryMetaKeys.MEDIASTORE_GENERATION)
+            if (stored != null && stored == generation) {
+                val known = repository.loadMediaStoreCopies()
+                val missingHash = known.any { it.fastHash == null && (it.sizeBytes ?: 0L) > 0L }
+                if (!missingHash) {
+                    Log.d(TAG, "skip generation match copies=${known.size}")
+                    return null
+                }
+                return known
+            }
+        }
+        return repository.loadMediaStoreCopies()
     }
 
     private fun readTracks(resolver: ContentResolver): List<LocalCopyDraft> {
@@ -152,7 +265,6 @@ class MediaStoreMusicSource(
                     mtimeEpochMs = cursor.getLong(modifiedCol) * 1_000,
                     relativeFolder = path.substringBeforeLast('/', ""),
                     mediaStoreAlbumId = if (albumIdCol >= 0 && !cursor.isNull(albumIdCol)) cursor.getLong(albumIdCol) else null,
-                    fastHash = contentFastHash(resolver, mediaStoreUri(volumeName, mediaStoreId), sizeBytes),
                 )
             }
         }
@@ -168,6 +280,32 @@ class MediaStoreMusicSource(
             }
         }
         return "legacy:${now()}"
+    }
+}
+
+private const val TAG = "NavaScan"
+private const val HASH_BATCH = 100
+
+private fun planDraft(draft: LocalCopyDraft, previous: MediaStoreCopy?): LocalCopyDraft {
+    if (
+        previous != null &&
+        previous.sizeBytes == draft.sizeBytes &&
+        previous.mtimeEpochMs == draft.mtimeEpochMs &&
+        (previous.fastHash != null || draft.sizeBytes <= 0L)
+    ) {
+        return draft.copy(fastHash = previous.fastHash)
+    }
+    return draft.copy(fastHash = null, reuseStoredHash = false)
+}
+
+private fun hashOrNull(resolver: ContentResolver, draft: LocalCopyDraft, hashContent: (ContentResolver, Uri, Long) -> String?): String? {
+    if (draft.sizeBytes <= 0L) return null
+    return try {
+        hashContent(resolver, mediaStoreUri(draft.volumeName, draft.mediaStoreId), draft.sizeBytes)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: IOException) {
+        null
     }
 }
 

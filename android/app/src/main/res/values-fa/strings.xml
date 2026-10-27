@@ -12,6 +12,7 @@
     <string name="permission_allow">اجازه دسترسی</string>
     <string name="empty_library_title">هنوز قطعه&#x200c;ای نیست</string>
     <string name="empty_library_body">قطعه&#x200c;های روی این گوشی اینجا نشان داده می&#x200c;شوند.</string>
+    <string name="library_scanning">در حال بررسی %1$d / %2$d</string>
     <string name="empty_albums_title">هنوز آلبومی نیست</string>
     <string name="empty_albums_body">قطعه&#x200c;ها هنوز در زبانهٔ قطعه&#x200c;ها هستند.</string>
     <string name="empty_artists_title">هنوز هنرمندی نیست</string>

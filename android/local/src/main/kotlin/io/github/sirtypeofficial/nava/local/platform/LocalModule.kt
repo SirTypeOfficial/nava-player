@@ -19,6 +19,7 @@ fun localModule(context: Context): Module = module {
             context = context,
             repository = get<LibraryRepository>(),
             scope = CoroutineScope(SupervisorJob() + dispatchers.io),
+            io = dispatchers.io,
         )
     }
 }

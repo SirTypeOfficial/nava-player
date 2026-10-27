@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- First launch no longer freezes or crashes after granting access: the MediaStore scan and file hashing run on a background dispatcher instead of the main thread.
+- Overlapping scans from the library screen and the MediaStore observer are serialized; a request during a running scan becomes a single follow-up.
+
+### Changed
+- Library scans are incremental: unchanged files keep their stored hash, and on Android 11+ an unchanged MediaStore generation skips the scan.
+- Scan results are written in batches of 500 rows and hashed in batches of 100, with deduplication once at the end.
+
+### Added
+- Scan progress bar in the library (`Scanning x / y`), in English and Persian.
+- StrictMode thread and VM policies in debuggable builds.
+
 ## [0.3.0] - 2026-10-27
 
 ### Added

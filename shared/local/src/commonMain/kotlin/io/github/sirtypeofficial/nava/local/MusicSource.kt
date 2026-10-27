@@ -19,9 +19,16 @@ data class SyncReport(
 
 enum class SourceAvailability { Available, PermissionMissing, Empty, Failed }
 
+sealed interface ScanProgress {
+    data object Idle : ScanProgress
+
+    data class Scanning(val phase: Int, val done: Int, val total: Int) : ScanProgress
+}
+
 interface MusicSource {
     val kind: SourceKind
     val availability: StateFlow<SourceAvailability>
+    val scanProgress: StateFlow<ScanProgress>
     suspend fun sync(reason: SyncReason): SyncReport
     fun changes(): Flow<Unit>
 }
