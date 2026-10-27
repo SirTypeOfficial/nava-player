@@ -35,6 +35,8 @@ import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.SongSort
+import io.github.sirtypeofficial.nava.library.FavoriteSource
+import io.github.sirtypeofficial.nava.library.FavoritesRepository
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.PlayerState
 import io.github.sirtypeofficial.nava.player.RepeatMode
@@ -231,6 +233,24 @@ internal class FakeLibraryRepository(
     override suspend fun updateMediaStoreHashes(updates: List<MediaStoreHashUpdate>, nowEpochMs: Long) = Unit
     override suspend fun finishMediaStoreScan(generation: String, nowEpochMs: Long) = Unit
     override suspend fun readMeta(key: String): String? = null
+}
+
+internal class FakeFavoritesRepository : FavoritesRepository {
+    val keys = MutableStateFlow<Set<String>>(emptySet())
+    val toggles = mutableListOf<Pair<String, FavoriteSource>>()
+
+    override suspend fun toggle(clusterKey: String, source: FavoriteSource) {
+        toggles += clusterKey to source
+        keys.value = if (clusterKey in keys.value) keys.value - clusterKey else keys.value + clusterKey
+    }
+
+    override fun observe(): Flow<Set<String>> = keys
+
+    override suspend fun isFavorite(clusterKey: String): Boolean = clusterKey in keys.value
+
+    override suspend fun readsAsFavorite(copyId: String): Boolean = false
+
+    override suspend fun clearTelegram() = Unit
 }
 
 private fun idlePlayer(): PlayerState = PlayerState(

@@ -31,7 +31,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class LibraryTab { Songs, Albums, Artists }
+enum class LibraryTab { Songs, Albums, Artists, Playlists }
 
 enum class AccessState { NeedsPermission, Ready }
 

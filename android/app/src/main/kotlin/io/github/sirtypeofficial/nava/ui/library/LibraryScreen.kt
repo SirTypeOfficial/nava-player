@@ -77,8 +77,10 @@ import io.github.sirtypeofficial.nava.ui.access.audioPermission
 import io.github.sirtypeofficial.nava.ui.access.findActivity
 import io.github.sirtypeofficial.nava.ui.access.playbackPermissions
 import io.github.sirtypeofficial.nava.ui.components.AlbumArt
-import io.github.sirtypeofficial.nava.ui.components.SongOverflow
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
+import io.github.sirtypeofficial.nava.ui.playlist.LibrarySongMenu
+import io.github.sirtypeofficial.nava.ui.playlist.PlaylistsPane
+import io.github.sirtypeofficial.nava.ui.playlist.SmartList
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.components.songActionReporter
 import io.github.sirtypeofficial.nava.ui.format.isolate
@@ -88,6 +90,8 @@ import org.koin.core.context.GlobalContext
 fun LibraryRoute(
     onAlbum: (String) -> Unit,
     onArtist: (String) -> Unit,
+    onPlaylist: (String) -> Unit,
+    onSmartPlaylist: (SmartList) -> Unit,
 ) {
     val context = LocalContext.current
     val koin = remember { GlobalContext.get() }
@@ -126,6 +130,13 @@ fun LibraryRoute(
         onSort = viewModel::setSongSort,
         onAlbum = onAlbum,
         onArtist = onArtist,
+        playlistContent = { report ->
+            PlaylistsPane(
+                onOpenUser = onPlaylist,
+                onOpenSmart = onSmartPlaylist,
+                report = report,
+            )
+        },
         onGrant = {
             val activity = context.findActivity()
             val permission = audioPermission()
@@ -155,11 +166,12 @@ fun LibraryScreen(
     onSort: (SongSort) -> Unit,
     onAlbum: (String) -> Unit,
     onArtist: (String) -> Unit,
+    playlistContent: @Composable (report: (String) -> Unit) -> Unit,
     onGrant: () -> Unit,
 ) {
     WithSnackbar(Modifier.fillMaxSize()) { report ->
         val (playNext, addToQueue) = songActionReporter(report, onPlayNext, onAddToQueue)
-        LibraryColumn(state, onTab, onPlay, playNext, addToQueue, onSort, onAlbum, onArtist, onGrant)
+        LibraryColumn(state, onTab, onPlay, playNext, addToQueue, onSort, onAlbum, onArtist, onGrant, report, playlistContent)
     }
 }
 
@@ -174,6 +186,8 @@ private fun LibraryColumn(
     onAlbum: (String) -> Unit,
     onArtist: (String) -> Unit,
     onGrant: () -> Unit,
+    report: (String) -> Unit,
+    playlistContent: @Composable (report: (String) -> Unit) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
@@ -208,6 +222,7 @@ private fun LibraryColumn(
         }
         Box(modifier = Modifier.weight(1f)) {
             when {
+                state.tab == LibraryTab.Playlists -> playlistContent(report)
                 state.access == AccessState.NeedsPermission -> PermissionEmpty(onGrant)
                 state.loading && !state.scanning -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                 state.tab == LibraryTab.Songs && state.songs.isEmpty() && !state.scanning -> EmptyMessage(
@@ -235,7 +250,8 @@ private fun LibraryColumn(
                             albumId = row.mediaStoreAlbumId,
                             onClick = { onPlay(index) },
                             trailing = {
-                                SongOverflow(
+                                LibrarySongMenu(
+                                    row = row,
                                     onPlayNext = { onPlayNext(index) },
                                     onAddToQueue = { onAddToQueue(index) },
                                 )
@@ -393,4 +409,5 @@ private fun LibraryTab.label(): Int = when (this) {
     LibraryTab.Songs -> R.string.library_tab_songs
     LibraryTab.Albums -> R.string.library_tab_albums
     LibraryTab.Artists -> R.string.library_tab_artists
+    LibraryTab.Playlists -> R.string.library_tab_playlists
 }
