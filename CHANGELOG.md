@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Opt-in crash reports for the Google Play (gms) build through Firebase Crashlytics: off by default and switched on under Settings > Privacy (English and Persian). Turning it off deletes unsent reports.
 - Sanitized non-fatal reports for scan and playback errors: error type and stack only, with no messages, paths or titles.
 - docs/RELEASING.md: upload key, signing lookup, Firebase setup, bundles and versioning.
+- docs/ROADMAP.md: versioned plan to 1.0 with measurable release criteria, plus feature specs in docs/features/.
 - Queue context: tapping a song plays it inside the list it came from (songs, album, artist or search results) as one gapless Media3 playlist.
 - Next-up rule in Settings > Playback: same list (default), same album, same folder, file-name order or whole library.
 - Play next and Add to queue in each song's overflow menu, with a confirmation snackbar (English and Persian).
