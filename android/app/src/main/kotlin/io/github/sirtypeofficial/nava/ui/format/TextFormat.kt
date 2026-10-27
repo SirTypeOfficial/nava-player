@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Nava contributors
+
+package io.github.sirtypeofficial.nava.ui.format
+
+import java.util.Locale
+
+internal fun isolate(text: String): String = "\u2068$text\u2069"
+
+internal fun formatClock(positionMs: Long): String {
+    val totalSeconds = positionMs.coerceAtLeast(0) / 1000
+    val hours = totalSeconds / 3600
+    val minutes = (totalSeconds % 3600) / 60
+    val seconds = totalSeconds % 60
+    val clock = if (hours > 0) {
+        String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format(Locale.US, "%d:%02d", minutes, seconds)
+    }
+    return "\u2066$clock\u2069"
+}

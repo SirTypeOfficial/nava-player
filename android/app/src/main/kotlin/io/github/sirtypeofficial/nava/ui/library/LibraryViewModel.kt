@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Nava contributors
+
+package io.github.sirtypeofficial.nava.ui.library
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.local.SyncReason
+import io.github.sirtypeofficial.nava.model.Album
+import io.github.sirtypeofficial.nava.model.Artist
+import io.github.sirtypeofficial.nava.model.LibraryRow
+import io.github.sirtypeofficial.nava.player.PlayRequest
+import io.github.sirtypeofficial.nava.player.PlayerController
+import io.github.sirtypeofficial.nava.ui.access.DevicePermissions
+import io.github.sirtypeofficial.nava.ui.access.LibraryScanner
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+enum class LibraryTab { Songs, Albums, Artists }
+
+enum class AccessState { NeedsPermission, Ready }
+
+data class LibraryUiState(
+    val access: AccessState = AccessState.NeedsPermission,
+    val tab: LibraryTab = LibraryTab.Songs,
+    val songs: List<LibraryRow> = emptyList(),
+    val albums: List<Album> = emptyList(),
+    val artists: List<Artist> = emptyList(),
+    val loading: Boolean = true,
+    val scanning: Boolean = false,
+)
+
+class LibraryViewModel(
+    private val repository: LibraryRepository,
+    private val player: PlayerController,
+    private val permissions: DevicePermissions,
+    private val scanner: LibraryScanner,
+) : ViewModel() {
+    private val _state = MutableStateFlow(LibraryUiState())
+    val state: StateFlow<LibraryUiState> = _state.asStateFlow()
+
+    init {
+        if (permissions.audioGranted()) {
+            _state.update { it.copy(access = AccessState.Ready) }
+            refresh(SyncReason.ColdStart)
+        } else {
+            _state.update { it.copy(access = AccessState.NeedsPermission, loading = false) }
+        }
+        viewModelScope.launch {
+            combine(
+                repository.observeSongs(),
+                repository.observeAlbums(),
+                repository.observeArtists(),
+            ) { songs, albums, artists ->
+                Triple(songs, albums, artists)
+            }.collect { (songs, albums, artists) ->
+                _state.update { it.copy(songs = songs, albums = albums, artists = artists) }
+            }
+        }
+    }
+
+    fun onPermissionResult(audioGranted: Boolean) {
+        if (!audioGranted) {
+            _state.update { it.copy(access = AccessState.NeedsPermission, loading = false, scanning = false) }
+            return
+        }
+        val alreadyReady = _state.value.access == AccessState.Ready
+        _state.update { it.copy(access = AccessState.Ready) }
+        if (!alreadyReady) refresh(SyncReason.AfterPermission)
+    }
+
+    fun selectTab(tab: LibraryTab) {
+        _state.update { it.copy(tab = tab) }
+    }
+
+    fun playAt(index: Int) {
+        val songs = _state.value.songs
+        if (index !in songs.indices) return
+        player.play(
+            PlayRequest(
+                copyIds = songs.map { it.copy.id },
+                startIndex = index,
+                contextLabel = null,
+                shuffle = false,
+            ),
+        )
+    }
+
+    private fun refresh(reason: SyncReason) {
+        viewModelScope.launch {
+            _state.update { it.copy(scanning = true) }
+            try {
+                scanner.scan(reason)
+            } finally {
+                _state.update { it.copy(scanning = false, loading = false) }
+            }
+        }
+    }
+}
