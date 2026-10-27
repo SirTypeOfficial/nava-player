@@ -52,4 +52,36 @@ class TelegramSourcesViewModelTest {
         assertTrue(selected.isEmpty())
         assertEquals(3, syncs)
     }
+
+    @Test
+    fun filtersByTitleAndShowsRetryWhenLoadFails() = runVmTest {
+        var fail = true
+        var syncs = 0
+        val viewModel = TelegramSourcesViewModel(
+            loadChats = {
+                if (fail) error("offline")
+                listOf(
+                    TelegramChat(4, "Jazz", TelegramChatKind.Channel),
+                    TelegramChat(5, "Ada", TelegramChatKind.Private),
+                )
+            },
+            readSelected = { emptySet() },
+            writeSelected = {},
+            syncTracks = { syncs++ },
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value.error)
+        assertFalse(viewModel.state.value.loading)
+        assertEquals(0, syncs)
+
+        fail = false
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertFalse(viewModel.state.value.error)
+        viewModel.setQuery("ada")
+        assertEquals(listOf(5L), viewModel.state.value.rows.matchingTitle(viewModel.state.value.query).map { it.id })
+        assertEquals(1, syncs)
+    }
 }

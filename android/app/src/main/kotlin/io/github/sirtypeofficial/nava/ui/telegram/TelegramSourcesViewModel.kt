@@ -25,8 +25,16 @@ data class TelegramSourceRow(
 
 data class TelegramSourcesUiState(
     val loading: Boolean = true,
+    val query: String = "",
     val rows: List<TelegramSourceRow> = emptyList(),
+    val error: Boolean = false,
 )
+
+fun List<TelegramSourceRow>.matchingTitle(query: String): List<TelegramSourceRow> {
+    val needle = query.trim()
+    if (needle.isEmpty()) return this
+    return filter { it.title.contains(needle, ignoreCase = true) }
+}
 
 class TelegramSourcesViewModel(
     private val loadChats: suspend () -> List<TelegramChat>,
@@ -38,13 +46,23 @@ class TelegramSourcesViewModel(
     private val mutable = MutableStateFlow(TelegramSourcesUiState())
     val state: StateFlow<TelegramSourcesUiState> = mutable.asStateFlow()
 
+    fun setQuery(value: String) {
+        mutable.update { it.copy(query = value) }
+    }
+
     fun refresh() {
         viewModelScope.launch {
-            mutable.update { it.copy(loading = true) }
+            mutable.update { it.copy(loading = true, error = false) }
             val selected = withContext(ioDispatcher) { readSelected() }
-            val chats = withContext(ioDispatcher) { runCatching { loadChats() }.getOrDefault(emptyList()) }
+            val loaded = withContext(ioDispatcher) { runCatching { loadChats() } }
+            val chats = loaded.getOrNull()
+            if (chats == null) {
+                mutable.update { it.copy(loading = false, error = true) }
+                return@launch
+            }
             mutable.value = TelegramSourcesUiState(
                 loading = false,
+                query = mutable.value.query,
                 rows = chats.map { chat ->
                     TelegramSourceRow(
                         id = chat.id,

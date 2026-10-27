@@ -160,6 +160,8 @@
     <string name="telegram_sources_body">Choose chats and channels to add to your library.</string>
     <string name="telegram_sources_empty">No chats found.</string>
     <string name="telegram_sources_loading">Loading chats</string>
+    <string name="telegram_sources_search">Search chats</string>
+    <string name="telegram_sources_error">Could not load chats.</string>
     <string name="telegram_chat_private">Private chat</string>
     <string name="telegram_chat_group">Group</string>
     <string name="telegram_chat_channel">Channel</string>
