@@ -12,7 +12,9 @@ android {
 dependencies {
     implementation(projects.shared.player.api)
     implementation(projects.shared.model)
+    implementation(projects.shared.telegram.api)
     implementation(libs.media3.exoplayer)
+    implementation(libs.media3.datasource)
     implementation(libs.media3.session)
     implementation(libs.coroutines.core)
     implementation(libs.koin.core)

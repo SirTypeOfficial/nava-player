@@ -11,6 +11,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -20,6 +21,7 @@ import io.github.sirtypeofficial.nava.model.NoopCrashReporter
 import io.github.sirtypeofficial.nava.model.reportSanitized
 import io.github.sirtypeofficial.nava.player.PlayStatsRecorder
 import io.github.sirtypeofficial.nava.player.PlayerController
+import io.github.sirtypeofficial.nava.telegram.TelegramClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,7 +40,12 @@ class NavaPlaybackService : MediaSessionService() {
         super.onCreate()
         // Single ExoPlayer playlist via setMediaItems. Gapless is Media3's default.
         // ConcatenatingMediaSource is not used. Crossfade is not implemented.
-        val exoPlayer = ExoPlayer.Builder(this)
+        val client = GlobalContext.getOrNull()?.getOrNull<TelegramClient>()
+        val playerBuilder = ExoPlayer.Builder(this)
+        if (client != null) {
+            playerBuilder.setMediaSourceFactory(DefaultMediaSourceFactory(navaDataSourceFactory(this, client)))
+        }
+        val exoPlayer = playerBuilder
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)

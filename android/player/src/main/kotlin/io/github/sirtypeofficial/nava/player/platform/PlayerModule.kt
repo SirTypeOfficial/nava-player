@@ -18,7 +18,11 @@ fun playerModule(context: Context): Module = module {
     single { DefaultQueueManager() }
     single<QueueManager> { get<DefaultQueueManager>() }
     single<PlayerClient> { MediaControllerPlayerClient(context) }
-    single { AndroidPlayerController(get(), get()) }
+    single { TelegramPlaybackIndex() }
+    single {
+        val index = get<TelegramPlaybackIndex>()
+        AndroidPlayerController(get(), get()) { copyId -> playbackUri(copyId, index.fileId(copyId)) }
+    }
     single<PlayerController> { get<AndroidPlayerController>() }
     single(createdAtStart = true) {
         PlaybackResume(
