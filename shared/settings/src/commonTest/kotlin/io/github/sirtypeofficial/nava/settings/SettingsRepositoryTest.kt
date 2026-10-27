@@ -68,6 +68,14 @@ class SettingsRepositoryTest {
         assertEquals(false, repository.amoled.first())
         assertEquals(false, repository.artworkColors.first())
     }
+
+    @Test
+    fun crashReportsDefaultOffAndRoundTrip() = runTest {
+        val repository = DataStoreSettingsRepository(InMemoryPreferencesStore())
+        assertEquals(false, repository.crashReportsEnabled.first())
+        repository.setCrashReportsEnabled(true)
+        assertEquals(true, repository.crashReportsEnabled.first())
+    }
 }
 
 private class InMemoryPreferencesStore : DataStore<Preferences> {
