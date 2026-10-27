@@ -15,6 +15,8 @@
     <string name="permission_allow">Grant access</string>
     <string name="empty_library_title">No songs yet</string>
     <string name="empty_library_body">Songs already on this phone show up here.</string>
+    <!-- context: library scan progress, songs finished and songs found -->
+    <string name="library_scanning">Scanning %1$d / %2$d</string>
     <string name="empty_albums_title">No albums yet</string>
     <string name="empty_albums_body">Songs are still on the Songs tab.</string>
     <string name="empty_artists_title">No artists yet</string>

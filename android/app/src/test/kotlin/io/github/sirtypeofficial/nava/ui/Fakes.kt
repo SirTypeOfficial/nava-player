@@ -10,6 +10,9 @@ import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.library.LibrarySearch
 import io.github.sirtypeofficial.nava.library.LibrarySummary
 import io.github.sirtypeofficial.nava.library.LocalCopyDraft
+import io.github.sirtypeofficial.nava.library.MediaStoreCopy
+import io.github.sirtypeofficial.nava.library.MediaStoreHashUpdate
+import io.github.sirtypeofficial.nava.local.ScanProgress
 import io.github.sirtypeofficial.nava.local.SyncReason
 import io.github.sirtypeofficial.nava.local.SyncReport
 import io.github.sirtypeofficial.nava.model.AccountId
@@ -106,6 +109,7 @@ internal class FakePermissions(var granted: Boolean) : DevicePermissions {
 
 internal class FakeScanner : LibraryScanner {
     val reasons = mutableListOf<SyncReason>()
+    override val scanProgress: StateFlow<ScanProgress> = MutableStateFlow(ScanProgress.Idle)
     override suspend fun scan(reason: SyncReason) {
         reasons += reason
     }
@@ -189,6 +193,15 @@ internal class FakeLibraryRepository(
         generation: String,
         nowEpochMs: Long,
     ): SyncReport = SyncReport(0, 0, 0)
+    override suspend fun loadMediaStoreCopies(): List<MediaStoreCopy> = emptyList()
+    override suspend fun writeMediaStoreMetadata(
+        drafts: List<LocalCopyDraft>,
+        known: List<MediaStoreCopy>,
+        nowEpochMs: Long,
+        onWritten: (Int) -> Unit,
+    ): SyncReport = SyncReport(0, 0, 0)
+    override suspend fun updateMediaStoreHashes(updates: List<MediaStoreHashUpdate>, nowEpochMs: Long) = Unit
+    override suspend fun finishMediaStoreScan(generation: String, nowEpochMs: Long) = Unit
     override suspend fun readMeta(key: String): String? = null
 }
 

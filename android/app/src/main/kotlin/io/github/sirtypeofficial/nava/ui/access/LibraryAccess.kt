@@ -11,13 +11,16 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
 import io.github.sirtypeofficial.nava.local.MusicSource
+import io.github.sirtypeofficial.nava.local.ScanProgress
 import io.github.sirtypeofficial.nava.local.SyncReason
+import kotlinx.coroutines.flow.StateFlow
 
 interface DevicePermissions {
     fun audioGranted(): Boolean
 }
 
 interface LibraryScanner {
+    val scanProgress: StateFlow<ScanProgress>
     suspend fun scan(reason: SyncReason)
 }
 
@@ -31,6 +34,8 @@ class AndroidDevicePermissions(
 class MusicSourceScanner(
     private val source: MusicSource,
 ) : LibraryScanner {
+    override val scanProgress: StateFlow<ScanProgress> = source.scanProgress
+
     override suspend fun scan(reason: SyncReason) {
         source.sync(reason)
     }

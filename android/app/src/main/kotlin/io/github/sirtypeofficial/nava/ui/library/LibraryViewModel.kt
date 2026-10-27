@@ -6,6 +6,7 @@ package io.github.sirtypeofficial.nava.ui.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.local.ScanProgress
 import io.github.sirtypeofficial.nava.local.SyncReason
 import io.github.sirtypeofficial.nava.model.Album
 import io.github.sirtypeofficial.nava.model.Artist
@@ -34,6 +35,8 @@ data class LibraryUiState(
     val artists: List<Artist> = emptyList(),
     val loading: Boolean = true,
     val scanning: Boolean = false,
+    val scanDone: Int = 0,
+    val scanTotal: Int = 0,
 )
 
 class LibraryViewModel(
@@ -52,6 +55,21 @@ class LibraryViewModel(
             refresh(SyncReason.ColdStart)
         } else {
             _state.update { it.copy(access = AccessState.NeedsPermission, loading = false) }
+        }
+        viewModelScope.launch {
+            scanner.scanProgress.collect { progress ->
+                _state.update { current ->
+                    when (progress) {
+                        ScanProgress.Idle -> current.copy(scanning = false, scanDone = 0, scanTotal = 0)
+                        is ScanProgress.Scanning -> current.copy(
+                            scanning = true,
+                            scanDone = progress.done,
+                            scanTotal = progress.total,
+                            loading = false,
+                        )
+                    }
+                }
+            }
         }
         viewModelScope.launch {
             combine(
@@ -97,11 +115,14 @@ class LibraryViewModel(
 
     private fun refresh(reason: SyncReason) {
         viewModelScope.launch {
-            _state.update { it.copy(scanning = true) }
+            _state.update { it.copy(loading = false) }
             try {
                 scanner.scan(reason)
-            } finally {
-                _state.update { it.copy(scanning = false, loading = false) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // A failed scan (revoked permission, provider crash) must never take the app down.
+                _state.update { it.copy(scanning = false) }
             }
         }
     }
