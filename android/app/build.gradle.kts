@@ -5,6 +5,7 @@ import java.util.Properties
 
 plugins {
     id("nava.android.app")
+    id("nava.android.firebase")
 }
 
 android {
@@ -67,6 +68,8 @@ dependencies {
     implementation(libs.androidx.palette)
     implementation(libs.coroutines.core)
     implementation(libs.coroutines.android)
+    "gmsImplementation"(platform(libs.firebase.bom))
+    "gmsImplementation"(libs.firebase.crashlytics)
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
 }

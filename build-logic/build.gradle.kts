@@ -10,4 +10,6 @@ dependencies {
     implementation(libs.kotlin.gradle.plugin)
     implementation(libs.compose.gradle.plugin)
     implementation(libs.compose.compiler.gradle.plugin)
+    implementation(libs.google.services.gradle.plugin)
+    implementation(libs.firebase.crashlytics.gradle.plugin)
 }
