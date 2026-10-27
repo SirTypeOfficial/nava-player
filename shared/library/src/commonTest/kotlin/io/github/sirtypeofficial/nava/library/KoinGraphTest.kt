@@ -28,6 +28,10 @@ class KoinGraphTest {
             val app = koinApplication { modules(graph) }
             assertNotNull(app.koin.get<NavaDispatchers>())
             assertNotNull(app.koin.get<LibraryRepository>())
+            assertNotNull(app.koin.get<PlaylistRepository>())
+            assertNotNull(app.koin.get<FavoritesRepository>())
+            assertNotNull(app.koin.get<PlayStatsRepository>())
+            assertNotNull(app.koin.get<SmartPlaylists>())
             app.close()
             koinApplication(createEagerInstances = false) {
                 modules(graph)

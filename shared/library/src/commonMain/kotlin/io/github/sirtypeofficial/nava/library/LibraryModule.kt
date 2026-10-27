@@ -9,4 +9,8 @@ import org.koin.dsl.module
 
 fun libraryModule(): Module = module {
     single<LibraryRepository> { LibraryRepositoryImpl(get<LibraryDao>()) }
+    single<PlaylistRepository> { PlaylistRepositoryImpl(get()) { System.currentTimeMillis() } }
+    single<FavoritesRepository> { FavoritesRepositoryImpl(get()) { System.currentTimeMillis() } }
+    single<PlayStatsRepository> { PlayStatsRepositoryImpl(get()) }
+    single { SmartPlaylists(get()) { System.currentTimeMillis() } }
 }

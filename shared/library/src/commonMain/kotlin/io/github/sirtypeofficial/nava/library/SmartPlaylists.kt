@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Nava contributors
+
+package io.github.sirtypeofficial.nava.library
+
+import io.github.sirtypeofficial.nava.database.PlaylistDao
+
+data class SmartPlaylistRow(
+    val clusterKey: String,
+    val copyId: String,
+    val title: String,
+    val addedAtMs: Long,
+    val sourceKind: String,
+    val playCount: Int,
+    val lastPlayedAtMs: Long?,
+    val favoritedAtMs: Long?,
+)
+
+class SmartPlaylists(
+    private val dao: PlaylistDao,
+    private val clock: () -> Long,
+) {
+    suspend fun recentlyPlayed(limit: Int = 100): List<SmartPlaylistRow> {
+        val now = clock()
+        return clusters(now)
+            .filter { row ->
+                val played = row.lastPlayedAtMs
+                row.playCount >= 1 && played != null && played <= now
+            }
+            .sortedWith(compareByDescending<SmartPlaylistRow> { it.lastPlayedAtMs ?: 0L }.thenBy { it.clusterKey })
+            .take(limit)
+    }
+
+    suspend fun mostPlayed(limit: Int = 100): List<SmartPlaylistRow> {
+        val now = clock()
+        return clusters(now)
+            .filter { it.playCount >= 1 && (it.lastPlayedAtMs ?: 0L) <= now }
+            .sortedWith(
+                compareByDescending<SmartPlaylistRow> { it.playCount }
+                    .thenByDescending { it.lastPlayedAtMs ?: 0L }
+                    .thenBy { it.clusterKey },
+            )
+            .take(limit)
+    }
+
+    suspend fun recentlyAdded(limit: Int = 100): List<SmartPlaylistRow> {
+        val now = clock()
+        return clusters(now)
+            .sortedWith(compareByDescending<SmartPlaylistRow> { it.addedAtMs }.thenBy { it.clusterKey })
+            .take(limit)
+    }
+
+    suspend fun favorites(): List<SmartPlaylistRow> {
+        val now = clock()
+        return clusters(now)
+            .filter { row ->
+                val marked = row.favoritedAtMs
+                marked != null && marked <= now
+            }
+            .sortedWith(compareByDescending<SmartPlaylistRow> { it.favoritedAtMs ?: 0L }.thenBy { it.clusterKey })
+    }
+
+    suspend fun neverPlayed(limit: Int = 100): List<SmartPlaylistRow> {
+        val now = clock()
+        return clusters(now)
+            .filter { it.playCount == 0 }
+            .sortedWith(compareByDescending<SmartPlaylistRow> { it.addedAtMs }.thenBy { it.clusterKey })
+            .take(limit)
+    }
+
+    private suspend fun clusters(now: Long): List<SmartPlaylistRow> {
+        val stats = dao.allStats().associateBy { it.clusterKey }
+        val favorites = dao.allFavorites().associateBy { it.clusterKey }
+        return dao.clusterCopies()
+            .filter { it.addedAtMs <= now }
+            .groupBy { it.clusterKey }
+            .map { (key, members) ->
+                val representative = members.firstOrNull { it.preferred != 0 } ?: members.minBy { it.copyId }
+                val stat = stats[key]
+                val favorite = favorites[key]
+                SmartPlaylistRow(
+                    clusterKey = key,
+                    copyId = representative.copyId,
+                    title = representative.title,
+                    addedAtMs = members.minOf { it.addedAtMs },
+                    sourceKind = representative.sourceKind,
+                    playCount = stat?.playCount ?: 0,
+                    lastPlayedAtMs = stat?.lastPlayedAtMs,
+                    favoritedAtMs = favorite?.favoritedAtMs,
+                )
+            }
+    }
+}
