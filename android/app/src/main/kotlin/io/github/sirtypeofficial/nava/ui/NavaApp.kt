@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Nava contributors
 
+@file:OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+
 package io.github.sirtypeofficial.nava.ui
 
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +56,7 @@ import io.github.sirtypeofficial.nava.ui.playlist.SongActionsController
 import io.github.sirtypeofficial.nava.ui.playlist.SongActionsHost
 import io.github.sirtypeofficial.nava.ui.playlist.SongActionsViewModel
 import io.github.sirtypeofficial.nava.ui.playlist.rememberPlaylistSnackbar
+import io.github.sirtypeofficial.nava.ui.components.reducedMotion
 import io.github.sirtypeofficial.nava.ui.player.MiniPlayer
 import io.github.sirtypeofficial.nava.ui.search.SearchRoute
 import io.github.sirtypeofficial.nava.ui.settings.SettingsRoute
@@ -97,7 +105,11 @@ fun NavaApp() {
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
     val onNowPlaying = route == NOW
+    val reduced = reducedMotion()
+    val fade = tween<Float>(if (reduced) 0 else 200)
     CompositionLocalProvider(LocalSongActions provides songController) {
+    SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
+    val sharedScope = this
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -169,7 +181,13 @@ fun NavaApp() {
                     onBack = { nav.popBackStack() },
                 )
             }
-            composable(NOW) {
+            composable(
+                route = NOW,
+                enterTransition = { fadeIn(fade) },
+                exitTransition = { fadeOut(fade) },
+                popEnterTransition = { fadeIn(fade) },
+                popExitTransition = { fadeOut(fade) },
+            ) {
                 NowPlayingScreen(
                     state = playerState,
                     onBack = { nav.popBackStack() },
@@ -184,14 +202,26 @@ fun NavaApp() {
                     onRemove = nowPlaying::removeAt,
                     onRetry = nowPlaying::retry,
                     onFavorite = nowPlaying::toggleFavorite,
+                    onPlayNext = nowPlaying::playNextAt,
+                    onAddToQueue = nowPlaying::addToQueueAt,
+                    sharedTransitionScope = sharedScope,
+                    animatedVisibilityScope = this,
                 )
             }
         }
-        if (!onNowPlaying && playerState.hasTrack) {
+        AnimatedVisibility(
+            visible = !onNowPlaying && playerState.hasTrack,
+            enter = fadeIn(fade),
+            exit = fadeOut(fade),
+        ) {
             MiniPlayer(
                 state = playerState,
                 onOpen = { nav.navigate(NOW) { launchSingleTop = true } },
                 onToggle = nowPlaying::toggle,
+                onPrevious = nowPlaying::previous,
+                onNext = nowPlaying::next,
+                sharedTransitionScope = sharedScope,
+                animatedVisibilityScope = this,
             )
         }
         if (!onNowPlaying) {
@@ -208,6 +238,7 @@ fun NavaApp() {
                 .align(Alignment.BottomCenter)
                 .padding(bottom = if (onNowPlaying) NavaSpacing.lg else 96.dp),
         )
+    }
     }
     }
 }

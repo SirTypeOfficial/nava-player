@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.sirtypeofficial.nava.library.FavoriteSource
 import io.github.sirtypeofficial.nava.library.FavoritesRepository
 import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.model.userMessageKey
@@ -26,6 +27,9 @@ import kotlinx.coroutines.withContext
 data class QueueItemUi(
     val entryId: String,
     val index: Int,
+    val copyId: String,
+    val clusterKey: String,
+    val source: FavoriteSource,
     val title: String,
     val artist: String,
     val current: Boolean,
@@ -116,6 +120,16 @@ class NowPlayingViewModel(
 
     fun removeAt(index: Int) = player.removeAt(index)
 
+    fun playNextAt(index: Int) {
+        val id = _state.value.queue.getOrNull(index)?.copyId ?: return
+        player.playNext(CopyId(id))
+    }
+
+    fun addToQueueAt(index: Int) {
+        val id = _state.value.queue.getOrNull(index)?.copyId ?: return
+        player.addToQueue(CopyId(id))
+    }
+
     fun retry() {
         if (!player.state.value.isPlaying) player.toggle()
     }
@@ -146,6 +160,9 @@ class NowPlayingViewModel(
                 QueueItemUi(
                     entryId = entry.entryId,
                     index = itemIndex,
+                    copyId = entry.copyId.value,
+                    clusterKey = song?.copy?.clusterId?.value ?: entry.copyId.value,
+                    source = if (song?.copy?.source == SourceKind.Telegram) FavoriteSource.Telegram else FavoriteSource.Local,
                     title = song?.copy?.title.orEmpty(),
                     artist = song?.copy?.artists?.joinToString().orEmpty(),
                     current = itemIndex == index,

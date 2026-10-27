@@ -152,9 +152,11 @@ internal class FakePermissions(var granted: Boolean) : DevicePermissions {
 
 internal class FakeScanner : LibraryScanner {
     val reasons = mutableListOf<SyncReason>()
+    var failure: Exception? = null
     override val scanProgress: StateFlow<ScanProgress> = MutableStateFlow(ScanProgress.Idle)
     override suspend fun scan(reason: SyncReason) {
         reasons += reason
+        failure?.let { throw it }
     }
 }
 

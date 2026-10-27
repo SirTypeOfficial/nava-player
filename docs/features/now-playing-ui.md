@@ -6,6 +6,16 @@ Milestone: 0.7.0. S14 and the mini player already exist in a basic form (0.1.0).
 
 Make playback and the home screen feel deliberate: dark-first, large type, artwork as the backdrop, and lists that stay smooth on a large library.
 
+## Shipped in p6a
+
+Now Playing draws a gradient from the artwork colour (vibrant, then dominant, then muted). With no artwork the screen stays on the theme surface. Play and pause scale the art and cross-fade the icon, unless the system animator duration scale is 0. The seek row shows elapsed and remaining time. Previous, play/pause, next, and favorite trigger haptic feedback.
+
+The mini player uses that colour on its surface and a progress line. A horizontal swipe skips (mirrored in right-to-left layouts). A swipe up or a tap opens Now Playing, and the artwork is a shared element. System back, including predictive back, pops Now Playing.
+
+The queue is one list: long-press the handle to drag, swipe a row to remove it, and open the song menu for play next, add to playlist, favorite, and remove. Move up and down stay in that menu and as accessibility actions. Playlist detail uses the same handle and persists with `PlaylistRepository.move`.
+
+Home, paging, and the baseline profile below are not part of p6a. Dragging does not auto-scroll a long list.
+
 ## Screens
 
 - Home (new): Recently played, Most played, Recently added, Playlists, Telegram

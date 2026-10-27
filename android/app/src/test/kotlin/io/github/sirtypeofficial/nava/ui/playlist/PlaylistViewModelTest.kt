@@ -132,6 +132,32 @@ class PlaylistDetailViewModelTest {
     }
 
     @Test
+    fun `drag move persists positions and ignores a no-op`() = runVmTest {
+        val repository = FakePlaylistRepository()
+        repository.detail.value = PlaylistDetail(
+            id = PlaylistId("p1"),
+            name = "Night",
+            createdAtMs = 0,
+            updatedAtMs = 0,
+            entries = listOf(
+                PlaylistTrack(0, "c1", CopyId("a"), "/a", "A", 1),
+                PlaylistTrack(1, "c2", CopyId("b"), "/b", "B", 2),
+            ),
+        )
+        val viewModel = PlaylistDetailViewModel("p1", null, repository, FakeSmartPlaylistSource(), FakePlayerController(), dispatcher())
+        try {
+            advanceUntilIdle()
+            viewModel.move(0, 0)
+            viewModel.move(4, 1)
+            viewModel.move(0, 1)
+            advanceUntilIdle()
+            assertEquals(listOf(Triple("p1", 0, 1)), repository.moved)
+        } finally {
+            viewModel.viewModelScope.cancel()
+        }
+    }
+
+    @Test
     fun `smart list is read only and plays its order`() = runVmTest {
         val smart = FakeSmartPlaylistSource()
         smart.rows = mapOf(SmartList.RecentlyPlayed to listOf(smartRow("s1")))

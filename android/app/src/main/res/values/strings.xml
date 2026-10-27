@@ -225,4 +225,19 @@
     <string name="snackbar_file_failed">That file could not be read.</string>
     <string name="snackbar_export_written">Playlist exported</string>
     <string name="snackbar_export_failed">Export could not be saved.</string>
+    <string name="cd_artwork">Album artwork</string>
+    <string name="cd_seek">Playback position</string>
+    <string name="cd_elapsed">Elapsed %1$s</string>
+    <string name="cd_remaining">Remaining %1$s</string>
+    <string name="cd_progress">Playback progress</string>
+    <string name="action_reorder">Reorder</string>
+    <string name="state_loading_title">Loading</string>
+    <string name="state_loading_body">This takes a moment.</string>
+    <string name="state_library_error_title">The library could not be read</string>
+    <string name="state_library_error_body">Access or storage stopped the scan.</string>
+    <string name="album_missing_hint">It may have been removed from this phone.</string>
+    <string name="artist_missing_hint">It may have been removed from this phone.</string>
+    <string name="playlist_missing_hint">It may have been deleted.</string>
+    <string name="queue_empty_title">The queue is empty</string>
+    <string name="queue_empty_body">Play a song and it will show up here.</string>
 </resources>
