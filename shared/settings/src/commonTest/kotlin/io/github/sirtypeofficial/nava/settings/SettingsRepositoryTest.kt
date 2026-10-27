@@ -87,6 +87,23 @@ class SettingsRepositoryTest {
         assertEquals("same_album", repository.nextUpRule.first())
         assertEquals(SongSort(SongSortField.FileName, descending = true), repository.songSort.first())
     }
+
+    @Test
+    fun telegramChatsAndCursorsRoundTrip() = runTest {
+        val repository = DataStoreSettingsRepository(InMemoryPreferencesStore())
+        assertEquals(emptySet(), repository.telegramChatIds.first())
+        assertEquals(emptyMap(), repository.telegramSyncCursors.first())
+        repository.setTelegramChatIds(setOf(-100L, 7L))
+        repository.setTelegramSyncCursor(-100L, 42L)
+        repository.setTelegramSyncCursor(7L, 9L)
+        assertEquals(setOf(-100L, 7L), repository.telegramChatIds.first())
+        assertEquals(mapOf(-100L to 42L, 7L to 9L), repository.telegramSyncCursors.first())
+        repository.clearTelegramSyncCursor(7L)
+        assertEquals(mapOf(-100L to 42L), repository.telegramSyncCursors.first())
+        repository.clearTelegramLibraryState()
+        assertEquals(emptySet(), repository.telegramChatIds.first())
+        assertEquals(emptyMap(), repository.telegramSyncCursors.first())
+    }
 }
 
 private class InMemoryPreferencesStore : DataStore<Preferences> {

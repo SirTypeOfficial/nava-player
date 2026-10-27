@@ -173,7 +173,26 @@ private fun linkEdges(copies: List<DedupCopy>, toleranceMs: Long, forbidden: Set
             }
         }
     }
+    val localsBySize = copies
+        .filter { it.remoteUniqueId.isEmpty() && it.downloadedOrLocal && (it.sizeBytes ?: 0L) > 0L }
+        .groupBy { it.sizeBytes }
+    copies.filter { it.remoteUniqueId.isNotEmpty() }.forEach { remote ->
+        localsBySize[remote.sizeBytes].orEmpty().forEach { local ->
+            if (sameSizeDurationTitle(remote, local, toleranceMs)) add(remote.id, local.id, EdgeLevel.L3)
+        }
+    }
     return best.map { (pair, level) -> DedupEdge(pair.first, pair.second, level) }
+}
+
+private fun sameSizeDurationTitle(a: DedupCopy, b: DedupCopy, toleranceMs: Long): Boolean {
+    val sizeA = a.sizeBytes ?: return false
+    val sizeB = b.sizeBytes ?: return false
+    if (sizeA <= 0L || sizeA != sizeB) return false
+    if (a.durationMs == 0L || b.durationMs == 0L) return false
+    if (kotlin.math.abs(a.durationMs - b.durationMs) > toleranceMs) return false
+    val left = l3Key(a)
+    val right = l3Key(b)
+    return left.core.isNotEmpty() && left.core == right.core && left.keywords == right.keywords
 }
 
 private fun linkAll(group: List<DedupCopy>, level: EdgeLevel, add: (String, String, EdgeLevel) -> Unit) {

@@ -20,6 +20,38 @@ class DuplicateDetectionTest {
     }
 
     @Test
+    fun telegramMatchesLocalOnSizeDurationTitleAndPrefersLocal() {
+        val result = detect(
+            input(
+                copy(
+                    "tg",
+                    remote = "file-1",
+                    title = "Song",
+                    artists = listOf("Other"),
+                    size = 4_096,
+                    local = false,
+                    duration = 180_000,
+                ),
+                copy("disk", title = "Song", artists = listOf("Ada"), size = 4_096, local = true, duration = 180_000),
+            ),
+        )
+        val cluster = result.clusters.single()
+        assertEquals(listOf("disk", "tg"), cluster.memberIds)
+        assertEquals("disk", cluster.preferredId)
+    }
+
+    @Test
+    fun differentSizeDoesNotMergeTelegramWithLocalWhenArtistsDiffer() {
+        val result = detect(
+            input(
+                copy("tg", remote = "file-1", title = "Song", artists = listOf("Other"), size = 100, local = false),
+                copy("disk", title = "Song", artists = listOf("Ada"), size = 200, local = true),
+            ),
+        )
+        assertTrue(result.clusters.isEmpty())
+    }
+
+    @Test
     fun l2SameSizeAndFastHash() {
         val result = detect(
             input(
