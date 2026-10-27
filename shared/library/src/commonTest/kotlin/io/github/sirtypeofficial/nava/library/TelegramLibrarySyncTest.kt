@@ -7,7 +7,6 @@ import io.github.sirtypeofficial.nava.database.openInMemoryNavaDatabase
 import io.github.sirtypeofficial.nava.model.AccountIds
 import io.github.sirtypeofficial.nava.model.AudioCodec
 import io.github.sirtypeofficial.nava.model.CopyIds
-import io.github.sirtypeofficial.nava.model.LibraryQuery
 import io.github.sirtypeofficial.nava.model.SourceFilter
 import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.telegram.AuthState
@@ -161,7 +160,7 @@ class TelegramLogoutCleanupTest {
                     cleared++
                     finished.trySend(Unit)
                 },
-                scope = this,
+                scope = backgroundScope,
                 nowMs = { 8L },
             )
             cleanup.start()

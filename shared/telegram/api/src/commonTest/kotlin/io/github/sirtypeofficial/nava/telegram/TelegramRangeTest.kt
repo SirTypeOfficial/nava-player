@@ -45,10 +45,10 @@ class TelegramRangeTest {
     @Test
     fun requestUsesHighPriorityAtTheOffset() = runTest {
         val requests = mutableListOf<TelegramDownloadRequest>()
-        val opener = TelegramFileOpen { fileId, priority, offset, limit ->
+        val opener = TelegramFileOpen(download = { fileId, priority, offset, limit ->
             requests += TelegramDownloadRequest(fileId, priority, offset, limit)
             flowOf(DownloadProgress(fileId, downloadedBytes = 16, totalBytes = 5_000, localPath = "song", completed = false))
-        }
+        })
         val growth = opener.prepare(fileId = 9, position = 1_000, limit = 16) { 1_016 }
         assertEquals(TelegramDownloadRequest(9, TELEGRAM_DOWNLOAD_PRIORITY, 1_000, 16), requests.single())
         assertEquals("song", growth.path)
