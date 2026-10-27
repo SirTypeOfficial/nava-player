@@ -9,6 +9,7 @@ import io.github.sirtypeofficial.nava.player.DefaultQueueManager
 import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.PlayerState
+import io.github.sirtypeofficial.nava.player.QueueEntry
 import io.github.sirtypeofficial.nava.player.RepeatMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +22,7 @@ class AndroidPlayerController(
 ) : PlayerController {
     private val stateFlow = MutableStateFlow(publishValue())
     override val state: StateFlow<PlayerState> = stateFlow.asStateFlow()
+    private var loadedIds: List<String> = emptyList()
 
     init {
         client.listener = { publish() }
@@ -29,7 +31,7 @@ class AndroidPlayerController(
 
     override fun play(request: PlayRequest) {
         queue.play(request)
-        loadCurrent(play = true)
+        show(queue.snapshot.value.currentIndex, play = true)
     }
 
     override fun toggle() {
@@ -49,54 +51,64 @@ class AndroidPlayerController(
 
     override fun next() {
         val index = queue.skipNext()
-        if (index == null) client.pause() else loadIndex(index, play = true)
+        if (index == null) client.pause() else show(index, play = true)
         publish()
     }
 
     override fun previous() {
         val before = queue.snapshot.value.currentIndex
         val index = queue.skipPrevious(client.positionMs) ?: return
-        if (index == before) client.seekTo(0) else loadIndex(index, client.isPlaying)
+        if (index == before) client.seekTo(0) else show(index, client.isPlaying)
         publish()
     }
 
     override fun jumpTo(index: Int) {
         queue.jump(index)
-        loadIndex(queue.snapshot.value.currentIndex, client.isPlaying)
-        publish()
+        show(queue.snapshot.value.currentIndex, client.isPlaying)
     }
 
     override fun playNext(copyId: CopyId) {
-        val wasEmpty = queue.snapshot.value.entries.isEmpty()
+        val wasEmpty = queue.snapshot.value.entries.isEmpty() || queue.snapshot.value.currentIndex < 0
+        val before = queue.snapshot.value.entries.map { it.entryId }.toSet()
         queue.playNext(copyId)
-        if (wasEmpty) loadCurrent(play = true) else publish()
+        if (wasEmpty) {
+            show(queue.snapshot.value.currentIndex, play = true)
+        } else {
+            insertNew(before, copyId)
+        }
     }
 
     override fun addToQueue(copyId: CopyId) {
-        val wasEmpty = queue.snapshot.value.entries.isEmpty()
+        val wasEmpty = queue.snapshot.value.entries.isEmpty() || queue.snapshot.value.currentIndex < 0
+        val before = queue.snapshot.value.entries.map { it.entryId }.toSet()
         queue.addToQueue(copyId)
-        if (wasEmpty) loadCurrent(play = true) else publish()
+        if (wasEmpty) {
+            show(queue.snapshot.value.currentIndex, play = true)
+        } else {
+            insertNew(before, copyId)
+        }
     }
 
     override fun move(from: Int, to: Int) {
         queue.move(from, to)
-        publish()
+        show(queue.snapshot.value.currentIndex, client.isPlaying)
     }
 
     override fun removeAt(index: Int) {
-        val beforeId = currentEntryId()
         queue.removeAt(index)
         val after = queue.snapshot.value
-        when {
-            after.entries.isEmpty() -> client.stop()
-            currentEntryId() != beforeId -> loadIndex(after.currentIndex, client.isPlaying)
+        if (after.entries.isEmpty()) {
+            loadedIds = emptyList()
+            client.stop()
+            publish()
+        } else {
+            show(after.currentIndex, client.isPlaying)
         }
-        publish()
     }
 
     override fun setShuffle(enabled: Boolean) {
         queue.setShuffle(enabled)
-        publish()
+        show(queue.snapshot.value.currentIndex, client.isPlaying)
     }
 
     override fun cycleRepeat() {
@@ -106,9 +118,21 @@ class AndroidPlayerController(
 
     override fun stop() {
         queue.stop()
+        loadedIds = emptyList()
         client.stop()
         publish()
     }
+
+    override fun restorePaused(ids: List<CopyId>, index: Int, positionMs: Long) {
+        if (ids.isEmpty()) return
+        val start = index.coerceIn(0, ids.lastIndex)
+        queue.play(PlayRequest(ids, start, null, false))
+        show(start, play = false)
+        client.seekTo(positionMs)
+        publish()
+    }
+
+    fun polledPosition(): Long = client.pollPosition()
 
     private fun handleEnded() {
         val before = queue.snapshot.value
@@ -121,38 +145,66 @@ class AndroidPlayerController(
             }
             after.currentIndex != before.currentIndex ||
                 (before.repeat == RepeatMode.All && before.currentIndex == before.entries.lastIndex) ->
-                loadIndex(after.currentIndex, play = true)
+                show(after.currentIndex, play = true)
             else -> client.pause()
         }
         publish()
     }
 
-    private fun loadCurrent(play: Boolean) {
-        loadIndex(queue.snapshot.value.currentIndex, play)
+    private fun insertNew(beforeIds: Set<String>, copyId: CopyId) {
+        val snap = queue.snapshot.value
+        val at = snap.entries.indexOfFirst { it.entryId !in beforeIds }
+        val uri = uriOf(copyId)
+        if (at < 0 || uri == null || loadedIds.isEmpty()) {
+            show(snap.currentIndex, client.isPlaying)
+            return
+        }
+        client.addMediaItem(at, ClientItem(copyId.value, uri))
+        loadedIds = snap.entries.map { it.copyId.value }
+        publish()
     }
 
-    private fun loadIndex(index: Int, play: Boolean) {
-        val entry = queue.snapshot.value.entries.getOrNull(index)
+    private fun show(index: Int, play: Boolean) {
+        val snap = queue.snapshot.value
+        val entry = snap.entries.getOrNull(index)
         if (entry == null) {
+            loadedIds = emptyList()
             client.stop()
             publish()
             return
         }
+        val items = ArrayList<ClientItem>(snap.entries.size)
+        for (item in snap.entries) {
+            val uri = uriOf(item.copyId)
+            if (uri == null) {
+                showSingle(entry, play)
+                return
+            }
+            items += ClientItem(item.copyId.value, uri)
+        }
+        val ids = items.map { it.mediaId }
+        if (ids == loadedIds && index in items.indices) {
+            client.seekToItem(index, play)
+        } else {
+            loadedIds = ids
+            client.setQueue(items, index, play)
+        }
+        publish()
+    }
+
+    private fun showSingle(entry: QueueEntry, play: Boolean) {
         val uri = uriOf(entry.copyId)
         if (uri == null) {
             client.error = NavaError.Playback.NotPlayable
             client.pause()
+            loadedIds = emptyList()
             publish()
             return
         }
         client.error = null
-        client.setTrack(entry.copyId.value, uri, play)
+        loadedIds = listOf(entry.copyId.value)
+        client.setQueue(listOf(ClientItem(entry.copyId.value, uri)), 0, play)
         publish()
-    }
-
-    private fun currentEntryId(): String? {
-        val snap = queue.snapshot.value
-        return snap.entries.getOrNull(snap.currentIndex)?.entryId
     }
 
     private fun publish() {

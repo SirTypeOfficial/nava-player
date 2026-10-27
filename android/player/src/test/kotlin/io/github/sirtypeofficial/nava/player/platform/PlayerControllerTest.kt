@@ -56,9 +56,34 @@ class PlayerControllerTest {
         assertEquals("ms:external:2", fake.mediaId)
         assertTrue(controller.state.value.isPlaying)
     }
+
+    @Test
+    fun playNextInsertsAfterCurrentAndAddUsesTheQueueIndex() {
+        val fake = FakePlayerClient()
+        val controller = AndroidPlayerController(DefaultQueueManager(), fake)
+        controller.play(PlayRequest(listOf(CopyId("ms:external:1"), CopyId("ms:external:2")), 0, null, false))
+        controller.playNext(CopyId("ms:external:3"))
+        assertEquals(1, fake.inserts.single().first)
+        controller.addToQueue(CopyId("ms:external:4"))
+        assertEquals(2, fake.inserts.last().first)
+        assertEquals(4, fake.items.size)
+    }
+
+    @Test
+    fun restoreStaysPausedAtTheSavedPosition() {
+        val fake = FakePlayerClient()
+        val controller = AndroidPlayerController(DefaultQueueManager(), fake)
+        controller.restorePaused(listOf(CopyId("ms:external:1"), CopyId("ms:external:2")), 1, 12_000)
+        assertFalse(controller.state.value.isPlaying)
+        assertEquals(1, controller.state.value.currentIndex)
+        assertEquals(12_000L, controller.state.value.positionMs)
+        assertEquals(listOf("ms:external:1", "ms:external:2"), fake.items.map { it.mediaId })
+    }
 }
 
 private class FakePlayerClient : PlayerClient {
+    val items = mutableListOf<ClientItem>()
+    val inserts = mutableListOf<Pair<Int, ClientItem>>()
     var mediaId: String? = null
     var uri: String? = null
     override var isPlaying: Boolean = false
@@ -69,12 +94,36 @@ private class FakePlayerClient : PlayerClient {
     override var onEnded: (() -> Unit)? = null
 
     override fun setTrack(mediaId: String, uri: String, playWhenReady: Boolean) {
-        this.mediaId = mediaId
-        this.uri = uri
+        setQueue(listOf(ClientItem(mediaId, uri)), 0, playWhenReady)
+    }
+
+    override fun setQueue(items: List<ClientItem>, startIndex: Int, playWhenReady: Boolean) {
+        this.items.clear()
+        this.items += items
+        val current = items.getOrNull(startIndex)
+        mediaId = current?.mediaId
+        uri = current?.uri
         positionMs = 0
         isPlaying = playWhenReady
         listener?.invoke(this)
     }
+
+    override fun addMediaItem(index: Int, item: ClientItem) {
+        val at = index.coerceIn(0, items.size)
+        items.add(at, item)
+        inserts += at to item
+    }
+
+    override fun seekToItem(index: Int, playWhenReady: Boolean) {
+        val current = items.getOrNull(index)
+        mediaId = current?.mediaId
+        uri = current?.uri
+        positionMs = 0
+        isPlaying = playWhenReady
+        listener?.invoke(this)
+    }
+
+    override fun pollPosition(): Long = positionMs
 
     override fun play() {
         isPlaying = true

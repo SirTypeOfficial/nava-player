@@ -5,6 +5,11 @@ package io.github.sirtypeofficial.nava.player.platform
 
 import io.github.sirtypeofficial.nava.model.NavaError
 
+data class ClientItem(
+    val mediaId: String,
+    val uri: String,
+)
+
 interface PlayerClient {
     val isPlaying: Boolean
     val positionMs: Long
@@ -14,8 +19,12 @@ interface PlayerClient {
     var onEnded: (() -> Unit)?
 
     fun setTrack(mediaId: String, uri: String, playWhenReady: Boolean)
+    fun setQueue(items: List<ClientItem>, startIndex: Int, playWhenReady: Boolean)
+    fun addMediaItem(index: Int, item: ClientItem)
+    fun seekToItem(index: Int, playWhenReady: Boolean)
     fun play()
     fun pause()
     fun seekTo(positionMs: Long)
     fun stop()
+    fun pollPosition(): Long
 }
