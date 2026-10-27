@@ -9,11 +9,14 @@ import android.net.Uri
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.palette.graphics.Palette
@@ -28,10 +31,19 @@ import io.github.sirtypeofficial.nava.designsystem.ThemeSettings
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import io.github.sirtypeofficial.nava.designsystem.buildColorScheme
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koin.core.context.GlobalContext
+
+internal val LocalArtworkAccent = staticCompositionLocalOf<Color?> { null }
+
+private const val ACCENT_CACHE_LIMIT = 64
+private val accentCache = ConcurrentHashMap<Long, Int>()
+
+internal fun pickArtworkAccent(vibrant: Int?, dominant: Int?, muted: Int?): Int? =
+    vibrant ?: dominant ?: muted
 
 @Composable
 internal fun ArtworkColorTheme(
@@ -44,16 +56,17 @@ internal fun ArtworkColorTheme(
     val artworkColors by settings.artworkColors.collectAsStateWithLifecycle(false)
     val mode by settings.themeMode.collectAsStateWithLifecycle(ThemeMode.System)
     val amoled by settings.amoled.collectAsStateWithLifecycle(false)
-    val accent = rememberArtworkAccent(if (artworkColors) albumId else null)
+    val rawAccent = rememberArtworkAccent(albumId)
+    val themeAccent = if (artworkColors) rawAccent else null
     val dark = when (mode) {
         ThemeMode.Dark -> true
         ThemeMode.Light -> false
         ThemeMode.System -> isSystemInDarkTheme()
     }
-    val scheme = if (accent == null) {
+    val scheme = if (themeAccent == null) {
         MaterialTheme.colorScheme
     } else {
-        buildColorScheme(ThemeSource.Accent(accent), dark = dark, amoled = amoled)
+        buildColorScheme(ThemeSource.Accent(themeAccent), dark = dark, amoled = amoled)
     }
     NavaTheme(
         settings = ThemeSettings(
@@ -62,23 +75,29 @@ internal fun ArtworkColorTheme(
             source = ThemeSource.Dynamic,
         ),
         dynamicScheme = scheme,
-        content = content,
-    )
+    ) {
+        CompositionLocalProvider(LocalArtworkAccent provides rawAccent?.let { Color(it) }) {
+            content()
+        }
+    }
 }
 
 @Composable
-private fun rememberArtworkAccent(albumId: Long?): Int? {
+internal fun rememberArtworkAccent(albumId: Long?): Int? {
     val context = LocalContext.current
-    var accent by remember(albumId) { mutableStateOf<Int?>(null) }
+    var accent by remember(albumId) {
+        mutableStateOf(if (albumId == null || albumId == 0L) null else accentCache[albumId])
+    }
     LaunchedEffect(albumId) {
-        accent = null
-        if (albumId == null || albumId == 0L) return@LaunchedEffect
+        accent = if (albumId == null || albumId == 0L) null else accentCache[albumId]
+        if (albumId == null || albumId == 0L || accent != null) return@LaunchedEffect
         accent = loadArtworkAccent(context.applicationContext, albumId)
     }
     return accent
 }
 
 private suspend fun loadArtworkAccent(context: Context, albumId: Long): Int? {
+    accentCache[albumId]?.let { return it }
     return try {
         val uri = ContentUris.withAppendedId(Uri.parse("content://media/external/audio/albumart"), albumId)
         val request = ImageRequest.Builder(context)
@@ -88,13 +107,26 @@ private suspend fun loadArtworkAccent(context: Context, albumId: Long): Int? {
         val result = SingletonImageLoader.get(context).execute(request)
         val success = result as? SuccessResult ?: return null
         val bitmap = (success.image as? BitmapImage)?.bitmap ?: return null
-        withContext(Dispatchers.Default) {
-            val palette = Palette.from(bitmap).generate()
-            (palette.vibrantSwatch ?: palette.dominantSwatch)?.rgb
+        val accent = withContext(Dispatchers.Default) {
+            val palette = Palette.Builder(bitmap).resizeBitmapArea(64 * 64).generate()
+            pickArtworkAccent(
+                palette.vibrantSwatch?.rgb,
+                palette.dominantSwatch?.rgb,
+                palette.mutedSwatch?.rgb,
+            )
         }
+        if (accent != null) storeAccent(albumId, accent)
+        accent
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
         null
     }
+}
+
+private fun storeAccent(albumId: Long, rgb: Int) {
+    if (accentCache.size >= ACCENT_CACHE_LIMIT) {
+        accentCache.keys.firstOrNull()?.let(accentCache::remove)
+    }
+    accentCache[albumId] = rgb
 }

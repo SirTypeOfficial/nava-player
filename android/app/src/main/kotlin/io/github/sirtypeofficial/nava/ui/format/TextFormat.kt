@@ -19,3 +19,8 @@ internal fun formatClock(positionMs: Long): String {
     }
     return "\u2066$clock\u2069"
 }
+
+internal fun formatRemainingClock(remainingMs: Long): String {
+    val clock = formatClock(remainingMs).removePrefix("\u2066").removeSuffix("\u2069")
+    return "\u2066−$clock\u2069"
+}

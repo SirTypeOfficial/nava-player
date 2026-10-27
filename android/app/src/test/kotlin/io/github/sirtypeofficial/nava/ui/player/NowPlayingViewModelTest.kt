@@ -61,10 +61,15 @@ class NowPlayingViewModelTest {
         viewModel.setShuffle(true)
         viewModel.jumpTo(1)
         viewModel.move(1, 0)
+        viewModel.playNextAt(1)
+        viewModel.addToQueueAt(1)
+        viewModel.playNextAt(9)
         assertEquals(1, player.previousCalls)
         assertEquals(true, player.shuffle)
         assertEquals(1, player.jumped)
         assertEquals(1 to 0, player.moved)
+        assertEquals(listOf(CopyId("ms:external:2")), player.playedNext)
+        assertEquals(listOf(CopyId("ms:external:2")), player.queued)
     }
 
     @Test
