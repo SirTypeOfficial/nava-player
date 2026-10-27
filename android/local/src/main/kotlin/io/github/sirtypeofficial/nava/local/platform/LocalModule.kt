@@ -6,7 +6,9 @@ package io.github.sirtypeofficial.nava.local.platform
 import android.content.Context
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.local.MusicSource
+import io.github.sirtypeofficial.nava.model.CrashReporter
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
+import io.github.sirtypeofficial.nava.model.NoopCrashReporter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import org.koin.core.module.Module
@@ -20,6 +22,7 @@ fun localModule(context: Context): Module = module {
             repository = get<LibraryRepository>(),
             scope = CoroutineScope(SupervisorJob() + dispatchers.io),
             io = dispatchers.io,
+            crashReporter = getOrNull<CrashReporter>() ?: NoopCrashReporter,
         )
     }
 }

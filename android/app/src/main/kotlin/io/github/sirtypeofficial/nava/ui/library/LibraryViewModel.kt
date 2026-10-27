@@ -10,7 +10,11 @@ import io.github.sirtypeofficial.nava.local.ScanProgress
 import io.github.sirtypeofficial.nava.local.SyncReason
 import io.github.sirtypeofficial.nava.model.Album
 import io.github.sirtypeofficial.nava.model.Artist
+import io.github.sirtypeofficial.nava.model.CrashReporter
+import io.github.sirtypeofficial.nava.model.ErrorArea
 import io.github.sirtypeofficial.nava.model.LibraryRow
+import io.github.sirtypeofficial.nava.model.NoopCrashReporter
+import io.github.sirtypeofficial.nava.model.reportSanitized
 import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
@@ -45,6 +49,7 @@ class LibraryViewModel(
     private val permissions: DevicePermissions,
     private val scanner: LibraryScanner,
     private val settings: SettingsRepository,
+    private val crashReporter: CrashReporter = NoopCrashReporter,
 ) : ViewModel() {
     private val _state = MutableStateFlow(LibraryUiState())
     val state: StateFlow<LibraryUiState> = _state.asStateFlow()
@@ -122,6 +127,7 @@ class LibraryViewModel(
                 throw e
             } catch (e: Exception) {
                 // A failed scan (revoked permission, provider crash) must never take the app down.
+                crashReporter.reportSanitized(ErrorArea.Scan, e)
                 _state.update { it.copy(scanning = false) }
             }
         }

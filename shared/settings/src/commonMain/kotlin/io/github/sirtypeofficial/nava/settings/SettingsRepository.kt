@@ -32,6 +32,9 @@ interface SettingsRepository {
 
     val artworkColors: Flow<Boolean>
     suspend fun setArtworkColors(enabled: Boolean)
+
+    val crashReportsEnabled: Flow<Boolean>
+    suspend fun setCrashReportsEnabled(enabled: Boolean)
 }
 
 class DataStoreSettingsRepository(
@@ -81,6 +84,13 @@ class DataStoreSettingsRepository(
         store.edit { prefs -> prefs[ARTWORK_COLORS] = enabled }
     }
 
+    override val crashReportsEnabled: Flow<Boolean> =
+        store.data.map { prefs -> prefs[CRASH_REPORTS] ?: false }
+
+    override suspend fun setCrashReportsEnabled(enabled: Boolean) {
+        store.edit { prefs -> prefs[CRASH_REPORTS] = enabled }
+    }
+
     private companion object {
         const val SOURCE_PRESET = "preset"
         const val SOURCE_DYNAMIC = "dynamic"
@@ -95,6 +105,7 @@ private val THEME_SOURCE = stringPreferencesKey("theme_source")
 private val THEME_PRESET = stringPreferencesKey("theme_preset")
 private val THEME_ACCENT = intPreferencesKey("theme_accent")
 private val ARTWORK_COLORS = booleanPreferencesKey("artwork_colors")
+private val CRASH_REPORTS = booleanPreferencesKey("crash_reports_enabled")
 
 private fun ThemeMode.storageKey(): String = when (this) {
     ThemeMode.System -> "system"

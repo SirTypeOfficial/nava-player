@@ -12,16 +12,25 @@ import coil3.SingletonImageLoader
 import io.github.sirtypeofficial.nava.database.databaseModule
 import io.github.sirtypeofficial.nava.database.dispatchersModule
 import io.github.sirtypeofficial.nava.database.openNavaDatabase
+import io.github.sirtypeofficial.nava.diagnostics.createCrashReporter
+import io.github.sirtypeofficial.nava.diagnostics.crashReporterModule
 import io.github.sirtypeofficial.nava.library.libraryModule
 import io.github.sirtypeofficial.nava.local.MusicSource
 import io.github.sirtypeofficial.nava.local.platform.MediaStoreMusicSource
 import io.github.sirtypeofficial.nava.local.platform.localModule
 import io.github.sirtypeofficial.nava.model.DefaultNavaDispatchers
 import io.github.sirtypeofficial.nava.player.platform.playerModule
+import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.settingsModule
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.koin.core.context.startKoin
 
 class NavaApplication : Application(), SingletonImageLoader.Factory {
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context).build()
 
@@ -43,9 +52,11 @@ class NavaApplication : Application(), SingletonImageLoader.Factory {
                     .build(),
             )
         }
+        val crashReporter = createCrashReporter(this)
         val dispatchers = DefaultNavaDispatchers()
         val koin = startKoin {
             modules(
+                crashReporterModule(crashReporter),
                 dispatchersModule(dispatchers),
                 databaseModule(openNavaDatabase(this@NavaApplication, dispatchers.io)),
                 settingsModule(this@NavaApplication),
@@ -54,6 +65,11 @@ class NavaApplication : Application(), SingletonImageLoader.Factory {
                 playerModule(this@NavaApplication),
             )
         }.koin
+        applicationScope.launch {
+            koin.get<SettingsRepository>().crashReportsEnabled.collect { enabled ->
+                crashReporter.setCollectionEnabled(enabled)
+            }
+        }
         (koin.get<MusicSource>() as MediaStoreMusicSource).start()
     }
 }

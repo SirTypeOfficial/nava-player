@@ -11,7 +11,11 @@ import io.github.sirtypeofficial.nava.database.LibraryMetaKeys
 import io.github.sirtypeofficial.nava.database.openInMemoryNavaDatabase
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.library.LibraryRepositoryImpl
+import io.github.sirtypeofficial.nava.library.MediaStoreCopy
 import io.github.sirtypeofficial.nava.local.SyncReason
+import io.github.sirtypeofficial.nava.model.CrashReporter
+import io.github.sirtypeofficial.nava.model.ErrorArea
+import io.github.sirtypeofficial.nava.model.SanitizedError
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +26,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -130,6 +135,52 @@ class MediaStoreMusicSourceTest {
             db.close()
         }
     }
+
+    @Test
+    fun failedSyncReportsSanitizedError() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val reporter = RecordingCrashReporter()
+            val source = MediaStoreMusicSource(
+                context = context,
+                repository = object : LibraryRepository by LibraryRepositoryImpl(db.libraryDao()) {
+                    override suspend fun loadMediaStoreCopies(): List<MediaStoreCopy> {
+                        throw IllegalStateException("content://media/external/audio/9 /storage/Music/secret.mp3")
+                    }
+                },
+                scope = CoroutineScope(Dispatchers.IO),
+                now = { 42L },
+                crashReporter = reporter,
+            )
+            val report = source.sync(SyncReason.ColdStart)
+            assertEquals(1, report.failed)
+            val (area, error) = reporter.nonFatal.single()
+            assertEquals(ErrorArea.Scan, area)
+            val sanitized = error as SanitizedError
+            assertEquals(IllegalStateException::class.java.name, sanitized.originalType)
+            assertEquals(IllegalStateException::class.java.name, sanitized.message)
+            assertNull(sanitized.cause)
+            assertTrue("secret" !in sanitized.toString())
+            assertTrue(sanitized.stackTrace.any { it.className.contains("MediaStoreMusicSourceTest") })
+            assertTrue(sanitized.stackTrace.none { it.className.endsWith("SanitizedError") })
+        } finally {
+            db.close()
+        }
+    }
+}
+
+private class RecordingCrashReporter : CrashReporter {
+    override val isAvailable: Boolean = true
+    val nonFatal = mutableListOf<Pair<ErrorArea, Throwable>>()
+
+    override fun setCollectionEnabled(enabled: Boolean) = Unit
+
+    override fun recordNonFatal(area: ErrorArea, error: Throwable) {
+        nonFatal += area to error
+    }
+
+    override fun breadcrumb(message: String) = Unit
 }
 
 private fun source(

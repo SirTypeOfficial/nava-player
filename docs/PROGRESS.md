@@ -67,3 +67,16 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Fix: injected IO dispatcher; Mutex coalesces a second sync into one follow-up; reuse `fastHash` when size and mtime match (null hash is retried); API 30+ generation skip unless `UserRefresh`, stored in existing `library_meta`; metadata batches of 500, then hash batches of 100, dedup once; `ScanProgress` bar on the library screen; StrictMode `penaltyLog` when debuggable; observer registration is posted to IO.
 - Tests added, not executed: `MediaStoreMusicSourceTest` (unchanged size/mtime, changed mtime, serialized syncs), `LocalScanRepositoryTest.storedHashIsKeptUntilTheFileChanges`.
 - Open: not run on a device. No Room migration (generation already lives in `library_meta`). Debug StrictMode will also log the existing Room open on the main thread in `onCreate`.
+### 2026-10-27 — gms1 Crashlytics consent plumbing
+- Status: implemented on `feat/gms-crashlytics`. Gradle was not run (task forbade it); operator builds.
+- Files: `:shared:model` `CrashReporter`, `ErrorArea`, `NoopCrashReporter`; foss factory is always noop; gms factory wraps Crashlytics only when `BuildConfig.FIREBASE_CONFIGURED` and `FirebaseApp` is present. `:shared:settings` `crash_reports_enabled` defaults false. `NavaApplication` registers the reporter in Koin and collects the flag on `Dispatchers.Default`. Settings shows Privacy only when `isAvailable`. en + fa strings. No Analytics.
+- Tests added, not executed: `SettingsRepositoryTest.crashReportsDefaultOffAndRoundTrip`, `SettingsViewModelTest.crash reports toggle updates state`.
+- Open: operator Gradle wiring (BOM 35.1.0, `FIREBASE_CONFIGURED`, gms Crashlytics deps). SDK may collect before `onCreate` unless the gms manifest sets `firebase_crashlytics_collection_enabled` to false. Not run on a device.
+- Next: `.\gradlew.bat :shared:settings:testAndroidHostTest --tests io.github.sirtypeofficial.nava.settings.SettingsRepositoryTest :android:app:testFossDebugUnitTest --tests io.github.sirtypeofficial.nava.ui.settings.SettingsViewModelTest :android:app:assembleFossDebug :android:app:assembleGmsDebug --console=plain`
+
+### 2026-10-27 — gms2 non-fatal reporting hooks
+- Status: implemented on `feat/gms-crashlytics`. Gradle was not run (task forbade it); operator builds.
+- Files: `SanitizedError` + `CrashReporter.reportSanitized` (androidMain; drops message, cause, and `CancellationException`, copies stack). `MediaStoreMusicSource` reports a failed sync and one `scan: hashed=N failedHashes=M ms=T` breadcrumb. `NavaPlaybackService.onPlayerError` reports `ErrorArea.Player` plus `errorCodeName`. `LibraryViewModel.refresh` reports `ErrorArea.Scan` via Koin `getOrNull` or `NoopCrashReporter`.
+- Tests added, not executed: `ReportSanitizedTest.stripsMessageAndCauseAndSkipsCancellation`, `MediaStoreMusicSourceTest.failedSyncReportsSanitizedError`.
+- Open: not run on a device. Scan failures swallowed inside `sync` are not reported again by the ViewModel.
+- Next: `.\gradlew.bat :shared:model:testAndroidHostTest --tests io.github.sirtypeofficial.nava.model.ReportSanitizedTest :android:local:testDebugUnitTest --tests io.github.sirtypeofficial.nava.local.platform.MediaStoreMusicSourceTest.failedSyncReportsSanitizedError --console=plain`

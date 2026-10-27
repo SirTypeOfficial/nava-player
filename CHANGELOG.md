@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Opt-in crash reports for the Google Play (gms) build through Firebase Crashlytics: off by default and switched on under Settings > Privacy (English and Persian). Turning it off deletes unsent reports.
+- Sanitized non-fatal reports for scan and playback errors: error type and stack only, with no messages, paths or titles.
+- docs/RELEASING.md: upload key, signing lookup, Firebase setup, bundles and versioning.
+
+### Security
+- google-services.json is copied in at build time from outside the repository and is never committed. The foss build stays free of Google and Firebase code.
+
 ### Fixed
 - First launch no longer freezes or crashes after granting access: the MediaStore scan and file hashing run on a background dispatcher instead of the main thread.
 - Overlapping scans from the library screen and the MediaStore observer are serialized; a request during a running scan becomes a single follow-up.

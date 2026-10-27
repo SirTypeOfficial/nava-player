@@ -59,6 +59,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.model.Album
+import io.github.sirtypeofficial.nava.model.CrashReporter
+import io.github.sirtypeofficial.nava.model.NoopCrashReporter
 import io.github.sirtypeofficial.nava.ui.access.AndroidDevicePermissions
 import io.github.sirtypeofficial.nava.ui.access.MusicSourceScanner
 import io.github.sirtypeofficial.nava.ui.access.audioPermission
@@ -83,6 +85,7 @@ fun LibraryRoute(
             permissions = AndroidDevicePermissions(context.applicationContext),
             scanner = MusicSourceScanner(koin.get()),
             settings = koin.get(),
+            crashReporter = koin.getOrNull<CrashReporter>() ?: NoopCrashReporter,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

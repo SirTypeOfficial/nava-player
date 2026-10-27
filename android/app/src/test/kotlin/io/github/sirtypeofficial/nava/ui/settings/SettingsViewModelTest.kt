@@ -40,4 +40,36 @@ class SettingsViewModelTest {
         collector.cancel()
         advanceUntilIdle()
     }
+
+    @Test
+    fun `crash reports toggle updates state`() = runVmTest {
+        val settings = FakeSettings()
+        val hidden = SettingsViewModel(settings, FakeLibraryRepository())
+        val hiddenCollector = launch { hidden.state.collect {} }
+        advanceUntilIdle()
+        assertEquals(false, hidden.state.value.crashReportsAvailable)
+        assertEquals(false, hidden.state.value.crashReportsEnabled)
+        hiddenCollector.cancel()
+        advanceUntilIdle()
+
+        val viewModel = SettingsViewModel(
+            settings,
+            FakeLibraryRepository(),
+            crashReportsAvailable = true,
+        )
+        val collector = launch { viewModel.state.collect {} }
+        advanceUntilIdle()
+        assertEquals(true, viewModel.state.value.crashReportsAvailable)
+        assertEquals(false, viewModel.state.value.crashReportsEnabled)
+
+        viewModel.setCrashReportsEnabled(true)
+        advanceUntilIdle()
+        assertEquals(true, viewModel.state.value.crashReportsEnabled)
+
+        viewModel.setCrashReportsEnabled(false)
+        advanceUntilIdle()
+        assertEquals(false, viewModel.state.value.crashReportsEnabled)
+        collector.cancel()
+        advanceUntilIdle()
+    }
 }

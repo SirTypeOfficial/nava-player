@@ -25,7 +25,11 @@ import io.github.sirtypeofficial.nava.local.SourceAvailability
 import io.github.sirtypeofficial.nava.local.SyncReason
 import io.github.sirtypeofficial.nava.local.SyncReport
 import io.github.sirtypeofficial.nava.model.AudioCodec
+import io.github.sirtypeofficial.nava.model.CrashReporter
+import io.github.sirtypeofficial.nava.model.ErrorArea
+import io.github.sirtypeofficial.nava.model.NoopCrashReporter
 import io.github.sirtypeofficial.nava.model.SourceKind
+import io.github.sirtypeofficial.nava.model.reportSanitized
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.atomic.AtomicReference
@@ -56,6 +60,7 @@ class MediaStoreMusicSource(
     debounceMs: Long = 2_000,
     private val now: () -> Long = System::currentTimeMillis,
     private val hashContent: (ContentResolver, Uri, Long) -> String? = ::contentFastHash,
+    private val crashReporter: CrashReporter = NoopCrashReporter,
 ) : MusicSource {
     override val kind: SourceKind = SourceKind.MediaStore
 
@@ -134,10 +139,12 @@ class MediaStoreMusicSource(
         scanBody(reason)
     } catch (cancelled: CancellationException) {
         throw cancelled
-    } catch (_: SecurityException) {
+    } catch (error: SecurityException) {
+        crashReporter.reportSanitized(ErrorArea.Scan, error)
         availabilityState.value = SourceAvailability.PermissionMissing
         SyncReport(0, 0, failed = 1)
-    } catch (_: Exception) {
+    } catch (error: Exception) {
+        crashReporter.reportSanitized(ErrorArea.Scan, error)
         availabilityState.value = SourceAvailability.Failed
         SyncReport(0, 0, failed = 1)
     }
@@ -163,14 +170,20 @@ class MediaStoreMusicSource(
         }
         Log.d(TAG, "metadata ${metaMs}ms rows=${planned.size} removed=${report.removed}")
         var hashed = 0
+        var hashedOk = 0
+        var failedHashes = 0
         val hashMs = measureTimeMillis {
             needsHash.chunked(HASH_BATCH).forEach { batch ->
                 coroutineContext.ensureActive()
                 val updates = batch.map { draft ->
+                    val fastHash = hashOrNull(resolver, draft, hashContent)
+                    if (draft.sizeBytes > 0L) {
+                        if (fastHash == null) failedHashes += 1 else hashedOk += 1
+                    }
                     MediaStoreHashUpdate(
                         volumeName = draft.volumeName,
                         mediaStoreId = draft.mediaStoreId,
-                        fastHash = hashOrNull(resolver, draft, hashContent),
+                        fastHash = fastHash,
                     )
                 }
                 repository.updateMediaStoreHashes(updates, now())
@@ -179,6 +192,7 @@ class MediaStoreMusicSource(
             }
         }
         Log.d(TAG, "hash ${hashMs}ms files=$hashed")
+        crashReporter.breadcrumb("scan: hashed=$hashedOk failedHashes=$failedHashes ms=$hashMs")
         val dedupMs = measureTimeMillis { repository.finishMediaStoreScan(generation, now()) }
         Log.d(TAG, "dedup ${dedupMs}ms count=${planned.size}")
         availabilityState.value = if (planned.isEmpty()) SourceAvailability.Empty else SourceAvailability.Available

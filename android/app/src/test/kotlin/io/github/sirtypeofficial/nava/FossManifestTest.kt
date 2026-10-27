@@ -33,7 +33,15 @@ class FossManifestTest {
         assertTrue(rules.contains("no_backup"))
         assertTrue(rules.contains("tdlib"))
         assertTrue(rules.contains("secure"))
-        assertFalse(File("src/gms/AndroidManifest.xml").exists())
+    }
+
+    @Test
+    fun gmsManifestKeepsCrashlyticsOffUntilConsent() {
+        val gms = File("src/gms/AndroidManifest.xml").readText()
+        val crashlytics = Regex("firebase_crashlytics_collection_enabled\"\\s+android:value=\"false\"")
+        assertTrue(crashlytics.containsMatchIn(gms))
+        val analyticsOff = Regex("firebase_analytics_collection_deactivated\"\\s+android:value=\"true\"")
+        assertTrue(analyticsOff.containsMatchIn(gms))
     }
 
     @Test
