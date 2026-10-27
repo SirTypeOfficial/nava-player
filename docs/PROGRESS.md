@@ -23,3 +23,11 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Build: `:android:app:assembleFossDebug` and `assembleGmsDebug` green on Windows 11, JDK 21.
 - Deferred: iOS targets (P0-04), detekt/ktlint (P0-05). Theme shell uses Compose Material until M3 moves it to Material 3.
 - Next: M1 local playback (P0-09, P1-07, P1-14, P1-15, P1-17 subset).
+
+### 2026-10-27 — M1a: P0-09, P0-11, P1-07, P1-14, P1-15 data and playback layer
+- Status: done (branch feat/m1-local-playback)
+- Versions: Room 2.8.5, KSP 2.3.12, sqlite-bundled 2.7.1, Koin 4.2.2, coroutines 1.11.0, Media3 1.11.1, Robolectric 4.17 (tests on SDK 35).
+- Files: `:shared:database` schema v1; `:shared:library` LibraryRepository + Koin graph; `:android:local` MediaStore scanner; `:shared:player:api` QueueManager/SkipBudget (ALG-05); `:android:player` NavaPlaybackService + AndroidPlayerController.
+- Tests: NavaDatabaseTest 1, KoinGraphTest 1, LocalScanRepositoryTest 1, MediaStoreMusicSourceTest 1, ObserverDebounceTest 1, QueueManagerTest 17, PlayerControllerTest 4. All pass.
+- Open: `local_audio` is indexed on `size_bytes` only (`fast_hash` lives on `track_copy`). Gapless preload not wired. FTS is P0-10.
+- Next: M1b library, mini player, Now Playing and queue UI.
