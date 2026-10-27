@@ -3,18 +3,24 @@
 
 package io.github.sirtypeofficial.nava.ui.player
 
+import androidx.lifecycle.viewModelScope
+import io.github.sirtypeofficial.nava.library.FavoriteSource
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.player.PlayerState
 import io.github.sirtypeofficial.nava.player.QueueEntry
 import io.github.sirtypeofficial.nava.player.QueueOrigin
 import io.github.sirtypeofficial.nava.player.RepeatMode
+import io.github.sirtypeofficial.nava.ui.FakeFavoritesRepository
 import io.github.sirtypeofficial.nava.ui.FakeLibraryRepository
 import io.github.sirtypeofficial.nava.ui.FakePlayerController
 import io.github.sirtypeofficial.nava.ui.runVmTest
 import io.github.sirtypeofficial.nava.ui.sampleRow
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -59,6 +65,42 @@ class NowPlayingViewModelTest {
         assertEquals(true, player.shuffle)
         assertEquals(1, player.jumped)
         assertEquals(1 to 0, player.moved)
+    }
+
+    @Test
+    fun `heart toggles the playing copy`() = runVmTest {
+        val favorites = FakeFavoritesRepository()
+        val player = FakePlayerController()
+        val viewModel = NowPlayingViewModel(
+            repository = FakeLibraryRepository(MutableStateFlow(listOf(sampleRow("ms:1", "Dawn")))),
+            player = player,
+            favorites = favorites,
+            clock = { 1 },
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+        try {
+            player.emit(
+                PlayerState(
+                    queue = listOf(QueueEntry("e1", CopyId("ms:1"), QueueOrigin.Context)),
+                    currentIndex = 0,
+                    isPlaying = true,
+                    positionMs = 0,
+                    durationMs = 1_000,
+                    shuffle = false,
+                    repeat = RepeatMode.Off,
+                    speed = 1f,
+                    error = null,
+                ),
+            )
+            advanceUntilIdle()
+            assertFalse(viewModel.state.value.favorite)
+            viewModel.toggleFavorite()
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.favorite)
+            assertEquals("ms:1" to FavoriteSource.Local, favorites.toggles.single())
+        } finally {
+            viewModel.viewModelScope.cancel()
+        }
     }
 
     @Test
