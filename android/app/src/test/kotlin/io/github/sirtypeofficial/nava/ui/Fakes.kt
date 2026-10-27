@@ -29,6 +29,7 @@ import io.github.sirtypeofficial.nava.model.Page
 import io.github.sirtypeofficial.nava.model.PageCursor
 import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.model.TrackCopy
+import io.github.sirtypeofficial.nava.telegram.TelegramAudio
 import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemePreset
@@ -121,6 +122,27 @@ internal class FakeSettings(initial: Boolean = false) : SettingsRepository {
     override val songSort: Flow<SongSort> = sort
     override suspend fun setSongSort(value: SongSort) {
         sort.value = value
+    }
+
+    private val telegramChats = MutableStateFlow<Set<Long>>(emptySet())
+    override val telegramChatIds: Flow<Set<Long>> = telegramChats
+    override suspend fun setTelegramChatIds(ids: Set<Long>) {
+        telegramChats.value = ids
+    }
+
+    private val telegramCursors = MutableStateFlow<Map<Long, Long>>(emptyMap())
+    override val telegramSyncCursors: Flow<Map<Long, Long>> = telegramCursors
+    override suspend fun setTelegramSyncCursor(chatId: Long, messageId: Long) {
+        telegramCursors.value = telegramCursors.value + (chatId to messageId)
+    }
+
+    override suspend fun clearTelegramSyncCursor(chatId: Long) {
+        telegramCursors.value = telegramCursors.value - chatId
+    }
+
+    override suspend fun clearTelegramLibraryState() {
+        telegramChats.value = emptySet()
+        telegramCursors.value = emptyMap()
     }
 }
 
@@ -233,6 +255,11 @@ internal class FakeLibraryRepository(
     override suspend fun updateMediaStoreHashes(updates: List<MediaStoreHashUpdate>, nowEpochMs: Long) = Unit
     override suspend fun finishMediaStoreScan(generation: String, nowEpochMs: Long) = Unit
     override suspend fun readMeta(key: String): String? = null
+    override suspend fun upsertTelegramTracks(messages: List<TelegramAudio>, nowEpochMs: Long) = Unit
+    override suspend fun removeTelegramExcept(keepChatIds: Set<Long>) = Unit
+    override suspend fun removeAllTelegram() = Unit
+    override suspend fun rebuildDuplicatesNow(nowEpochMs: Long) = Unit
+    override suspend fun telegramFileIds(): Map<String, Int> = emptyMap()
 }
 
 internal class FakeFavoritesRepository : FavoritesRepository {

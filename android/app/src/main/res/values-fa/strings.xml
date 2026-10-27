@@ -148,6 +148,16 @@
     <string name="telegram_unavailable_body">پشتیبانی تلگرام در این نسخه گنجانده نشده است.</string>
     <string name="telegram_connecting">در حال اتصال</string>
     <string name="telegram_signing_out">در حال خروج</string>
+    <string name="telegram_sources_title">منابع موسیقی</string>
+    <string name="telegram_sources_body">گفتگوها و کانال‌هایی را که می‌خواهید در کتابخانه باشند انتخاب کنید.</string>
+    <string name="telegram_sources_empty">گفتگویی پیدا نشد.</string>
+    <string name="telegram_sources_loading">در حال بارگذاری گفتگوها</string>
+    <string name="telegram_chat_private">گفتگوی خصوصی</string>
+    <string name="telegram_chat_group">گروه</string>
+    <string name="telegram_chat_channel">کانال</string>
+    <string name="telegram_chat_unknown">گفتگو</string>
+    <string name="telegram_chat_untitled">بدون عنوان</string>
+    <string name="telegram_source_toggle">افزودن %1$s</string>
     <string name="err_auth_phone">این شماره پذیرفته نشد.</string>
     <string name="err_auth_code">این کد پذیرفته نشد.</string>
     <string name="err_auth_password">این گذرواژه پذیرفته نشد.</string>

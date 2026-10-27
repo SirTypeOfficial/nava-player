@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Nava contributors
+
+package io.github.sirtypeofficial.nava.ui.telegram
+
+import io.github.sirtypeofficial.nava.telegram.TelegramChat
+import io.github.sirtypeofficial.nava.telegram.TelegramChatKind
+import io.github.sirtypeofficial.nava.ui.runVmTest
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TelegramSourcesViewModelTest {
+    @Test
+    fun togglePersistsTheChatAndSyncs() = runVmTest {
+        val selected = mutableSetOf<Long>()
+        var syncs = 0
+        val viewModel = TelegramSourcesViewModel(
+            loadChats = {
+                listOf(
+                    TelegramChat(4, "Jazz", TelegramChatKind.Channel),
+                    TelegramChat(5, "Ada", TelegramChatKind.Private),
+                )
+            },
+            readSelected = { selected.toSet() },
+            writeSelected = { ids ->
+                selected.clear()
+                selected += ids
+            },
+            syncTracks = { syncs++ },
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertFalse(viewModel.state.value.loading)
+        assertEquals(TelegramChatKind.Channel, viewModel.state.value.rows.single { it.id == 4L }.kind)
+        assertFalse(viewModel.state.value.rows.single { it.id == 4L }.selected)
+        assertEquals(1, syncs)
+
+        viewModel.toggle(4, true)
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value.rows.single { it.id == 4L }.selected)
+        assertEquals(setOf(4L), selected)
+        assertEquals(2, syncs)
+
+        viewModel.toggle(4, false)
+        advanceUntilIdle()
+        assertFalse(viewModel.state.value.rows.single { it.id == 4L }.selected)
+        assertTrue(selected.isEmpty())
+        assertEquals(3, syncs)
+    }
+}

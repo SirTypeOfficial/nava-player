@@ -78,6 +78,7 @@ fun TelegramRoute(onBack: () -> Unit) {
         onSubmitCode = viewModel::submitCode,
         onSubmitPassword = viewModel::submitPassword,
         onLogOut = viewModel::logOut,
+        sources = { TelegramSourcesRoute() },
     )
 }
 
@@ -95,6 +96,7 @@ fun TelegramLoginScreen(
     onSubmitCode: () -> Unit,
     onSubmitPassword: () -> Unit,
     onLogOut: () -> Unit,
+    sources: @Composable () -> Unit = {},
 ) {
     val step = state.step
     Column(modifier = Modifier.fillMaxSize()) {
@@ -120,10 +122,13 @@ fun TelegramLoginScreen(
                     Text(stringResource(R.string.telegram_signing_out), style = MaterialTheme.typography.bodyLarge)
                 }
                 state.connecting && step is AuthState.NeedsCredentials -> ConnectingBody()
-                step is AuthState.Ready || state.auth is AuthState.Ready -> ConnectedBody(
-                    enabled = !state.submitting && state.retryAfterSeconds <= 0,
-                    onLogOut = onLogOut,
-                )
+                step is AuthState.Ready || state.auth is AuthState.Ready -> {
+                    ConnectedBody(
+                        enabled = !state.submitting && state.retryAfterSeconds <= 0,
+                        onLogOut = onLogOut,
+                    )
+                    sources()
+                }
                 step is AuthState.WaitPassword -> PasswordBody(state, onPassword, onSubmitPassword)
                 step is AuthState.WaitCode -> CodeBody(state, onCode, onSubmitCode)
                 step is AuthState.WaitPhone -> PhoneBody(state, onPhone, onSubmitPhone)
