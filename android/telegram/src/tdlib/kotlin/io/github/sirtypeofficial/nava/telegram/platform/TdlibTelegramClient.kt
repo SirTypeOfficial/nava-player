@@ -1,0 +1,306 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Nava contributors
+
+package io.github.sirtypeofficial.nava.telegram.platform
+
+import android.content.Context
+import android.os.Build
+import android.util.Log
+import io.github.sirtypeofficial.nava.telegram.AuthErrorType
+import io.github.sirtypeofficial.nava.telegram.AuthFailure
+import io.github.sirtypeofficial.nava.telegram.AuthSignal
+import io.github.sirtypeofficial.nava.telegram.AuthState
+import io.github.sirtypeofficial.nava.telegram.DownloadProgress
+import io.github.sirtypeofficial.nava.telegram.TelegramAudio
+import io.github.sirtypeofficial.nava.telegram.TelegramChat
+import io.github.sirtypeofficial.nava.telegram.TelegramClient
+import io.github.sirtypeofficial.nava.telegram.TelegramRequestException
+import io.github.sirtypeofficial.nava.telegram.classifyTdlibError
+import io.github.sirtypeofficial.nava.telegram.reduceAuth
+import java.io.File
+import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import org.drinkless.tdlib.Client
+import org.drinkless.tdlib.TdApi
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+class TdlibTelegramClient(
+    private val appContext: Context,
+    private val credentials: TelegramCredentialStore,
+    private val applicationVersion: String,
+) : TelegramClient {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val incoming = Channel<TdApi.Object>(Channel.BUFFERED)
+    private val fanout = MutableSharedFlow<TdApi.Object>(extraBufferCapacity = 64)
+    private val auth = MutableStateFlow<AuthState>(AuthState.NeedsCredentials)
+    private var nativeClient: Client? = null
+    private var parametersNeeded = false
+    private var logoutRequested = false
+
+    override val authState: StateFlow<AuthState> = auth.asStateFlow()
+
+    private val updateHandler = Client.ResultHandler { update ->
+        incoming.trySend(update)
+    }
+
+    private val exceptionHandler = Client.ExceptionHandler { error ->
+        Log.w(TAG, "tdlib callback: ${error.javaClass.simpleName}")
+    }
+
+    init {
+        try {
+            val level = if (BuildConfig.DEBUG) 2 else 1
+            Client.execute(TdApi.SetLogVerbosityLevel(level))
+        } catch (error: Throwable) {
+            Log.w(TAG, "tdlib verbosity: ${error.javaClass.simpleName}")
+        }
+        try {
+            openClient()
+            scope.launch {
+                for (update in incoming) {
+                    fanout.emit(update)
+                    if (update is TdApi.UpdateAuthorizationState) {
+                        handleAuth(update.authorizationState)
+                    }
+                }
+            }
+        } catch (error: Throwable) {
+            Log.e(TAG, "tdlib client: ${error.javaClass.simpleName}")
+            auth.value = AuthState.Error(AuthErrorType.Unknown)
+        }
+    }
+
+    override suspend fun setCredentials(apiId: Int, apiHash: String) {
+        credentials.save(apiId, apiHash)
+        if (parametersNeeded) {
+            try {
+                applyParameters()
+            } catch (error: TelegramRequestException) {
+                publish(AuthSignal.Failed(AuthFailure(error.type, error.retryAfterSeconds)))
+            }
+        }
+    }
+
+    override suspend fun submitPhone(phone: String) {
+        try {
+            send(TdApi.SetAuthenticationPhoneNumber(phone, null), TdApi.Ok::class.java)
+        } catch (error: TelegramRequestException) {
+            publish(AuthSignal.Failed(AuthFailure(error.type, error.retryAfterSeconds)))
+        }
+    }
+
+    override suspend fun submitCode(code: String) {
+        try {
+            send(TdApi.CheckAuthenticationCode(code), TdApi.Ok::class.java)
+        } catch (error: TelegramRequestException) {
+            publish(AuthSignal.Failed(AuthFailure(error.type, error.retryAfterSeconds)))
+        }
+    }
+
+    override suspend fun submitPassword(password: String) {
+        try {
+            send(TdApi.CheckAuthenticationPassword(password), TdApi.Ok::class.java)
+        } catch (error: TelegramRequestException) {
+            publish(AuthSignal.Failed(AuthFailure(error.type, error.retryAfterSeconds)))
+        }
+    }
+
+    override suspend fun logOut() {
+        logoutRequested = true
+        try {
+            send(TdApi.LogOut(), TdApi.Ok::class.java)
+        } catch (error: TelegramRequestException) {
+            logoutRequested = false
+            publish(AuthSignal.Failed(AuthFailure(error.type, error.retryAfterSeconds)))
+        }
+    }
+
+    override suspend fun chats(): List<TelegramChat> {
+        val ids = send(TdApi.GetChats(TdApi.ChatListMain(), 100), TdApi.Chats::class.java).chatIds ?: LongArray(0)
+        return ids.map { id ->
+            val chat = send(TdApi.GetChat(id), TdApi.Chat::class.java)
+            TelegramChat(id = chat.id, title = chat.title.orEmpty())
+        }
+    }
+
+    override suspend fun audioMessages(chatId: Long, fromMessageId: Long, limit: Int): List<TelegramAudio> {
+        val found = send(
+            TdApi.SearchChatMessages(
+                chatId,
+                null,
+                "",
+                null,
+                fromMessageId,
+                0,
+                limit.coerceIn(1, 100),
+                TdApi.SearchMessagesFilterAudio(),
+            ),
+            TdApi.FoundChatMessages::class.java,
+        )
+        return found.messages.orEmpty().mapNotNull { it?.toAudioOrNull() }
+    }
+
+    override fun downloadFile(fileId: Int, priority: Int, offset: Long, limit: Long): Flow<DownloadProgress> =
+        kotlinx.coroutines.flow.callbackFlow {
+            val updates = launch {
+                fanout.collect { update ->
+                    val fileUpdate = update as? TdApi.UpdateFile ?: return@collect
+                    if (fileUpdate.file.id != fileId) return@collect
+                    val progress = fileUpdate.file.toProgress()
+                    trySend(progress)
+                    if (progress.completed) close()
+                }
+            }
+            try {
+                val file = send(
+                    TdApi.DownloadFile(fileId, priority, offset, limit, false),
+                    TdApi.File::class.java,
+                )
+                val progress = file.toProgress()
+                trySend(progress)
+                if (progress.completed) close()
+            } catch (error: TelegramRequestException) {
+                close(error)
+            }
+            awaitClose {
+                updates.cancel()
+                scope.launch {
+                    runCatching { send(TdApi.CancelDownloadFile(fileId, false), TdApi.Ok::class.java) }
+                }
+            }
+        }
+
+    private fun openClient() {
+        nativeClient = Client.create(updateHandler, exceptionHandler, exceptionHandler)
+    }
+
+    private fun handleAuth(state: TdApi.AuthorizationState) {
+        when (state) {
+            is TdApi.AuthorizationStateWaitTdlibParameters -> {
+                parametersNeeded = true
+                if (credentials.load() != null) {
+                    scope.launch {
+                        try {
+                            applyParameters()
+                        } catch (error: TelegramRequestException) {
+                            publish(AuthSignal.Failed(AuthFailure(error.type, error.retryAfterSeconds)))
+                        }
+                    }
+                } else {
+                    publish(AuthSignal.ParametersNeeded)
+                }
+            }
+            is TdApi.AuthorizationStateWaitPhoneNumber -> {
+                parametersNeeded = false
+                publish(AuthSignal.Phone)
+            }
+            is TdApi.AuthorizationStateWaitCode -> publish(AuthSignal.Code(state.codeInfo.toCodeInfo()))
+            is TdApi.AuthorizationStateWaitPassword -> publish(AuthSignal.Password(state.passwordHint.orEmpty()))
+            is TdApi.AuthorizationStateReady -> publish(AuthSignal.Ready)
+            is TdApi.AuthorizationStateLoggingOut -> publish(AuthSignal.LoggingOut)
+            is TdApi.AuthorizationStateClosed -> {
+                publish(AuthSignal.Closed)
+                if (logoutRequested) {
+                    logoutRequested = false
+                    scope.launch {
+                        deleteOwnedDir(databaseDir())
+                        deleteOwnedDir(filesDir())
+                        openClient()
+                    }
+                }
+            }
+            is TdApi.AuthorizationStateWaitRegistration -> publish(AuthSignal.Registration)
+            is TdApi.AuthorizationStateClosing -> Unit
+            else -> publish(AuthSignal.Failed(AuthFailure(AuthErrorType.Unsupported)))
+        }
+    }
+
+    private suspend fun applyParameters() {
+        val stored = credentials.load() ?: return
+        val parameters = TdApi.SetTdlibParameters()
+        parameters.useTestDc = false
+        parameters.databaseDirectory = databaseDir().absolutePath
+        parameters.filesDirectory = filesDir().absolutePath
+        parameters.databaseEncryptionKey = credentials.databaseKey()
+        parameters.useFileDatabase = true
+        parameters.useChatInfoDatabase = true
+        parameters.useMessageDatabase = true
+        parameters.useSecretChats = false
+        parameters.apiId = stored.apiId
+        parameters.apiHash = stored.apiHash
+        parameters.systemLanguageCode = Locale.getDefault().toLanguageTag().ifBlank { "en" }
+        parameters.deviceModel = listOf(Build.MANUFACTURER, Build.MODEL)
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
+            .ifBlank { "Android" }
+        parameters.systemVersion = Build.VERSION.RELEASE.orEmpty()
+        parameters.applicationVersion = applicationVersion.ifBlank { "0.0.0" }
+        send(parameters, TdApi.Ok::class.java)
+        parametersNeeded = false
+    }
+
+    private fun publish(signal: AuthSignal) {
+        auth.value = reduceAuth(auth.value, signal)
+    }
+
+    private suspend fun <T : TdApi.Object> send(query: TdApi.Function<T>, type: Class<T>): T =
+        suspendCancellableCoroutine { continuation ->
+            val current = nativeClient
+            if (current == null) {
+                continuation.resumeWithException(TelegramRequestException(AuthErrorType.Unknown))
+                return@suspendCancellableCoroutine
+            }
+            current.send(
+                query,
+                handler@{ result ->
+                    if (!continuation.isActive) return@handler
+                    when {
+                        result is TdApi.Error -> {
+                            val failure = if (result.code == 406) {
+                                AuthFailure(AuthErrorType.Unknown)
+                            } else {
+                                classifyTdlibError(result.code, result.message ?: "")
+                            }
+                            continuation.resumeWithException(
+                                TelegramRequestException(failure.type, failure.retryAfterSeconds),
+                            )
+                        }
+                        type.isInstance(result) -> continuation.resume(type.cast(result))
+                        else -> continuation.resumeWithException(TelegramRequestException(AuthErrorType.Unknown))
+                    }
+                },
+                { _ ->
+                    if (continuation.isActive) {
+                        continuation.resumeWithException(TelegramRequestException(AuthErrorType.Unknown))
+                    }
+                },
+            )
+        }
+
+    private fun databaseDir(): File = File(appContext.noBackupFilesDir, "tdlib").apply { mkdirs() }
+
+    private fun filesDir(): File = File(appContext.cacheDir, "tdlib-files").apply { mkdirs() }
+
+    private fun deleteOwnedDir(root: File) {
+        if (root.name != "tdlib" && root.name != "tdlib-files") return
+        if (!root.exists()) return
+        root.walkBottomUp().forEach { it.delete() }
+    }
+
+    private companion object {
+        const val TAG = "NavaTelegram"
+    }
+}
