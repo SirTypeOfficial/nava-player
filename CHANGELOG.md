@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Resume: the last queue (up to 5,000 items), index and position are saved every 5 seconds and on pause, and restored paused on the next launch.
 - Scan progress bar in the library (`Scanning x / y`), in English and Persian.
 - StrictMode thread and VM policies in debuggable builds.
+- Playlists data layer: create, rename, delete, reorder and add tracks (duplicates of the same cluster are skipped), stored in the database.
+- Favorites per duplicate cluster, so hearting one copy marks every copy. Telegram logout clears only Telegram favorites.
+- Play counts and history: a play counts once per visit after min(30 s, half the track). Stored on the device only.
+- Built-in smart playlists: Recently played, Most played, Recently added, Favorites and Never played.
+- M3U and M3U8 import and export. Import reports lines it could not match and never creates placeholder tracks.
 
 ### Security
 - google-services.json is copied in at build time from outside the repository and is never committed. The foss build stays free of Google and Firebase code.
@@ -28,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Overlapping scans from the library screen and the MediaStore observer are serialized; a request during a running scan becomes a single follow-up.
 
 ### Changed
+- Database schema v3 with an explicit migration from v2. The unused v2 playlist and play-stats placeholder tables are replaced; library data is kept.
 - Library scans are incremental: unchanged files keep their stored hash, and on Android 11+ an unchanged MediaStore generation skips the scan.
 - Scan results are written in batches of 500 rows and hashed in batches of 100, with deduplication once at the end.
 

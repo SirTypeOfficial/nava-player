@@ -97,3 +97,12 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Tests: none
 - Next: 0.4.0 TDLib Java/JNI (native build already running)
 - Open: specs live in docs/features/ (there is no docs/tickets/). HANDBOOK section 9, ADR-0002 and TDLIB_VERSION.md still describe td_json; they get updated with the TDLib Java/JNI integration. README has no roadmap link yet.
+
+### 2026-10-28 — p5a playlists data layer
+- Status: implemented on `feat/playlists-data`. Gradle was not run (task forbade it); operator builds.
+- Schema: Room version 3. `Migration2To3` drops the unused v2 `playlist`, `playlist_item`, and `play_stats` placeholders and creates `playlist`, `playlist_entry` (cascade delete, unique playlist+cluster), `favorite` (`local`|`telegram`), `play_stats`, `play_history`. `exportSchema` stays on; commit `schemas/.../3.json` from the compiler.
+- Files: `:shared:database` entities, `PlaylistDao`, migration; `:shared:library` playlist, favorites, play stats, `SmartPlaylists`, `M3uCodec`, Koin; `:shared:player:api` `PlayCountTracker` + `PlayStatsRecorder`; `:android:player` service bridge; `:android:app` binds the recorder. No new Gradle dependency.
+- Tests added, not executed: `NavaDatabaseTest.migrationFromVersion2KeepsLibraryRows`, `PlaylistRepositoryTest`, `FavoritesRepositoryTest`, `PlayCountTest`, `M3uImportExportTest`, `SmartPlaylistQueryTest`. `KoinGraphTest` resolves the new graph.
+- Open: UI strings and screens are p5b. `clearTelegram()` removes telegram favorite rows only; a telegram cluster leaves smart lists when its copies are deleted. Not run on a device.
+- Next: p5b playlist UI. `.\gradlew.bat :shared:database:testAndroidHostTest --tests io.github.sirtypeofficial.nava.database.NavaDatabaseTest :shared:library:testAndroidHostTest --tests io.github.sirtypeofficial.nava.library.PlaylistRepositoryTest --tests io.github.sirtypeofficial.nava.library.FavoritesRepositoryTest --tests io.github.sirtypeofficial.nava.library.M3uImportExportTest --tests io.github.sirtypeofficial.nava.library.SmartPlaylistQueryTest --tests io.github.sirtypeofficial.nava.library.KoinGraphTest :shared:player:api:testAndroidHostTest --tests io.github.sirtypeofficial.nava.player.PlayCountTest :android:app:assembleFossDebug --console=plain`
+- Operator build (2026-10-28): all host and unit tests green (131), foss and gms debug assemble. Room generated schemas/3.json. The migration test reads the migrated file database; host file-backed writes are not supported, so writes stay covered by the in-memory repository tests.
