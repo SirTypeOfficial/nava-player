@@ -9,6 +9,11 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(projects.shared.model)
+            api(libs.coroutines.core)
+            implementation(libs.koin.core)
+        }
+        commonTest.dependencies {
+            implementation(libs.coroutines.test)
         }
     }
 }

@@ -23,3 +23,20 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Build: `:android:app:assembleFossDebug` and `assembleGmsDebug` green on Windows 11, JDK 21.
 - Deferred: iOS targets (P0-04), detekt/ktlint (P0-05). Theme shell uses Compose Material until M3 moves it to Material 3.
 - Next: M1 local playback (P0-09, P1-07, P1-14, P1-15, P1-17 subset).
+
+### 2026-10-27 — M1a: P0-09, P0-11, P1-07, P1-14, P1-15 data and playback layer
+- Status: done (branch feat/m1-local-playback)
+- Versions: Room 2.8.5, KSP 2.3.12, sqlite-bundled 2.7.1, Koin 4.2.2, coroutines 1.11.0, Media3 1.11.1, Robolectric 4.17 (tests on SDK 35).
+- Files: `:shared:database` schema v1; `:shared:library` LibraryRepository + Koin graph; `:android:local` MediaStore scanner; `:shared:player:api` QueueManager/SkipBudget (ALG-05); `:android:player` NavaPlaybackService + AndroidPlayerController.
+- Tests: NavaDatabaseTest 1, KoinGraphTest 1, LocalScanRepositoryTest 1, MediaStoreMusicSourceTest 1, ObserverDebounceTest 1, QueueManagerTest 17, PlayerControllerTest 4. All pass.
+- Open: `local_audio` is indexed on `size_bytes` only (`fast_hash` lives on `track_copy`). Gapless preload not wired. FTS is P0-10.
+- Next: M1b library, mini player, Now Playing and queue UI.
+
+### 2026-10-27 — M1b local music UI (P1-01, P1-12, P1-17 subset)
+- Status: done (branch feat/m1-local-playback, released as v0.1.0)
+- Versions: Compose Material 3 via the CMP `compose.material3` accessor (plugin-aligned, not a catalog pin). Navigation 2.9.1, lifecycle 2.9.2, androidx material-icons-extended 1.7.8 (no CMP 1.12.2 artifact exists), coroutines-android 1.11.0.
+- Files: `NavaTheme` light/dark Ink scheme; `:android:app` permission gate, library tabs, album/artist detail, mini player, Now Playing, queue sheet; en + fa strings.
+- Tests: `LibraryViewModelTest` (list + play index, permission scan), `NowPlayingViewModelTest` (metadata, previous/shuffle/jump/move, position clock). Command: `.\gradlew.bat :android:app:assembleFossDebug :android:app:testFossDebugUnitTest --console=plain`.
+- Open: album art stays a placeholder (`LibraryRow` has no art URI). Search/Settings are placeholders. Queue edit is move up/down. Previous-at-4s already lives in `AndroidPlayerController` (restart window is 3s). Theme presets, Vazirmatn, and Persian digits stay for the theme/i18n tickets.
+- Build: `:android:app:assembleFossDebug` and `:android:app:testFossDebugUnitTest` green (JDK 21, Windows 11). Merged manifest has NavaPlaybackService with foregroundServiceType=mediaPlayback. Not yet tested on a device.
+- Next: M2 duplicate detection, or Coil album art and FTS search (P0-10).

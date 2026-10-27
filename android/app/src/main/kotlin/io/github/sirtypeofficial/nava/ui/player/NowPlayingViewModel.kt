@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Nava contributors
+
+package io.github.sirtypeofficial.nava.ui.player
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.model.LibraryRow
+import io.github.sirtypeofficial.nava.model.userMessageKey
+import io.github.sirtypeofficial.nava.player.PlayerController
+import io.github.sirtypeofficial.nava.player.PlayerState
+import io.github.sirtypeofficial.nava.player.QueueOrigin
+import io.github.sirtypeofficial.nava.player.RepeatMode
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+data class QueueItemUi(
+    val entryId: String,
+    val index: Int,
+    val title: String,
+    val artist: String,
+    val current: Boolean,
+    val userQueued: Boolean,
+)
+
+data class NowPlayingUiState(
+    val hasTrack: Boolean = false,
+    val title: String = "",
+    val artist: String = "",
+    val isPlaying: Boolean = false,
+    val positionMs: Long = 0,
+    val durationMs: Long = 0,
+    val sampledAtMs: Long = 0,
+    val shuffle: Boolean = false,
+    val repeat: RepeatMode = RepeatMode.Off,
+    val errorKey: String? = null,
+    val currentIndex: Int = -1,
+    val queue: List<QueueItemUi> = emptyList(),
+)
+
+class NowPlayingViewModel(
+    private val repository: LibraryRepository,
+    private val player: PlayerController,
+    private val clock: () -> Long = System::currentTimeMillis,
+) : ViewModel() {
+    private val _state = MutableStateFlow(NowPlayingUiState())
+    val state: StateFlow<NowPlayingUiState> = _state.asStateFlow()
+
+    private var latestPlayer: PlayerState = player.state.value
+    private var songs: Map<String, LibraryRow> = emptyMap()
+
+    init {
+        viewModelScope.launch {
+            player.state.collect { playerState ->
+                latestPlayer = playerState
+                _state.value = reduce(playerState, songs, clock())
+            }
+        }
+        viewModelScope.launch {
+            repository.observeSongs().collect { rows ->
+                songs = rows.associateBy { it.copy.id.value }
+                _state.value = reduce(latestPlayer, songs, _state.value.sampledAtMs)
+            }
+        }
+    }
+
+    fun toggle() = player.toggle()
+
+    fun previous() = player.previous()
+
+    fun next() = player.next()
+
+    fun seekTo(positionMs: Long) = player.seekTo(positionMs)
+
+    fun setShuffle(enabled: Boolean) = player.setShuffle(enabled)
+
+    fun cycleRepeat() = player.cycleRepeat()
+
+    fun jumpTo(index: Int) = player.jumpTo(index)
+
+    fun move(from: Int, to: Int) = player.move(from, to)
+
+    fun removeAt(index: Int) = player.removeAt(index)
+
+    fun retry() {
+        if (!player.state.value.isPlaying) player.toggle()
+    }
+
+    private fun reduce(playerState: PlayerState, library: Map<String, LibraryRow>, sampledAt: Long): NowPlayingUiState {
+        val index = playerState.currentIndex
+        val current = playerState.queue.getOrNull(index)
+        val row = current?.let { library[it.copyId.value] }
+        return NowPlayingUiState(
+            hasTrack = current != null,
+            title = row?.copy?.title.orEmpty(),
+            artist = row?.copy?.artists?.joinToString().orEmpty(),
+            isPlaying = playerState.isPlaying,
+            positionMs = playerState.positionMs,
+            durationMs = playerState.durationMs,
+            sampledAtMs = sampledAt,
+            shuffle = playerState.shuffle,
+            repeat = playerState.repeat,
+            errorKey = playerState.error?.userMessageKey(),
+            currentIndex = index,
+            queue = playerState.queue.mapIndexed { itemIndex, entry ->
+                val song = library[entry.copyId.value]
+                QueueItemUi(
+                    entryId = entry.entryId,
+                    index = itemIndex,
+                    title = song?.copy?.title.orEmpty(),
+                    artist = song?.copy?.artists?.joinToString().orEmpty(),
+                    current = itemIndex == index,
+                    userQueued = entry.origin == QueueOrigin.UserQueue,
+                )
+            },
+        )
+    }
+}

@@ -4,3 +4,11 @@
 plugins {
     id("nava.kmp.library")
 }
+
+kotlin {
+    sourceSets {
+        commonMain.dependencies {
+            implementation(libs.coroutines.core)
+        }
+    }
+}

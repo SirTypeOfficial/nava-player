@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Nava contributors
+
+package io.github.sirtypeofficial.nava.ui
+
+import io.github.sirtypeofficial.nava.library.AlbumDetails
+import io.github.sirtypeofficial.nava.library.ArtistDetails
+import io.github.sirtypeofficial.nava.library.LibraryQuery
+import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.library.LibrarySummary
+import io.github.sirtypeofficial.nava.library.LocalCopyDraft
+import io.github.sirtypeofficial.nava.local.SyncReason
+import io.github.sirtypeofficial.nava.local.SyncReport
+import io.github.sirtypeofficial.nava.model.AccountId
+import io.github.sirtypeofficial.nava.model.AccountIds
+import io.github.sirtypeofficial.nava.model.Album
+import io.github.sirtypeofficial.nava.model.AlbumId
+import io.github.sirtypeofficial.nava.model.Artist
+import io.github.sirtypeofficial.nava.model.ArtistId
+import io.github.sirtypeofficial.nava.model.AudioCodec
+import io.github.sirtypeofficial.nava.model.ClusterId
+import io.github.sirtypeofficial.nava.model.CopyId
+import io.github.sirtypeofficial.nava.model.LibraryRow
+import io.github.sirtypeofficial.nava.model.Page
+import io.github.sirtypeofficial.nava.model.PageCursor
+import io.github.sirtypeofficial.nava.model.SourceKind
+import io.github.sirtypeofficial.nava.model.TrackCopy
+import io.github.sirtypeofficial.nava.player.PlayRequest
+import io.github.sirtypeofficial.nava.player.PlayerController
+import io.github.sirtypeofficial.nava.player.PlayerState
+import io.github.sirtypeofficial.nava.player.RepeatMode
+import io.github.sirtypeofficial.nava.ui.access.DevicePermissions
+import io.github.sirtypeofficial.nava.ui.access.LibraryScanner
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOf
+
+internal fun sampleRow(id: String, title: String, artist: String = "Artist"): LibraryRow = LibraryRow(
+    copy = TrackCopy(
+        id = CopyId(id),
+        source = SourceKind.MediaStore,
+        accountScope = AccountIds.device,
+        title = title,
+        artists = listOf(artist),
+        album = null,
+        durationMs = 180_000,
+        bitrateBps = null,
+        codec = AudioCodec.Mp3,
+        lossless = false,
+        sizeBytes = 1,
+        artwork = null,
+        clusterId = null,
+        addedAtEpochMs = 0,
+    ),
+    locatorSummary = "",
+    clusterSize = 1,
+    isPreferred = true,
+)
+
+internal class FakePermissions(var granted: Boolean) : DevicePermissions {
+    override fun audioGranted(): Boolean = granted
+}
+
+internal class FakeScanner : LibraryScanner {
+    val reasons = mutableListOf<SyncReason>()
+    override suspend fun scan(reason: SyncReason) {
+        reasons += reason
+    }
+}
+
+internal class FakePlayerController : PlayerController {
+    private val stateFlow = MutableStateFlow(idlePlayer())
+    override val state: StateFlow<PlayerState> = stateFlow.asStateFlow()
+    val plays = mutableListOf<PlayRequest>()
+    var previousCalls = 0
+    var shuffle: Boolean? = null
+    var jumped: Int? = null
+    var moved: Pair<Int, Int>? = null
+
+    fun emit(value: PlayerState) {
+        stateFlow.value = value
+    }
+
+    override fun play(request: PlayRequest) {
+        plays += request
+    }
+
+    override fun toggle() = Unit
+    override fun pause() = Unit
+    override fun seekTo(positionMs: Long) = Unit
+    override fun next() = Unit
+
+    override fun previous() {
+        previousCalls += 1
+    }
+
+    override fun jumpTo(index: Int) {
+        jumped = index
+    }
+
+    override fun playNext(copyId: CopyId) = Unit
+    override fun addToQueue(copyId: CopyId) = Unit
+
+    override fun move(from: Int, to: Int) {
+        moved = from to to
+    }
+
+    override fun removeAt(index: Int) = Unit
+
+    override fun setShuffle(enabled: Boolean) {
+        shuffle = enabled
+    }
+
+    override fun cycleRepeat() = Unit
+    override fun stop() = Unit
+}
+
+internal class FakeLibraryRepository(
+    private val songsFlow: MutableStateFlow<List<LibraryRow>> = MutableStateFlow(emptyList()),
+) : LibraryRepository {
+    override fun observeSummary(): Flow<LibrarySummary> = flowOf(LibrarySummary(0, 0, 0, 0, 0))
+    override fun observeSongs(): Flow<List<LibraryRow>> = songsFlow
+    override fun observeAlbums(): Flow<List<Album>> = MutableStateFlow(emptyList())
+    override fun observeArtists(): Flow<List<Artist>> = MutableStateFlow(emptyList())
+    override suspend fun songs(query: LibraryQuery, cursor: PageCursor?, limit: Int): Page<LibraryRow> =
+        Page(songsFlow.value, null)
+    override suspend fun albums(query: LibraryQuery, cursor: PageCursor?, limit: Int): Page<Album> = Page(emptyList(), null)
+    override suspend fun artists(query: LibraryQuery, cursor: PageCursor?, limit: Int): Page<Artist> = Page(emptyList(), null)
+    override suspend fun album(id: AlbumId): AlbumDetails? = null
+    override suspend fun artist(id: ArtistId): ArtistDetails? = null
+    override suspend fun copiesInCluster(id: ClusterId): List<TrackCopy> = emptyList()
+    override fun observeCopy(id: CopyId): Flow<TrackCopy?> = flowOf(null)
+    override suspend fun setImportedChats(accountId: AccountId, chatIds: Set<Long>) = Unit
+    override suspend fun syncAll(reason: SyncReason): SyncReport = SyncReport(0, 0, 0)
+    override suspend fun setManualPreferred(clusterId: ClusterId, copyId: CopyId) = Unit
+    override suspend fun clearManualPreferred(clusterId: ClusterId) = Unit
+    override suspend fun markNotDuplicates(a: CopyId, b: CopyId) = Unit
+    override suspend fun replaceMediaStoreScan(
+        drafts: List<LocalCopyDraft>,
+        generation: String,
+        nowEpochMs: Long,
+    ): SyncReport = SyncReport(0, 0, 0)
+    override suspend fun readMeta(key: String): String? = null
+}
+
+private fun idlePlayer(): PlayerState = PlayerState(
+    queue = emptyList(),
+    currentIndex = -1,
+    isPlaying = false,
+    positionMs = 0,
+    durationMs = 0,
+    shuffle = false,
+    repeat = RepeatMode.Off,
+    speed = 1f,
+    error = null,
+)

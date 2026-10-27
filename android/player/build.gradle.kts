@@ -11,4 +11,11 @@ android {
 
 dependencies {
     implementation(projects.shared.player.api)
+    implementation(projects.shared.model)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.session)
+    implementation(libs.coroutines.core)
+    implementation(libs.koin.core)
+    testImplementation(libs.junit)
+    testImplementation(libs.coroutines.test)
 }
