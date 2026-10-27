@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Opt-in crash reports for the Google Play (gms) build through Firebase Crashlytics: off by default and switched on under Settings > Privacy (English and Persian). Turning it off deletes unsent reports.
 - Sanitized non-fatal reports for scan and playback errors: error type and stack only, with no messages, paths or titles.
 - docs/RELEASING.md: upload key, signing lookup, Firebase setup, bundles and versioning.
+- Queue context: tapping a song plays it inside the list it came from (songs, album, artist or search results) as one gapless Media3 playlist.
+- Next-up rule in Settings > Playback: same list (default), same album, same folder, file-name order or whole library.
+- Play next and Add to queue in each song's overflow menu, with a confirmation snackbar (English and Persian).
+- Songs sort by title, artist, album, date added, duration or file name, ascending or descending, saved with DataStore. File names sort naturally (track2 before track10).
+- Resume: the last queue (up to 5,000 items), index and position are saved every 5 seconds and on pause, and restored paused on the next launch.
+- Scan progress bar in the library (`Scanning x / y`), in English and Persian.
+- StrictMode thread and VM policies in debuggable builds.
 
 ### Security
 - google-services.json is copied in at build time from outside the repository and is never committed. The foss build stays free of Google and Firebase code.
@@ -23,9 +30,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Library scans are incremental: unchanged files keep their stored hash, and on Android 11+ an unchanged MediaStore generation skips the scan.
 - Scan results are written in batches of 500 rows and hashed in batches of 100, with deduplication once at the end.
 
-### Added
-- Scan progress bar in the library (`Scanning x / y`), in English and Persian.
-- StrictMode thread and VM policies in debuggable builds.
 
 ## [0.3.0] - 2026-10-27
 

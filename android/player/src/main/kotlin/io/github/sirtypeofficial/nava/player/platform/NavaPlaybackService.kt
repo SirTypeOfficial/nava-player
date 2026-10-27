@@ -29,6 +29,8 @@ class NavaPlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        // Single ExoPlayer playlist via setMediaItems. Gapless is Media3's default.
+        // ConcatenatingMediaSource is not used. Crossfade is not implemented.
         val exoPlayer = ExoPlayer.Builder(this)
             .setAudioAttributes(
                 AudioAttributes.Builder()

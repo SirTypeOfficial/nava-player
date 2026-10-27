@@ -15,9 +15,13 @@ import io.github.sirtypeofficial.nava.model.ErrorArea
 import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.model.NoopCrashReporter
 import io.github.sirtypeofficial.nava.model.reportSanitized
-import io.github.sirtypeofficial.nava.player.PlayRequest
+import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.player.PlayerController
+import io.github.sirtypeofficial.nava.player.QueueContext
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
+import io.github.sirtypeofficial.nava.settings.SongSort
+import io.github.sirtypeofficial.nava.ui.playback.playVisible
+import io.github.sirtypeofficial.nava.ui.playback.sortedSongs
 import io.github.sirtypeofficial.nava.ui.access.DevicePermissions
 import io.github.sirtypeofficial.nava.ui.access.LibraryScanner
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +45,7 @@ data class LibraryUiState(
     val scanning: Boolean = false,
     val scanDone: Int = 0,
     val scanTotal: Int = 0,
+    val songSort: SongSort = SongSort(),
 )
 
 class LibraryViewModel(
@@ -53,6 +58,8 @@ class LibraryViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(LibraryUiState())
     val state: StateFlow<LibraryUiState> = _state.asStateFlow()
+    private var nextUp = NextUpRule.SameContext
+    private var songSort = SongSort()
 
     init {
         if (permissions.audioGranted()) {
@@ -77,16 +84,28 @@ class LibraryViewModel(
             }
         }
         viewModelScope.launch {
+            settings.nextUpRule.collect { nextUp = NextUpRule.fromKey(it) }
+        }
+        viewModelScope.launch {
             combine(
                 repository.observeSongs(),
                 repository.observeAlbums(),
                 repository.observeArtists(),
                 settings.hideDuplicates,
-            ) { songs, albums, artists, hide ->
+                settings.songSort,
+            ) { songs, albums, artists, hide, sort ->
                 val visible = if (hide) songs.filter { it.isPreferred } else songs
-                Triple(visible, albums, artists)
-            }.collect { (songs, albums, artists) ->
-                _state.update { it.copy(songs = songs, albums = albums, artists = artists) }
+                LibraryLists(sortedSongs(visible, sort), albums, artists, sort)
+            }.collect { lists ->
+                songSort = lists.sort
+                _state.update {
+                    it.copy(
+                        songs = lists.songs,
+                        albums = lists.albums,
+                        artists = lists.artists,
+                        songSort = lists.sort,
+                    )
+                }
             }
         }
     }
@@ -105,17 +124,28 @@ class LibraryViewModel(
         _state.update { it.copy(tab = tab) }
     }
 
+    fun setSongSort(sort: SongSort) {
+        viewModelScope.launch { settings.setSongSort(sort) }
+    }
+
     fun playAt(index: Int) {
-        val songs = _state.value.songs
-        if (index !in songs.indices) return
-        player.play(
-            PlayRequest(
-                copyIds = songs.map { it.copy.id },
-                startIndex = index,
-                contextLabel = null,
-                shuffle = false,
-            ),
+        player.playVisible(
+            visible = _state.value.songs,
+            index = index,
+            rule = nextUp,
+            context = QueueContext.Library(songSort.token()),
+            library = _state.value.songs,
         )
+    }
+
+    fun playNextAt(index: Int) {
+        val id = _state.value.songs.getOrNull(index)?.copy?.id ?: return
+        player.playNext(id)
+    }
+
+    fun addToQueueAt(index: Int) {
+        val id = _state.value.songs.getOrNull(index)?.copy?.id ?: return
+        player.addToQueue(id)
     }
 
     private fun refresh(reason: SyncReason) {
@@ -133,3 +163,10 @@ class LibraryViewModel(
         }
     }
 }
+
+private data class LibraryLists(
+    val songs: List<LibraryRow>,
+    val albums: List<Album>,
+    val artists: List<Artist>,
+    val sort: SongSort,
+)

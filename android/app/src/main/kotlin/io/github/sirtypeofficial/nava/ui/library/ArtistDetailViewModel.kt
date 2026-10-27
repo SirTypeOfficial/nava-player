@@ -9,11 +9,16 @@ import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.model.Album
 import io.github.sirtypeofficial.nava.model.ArtistId
 import io.github.sirtypeofficial.nava.model.LibraryRow
-import io.github.sirtypeofficial.nava.player.PlayRequest
+import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.player.PlayerController
+import io.github.sirtypeofficial.nava.player.QueueContext
+import io.github.sirtypeofficial.nava.settings.SettingsRepository
+import io.github.sirtypeofficial.nava.ui.playback.playVisible
+import io.github.sirtypeofficial.nava.ui.playback.sortedSongs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 data class ArtistUiState(
@@ -28,11 +33,22 @@ class ArtistDetailViewModel(
     private val artistId: ArtistId,
     private val repository: LibraryRepository,
     private val player: PlayerController,
+    settings: SettingsRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ArtistUiState())
     val state: StateFlow<ArtistUiState> = _state.asStateFlow()
+    private var nextUp = NextUpRule.SameContext
+    private var librarySongs = emptyList<LibraryRow>()
 
     init {
+        viewModelScope.launch {
+            settings.nextUpRule.collect { nextUp = NextUpRule.fromKey(it) }
+        }
+        viewModelScope.launch {
+            combine(repository.observeSongs(), settings.songSort) { songs, sort ->
+                sortedSongs(songs, sort)
+            }.collect { librarySongs = it }
+        }
         viewModelScope.launch {
             val details = repository.artist(artistId)
             if (details == null) {
@@ -49,15 +65,22 @@ class ArtistDetailViewModel(
     }
 
     fun playFrom(index: Int) {
-        val tracks = _state.value.tracks
-        if (index !in tracks.indices) return
-        player.play(
-            PlayRequest(
-                copyIds = tracks.map { it.copy.id },
-                startIndex = index,
-                contextLabel = _state.value.name,
-                shuffle = false,
-            ),
+        player.playVisible(
+            visible = _state.value.tracks,
+            index = index,
+            rule = nextUp,
+            context = QueueContext.Artist(artistId.value),
+            library = librarySongs,
         )
+    }
+
+    fun playNextAt(index: Int) {
+        val id = _state.value.tracks.getOrNull(index)?.copy?.id ?: return
+        player.playNext(id)
+    }
+
+    fun addToQueueAt(index: Int) {
+        val id = _state.value.tracks.getOrNull(index)?.copy?.id ?: return
+        player.addToQueue(id)
     }
 }

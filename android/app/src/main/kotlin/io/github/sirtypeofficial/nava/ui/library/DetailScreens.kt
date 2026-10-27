@@ -47,7 +47,10 @@ import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.model.AlbumId
 import io.github.sirtypeofficial.nava.model.ArtistId
 import io.github.sirtypeofficial.nava.ui.components.AlbumArt
+import io.github.sirtypeofficial.nava.ui.components.SongOverflow
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
+import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
+import io.github.sirtypeofficial.nava.ui.components.songActionReporter
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import org.koin.core.context.GlobalContext
 
@@ -59,10 +62,17 @@ fun AlbumRoute(
 ) {
     val koin = remember { GlobalContext.get() }
     val viewModel = viewModel(key = "album-$albumId") {
-        AlbumDetailViewModel(AlbumId(albumId), koin.get(), koin.get())
+        AlbumDetailViewModel(AlbumId(albumId), koin.get(), koin.get(), koin.get())
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    AlbumScreen(state, onBack, onArtist, viewModel::playFrom)
+    AlbumScreen(
+        state,
+        onBack,
+        onArtist,
+        viewModel::playFrom,
+        viewModel::playNextAt,
+        viewModel::addToQueueAt,
+    )
 }
 
 @Composable
@@ -71,6 +81,23 @@ fun AlbumScreen(
     onBack: () -> Unit,
     onArtist: (String) -> Unit,
     onPlayFrom: (Int) -> Unit,
+    onPlayNext: (Int) -> Unit,
+    onAddToQueue: (Int) -> Unit,
+) {
+    WithSnackbar(Modifier.fillMaxSize()) { report ->
+        val (playNext, addToQueue) = songActionReporter(report, onPlayNext, onAddToQueue)
+        AlbumBody(state, onBack, onArtist, onPlayFrom, playNext, addToQueue)
+    }
+}
+
+@Composable
+private fun AlbumBody(
+    state: AlbumUiState,
+    onBack: () -> Unit,
+    onArtist: (String) -> Unit,
+    onPlayFrom: (Int) -> Unit,
+    onPlayNext: (Int) -> Unit,
+    onAddToQueue: (Int) -> Unit,
 ) {
     val playLabel = stringResource(R.string.album_play_cd, state.title)
     Column(modifier = Modifier.fillMaxSize()) {
@@ -149,6 +176,12 @@ fun AlbumScreen(
                         trackNumber = index + 1,
                         albumId = row.mediaStoreAlbumId,
                         onClick = { onPlayFrom(index) },
+                        trailing = {
+                            SongOverflow(
+                                onPlayNext = { onPlayNext(index) },
+                                onAddToQueue = { onAddToQueue(index) },
+                            )
+                        },
                     )
                 }
             }
@@ -164,10 +197,17 @@ fun ArtistRoute(
 ) {
     val koin = remember { GlobalContext.get() }
     val viewModel = viewModel(key = "artist-$artistId") {
-        ArtistDetailViewModel(ArtistId(artistId), koin.get(), koin.get())
+        ArtistDetailViewModel(ArtistId(artistId), koin.get(), koin.get(), koin.get())
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    ArtistScreen(state, onBack, onAlbum, viewModel::playFrom)
+    ArtistScreen(
+        state,
+        onBack,
+        onAlbum,
+        viewModel::playFrom,
+        viewModel::playNextAt,
+        viewModel::addToQueueAt,
+    )
 }
 
 @Composable
@@ -176,6 +216,23 @@ fun ArtistScreen(
     onBack: () -> Unit,
     onAlbum: (String) -> Unit,
     onPlayFrom: (Int) -> Unit,
+    onPlayNext: (Int) -> Unit,
+    onAddToQueue: (Int) -> Unit,
+) {
+    WithSnackbar(Modifier.fillMaxSize()) { report ->
+        val (playNext, addToQueue) = songActionReporter(report, onPlayNext, onAddToQueue)
+        ArtistBody(state, onBack, onAlbum, onPlayFrom, playNext, addToQueue)
+    }
+}
+
+@Composable
+private fun ArtistBody(
+    state: ArtistUiState,
+    onBack: () -> Unit,
+    onAlbum: (String) -> Unit,
+    onPlayFrom: (Int) -> Unit,
+    onPlayNext: (Int) -> Unit,
+    onAddToQueue: (Int) -> Unit,
 ) {
     val playLabel = stringResource(R.string.artist_play_all_cd, state.name)
     Column(modifier = Modifier.fillMaxSize()) {
@@ -265,6 +322,12 @@ fun ArtistScreen(
                         durationMs = row.copy.durationMs,
                         albumId = row.mediaStoreAlbumId,
                         onClick = { onPlayFrom(index) },
+                        trailing = {
+                            SongOverflow(
+                                onPlayNext = { onPlayNext(index) },
+                                onAddToQueue = { onAddToQueue(index) },
+                            )
+                        },
                     )
                 }
             }

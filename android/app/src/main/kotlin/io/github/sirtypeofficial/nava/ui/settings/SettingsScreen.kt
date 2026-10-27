@@ -8,6 +8,7 @@ package io.github.sirtypeofficial.nava.ui.settings
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -24,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -47,6 +49,7 @@ import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.model.CrashReporter
 import io.github.sirtypeofficial.nava.designsystem.ThemeAccentSwatches
+import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
@@ -72,6 +75,7 @@ fun SettingsRoute() {
         onThemeSource = viewModel::setThemeSource,
         onArtworkColors = viewModel::setArtworkColors,
         onCrashReports = viewModel::setCrashReportsEnabled,
+        onNextUp = viewModel::setNextUpRule,
     )
 }
 
@@ -84,6 +88,7 @@ fun SettingsScreen(
     onThemeSource: (ThemeSource) -> Unit,
     onArtworkColors: (Boolean) -> Unit,
     onCrashReports: (Boolean) -> Unit,
+    onNextUp: (NextUpRule) -> Unit,
     dynamicColorAvailable: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
 ) {
     val darkPossible = state.themeMode == ThemeMode.Dark ||
@@ -217,6 +222,29 @@ fun SettingsScreen(
                 checked = state.artworkColors,
                 onCheckedChange = onArtworkColors,
             )
+            SectionTitle(stringResource(R.string.settings_playback))
+            Text(
+                text = stringResource(R.string.settings_next_up),
+                modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            NextUpRule.entries.forEach { rule ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = NavaSpacing.touch)
+                        .clickable { onNextUp(rule) }
+                        .padding(horizontal = NavaSpacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(
+                        selected = state.nextUpRule == rule,
+                        onClick = { onNextUp(rule) },
+                    )
+                    Text(text = stringResource(rule.label()), style = MaterialTheme.typography.bodyLarge)
+                }
+            }
             SectionTitle(stringResource(R.string.settings_library))
             SettingSwitch(
                 title = stringResource(R.string.settings_hide_duplicates),
@@ -284,6 +312,14 @@ private fun SettingSwitch(
             modifier = Modifier.semantics { contentDescription = title },
         )
     }
+}
+
+private fun NextUpRule.label(): Int = when (this) {
+    NextUpRule.SameContext -> R.string.next_up_same_context
+    NextUpRule.SameFolder -> R.string.next_up_same_folder
+    NextUpRule.SameAlbum -> R.string.next_up_same_album
+    NextUpRule.FileNameOrder -> R.string.next_up_file_name
+    NextUpRule.WholeLibrary -> R.string.next_up_whole_library
 }
 
 private fun ThemeMode.label(): Int = when (this) {

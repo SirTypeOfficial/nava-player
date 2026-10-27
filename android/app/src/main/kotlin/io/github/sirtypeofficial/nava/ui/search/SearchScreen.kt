@@ -36,7 +36,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
+import io.github.sirtypeofficial.nava.ui.components.SongOverflow
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
+import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
+import io.github.sirtypeofficial.nava.ui.components.songActionReporter
 import org.koin.core.context.GlobalContext
 
 @Composable
@@ -58,6 +61,8 @@ fun SearchRoute(
         onQuery = viewModel::onQueryChange,
         onClear = viewModel::clear,
         onPlay = viewModel::playAt,
+        onPlayNext = viewModel::playNextAt,
+        onAddToQueue = viewModel::addToQueueAt,
         onAlbum = onAlbum,
         onArtist = onArtist,
     )
@@ -69,12 +74,16 @@ fun SearchScreen(
     onQuery: (String) -> Unit,
     onClear: () -> Unit,
     onPlay: (Int) -> Unit,
+    onPlayNext: (Int) -> Unit,
+    onAddToQueue: (Int) -> Unit,
     onAlbum: (String) -> Unit,
     onArtist: (String) -> Unit,
 ) {
-    val count = state.songs.size + state.albums.size + state.artists.size
-    val announcement = stringResource(R.string.search_results_count, count)
-    Column(modifier = Modifier.fillMaxSize()) {
+    WithSnackbar(Modifier.fillMaxSize()) { report ->
+        val (playNext, addToQueue) = songActionReporter(report, onPlayNext, onAddToQueue)
+        val count = state.songs.size + state.albums.size + state.artists.size
+        val announcement = stringResource(R.string.search_results_count, count)
+        Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(title = { Text(stringResource(R.string.nav_search)) })
         OutlinedTextField(
             value = state.query,
@@ -131,6 +140,12 @@ fun SearchScreen(
                             durationMs = row.copy.durationMs,
                             albumId = row.mediaStoreAlbumId,
                             onClick = { onPlay(index) },
+                            trailing = {
+                                SongOverflow(
+                                    onPlayNext = { playNext(index) },
+                                    onAddToQueue = { addToQueue(index) },
+                                )
+                            },
                         )
                     }
                 }
@@ -158,6 +173,7 @@ fun SearchScreen(
                     }
                 }
             }
+        }
         }
     }
 }

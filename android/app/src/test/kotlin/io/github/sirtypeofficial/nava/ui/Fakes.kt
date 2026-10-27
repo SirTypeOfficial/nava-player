@@ -34,6 +34,7 @@ import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
+import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.PlayerState
 import io.github.sirtypeofficial.nava.player.RepeatMode
@@ -107,6 +108,18 @@ internal class FakeSettings(initial: Boolean = false) : SettingsRepository {
     override suspend fun setCrashReportsEnabled(enabled: Boolean) {
         crashReports.value = enabled
     }
+
+    private val nextUp = MutableStateFlow("same_context")
+    override val nextUpRule: Flow<String> = nextUp
+    override suspend fun setNextUpRule(value: String) {
+        nextUp.value = value
+    }
+
+    private val sort = MutableStateFlow(SongSort())
+    override val songSort: Flow<SongSort> = sort
+    override suspend fun setSongSort(value: SongSort) {
+        sort.value = value
+    }
 }
 
 internal class FakePermissions(var granted: Boolean) : DevicePermissions {
@@ -151,8 +164,16 @@ internal class FakePlayerController : PlayerController {
         jumped = index
     }
 
-    override fun playNext(copyId: CopyId) = Unit
-    override fun addToQueue(copyId: CopyId) = Unit
+    val playedNext = mutableListOf<CopyId>()
+    val queued = mutableListOf<CopyId>()
+
+    override fun playNext(copyId: CopyId) {
+        playedNext += copyId
+    }
+
+    override fun addToQueue(copyId: CopyId) {
+        queued += copyId
+    }
 
     override fun move(from: Int, to: Int) {
         moved = from to to
@@ -166,6 +187,7 @@ internal class FakePlayerController : PlayerController {
 
     override fun cycleRepeat() = Unit
     override fun stop() = Unit
+    override fun restorePaused(ids: List<CopyId>, index: Int, positionMs: Long) = Unit
 }
 
 internal class FakeLibraryRepository(

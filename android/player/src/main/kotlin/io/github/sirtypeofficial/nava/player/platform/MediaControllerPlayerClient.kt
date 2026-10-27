@@ -28,7 +28,7 @@ class MediaControllerPlayerClient(
         SessionToken(appContext, ComponentName(appContext, NavaPlaybackService::class.java)),
     ).buildAsync()
     private var controller: MediaController? = null
-    private var pending: Pending? = null
+    private val pending = mutableListOf<Command>()
 
     override var isPlaying: Boolean = false
     override var positionMs: Long = 0
@@ -62,53 +62,118 @@ class MediaControllerPlayerClient(
             val connected = future.get()
             controller = connected
             connected.addListener(playerListener)
-            pending?.let { command -> apply(connected, command) }
-            pending = null
+            pending.forEach { command -> apply(connected, command) }
+            pending.clear()
             pullTimeline()
             listener?.invoke(this)
         }, mainExecutor)
     }
 
     override fun setTrack(mediaId: String, uri: String, playWhenReady: Boolean) {
-        val command = Pending(mediaId, uri, playWhenReady)
-        val connected = controller
-        if (connected == null) pending = command else apply(connected, command)
+        setQueue(listOf(ClientItem(mediaId, uri)), 0, playWhenReady)
+    }
+
+    override fun setQueue(items: List<ClientItem>, startIndex: Int, playWhenReady: Boolean) {
+        positionMs = 0
+        isPlaying = playWhenReady
+        dispatch(Command.Replace(items, startIndex, playWhenReady, 0L), reset = true)
+    }
+
+    override fun addMediaItem(index: Int, item: ClientItem) {
+        dispatch(Command.Insert(index, item), reset = false)
+    }
+
+    override fun seekToItem(index: Int, playWhenReady: Boolean) {
+        positionMs = 0
+        isPlaying = playWhenReady
+        dispatch(Command.SeekItem(index, playWhenReady), reset = false)
     }
 
     override fun play() {
-        controller?.play()
-        if (controller == null) pending = pending?.copy(playWhenReady = true)
+        isPlaying = true
+        val connected = controller
+        if (connected == null) {
+            val last = pending.lastOrNull()
+            if (last is Command.Replace) pending[pending.lastIndex] = last.copy(playWhenReady = true)
+            else pending += Command.Play
+        } else {
+            dispatch(Command.Play, reset = false)
+        }
     }
 
     override fun pause() {
-        controller?.pause()
         isPlaying = false
+        dispatch(Command.Pause, reset = false)
     }
 
     override fun seekTo(positionMs: Long) {
-        controller?.seekTo(positionMs)
         this.positionMs = positionMs
+        dispatch(Command.Seek(positionMs), reset = false)
     }
 
     override fun stop() {
-        controller?.stop()
-        controller?.clearMediaItems()
-        pending = null
+        pending.clear()
         isPlaying = false
         positionMs = 0
+        dispatch(Command.Stop, reset = false)
     }
 
-    private fun apply(connected: MediaController, command: Pending) {
-        val item = MediaItem.Builder()
-            .setMediaId(command.mediaId)
-            .setUri(command.uri)
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(command.mediaId).build())
-            .build()
-        connected.setMediaItem(item)
-        connected.prepare()
-        connected.playWhenReady = command.playWhenReady
-        if (command.playWhenReady) connected.play()
-        error = null
+    override fun pollPosition(): Long {
+        pullTimeline()
+        return positionMs
+    }
+
+    private fun dispatch(command: Command, reset: Boolean) {
+        val connected = controller
+        if (connected == null) {
+            if (reset) pending.clear()
+            pending += command
+            return
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            apply(connected, command)
+        } else {
+            mainExecutor.execute {
+                val current = controller ?: return@execute
+                apply(current, command)
+            }
+        }
+    }
+
+    private fun apply(connected: MediaController, command: Command) {
+        when (command) {
+            is Command.Replace -> {
+                if (command.items.isEmpty()) {
+                    connected.stop()
+                    connected.clearMediaItems()
+                    return
+                }
+                val media = command.items.map { it.toMediaItem() }
+                val index = command.startIndex.coerceIn(0, media.lastIndex)
+                // One ExoPlayer playlist. Media3 plays it gapless; ConcatenatingMediaSource is not used.
+                connected.setMediaItems(media, index, command.positionMs)
+                connected.prepare()
+                connected.playWhenReady = command.playWhenReady
+                error = null
+            }
+            is Command.Insert -> {
+                val at = command.index.coerceIn(0, connected.mediaItemCount)
+                connected.addMediaItem(at, command.item.toMediaItem())
+            }
+            is Command.SeekItem -> {
+                if (connected.mediaItemCount == 0) return
+                val index = command.index.coerceIn(0, connected.mediaItemCount - 1)
+                connected.seekTo(index, 0L)
+                connected.playWhenReady = command.playWhenReady
+            }
+            Command.Play -> connected.play()
+            Command.Pause -> connected.pause()
+            is Command.Seek -> connected.seekTo(command.positionMs)
+            Command.Stop -> {
+                connected.stop()
+                connected.clearMediaItems()
+            }
+        }
     }
 
     private fun pullTimeline() {
@@ -119,5 +184,25 @@ class MediaControllerPlayerClient(
         isPlaying = connected.isPlaying
     }
 
-    private data class Pending(val mediaId: String, val uri: String, val playWhenReady: Boolean)
+    private fun ClientItem.toMediaItem(): MediaItem = MediaItem.Builder()
+        .setMediaId(mediaId)
+        .setUri(uri)
+        .setMediaMetadata(MediaMetadata.Builder().setTitle(mediaId).build())
+        .build()
+
+    private sealed interface Command {
+        data class Replace(
+            val items: List<ClientItem>,
+            val startIndex: Int,
+            val playWhenReady: Boolean,
+            val positionMs: Long,
+        ) : Command
+
+        data class Insert(val index: Int, val item: ClientItem) : Command
+        data class SeekItem(val index: Int, val playWhenReady: Boolean) : Command
+        data object Play : Command
+        data object Pause : Command
+        data class Seek(val positionMs: Long) : Command
+        data object Stop : Command
+    }
 }

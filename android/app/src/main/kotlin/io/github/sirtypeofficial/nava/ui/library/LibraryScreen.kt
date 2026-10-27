@@ -27,8 +27,16 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ScrollableTabRow
@@ -58,6 +66,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
+import io.github.sirtypeofficial.nava.settings.SongSort
+import io.github.sirtypeofficial.nava.settings.SongSortField
 import io.github.sirtypeofficial.nava.model.Album
 import io.github.sirtypeofficial.nava.model.CrashReporter
 import io.github.sirtypeofficial.nava.model.NoopCrashReporter
@@ -67,7 +77,10 @@ import io.github.sirtypeofficial.nava.ui.access.audioPermission
 import io.github.sirtypeofficial.nava.ui.access.findActivity
 import io.github.sirtypeofficial.nava.ui.access.playbackPermissions
 import io.github.sirtypeofficial.nava.ui.components.AlbumArt
+import io.github.sirtypeofficial.nava.ui.components.SongOverflow
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
+import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
+import io.github.sirtypeofficial.nava.ui.components.songActionReporter
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import org.koin.core.context.GlobalContext
 
@@ -108,6 +121,9 @@ fun LibraryRoute(
         state = state,
         onTab = viewModel::selectTab,
         onPlay = viewModel::playAt,
+        onPlayNext = viewModel::playNextAt,
+        onAddToQueue = viewModel::addToQueueAt,
+        onSort = viewModel::setSongSort,
         onAlbum = onAlbum,
         onArtist = onArtist,
         onGrant = {
@@ -134,12 +150,40 @@ fun LibraryScreen(
     state: LibraryUiState,
     onTab: (LibraryTab) -> Unit,
     onPlay: (Int) -> Unit,
+    onPlayNext: (Int) -> Unit,
+    onAddToQueue: (Int) -> Unit,
+    onSort: (SongSort) -> Unit,
+    onAlbum: (String) -> Unit,
+    onArtist: (String) -> Unit,
+    onGrant: () -> Unit,
+) {
+    WithSnackbar(Modifier.fillMaxSize()) { report ->
+        val (playNext, addToQueue) = songActionReporter(report, onPlayNext, onAddToQueue)
+        LibraryColumn(state, onTab, onPlay, playNext, addToQueue, onSort, onAlbum, onArtist, onGrant)
+    }
+}
+
+@Composable
+private fun LibraryColumn(
+    state: LibraryUiState,
+    onTab: (LibraryTab) -> Unit,
+    onPlay: (Int) -> Unit,
+    onPlayNext: (Int) -> Unit,
+    onAddToQueue: (Int) -> Unit,
+    onSort: (SongSort) -> Unit,
     onAlbum: (String) -> Unit,
     onArtist: (String) -> Unit,
     onGrant: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text(stringResource(R.string.app_name)) })
+        TopAppBar(
+            title = { Text(stringResource(R.string.app_name)) },
+            actions = {
+                if (state.tab == LibraryTab.Songs && state.access == AccessState.Ready) {
+                    SongSortMenu(state.songSort, onSort)
+                }
+            },
+        )
         ScrollableTabRow(selectedTabIndex = state.tab.ordinal, edgePadding = NavaSpacing.lg) {
             LibraryTab.entries.forEach { tab ->
                 Tab(
@@ -190,6 +234,12 @@ fun LibraryScreen(
                             durationMs = row.copy.durationMs,
                             albumId = row.mediaStoreAlbumId,
                             onClick = { onPlay(index) },
+                            trailing = {
+                                SongOverflow(
+                                    onPlayNext = { onPlayNext(index) },
+                                    onAddToQueue = { onAddToQueue(index) },
+                                )
+                            },
                         )
                     }
                 }
@@ -290,6 +340,53 @@ private fun EmptyMessage(
             }
         }
     }
+}
+
+@Composable
+private fun SongSortMenu(sort: SongSort, onSort: (SongSort) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Filled.Sort, contentDescription = stringResource(R.string.action_sort))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            SongSortField.entries.forEach { field ->
+                val selected = sort.field == field
+                DropdownMenuItem(
+                    text = { Text(stringResource(field.label())) },
+                    onClick = {
+                        val next = if (selected) {
+                            sort.copy(descending = !sort.descending)
+                        } else {
+                            sort.copy(field = field, descending = false)
+                        }
+                        onSort(next)
+                        open = false
+                    },
+                    trailingIcon = if (selected) {
+                        {
+                            val icon = if (sort.descending) Icons.Filled.ArrowDownward else Icons.Filled.ArrowUpward
+                            val description = stringResource(
+                                if (sort.descending) R.string.sort_descending else R.string.sort_ascending,
+                            )
+                            Icon(icon, contentDescription = description)
+                        }
+                    } else {
+                        null
+                    },
+                )
+            }
+        }
+    }
+}
+
+private fun SongSortField.label(): Int = when (this) {
+    SongSortField.Title -> R.string.sort_title
+    SongSortField.Artist -> R.string.sort_artist
+    SongSortField.Album -> R.string.sort_album
+    SongSortField.DateAdded -> R.string.sort_date_added
+    SongSortField.Duration -> R.string.sort_duration
+    SongSortField.FileName -> R.string.sort_file_name
 }
 
 private fun LibraryTab.label(): Int = when (this) {

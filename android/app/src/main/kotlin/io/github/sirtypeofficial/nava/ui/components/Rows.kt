@@ -96,12 +96,17 @@ fun TrackRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = NavaSpacing.touch)
-            .clickable(onClick = onClick)
-            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
+            .heightIn(min = NavaSpacing.touch),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(NavaSpacing.md),
     ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .clickable(onClick = onClick)
+                .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(NavaSpacing.md),
+        ) {
         if (trackNumber != null) {
             Text(
                 text = "\u2066$trackNumber\u2069",
@@ -132,6 +137,9 @@ fun TrackRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (trailing != null) trailing()
+        }
+        if (trailing != null) {
+            Box(Modifier.padding(end = NavaSpacing.sm)) { trailing() }
+        }
     }
 }

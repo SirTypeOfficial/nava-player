@@ -9,6 +9,7 @@ import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +27,7 @@ data class SettingsUiState(
     val artworkColors: Boolean = false,
     val crashReportsEnabled: Boolean = false,
     val crashReportsAvailable: Boolean = false,
+    val nextUpRule: NextUpRule = NextUpRule.SameContext,
 )
 
 class SettingsViewModel(
@@ -48,7 +50,8 @@ class SettingsViewModel(
         repository.observeSummary(),
         appearance,
         settings.crashReportsEnabled,
-    ) { hide, summary, look, crashReports ->
+        settings.nextUpRule,
+    ) { hide, summary, look, crashReports, rule ->
         SettingsUiState(
             hideDuplicates = hide,
             duplicateGroups = summary.clusterCount,
@@ -59,6 +62,7 @@ class SettingsViewModel(
             artworkColors = look.artworkColors,
             crashReportsEnabled = crashReports,
             crashReportsAvailable = crashReportsAvailable,
+            nextUpRule = NextUpRule.fromKey(rule),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
@@ -84,6 +88,10 @@ class SettingsViewModel(
 
     fun setCrashReportsEnabled(enabled: Boolean) {
         viewModelScope.launch { settings.setCrashReportsEnabled(enabled) }
+    }
+
+    fun setNextUpRule(rule: NextUpRule) {
+        viewModelScope.launch { settings.setNextUpRule(rule.storageKey()) }
     }
 }
 
