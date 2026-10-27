@@ -132,7 +132,7 @@ class TdlibTelegramClient(
         val ids = send(TdApi.GetChats(TdApi.ChatListMain(), 100), TdApi.Chats::class.java).chatIds ?: LongArray(0)
         return ids.map { id ->
             val chat = send(TdApi.GetChat(id), TdApi.Chat::class.java)
-            TelegramChat(id = chat.id, title = chat.title.orEmpty())
+            TelegramChat(id = chat.id, title = chat.title.orEmpty(), kind = chat.type.toKind())
         }
     }
 

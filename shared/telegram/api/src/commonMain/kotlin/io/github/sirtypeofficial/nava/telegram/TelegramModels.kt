@@ -8,9 +8,12 @@ data class TelegramCredentials(
     val apiHash: String,
 )
 
+enum class TelegramChatKind { Private, Group, Channel, Unknown }
+
 data class TelegramChat(
     val id: Long,
     val title: String,
+    val kind: TelegramChatKind = TelegramChatKind.Unknown,
 )
 
 data class TelegramAudio(

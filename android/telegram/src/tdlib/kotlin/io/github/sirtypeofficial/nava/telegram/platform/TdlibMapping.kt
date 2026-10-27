@@ -7,6 +7,7 @@ import io.github.sirtypeofficial.nava.telegram.CodeDelivery
 import io.github.sirtypeofficial.nava.telegram.CodeInfo
 import io.github.sirtypeofficial.nava.telegram.DownloadProgress
 import io.github.sirtypeofficial.nava.telegram.TelegramAudio
+import io.github.sirtypeofficial.nava.telegram.TelegramChatKind
 import org.drinkless.tdlib.TdApi
 
 internal fun TdApi.AuthenticationCodeInfo.toCodeInfo(): CodeInfo = CodeInfo(
@@ -51,6 +52,13 @@ internal fun TdApi.File.toProgress(): DownloadProgress {
         localPath = local?.path.orEmpty(),
         completed = local?.isDownloadingCompleted == true,
     )
+}
+
+internal fun TdApi.ChatType?.toKind(): TelegramChatKind = when (this) {
+    is TdApi.ChatTypePrivate, is TdApi.ChatTypeSecret -> TelegramChatKind.Private
+    is TdApi.ChatTypeBasicGroup -> TelegramChatKind.Group
+    is TdApi.ChatTypeSupergroup -> if (isChannel) TelegramChatKind.Channel else TelegramChatKind.Group
+    else -> TelegramChatKind.Unknown
 }
 
 internal fun TdApi.Message.toAudioOrNull(): TelegramAudio? {
