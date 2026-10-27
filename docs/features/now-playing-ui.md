@@ -1,0 +1,50 @@
+# Premium Now Playing and Home
+
+Milestone: 0.7.0. S14 and the mini player already exist in a basic form (0.1.0). This spec is the visual and navigation pass.
+
+## Purpose
+
+Make playback and the home screen feel deliberate: dark-first, large type, artwork as the backdrop, and lists that stay smooth on a large library.
+
+## Screens
+
+- Home (new): Recently played, Most played, Recently added, Playlists, Telegram
+- Now Playing (S14)
+- Mini player
+- Library and playlist lists that can grow past a few hundred rows
+
+## User flows
+
+1. Cold start with a library opens Home. Each section shows up to a short row of items and a way to open the full list. An empty section uses the empty state, not a blank gap.
+2. The user swipes the mini player up, or taps it, and lands on Now Playing. The artwork is the shared element. Predictive back and the system back gesture return to the previous screen and the mini player.
+3. Now Playing is edge-to-edge. The artwork fills the top. A gradient from the artwork color keeps the title and controls readable. Transport controls, seek, favorite, and queue stay on the bottom.
+4. Loading shows a placeholder, not a spinner that covers the last good title. Errors use the UF-14 pattern: what failed, and one retry action. Empty Home explains that scans and Telegram import fill the sections.
+5. Haptics fire on play/pause and on favorite. They follow the system haptic setting.
+6. Large lists (library, chat audio, playlist detail) use Paging 3. Scrolling does not load every row's artwork at once.
+7. A release build ships a baseline profile that covers Home, library scroll, and opening Now Playing.
+
+## Edge cases
+
+- No artwork: the gradient uses the theme surface. Text still meets WCAG AA.
+- Font scale at 200% does not clip the title or the transport controls. Controls stay at least 48 dp.
+- RTL: the seek direction and the shared-element transition still move with the gesture. Play next and queue icons do not swap meaning.
+- AMOLED dark: the gradient may fade to black. Light theme is supported. The default theme is dark.
+- Predictive back is cancelled if the user reverses the gesture. The mini player does not duplicate.
+- Paging: a row deleted by a scan disappears on the next page load without crashing the list.
+
+## Acceptance criteria
+
+- Home section order is Recently played, Most played, Recently added, Playlists, Telegram.
+- Mini player swipe and tap both open Now Playing. Back returns to the source screen.
+- Contrast of title and controls on the gradient meets WCAG AA in every preset, including AMOLED and artwork colors. A test checks token pairs, not a screenshot.
+- Empty, loading, and error states exist for Home and Now Playing, in English and Persian, with TalkBack labels on every control.
+- A list test feeds more rows than one page and asserts only the requested page is loaded.
+- Baseline profile generation is a documented Gradle task and the profile file is produced for the release variant.
+
+## Tests
+
+- `HomeSectionOrderTest` on the view-model state.
+- Compose semantics test: mini player click opens Now Playing; back pops it.
+- `ContrastTest` extended for the gradient fallback and artwork-on-primary pairs.
+- Paging source test: page size, and a deletion does not duplicate keys.
+- Font-scale and RTL semantics checks on S14 (title visible, controls labeled).
