@@ -18,13 +18,20 @@ import io.github.sirtypeofficial.nava.model.CrashReporter
 import io.github.sirtypeofficial.nava.model.ErrorArea
 import io.github.sirtypeofficial.nava.model.NoopCrashReporter
 import io.github.sirtypeofficial.nava.model.reportSanitized
+import io.github.sirtypeofficial.nava.player.PlayStatsRecorder
 import io.github.sirtypeofficial.nava.player.PlayerController
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import org.koin.core.context.GlobalContext
 
 @OptIn(UnstableApi::class)
 class NavaPlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private var player: ExoPlayer? = null
+    private var playCount: PlayCountBridge? = null
+    private val playScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val controller: PlayerController by lazy { GlobalContext.get().get<PlayerController>() }
 
     override fun onCreate() {
@@ -44,6 +51,13 @@ class NavaPlaybackService : MediaSessionService() {
             .build()
         exoPlayer.addListener(playerErrorListener)
         player = exoPlayer
+        val bridge = PlayCountBridge(
+            player = exoPlayer,
+            scope = playScope,
+            recorder = { GlobalContext.getOrNull()?.getOrNull<PlayStatsRecorder>() },
+        )
+        bridge.start()
+        playCount = bridge
         val sessionPlayer = object : ForwardingPlayer(exoPlayer) {
             override fun seekToNext() {
                 controller.next()
@@ -69,6 +83,9 @@ class NavaPlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        playCount?.stop()
+        playCount = null
+        playScope.cancel()
         player?.removeListener(playerErrorListener)
         mediaSession?.release()
         mediaSession = null

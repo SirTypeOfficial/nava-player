@@ -15,6 +15,7 @@ import io.github.sirtypeofficial.nava.database.openNavaDatabase
 import io.github.sirtypeofficial.nava.diagnostics.createCrashReporter
 import io.github.sirtypeofficial.nava.diagnostics.crashReporterModule
 import io.github.sirtypeofficial.nava.library.libraryModule
+import io.github.sirtypeofficial.nava.playback.playStatsModule
 import io.github.sirtypeofficial.nava.local.MusicSource
 import io.github.sirtypeofficial.nava.local.platform.MediaStoreMusicSource
 import io.github.sirtypeofficial.nava.local.platform.localModule
@@ -61,6 +62,7 @@ class NavaApplication : Application(), SingletonImageLoader.Factory {
                 databaseModule(openNavaDatabase(this@NavaApplication, dispatchers.io)),
                 settingsModule(this@NavaApplication),
                 libraryModule(),
+                playStatsModule(),
                 localModule(this@NavaApplication),
                 playerModule(this@NavaApplication),
             )
