@@ -63,6 +63,7 @@ data class LibraryRow(
     val locatorSummary: String,
     val clusterSize: Int,
     val isPreferred: Boolean,
+    val mediaStoreAlbumId: Long? = null,
 )
 
 data class Album(
@@ -72,6 +73,7 @@ data class Album(
     val year: Int?,
     val artwork: ArtworkRef?,
     val trackCount: Int,
+    val mediaStoreAlbumId: Long? = null,
 )
 
 data class Artist(

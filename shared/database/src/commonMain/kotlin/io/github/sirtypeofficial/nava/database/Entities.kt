@@ -53,6 +53,9 @@ data class SafRootEntity(
         Index(value = ["cluster_id"]),
         Index(value = ["source_kind"]),
         Index(value = ["title"]),
+        Index(value = ["title_folded"]),
+        Index(value = ["artist_folded"]),
+        Index(value = ["album_folded"]),
     ],
 )
 data class TrackCopyEntity(
@@ -73,6 +76,9 @@ data class TrackCopyEntity(
     @ColumnInfo(name = "hidden") val hidden: Boolean,
     @ColumnInfo(name = "added_at_ms") val addedAtMs: Long,
     @ColumnInfo(name = "updated_at_ms") val updatedAtMs: Long,
+    @ColumnInfo(name = "title_folded", defaultValue = "''") val titleFolded: String = "",
+    @ColumnInfo(name = "artist_folded", defaultValue = "''") val artistFolded: String = "",
+    @ColumnInfo(name = "album_folded", defaultValue = "''") val albumFolded: String = "",
 )
 
 @Entity(
@@ -131,6 +137,7 @@ data class LocalAudioEntity(
     @ColumnInfo(name = "mtime_ms") val mtimeMs: Long,
     @ColumnInfo(name = "relative_folder") val relativeFolder: String,
     @ColumnInfo(name = "saf_root_id") val safRootId: String?,
+    @ColumnInfo(name = "media_store_album_id") val mediaStoreAlbumId: Long? = null,
 )
 
 @Entity(tableName = "duplicate_cluster")
