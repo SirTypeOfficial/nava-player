@@ -33,5 +33,6 @@ include(
     ":shared:ui:designsystem",
     ":android:player",
     ":android:local",
+    ":android:telegram",
     ":android:app",
 )

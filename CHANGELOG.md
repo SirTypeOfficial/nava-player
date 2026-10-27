@@ -24,8 +24,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Play counts and history: a play counts once per visit after min(30 s, half the track). Stored on the device only.
 - Built-in smart playlists: Recently played, Most played, Recently added, Favorites and Never played.
 - M3U and M3U8 import and export. Import reports lines it could not match and never creates placeholder tracks.
+- Telegram sign-in under Settings > Telegram through official TDLib: your own api_id and api_hash, phone number, login code and 2FA password, with a flood-wait countdown and log out (English and Persian).
+- Optional :android:telegram module: builds against prebuilt TDLib Java/JNI artifacts kept outside the repository, or as a stub when they are absent. tools/build-tdlib-android.sh rebuilds them reproducibly.
 
 ### Security
+- Telegram api_id and api_hash are entered at runtime, never bundled, and stored encrypted with an AndroidKeyStore AES-GCM key in no-backup storage. Backup and device-transfer rules exclude TDLib data.
 - google-services.json is copied in at build time from outside the repository and is never committed. The foss build stays free of Google and Firebase code.
 
 ### Fixed

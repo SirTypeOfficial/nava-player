@@ -37,6 +37,7 @@ import io.github.sirtypeofficial.nava.ui.library.LibraryRoute
 import io.github.sirtypeofficial.nava.ui.player.MiniPlayer
 import io.github.sirtypeofficial.nava.ui.search.SearchRoute
 import io.github.sirtypeofficial.nava.ui.settings.SettingsRoute
+import io.github.sirtypeofficial.nava.ui.telegram.TelegramRoute
 import io.github.sirtypeofficial.nava.ui.player.NowPlayingScreen
 import io.github.sirtypeofficial.nava.ui.player.NowPlayingViewModel
 import org.koin.core.context.GlobalContext
@@ -44,6 +45,7 @@ import org.koin.core.context.GlobalContext
 private const val LIBRARY = "library"
 private const val SEARCH = "search"
 private const val SETTINGS = "settings"
+private const val TELEGRAM = "settings/telegram"
 private const val NOW = "now"
 
 private enum class MainTab(val route: String, val label: Int) {
@@ -85,7 +87,10 @@ fun NavaApp() {
                     onArtist = { nav.navigate(artistRoute(it)) },
                 )
             }
-            composable(SETTINGS) { SettingsRoute() }
+            composable(SETTINGS) {
+                SettingsRoute(onTelegram = { nav.navigate(TELEGRAM) { launchSingleTop = true } })
+            }
+            composable(TELEGRAM) { TelegramRoute(onBack = { nav.popBackStack() }) }
             composable(
                 route = "album/{id}",
                 arguments = listOf(navArgument("id") { type = NavType.StringType }),

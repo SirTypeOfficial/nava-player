@@ -1,5 +1,7 @@
 # ADR-0002: TDLib packaging and the Kotlin API
 
+> **Superseded for Android by Java/JNI (2026-10-28).** Android milestone 0.4.0 uses the official Java interface (`org.drinkless.tdlib.Client`, `org.drinkless.tdlib.TdApi`) and `libtdjni.so` from TDLib 1.8.69. The `td_json` client and generated Kotlin in the decision below stay the recorded option for a later shared iOS client. This note does not replace that text.
+
 - Status: Proposed
 - Date: 2026-10-27
 - Deciders: default from `docs/PLAN.md` sections 2.1 and 5, pending product-owner confirmation

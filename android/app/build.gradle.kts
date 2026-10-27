@@ -58,6 +58,7 @@ dependencies {
     implementation(projects.shared.player.api)
     implementation(projects.android.player)
     implementation(projects.android.local)
+    implementation(projects.android.telegram)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

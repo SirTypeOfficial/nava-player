@@ -106,3 +106,14 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: UI strings and screens are p5b. `clearTelegram()` removes telegram favorite rows only; a telegram cluster leaves smart lists when its copies are deleted. Not run on a device.
 - Next: p5b playlist UI. `.\gradlew.bat :shared:database:testAndroidHostTest --tests io.github.sirtypeofficial.nava.database.NavaDatabaseTest :shared:library:testAndroidHostTest --tests io.github.sirtypeofficial.nava.library.PlaylistRepositoryTest --tests io.github.sirtypeofficial.nava.library.FavoritesRepositoryTest --tests io.github.sirtypeofficial.nava.library.M3uImportExportTest --tests io.github.sirtypeofficial.nava.library.SmartPlaylistQueryTest --tests io.github.sirtypeofficial.nava.library.KoinGraphTest :shared:player:api:testAndroidHostTest --tests io.github.sirtypeofficial.nava.player.PlayCountTest :android:app:assembleFossDebug --console=plain`
 - Operator build (2026-10-28): all host and unit tests green (131), foss and gms debug assemble. Room generated schemas/3.json. The migration test reads the migrated file database; host file-backed writes are not supported, so writes stay covered by the in-memory repository tests.
+
+### 2026-10-28 — m4b TDLib Java/JNI client and login
+- Status: implemented on feat/m4-telegram. Gradle was not run (task forbade it); operator builds.
+- Wiring: `:android:telegram` uses `nava.tdlibDir`, else `NAVA_TDLIB_DIR`, else `<repo>/../nava-artifacts/tdlib`. `TdApi.java` present: Java/JNI + `src/tdlib/kotlin`, `TDLIB_AVAILABLE=true`. Absent: `src/notdlib/kotlin` stub, `TDLIB_AVAILABLE=false`. foss and gms both depend on it.
+- Client: `TelegramClient` in `:shared:telegram:api`. `TdlibTelegramClient` maps auth, stores api_id/api_hash with AES-256-GCM (AndroidKeyStore, file under `noBackupFilesDir/secure`). Login UI is Settings > Telegram, en + fa. R8 keeps `org.drinkless.tdlib.**`.
+- Tests added, not executed: `AuthReducerTest`, `CredentialPrefillTest`, `CredentialPayloadTest`, `TelegramLoginViewModelTest`.
+- Open: no favorites/telegram cleanup hook, so logout does not wipe library rows yet. `chats()` returns at most 100. Current artifact is arm64-v8a only (`SHA256SUMS`). AndroidKeyStore is not covered by JVM tests. Not run on a device.
+- Next: m4c chat picker, audio listing, TdlibDataSource, library merge + L1 dedup.
+- Operator: `.\gradlew.bat :shared:telegram:api:testAndroidHostTest :android:telegram:testDebugUnitTest :android:app:testFossDebugUnitTest --tests io.github.sirtypeofficial.nava.ui.telegram.TelegramLoginViewModelTest :android:app:assembleFossDebug --console=plain`
+- Operator build (2026-10-28): full host + unit suite green, foss and gms debug assemble with TDLib (Java/JNI mode); stub mode compiles with `-Pnava.tdlibDir` pointing nowhere. Fixed a missing `callbackFlow`/`awaitClose` import and a flaky login test (the view model now takes an injectable IO dispatcher).
+

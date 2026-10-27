@@ -23,6 +23,7 @@ import io.github.sirtypeofficial.nava.model.DefaultNavaDispatchers
 import io.github.sirtypeofficial.nava.player.platform.playerModule
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.settingsModule
+import io.github.sirtypeofficial.nava.telegram.platform.telegramModule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -65,6 +66,7 @@ class NavaApplication : Application(), SingletonImageLoader.Factory {
                 playStatsModule(),
                 localModule(this@NavaApplication),
                 playerModule(this@NavaApplication),
+                telegramModule(this@NavaApplication, BuildConfig.VERSION_NAME),
             )
         }.koin
         applicationScope.launch {

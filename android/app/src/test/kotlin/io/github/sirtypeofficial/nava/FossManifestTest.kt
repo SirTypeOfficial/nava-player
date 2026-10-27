@@ -33,6 +33,12 @@ class FossManifestTest {
         assertTrue(rules.contains("no_backup"))
         assertTrue(rules.contains("tdlib"))
         assertTrue(rules.contains("secure"))
+        assertTrue(rules.contains("cache/tdlib-files"))
+        assertTrue(manifest.contains("android:fullBackupContent"))
+        val backup = File("src/main/res/xml/backup_rules.xml").readText()
+        assertTrue(backup.contains("tdlib"))
+        assertTrue(backup.contains("secure"))
+        assertTrue(backup.contains("cache/tdlib-files"))
     }
 
     @Test

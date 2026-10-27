@@ -11,9 +11,12 @@ import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
+import io.github.sirtypeofficial.nava.telegram.AuthState
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -28,12 +31,14 @@ data class SettingsUiState(
     val crashReportsEnabled: Boolean = false,
     val crashReportsAvailable: Boolean = false,
     val nextUpRule: NextUpRule = NextUpRule.SameContext,
+    val telegram: AuthState = AuthState.Unavailable,
 )
 
 class SettingsViewModel(
     private val settings: SettingsRepository,
     repository: LibraryRepository,
     private val crashReportsAvailable: Boolean = false,
+    telegramAuth: Flow<AuthState> = flowOf(AuthState.Unavailable),
 ) : ViewModel() {
     private val appearance = combine(
         settings.themeMode,
@@ -45,7 +50,7 @@ class SettingsViewModel(
         Appearance(mode, amoled, source, presetId, artwork)
     }
 
-    val state: StateFlow<SettingsUiState> = combine(
+    private val base = combine(
         settings.hideDuplicates,
         repository.observeSummary(),
         appearance,
@@ -64,6 +69,10 @@ class SettingsViewModel(
             crashReportsAvailable = crashReportsAvailable,
             nextUpRule = NextUpRule.fromKey(rule),
         )
+    }
+
+    val state: StateFlow<SettingsUiState> = combine(base, telegramAuth) { ui, auth ->
+        ui.copy(telegram = auth)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
     fun setHideDuplicates(enabled: Boolean) {

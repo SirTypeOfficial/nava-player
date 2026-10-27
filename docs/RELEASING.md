@@ -72,6 +72,22 @@ Mapping-file upload needs network access to Google, so it is off by default. Ena
 
 App bundles must include every ABI that TDLib is built for. Pass `-Pnava.allAbis` so the arm64-only default for sideloaded APKs is lifted. Play then serves per-ABI splits.
 
+## TDLib
+
+Release and debug builds that should sign in to Telegram need the native library. Set `NAVA_TDLIB_DIR` (or `-Pnava.tdlibDir`) to the directory produced by `tools/build-tdlib-android.sh`. The default lookup is `<repo>/../nava-artifacts/tdlib`. See [TDLIB_VERSION.md](TDLIB_VERSION.md).
+
+Without that directory the app still builds. `TDLIB_AVAILABLE` is false and Settings shows that Telegram support is not included in this build. F-Droid and CI use that stub unless the recipe builds TDLib first.
+
+TDLib is Boost-licensed and built with OpenSSL (Apache-2.0). It belongs in the `foss` flavor as well as `gms`. Do not commit `libtdjni.so`, `TdApi.java`, or `Client.java`.
+
+Before shipping a release APK or AAB, confirm the native library is inside it:
+
+```text
+jar tf android/app/build/outputs/apk/foss/release/app-foss-release.apk | findstr libtdjni
+```
+
+Expect `lib/arm64-v8a/libtdjni.so` (and `lib/x86_64/libtdjni.so` when that ABI was built and `-Pnava.allAbis` was set). A release build that only has the stub must not be published as a Telegram-capable build.
+
 ## Versioning
 
 - `versionName` follows SemVer `MAJOR.MINOR.PATCH`. 0.x versions are pre-1.0 milestones.
