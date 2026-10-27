@@ -27,6 +27,9 @@ import io.github.sirtypeofficial.nava.model.PageCursor
 import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.model.TrackCopy
 import io.github.sirtypeofficial.nava.player.PlayRequest
+import io.github.sirtypeofficial.nava.designsystem.ThemeMode
+import io.github.sirtypeofficial.nava.designsystem.ThemePreset
+import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.PlayerState
@@ -63,9 +66,37 @@ internal fun sampleRow(id: String, title: String, artist: String = "Artist"): Li
 
 internal class FakeSettings(initial: Boolean = false) : SettingsRepository {
     private val values = MutableStateFlow(initial)
+    private val mode = MutableStateFlow(ThemeMode.System)
+    private val amoledValues = MutableStateFlow(false)
+    private val source = MutableStateFlow<ThemeSource>(ThemeSource.Preset(ThemePreset.Ink.id))
+    private val preset = MutableStateFlow(ThemePreset.Ink.id)
+    private val artwork = MutableStateFlow(false)
+
     override val hideDuplicates: Flow<Boolean> = values
     override suspend fun setHideDuplicates(enabled: Boolean) {
         values.value = enabled
+    }
+
+    override val themeMode: Flow<ThemeMode> = mode
+    override suspend fun setThemeMode(value: ThemeMode) {
+        mode.value = value
+    }
+
+    override val amoled: Flow<Boolean> = amoledValues
+    override suspend fun setAmoled(enabled: Boolean) {
+        amoledValues.value = enabled
+    }
+
+    override val themeSource: Flow<ThemeSource> = source
+    override val themePresetId: Flow<String> = preset
+    override suspend fun setThemeSource(value: ThemeSource) {
+        source.value = value
+        if (value is ThemeSource.Preset) preset.value = value.id
+    }
+
+    override val artworkColors: Flow<Boolean> = artwork
+    override suspend fun setArtworkColors(enabled: Boolean) {
+        artwork.value = enabled
     }
 }
 

@@ -50,3 +50,13 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: MediaStore scan does not hash file bytes, so `fast_hash` stays null and L2 does not run until a hasher exists. `fastHash(0, empty, empty)` includes the 8-byte size; the empty xxHash64 vector is tested on the helper. L4/L5 are out of scope. Not run on a device.
 - Next: `.\gradlew.bat :android:app:assembleFossDebug :shared:dedup:testAndroidHostTest :shared:settings:testAndroidHostTest :shared:library:testAndroidHostTest :android:local:testDebugUnitTest :android:app:testFossDebugUnitTest --console=plain`
 - M2 operator build: assembleFossDebug, assembleFossRelease and all unit tests green (80 tests). Operator fixed a nullable smart-cast in LibraryRepository, Coil 3 painter.state as StateFlow in AlbumArt, and a dedup test whose default titles formed an L3 edge. L2 needs a scanner-side hasher (fast_hash still null for local files).
+
+### 2026-10-27 — M3 theme engine
+- Status: implemented on `feat/m3-themes`. Gradle was not run (shell blocked); operator builds.
+- Versions: androidx.palette:palette 1.0.0. Accent schemes are a local tonal mix. Dynamic color uses Material 3 `dynamicLightColorScheme` / `dynamicDarkColorScheme` on API 31+.
+- Presets: Ink (default), Ocean, Forest, Sunset, Rose, Lavender. AMOLED blacks background, surface, and surfaceContainer* only in dark mode. Light ignores AMOLED.
+- Files: `:shared:ui:designsystem` ThemeSettings/buildColorScheme/NavaTheme locals; `:shared:settings` DataStore themeMode, amoled, themeSource, remembered preset id, artworkColors; `:android:app` MainActivity, Settings appearance, Now Playing Palette accent; `:android:local` 64 KiB head/tail fast hash via ContentResolver (a failed read leaves it null).
+- Tests added, not executed: `ColorSchemeTest`, `SettingsRepositoryTest.themeDefaultsAndRoundTrip`, `SettingsViewModelTest`.
+- Open: Firuze from design-system.md is not in the picker. No WCAG contrast test and no S19 preview strip. Gapless skipped. Not run on a device.
+- Next: `.\gradlew.bat :shared:ui:designsystem:testAndroidHostTest :shared:settings:testAndroidHostTest :android:app:testFossDebugUnitTest --tests io.github.sirtypeofficial.nava.ui.settings.SettingsViewModelTest :android:local:testDebugUnitTest --tests io.github.sirtypeofficial.nava.local.platform.MediaStoreMusicSourceTest :android:app:assembleFossDebug --console=plain`
+- M3 operator build: 87 unit tests pass (0 failures); assembleFossDebug and assembleFossRelease (R8, arm64-v8a, v2-signed, 4.0 MB) succeed; no new R8 keep rules needed.

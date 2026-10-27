@@ -4,12 +4,17 @@
 package io.github.sirtypeofficial.nava.local.platform
 
 import android.content.ContentResolver
+import android.content.ContentUris
 import android.content.Context
 import android.database.ContentObserver
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import io.github.sirtypeofficial.nava.dedup.fastHash
+import java.io.IOException
+import java.io.InputStream
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.library.LocalCopyDraft
 import io.github.sirtypeofficial.nava.local.MusicSource
@@ -129,9 +134,12 @@ class MediaStoreMusicSource(
                 val mime = if (mimeCol >= 0) cursor.getString(mimeCol) else null
                 val codec = codecFor(mime)
                 val volume = if (volumeCol >= 0) cursor.getString(volumeCol) else null
+                val volumeName = volume?.ifBlank { null } ?: "external"
+                val mediaStoreId = cursor.getLong(idCol)
+                val sizeBytes = cursor.getLong(sizeCol)
                 drafts += LocalCopyDraft(
-                    volumeName = volume?.ifBlank { null } ?: "external",
-                    mediaStoreId = cursor.getLong(idCol),
+                    volumeName = volumeName,
+                    mediaStoreId = mediaStoreId,
                     title = cursor.getString(titleCol).orEmpty(),
                     artist = cursor.getString(artistCol),
                     album = cursor.getString(albumCol),
@@ -139,11 +147,12 @@ class MediaStoreMusicSource(
                     bitrateBps = null,
                     codec = codec,
                     lossless = codec == AudioCodec.Flac || codec == AudioCodec.Alac || codec == AudioCodec.Wav || codec == AudioCodec.Aiff,
-                    sizeBytes = cursor.getLong(sizeCol),
+                    sizeBytes = sizeBytes,
                     displayPath = path,
                     mtimeEpochMs = cursor.getLong(modifiedCol) * 1_000,
                     relativeFolder = path.substringBeforeLast('/', ""),
                     mediaStoreAlbumId = if (albumIdCol >= 0 && !cursor.isNull(albumIdCol)) cursor.getLong(albumIdCol) else null,
+                    fastHash = contentFastHash(resolver, mediaStoreUri(volumeName, mediaStoreId), sizeBytes),
                 )
             }
         }
@@ -159,6 +168,66 @@ class MediaStoreMusicSource(
             }
         }
         return "legacy:${now()}"
+    }
+}
+
+private const val HASH_WINDOW = 65_536
+
+internal fun contentFastHash(resolver: ContentResolver, uri: Uri, sizeBytes: Long): String? {
+    if (sizeBytes <= 0L) return null
+    return try {
+        resolver.openInputStream(uri)?.use { input ->
+            if (sizeBytes < HASH_WINDOW * 2L) {
+                val head = readUpTo(input, sizeBytes.toInt())
+                if (head.size.toLong() != sizeBytes) throw IOException("short read")
+                fastHash(sizeBytes, head, byteArrayOf())
+            } else {
+                val head = readUpTo(input, HASH_WINDOW)
+                if (head.size != HASH_WINDOW) throw IOException("short head")
+                skipFully(input, sizeBytes - HASH_WINDOW * 2L)
+                val tail = readUpTo(input, HASH_WINDOW)
+                if (tail.size != HASH_WINDOW) throw IOException("short tail")
+                fastHash(sizeBytes, head, tail)
+            }
+        }
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private fun mediaStoreUri(volumeName: String, id: Long): Uri {
+    val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        MediaStore.Audio.Media.getContentUri(volumeName)
+    } else {
+        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+    }
+    return ContentUris.withAppendedId(collection, id)
+}
+
+private fun readUpTo(input: InputStream, count: Int): ByteArray {
+    val buffer = ByteArray(count)
+    var offset = 0
+    while (offset < count) {
+        val read = input.read(buffer, offset, count - offset)
+        if (read < 0) break
+        offset += read
+    }
+    return if (offset == count) buffer else buffer.copyOf(offset)
+}
+
+private fun skipFully(input: InputStream, bytes: Long) {
+    var left = bytes
+    while (left > 0L) {
+        val skipped = input.skip(left)
+        if (skipped > 0L) {
+            left -= skipped
+        } else if (input.read() == -1) {
+            throw IOException("eof")
+        } else {
+            left -= 1
+        }
     }
 }
 

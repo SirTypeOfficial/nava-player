@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-10-27
+
+### Added
+- Theme engine: light, dark and system modes, AMOLED pure black, preset palettes and an accent picker, applied instantly and saved with DataStore.
+- Material You dynamic color on Android 12 and later.
+- Optional Now Playing colors taken from the album art (androidx palette).
+- Appearance section in Settings, in English and Persian.
+- Local scans compute the fast content hash so level 2 duplicate detection fires for local files.
+
 ## [0.2.0] - 2026-10-27
 
 ### Added

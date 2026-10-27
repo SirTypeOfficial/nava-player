@@ -133,6 +133,40 @@ fun NowPlayingScreen(
     onRemove: (Int) -> Unit,
     onRetry: () -> Unit,
 ) {
+    ArtworkColorTheme(albumId = state.mediaStoreAlbumId) {
+        NowPlayingLayout(
+            state = state,
+            onBack = onBack,
+            onToggle = onToggle,
+            onPrevious = onPrevious,
+            onNext = onNext,
+            onSeek = onSeek,
+            onShuffle = onShuffle,
+            onRepeat = onRepeat,
+            onJump = onJump,
+            onMove = onMove,
+            onRemove = onRemove,
+            onRetry = onRetry,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NowPlayingLayout(
+    state: NowPlayingUiState,
+    onBack: () -> Unit,
+    onToggle: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onSeek: (Long) -> Unit,
+    onShuffle: (Boolean) -> Unit,
+    onRepeat: () -> Unit,
+    onJump: (Int) -> Unit,
+    onMove: (Int, Int) -> Unit,
+    onRemove: (Int) -> Unit,
+    onRetry: () -> Unit,
+) {
     var queueOpen by remember { mutableStateOf(false) }
     LaunchedEffect(state.hasTrack) {
         if (!state.hasTrack) queueOpen = false
