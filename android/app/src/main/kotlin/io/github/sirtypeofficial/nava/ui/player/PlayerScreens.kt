@@ -424,19 +424,21 @@ private fun SeekRow(state: NowPlayingUiState, onSeek: (Long) -> Unit) {
             enabled = duration > 0L,
             modifier = Modifier.semantics { contentDescription = seekLabel },
         )
+        val elapsedLabel = stringResource(R.string.cd_elapsed, formatClock(elapsedMs))
+        val remainingLabel = stringResource(R.string.cd_remaining, formatClock(remainingMs))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
                 text = formatClock(elapsedMs),
                 style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.clearAndSetSemantics {
-                    contentDescription = stringResource(R.string.cd_elapsed, formatClock(elapsedMs))
+                    contentDescription = elapsedLabel
                 },
             )
             Text(
                 text = formatRemainingClock(remainingMs),
                 style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.clearAndSetSemantics {
-                    contentDescription = stringResource(R.string.cd_remaining, formatClock(remainingMs))
+                    contentDescription = remainingLabel
                 },
             )
         }
