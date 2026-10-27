@@ -8,6 +8,7 @@ import io.github.sirtypeofficial.nava.telegram.CodeInfo
 import io.github.sirtypeofficial.nava.telegram.DownloadProgress
 import io.github.sirtypeofficial.nava.telegram.TelegramAudio
 import io.github.sirtypeofficial.nava.telegram.TelegramChatKind
+import io.github.sirtypeofficial.nava.telegram.isTelegramAudioMime
 import org.drinkless.tdlib.TdApi
 
 internal fun TdApi.AuthenticationCodeInfo.toCodeInfo(): CodeInfo = CodeInfo(
@@ -45,12 +46,16 @@ private fun TdApi.AuthenticationCodeType.codeLength(): Int = when (this) {
 
 internal fun TdApi.File.toProgress(): DownloadProgress {
     val total = if (size > 0) size else expectedSize
+    val localFile = local
     return DownloadProgress(
         fileId = id,
-        downloadedBytes = local?.downloadedSize ?: 0L,
+        downloadedBytes = localFile?.downloadedSize ?: 0L,
         totalBytes = total,
-        localPath = local?.path.orEmpty(),
-        completed = local?.isDownloadingCompleted == true,
+        localPath = localFile?.path.orEmpty(),
+        completed = localFile?.isDownloadingCompleted == true,
+        downloadOffset = localFile?.downloadOffset ?: 0L,
+        downloadedPrefixSize = localFile?.downloadedPrefixSize ?: 0L,
+        canBeDownloaded = localFile?.canBeDownloaded ?: true,
     )
 }
 
@@ -61,19 +66,44 @@ internal fun TdApi.ChatType?.toKind(): TelegramChatKind = when (this) {
     else -> TelegramChatKind.Unknown
 }
 
-internal fun TdApi.Message.toAudioOrNull(): TelegramAudio? {
-    val audio = (content as? TdApi.MessageAudio)?.audio ?: return null
-    val file = audio.audio ?: return null
+internal fun TdApi.Message.toAudioOrNull(): TelegramAudio? = when (val body = content) {
+    is TdApi.MessageAudio -> body.toTelegramAudio(chatId, id)
+    is TdApi.MessageDocument -> body.toTelegramAudio(chatId, id)
+    else -> null
+}
+
+private fun TdApi.MessageAudio.toTelegramAudio(chatId: Long, messageId: Long): TelegramAudio? {
+    val description = audio ?: return null
+    val file = description.audio ?: return null
     return TelegramAudio(
         chatId = chatId,
-        messageId = id,
+        messageId = messageId,
         fileId = file.id,
         fileUniqueId = file.remote?.uniqueId.orEmpty(),
-        title = audio.title.orEmpty(),
-        performer = audio.performer.orEmpty(),
-        durationSec = audio.duration,
+        title = description.title.orEmpty(),
+        performer = description.performer.orEmpty(),
+        durationSec = description.duration,
         size = file.size,
-        mimeType = audio.mimeType.orEmpty(),
-        fileName = audio.fileName.orEmpty(),
+        mimeType = description.mimeType.orEmpty(),
+        fileName = description.fileName.orEmpty(),
+    )
+}
+
+private fun TdApi.MessageDocument.toTelegramAudio(chatId: Long, messageId: Long): TelegramAudio? {
+    val description = document ?: return null
+    if (!isTelegramAudioMime(description.mimeType.orEmpty())) return null
+    val file = description.document ?: return null
+    val name = description.fileName.orEmpty()
+    return TelegramAudio(
+        chatId = chatId,
+        messageId = messageId,
+        fileId = file.id,
+        fileUniqueId = file.remote?.uniqueId.orEmpty(),
+        title = name.substringBeforeLast('.').ifBlank { name },
+        performer = "",
+        durationSec = 0,
+        size = file.size,
+        mimeType = description.mimeType.orEmpty(),
+        fileName = name,
     )
 }

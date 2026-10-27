@@ -23,5 +23,7 @@ interface TelegramClient {
 
     suspend fun audioMessages(chatId: Long, fromMessageId: Long, limit: Int): List<TelegramAudio>
 
+    suspend fun downloadedPrefixSize(fileId: Int, offset: Long): Long
+
     fun downloadFile(fileId: Int, priority: Int, offset: Long, limit: Long): Flow<DownloadProgress>
 }
