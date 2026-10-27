@@ -76,6 +76,17 @@ class SettingsRepositoryTest {
         repository.setCrashReportsEnabled(true)
         assertEquals(true, repository.crashReportsEnabled.first())
     }
+
+    @Test
+    fun nextUpAndSongSortRoundTrip() = runTest {
+        val repository = DataStoreSettingsRepository(InMemoryPreferencesStore())
+        assertEquals("same_context", repository.nextUpRule.first())
+        assertEquals(SongSort(), repository.songSort.first())
+        repository.setNextUpRule("same_album")
+        repository.setSongSort(SongSort(SongSortField.FileName, descending = true))
+        assertEquals("same_album", repository.nextUpRule.first())
+        assertEquals(SongSort(SongSortField.FileName, descending = true), repository.songSort.first())
+    }
 }
 
 private class InMemoryPreferencesStore : DataStore<Preferences> {

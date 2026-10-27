@@ -35,6 +35,39 @@ interface SettingsRepository {
 
     val crashReportsEnabled: Flow<Boolean>
     suspend fun setCrashReportsEnabled(enabled: Boolean)
+
+    val nextUpRule: Flow<String>
+    suspend fun setNextUpRule(value: String)
+
+    val songSort: Flow<SongSort>
+    suspend fun setSongSort(sort: SongSort)
+}
+
+enum class SongSortField { Title, Artist, Album, DateAdded, Duration, FileName }
+
+data class SongSort(
+    val field: SongSortField = SongSortField.Title,
+    val descending: Boolean = false,
+) {
+    fun token(): String = "${field.storageKey()}:${if (descending) "desc" else "asc"}"
+}
+
+fun SongSortField.storageKey(): String = when (this) {
+    SongSortField.Title -> "title"
+    SongSortField.Artist -> "artist"
+    SongSortField.Album -> "album"
+    SongSortField.DateAdded -> "date_added"
+    SongSortField.Duration -> "duration"
+    SongSortField.FileName -> "file_name"
+}
+
+fun songSortFieldOf(value: String?): SongSortField = when (value) {
+    "artist" -> SongSortField.Artist
+    "album" -> SongSortField.Album
+    "date_added" -> SongSortField.DateAdded
+    "duration" -> SongSortField.Duration
+    "file_name" -> SongSortField.FileName
+    else -> SongSortField.Title
 }
 
 class DataStoreSettingsRepository(
@@ -91,6 +124,23 @@ class DataStoreSettingsRepository(
         store.edit { prefs -> prefs[CRASH_REPORTS] = enabled }
     }
 
+    override val nextUpRule: Flow<String> = store.data.map { prefs -> prefs[NEXT_UP] ?: "same_context" }
+
+    override suspend fun setNextUpRule(value: String) {
+        store.edit { prefs -> prefs[NEXT_UP] = value }
+    }
+
+    override val songSort: Flow<SongSort> = store.data.map { prefs ->
+        SongSort(songSortFieldOf(prefs[SONG_SORT]), prefs[SONG_SORT_DESC] ?: false)
+    }
+
+    override suspend fun setSongSort(sort: SongSort) {
+        store.edit { prefs ->
+            prefs[SONG_SORT] = sort.field.storageKey()
+            prefs[SONG_SORT_DESC] = sort.descending
+        }
+    }
+
     private companion object {
         const val SOURCE_PRESET = "preset"
         const val SOURCE_DYNAMIC = "dynamic"
@@ -106,6 +156,9 @@ private val THEME_PRESET = stringPreferencesKey("theme_preset")
 private val THEME_ACCENT = intPreferencesKey("theme_accent")
 private val ARTWORK_COLORS = booleanPreferencesKey("artwork_colors")
 private val CRASH_REPORTS = booleanPreferencesKey("crash_reports_enabled")
+private val NEXT_UP = stringPreferencesKey("next_up_rule")
+private val SONG_SORT = stringPreferencesKey("song_sort")
+private val SONG_SORT_DESC = booleanPreferencesKey("song_sort_desc")
 
 private fun ThemeMode.storageKey(): String = when (this) {
     ThemeMode.System -> "system"
