@@ -1,4 +1,71 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Nava</string>
+    <!-- context: bottom navigation destination, the music collection -->
+    <string name="nav_library">Library</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_settings">Settings</string>
+    <!-- context: library tab, the list of tracks -->
+    <string name="library_tab_songs">Songs</string>
+    <string name="library_tab_albums">Albums</string>
+    <string name="library_tab_artists">Artists</string>
+    <string name="empty_permission_title">Music on this phone</string>
+    <string name="empty_permission_body">Nava cannot read phone music.</string>
+    <!-- context: button that starts the system permission request -->
+    <string name="permission_allow">Grant access</string>
+    <string name="empty_library_title">No songs yet</string>
+    <string name="empty_library_body">Songs already on this phone show up here.</string>
+    <string name="empty_albums_title">No albums yet</string>
+    <string name="empty_albums_body">Songs are still on the Songs tab.</string>
+    <string name="empty_artists_title">No artists yet</string>
+    <string name="empty_artists_body">Songs are still on the Songs tab.</string>
+    <string name="action_show_songs">Go to songs</string>
+    <string name="album_missing">This album is no longer in the library.</string>
+    <string name="artist_missing">This artist is no longer in the library.</string>
+    <!-- context: verb, start playback of the album -->
+    <string name="album_play">Play</string>
+    <string name="album_play_cd">Play album %1$s</string>
+    <string name="artist_play_all">Play all</string>
+    <string name="artist_play_all_cd">Play all by %1$s</string>
+    <string name="section_albums">Albums</string>
+    <string name="section_songs">Songs</string>
+    <!-- context: verb, start playback -->
+    <string name="action_play">Play</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_previous">Previous</string>
+    <string name="action_next">Next</string>
+    <string name="action_shuffle">Shuffle</string>
+    <!-- context: playback repeat mode control -->
+    <string name="action_repeat">Repeat</string>
+    <string name="repeat_off">Repeat off</string>
+    <string name="repeat_all">Repeat all</string>
+    <string name="repeat_one">Repeat one</string>
+    <!-- context: noun, the list of upcoming songs -->
+    <string name="action_queue">Queue</string>
+    <string name="queue_title">Queue</string>
+    <string name="queue_now">Now playing</string>
+    <string name="queue_next">Next</string>
+    <string name="queue_next_up">Next up</string>
+    <string name="queue_close">Close</string>
+    <string name="queue_move_up">Move up</string>
+    <string name="queue_move_down">Move down</string>
+    <string name="queue_remove">Remove</string>
+    <string name="search_placeholder_title">Search</string>
+    <string name="search_placeholder_body">Search arrives in a later update.</string>
+    <string name="settings_placeholder_title">Settings</string>
+    <string name="settings_placeholder_body">Settings arrive in a later update.</string>
+    <string name="action_back">Back</string>
+    <string name="action_retry">Retry</string>
+    <string name="playback_error">Playback failed.</string>
+    <string name="error_play_not">This song cannot be played.</string>
+    <string name="error_play_decoder">Playback failed.</string>
+    <string name="error_play_timeout">Playback timed out.</string>
+    <string name="unknown_title">Unknown title</string>
+    <string name="unknown_artist">Unknown artist</string>
+    <string name="action_open_player">Open player</string>
+    <string name="action_close_player">Close player</string>
+    <plurals name="song_count">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
 </resources>
