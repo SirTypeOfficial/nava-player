@@ -7,6 +7,10 @@ import io.github.sirtypeofficial.nava.database.AlbumEntity
 import io.github.sirtypeofficial.nava.database.AlbumRow
 import io.github.sirtypeofficial.nava.database.ArtistEntity
 import io.github.sirtypeofficial.nava.database.ArtistRow
+import io.github.sirtypeofficial.nava.database.ClusterMemberUpdate
+import io.github.sirtypeofficial.nava.database.DedupSourceRow
+import io.github.sirtypeofficial.nava.database.DuplicateClusterEntity
+import io.github.sirtypeofficial.nava.database.DuplicateEdgeEntity
 import io.github.sirtypeofficial.nava.database.DuplicateExceptionEntity
 import io.github.sirtypeofficial.nava.database.LibraryDao
 import io.github.sirtypeofficial.nava.database.LibraryMetaEntity
@@ -14,6 +18,9 @@ import io.github.sirtypeofficial.nava.database.LibraryMetaKeys
 import io.github.sirtypeofficial.nava.database.LocalAudioEntity
 import io.github.sirtypeofficial.nava.database.StoredCopyRow
 import io.github.sirtypeofficial.nava.database.TrackCopyEntity
+import io.github.sirtypeofficial.nava.dedup.DedupCopy
+import io.github.sirtypeofficial.nava.dedup.DedupInput
+import io.github.sirtypeofficial.nava.dedup.rebuild
 import io.github.sirtypeofficial.nava.local.SyncReason
 import io.github.sirtypeofficial.nava.local.SyncReport
 import io.github.sirtypeofficial.nava.model.AccountId
@@ -33,9 +40,11 @@ import io.github.sirtypeofficial.nava.model.SourceFilter
 import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.model.TextFold
 import io.github.sirtypeofficial.nava.model.TrackCopy
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 data class LibraryQuery(
     val filter: SourceFilter = SourceFilter.All,
@@ -61,6 +70,12 @@ data class ArtistDetails(
     val tracks: List<LibraryRow>,
 )
 
+data class LibrarySearch(
+    val songs: List<LibraryRow>,
+    val albums: List<Album>,
+    val artists: List<Artist>,
+)
+
 data class LocalCopyDraft(
     val volumeName: String,
     val mediaStoreId: Long,
@@ -75,6 +90,7 @@ data class LocalCopyDraft(
     val displayPath: String,
     val mtimeEpochMs: Long,
     val relativeFolder: String,
+    val mediaStoreAlbumId: Long? = null,
 )
 
 interface LibraryRepository {
@@ -85,6 +101,7 @@ interface LibraryRepository {
     suspend fun songs(query: LibraryQuery, cursor: PageCursor?, limit: Int): Page<LibraryRow>
     suspend fun albums(query: LibraryQuery, cursor: PageCursor?, limit: Int): Page<Album>
     suspend fun artists(query: LibraryQuery, cursor: PageCursor?, limit: Int): Page<Artist>
+    suspend fun search(text: String, hideDuplicates: Boolean): LibrarySearch
     suspend fun album(id: AlbumId): AlbumDetails?
     suspend fun artist(id: ArtistId): ArtistDetails?
     suspend fun copiesInCluster(id: ClusterId): List<TrackCopy>
@@ -144,6 +161,22 @@ class LibraryRepositoryImpl(
         return pageOf(filtered, cursor, limit)
     }
 
+    override suspend fun search(text: String, hideDuplicates: Boolean): LibrarySearch {
+        val folded = TextFold.fold(text)
+        if (folded.isEmpty()) return LibrarySearch(emptyList(), emptyList(), emptyList())
+        val songs = dao.searchCopies("$folded%", "%$folded%", if (hideDuplicates) 1 else 0).map { it.toLibraryRow() }
+        val albums = observeAlbums().first().mapNotNull { album ->
+            val rank = bestRank(TextFold.fold(album.title), album.artistName?.let(TextFold::fold), folded)
+                ?: return@mapNotNull null
+            rank to album
+        }.sortedWith(compareBy({ it.first }, { it.second.title }, { it.second.id.value })).map { it.second }
+        val artists = observeArtists().first().mapNotNull { artist ->
+            val rank = bestRank(TextFold.fold(artist.name), null, folded) ?: return@mapNotNull null
+            rank to artist
+        }.sortedWith(compareBy({ it.first }, { it.second.name }, { it.second.id.value })).map { it.second }
+        return LibrarySearch(songs, albums, artists)
+    }
+
     override suspend fun album(id: AlbumId): AlbumDetails? {
         val album = observeAlbums().first().find { it.id == id } ?: return null
         val ids = dao.copiesInAlbum(id.value).toSet()
@@ -197,12 +230,21 @@ class LibraryRepositoryImpl(
         val existing = dao.mediaStoreIds().toSet()
         val incoming = drafts.map { it.copyId().value }.toSet()
         drafts.chunked(BATCH).forEach { batch ->
-            batch.forEach { draft -> dao.upsertMediaStore(draft.toCopy(nowEpochMs), draft.toLocal(), draft.toArtist(), draft.toAlbum()) }
+            batch.forEach { draft ->
+                val previous = dao.track(draft.copyId().value)
+                dao.upsertMediaStore(
+                    draft.toCopy(nowEpochMs, previous),
+                    draft.toLocal(),
+                    draft.toArtist(),
+                    draft.toAlbum(),
+                )
+            }
         }
         val removed = (existing - incoming).toList()
         removed.chunked(BATCH).forEach { ids -> if (ids.isNotEmpty()) dao.deleteCopies(ids) }
         dao.upsertMeta(LibraryMetaEntity(LibraryMetaKeys.MEDIASTORE_GENERATION, generation))
         dao.upsertMeta(LibraryMetaEntity(LibraryMetaKeys.LAST_LOCAL_SCAN_MS, nowEpochMs.toString()))
+        rebuildDuplicates(nowEpochMs)
         return SyncReport(upserted = drafts.size, removed = removed.size, failed = 0)
     }
 
@@ -224,8 +266,57 @@ class LibraryRepositoryImpl(
             val haystack = TextFold.fold("$title $artistDisplay ${albumDisplay.orEmpty()}")
             if (!haystack.contains(text)) return false
         }
-        if (query.hideDuplicates && clusterId != null && !manualPreferred && memberCount > 1) return false
+        if (query.hideDuplicates && clusterId != null && id != preferredCopyId) return false
         return true
+    }
+
+    private suspend fun rebuildDuplicates(nowEpochMs: Long) {
+        val sources = dao.dedupSources()
+        val forbidden = dao.duplicateExceptions().map { it.copyLo to it.copyHi }.toSet()
+        val previous = sources.mapNotNull { row -> row.clusterId?.let { row.id to it } }.toMap()
+        val pins = sources.mapNotNull { row ->
+            row.clusterId?.takeIf { row.manualPreferred }?.let { cluster -> cluster to row.id }
+        }.toMap()
+        var sequence = 0
+        val result = withContext(Dispatchers.Default) {
+            rebuild(
+                DedupInput(
+                    copies = sources.map { it.toDedupCopy() },
+                    forbiddenPairs = forbidden,
+                    previousClusterByCopy = previous,
+                    manualPreferred = pins,
+                ),
+            ) { "dup:$nowEpochMs:${sequence++}" }
+        }
+        dao.replaceDuplicateGraph(
+            clusters = result.clusters.map { cluster ->
+                DuplicateClusterEntity(
+                    id = cluster.id,
+                    level = cluster.level.name,
+                    preferredCopyId = cluster.preferredId,
+                    preferenceSource = if (cluster.manualPreferred) "manual" else "rules",
+                    memberCount = cluster.memberIds.size,
+                    updatedAtMs = nowEpochMs,
+                )
+            },
+            edges = result.edges.map { edge ->
+                DuplicateEdgeEntity(
+                    copyLo = edge.lo,
+                    copyHi = edge.hi,
+                    level = edge.level.name,
+                    updatedAtMs = nowEpochMs,
+                )
+            },
+            members = result.clusters.flatMap { cluster ->
+                cluster.memberIds.map { copyId ->
+                    ClusterMemberUpdate(
+                        copyId = copyId,
+                        clusterId = cluster.id,
+                        manualPreferred = cluster.manualPreferred && copyId == cluster.preferredId,
+                    )
+                }
+            },
+        )
     }
 
     private companion object {
@@ -244,25 +335,33 @@ private fun orderedPair(a: String, b: String): Pair<String, String> = if (a <= b
 
 private fun LocalCopyDraft.copyId(): CopyId = CopyIds.mediaStore(volumeName, mediaStoreId)
 
-private fun LocalCopyDraft.toCopy(nowEpochMs: Long): TrackCopyEntity = TrackCopyEntity(
-    id = copyId().value,
-    accountScope = AccountIds.device.value,
-    title = title.ifBlank { displayPath.substringAfterLast('/') },
-    artistDisplay = artist.orEmpty(),
-    albumDisplay = album?.takeIf { it.isNotBlank() },
-    durationMs = durationMs,
-    bitrateBps = bitrateBps,
-    codec = codec.name,
-    lossless = lossless,
-    sizeBytes = sizeBytes,
-    fastHash = null,
-    sourceKind = "mediaStore",
-    clusterId = null,
-    manualPreferred = false,
-    hidden = false,
-    addedAtMs = nowEpochMs,
-    updatedAtMs = nowEpochMs,
-)
+private fun LocalCopyDraft.toCopy(nowEpochMs: Long, existing: TrackCopyEntity?): TrackCopyEntity {
+    val titleText = title.ifBlank { displayPath.substringAfterLast('/') }
+    val artistText = artist.orEmpty()
+    val albumText = album?.takeIf { it.isNotBlank() }
+    return TrackCopyEntity(
+        id = copyId().value,
+        accountScope = AccountIds.device.value,
+        title = titleText,
+        artistDisplay = artistText,
+        albumDisplay = albumText,
+        durationMs = durationMs,
+        bitrateBps = bitrateBps,
+        codec = codec.name,
+        lossless = lossless,
+        sizeBytes = sizeBytes,
+        fastHash = existing?.fastHash,
+        sourceKind = "mediaStore",
+        clusterId = existing?.clusterId,
+        manualPreferred = existing?.manualPreferred ?: false,
+        hidden = existing?.hidden ?: false,
+        addedAtMs = existing?.addedAtMs ?: nowEpochMs,
+        updatedAtMs = nowEpochMs,
+        titleFolded = TextFold.fold(titleText),
+        artistFolded = TextFold.fold(artistText),
+        albumFolded = TextFold.fold(albumText.orEmpty()),
+    )
+}
 
 private fun LocalCopyDraft.toLocal(): LocalAudioEntity = LocalAudioEntity(
     copyId = copyId().value,
@@ -275,6 +374,7 @@ private fun LocalCopyDraft.toLocal(): LocalAudioEntity = LocalAudioEntity(
     mtimeMs = mtimeEpochMs,
     relativeFolder = relativeFolder,
     safRootId = null,
+    mediaStoreAlbumId = mediaStoreAlbumId,
 )
 
 private fun LocalCopyDraft.toArtist(): ArtistEntity? {
@@ -302,7 +402,8 @@ private fun StoredCopyRow.toLibraryRow(): LibraryRow = LibraryRow(
     copy = toTrackCopy(),
     locatorSummary = displayPath.orEmpty(),
     clusterSize = memberCount,
-    isPreferred = manualPreferred || memberCount <= 1,
+    isPreferred = clusterId == null || id == preferredCopyId,
+    mediaStoreAlbumId = mediaStoreAlbumId,
 )
 
 private fun StoredCopyRow.toTrackCopy(): TrackCopy = TrackCopy(
@@ -346,6 +447,7 @@ private fun AlbumRow.toAlbum(): Album = Album(
     year = year,
     artwork = null,
     trackCount = trackCount.toInt(),
+    mediaStoreAlbumId = mediaStoreAlbumId,
 )
 
 private fun ArtistRow.toArtist(): Artist = Artist(
@@ -363,3 +465,44 @@ private fun sourceKindFromStorage(value: String): SourceKind = when (value) {
 
 private fun codecFromStorage(value: String): AudioCodec =
     AudioCodec.entries.find { it.name == value } ?: AudioCodec.Unknown
+
+private fun bestRank(title: String, extra: String?, query: String): Int? {
+    val scores = mutableListOf<Int>()
+    if (title.isNotEmpty()) {
+        when {
+            title.startsWith(query) -> scores += 0
+            title.contains(query) -> scores += 2
+        }
+    }
+    if (!extra.isNullOrEmpty()) {
+        when {
+            extra.startsWith(query) -> scores += 1
+            extra.contains(query) -> scores += 3
+        }
+    }
+    return scores.minOrNull()
+}
+
+private fun DedupSourceRow.toDedupCopy(): DedupCopy {
+    var tags = 0
+    if (mediaStoreAlbumId != null && mediaStoreAlbumId != 0L) tags += 4
+    if (!albumDisplay.isNullOrBlank()) tags += 2
+    if (artistDisplay.isNotBlank()) tags += 2
+    return DedupCopy(
+        id = id,
+        remoteUniqueId = remoteUniqueId.orEmpty(),
+        sizeBytes = sizeBytes,
+        fastHash = fastHash,
+        title = title,
+        fileName = fileName,
+        artists = artistDisplay.takeIf { it.isNotBlank() }?.let(::listOf).orEmpty(),
+        durationMs = durationMs,
+        downloadedOrLocal = downloaded != 0,
+        lossless = lossless,
+        bitrateBps = bitrateBps,
+        tagScore = tags,
+        priorityRank = 0,
+        timeEpochMs = mtimeMs ?: addedAtMs,
+        clusterId = clusterId,
+    )
+}

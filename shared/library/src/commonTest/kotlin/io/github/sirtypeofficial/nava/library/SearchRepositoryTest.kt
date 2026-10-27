@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Nava contributors
+
+package io.github.sirtypeofficial.nava.library
+
+import io.github.sirtypeofficial.nava.database.openInMemoryNavaDatabase
+import io.github.sirtypeofficial.nava.model.AudioCodec
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+
+class SearchRepositoryTest {
+    @Test
+    fun foldedSearchIsCaseInsensitiveAndRanksPrefixBeforeInfix() = runTest {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val repository = LibraryRepositoryImpl(db.libraryDao())
+            repository.replaceMediaStoreScan(
+                drafts = listOf(
+                    draft(1, title = "\u0643\u062A\u0627\u0628 \u0634\u0639\u0631", album = "\u0643\u062A\u0627\u0628", albumId = 11),
+                    draft(2, title = "\u0634\u0639\u0631 \u0643\u062A\u0627\u0628", album = "Other", albumId = 12),
+                    draft(3, title = "Night", album = "Night", albumId = 13),
+                    draft(4, title = "\u0645\u0648\u0632\u064A\u06A9", album = "Pop"),
+                ),
+                generation = "gen",
+                nowEpochMs = 20,
+            )
+            val found = repository.search("\u06A9\u062A\u0627\u0628", hideDuplicates = false)
+            assertEquals(listOf("ms:external:1", "ms:external:2"), found.songs.map { it.copy.id.value })
+            assertEquals(11L, found.songs.first().mediaStoreAlbumId)
+            assertEquals(listOf("\u0643\u062A\u0627\u0628"), found.albums.map { it.title })
+            val night = repository.search("NIGHT", hideDuplicates = false)
+            assertEquals(listOf("Night"), night.songs.map { it.copy.title })
+            val yeh = repository.search("\u0645\u0648\u0632\u06CC\u06A9", hideDuplicates = false)
+            assertEquals(listOf("\u0645\u0648\u0632\u064A\u06A9"), yeh.songs.map { it.copy.title })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun hideDuplicatesKeepsOneCopyOfTheSameSong() = runTest {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val repository = LibraryRepositoryImpl(db.libraryDao())
+            repository.replaceMediaStoreScan(
+                drafts = listOf(
+                    draft(1, title = "Same", artist = "Ada", duration = 180_000),
+                    draft(2, title = "Same", artist = "Ada", duration = 180_500),
+                ),
+                generation = "gen",
+                nowEpochMs = 20,
+            )
+            val rows = repository.observeSongs().first()
+            assertEquals(2, rows.size)
+            assertEquals(1, rows.count { it.isPreferred })
+            val hidden = repository.search("same", hideDuplicates = true)
+            val shown = repository.search("same", hideDuplicates = false)
+            assertEquals(1, hidden.songs.size)
+            assertEquals(2, shown.songs.size)
+            assertEquals(true, hidden.songs.single().isPreferred)
+        } finally {
+            db.close()
+        }
+    }
+}
+
+private fun draft(
+    id: Long,
+    title: String,
+    artist: String = "Ada",
+    album: String = "Ones",
+    duration: Long = 60_000,
+    albumId: Long? = null,
+) = LocalCopyDraft(
+    volumeName = "external",
+    mediaStoreId = id,
+    title = title,
+    artist = artist,
+    album = album,
+    durationMs = duration,
+    bitrateBps = 128_000,
+    codec = AudioCodec.Mp3,
+    lossless = false,
+    sizeBytes = 1_000,
+    displayPath = "/Music/$title.mp3",
+    mtimeEpochMs = 5,
+    relativeFolder = "/Music",
+    mediaStoreAlbumId = albumId,
+)
