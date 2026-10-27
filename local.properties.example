@@ -1,0 +1,4 @@
+# Copy to local.properties. Leave the Telegram keys empty in git.
+sdk.dir=
+telegram.apiId=
+telegram.apiHash=

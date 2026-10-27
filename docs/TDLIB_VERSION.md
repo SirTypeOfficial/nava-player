@@ -5,14 +5,14 @@ This file is the pin. `docs/PLAN.md` still mentions GramMusic's TDLib 1.8.64 (`e
 | Field | Value |
 |---|---|
 | Version | 1.8.69 |
-| Commit | `PLACEHOLDER` |
+| Commit | `0e88653dcbf4e44c73cb655a05b58cd749a91169` |
 | Source | https://github.com/tdlib/td |
 | OpenSSL | 3.x (Apache-2.0) |
 | ABIs | `arm64-v8a`, `x86_64` |
 | Kotlin API | `td_json` plus generated Kotlin (`docs/adr/0002-tdlib-packaging.md`) |
 | Artifact | `libtdjson.so` from CI. Do not commit it. |
 
-`PLACEHOLDER` is not a commit. Do not clone, configure, or cache TDLib against a guessed SHA. P0-12 and P0-16 wait until this table has the full 40-character commit recorded by the owner.
+The commit is tdlib/td `0e88653dcbf4e44c73cb655a05b58cd749a91169` ("Update version to 1.8.69.", 2026-10-20). It was verified on 2026-10-27: `CMakeLists.txt` at that commit declares `project(TDLib VERSION 1.8.69 ...)` and its parent `adfdfb71` still declares 1.8.68. Do not clone, configure, or cache TDLib against any other SHA.
 
 The Java `TdApi` / `libtdjni.so` path described in skill `tdlib-android-integration` is the fallback in ADR-0002, not the current pin.
 
