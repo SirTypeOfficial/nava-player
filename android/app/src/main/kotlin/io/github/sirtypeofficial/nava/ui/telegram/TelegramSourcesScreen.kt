@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,14 +55,22 @@ fun TelegramSourcesRoute() {
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.refresh() }
-    TelegramSourcesList(state = state, onToggle = viewModel::toggle)
+    TelegramSourcesList(
+        state = state,
+        onToggle = viewModel::toggle,
+        onQuery = viewModel::setQuery,
+        onRetry = viewModel::refresh,
+    )
 }
 
 @Composable
 fun TelegramSourcesList(
     state: TelegramSourcesUiState,
     onToggle: (Long, Boolean) -> Unit,
+    onQuery: (String) -> Unit,
+    onRetry: () -> Unit,
 ) {
+    val shown = state.rows.matchingTitle(state.query)
     Column(modifier = Modifier.padding(top = NavaSpacing.lg)) {
         Text(stringResource(R.string.telegram_sources_title), style = MaterialTheme.typography.titleMedium)
         Text(
@@ -75,14 +85,34 @@ fun TelegramSourcesList(
                     .padding(top = NavaSpacing.sm)
                     .semantics { contentDescription = loading },
             )
-        } else if (state.rows.isEmpty()) {
+        } else if (state.error) {
             Text(
-                text = stringResource(R.string.telegram_sources_empty),
+                text = stringResource(R.string.telegram_sources_error),
                 modifier = Modifier.padding(top = NavaSpacing.sm),
                 style = MaterialTheme.typography.bodyLarge,
             )
+            TextButton(onClick = onRetry) {
+                Text(stringResource(R.string.action_retry))
+            }
+        } else {
+            OutlinedTextField(
+                value = state.query,
+                onValueChange = onQuery,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = NavaSpacing.sm),
+                singleLine = true,
+                label = { Text(stringResource(R.string.telegram_sources_search)) },
+            )
+            if (shown.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.telegram_sources_empty),
+                    modifier = Modifier.padding(top = NavaSpacing.sm),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
         }
-        state.rows.forEach { row ->
+        if (!state.loading && !state.error) shown.forEach { row ->
             val title = row.title.ifBlank { stringResource(R.string.telegram_chat_untitled) }
             val toggle = stringResource(R.string.telegram_source_toggle, title)
             Row(

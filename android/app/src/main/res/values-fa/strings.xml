@@ -152,6 +152,8 @@
     <string name="telegram_sources_body">گفتگوها و کانال‌هایی را که می‌خواهید در کتابخانه باشند انتخاب کنید.</string>
     <string name="telegram_sources_empty">گفتگویی پیدا نشد.</string>
     <string name="telegram_sources_loading">در حال بارگذاری گفتگوها</string>
+    <string name="telegram_sources_search">جستجوی گفتگوها</string>
+    <string name="telegram_sources_error">گفتگوها بارگذاری نشد.</string>
     <string name="telegram_chat_private">گفتگوی خصوصی</string>
     <string name="telegram_chat_group">گروه</string>
     <string name="telegram_chat_channel">کانال</string>

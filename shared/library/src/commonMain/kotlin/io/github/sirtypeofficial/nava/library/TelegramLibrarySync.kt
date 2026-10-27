@@ -3,9 +3,15 @@
 
 package io.github.sirtypeofficial.nava.library
 
+import io.github.sirtypeofficial.nava.telegram.AuthErrorType
 import io.github.sirtypeofficial.nava.telegram.TelegramClient
+import io.github.sirtypeofficial.nava.telegram.TelegramRequestException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 
 interface TelegramImportStore {
     suspend fun selectedChatIds(): Set<Long>
@@ -22,6 +28,8 @@ class TelegramLibrarySync(
     private val store: TelegramImportStore,
     private val nowMs: () -> Long = { System.currentTimeMillis() },
     private val pageSize: Int = 50,
+    private val maxParallel: Int = DEFAULT_PARALLEL,
+    private val backoff: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
 ) {
     private val gate = Mutex()
 
@@ -29,10 +37,40 @@ class TelegramLibrarySync(
         val selected = store.selectedChatIds()
         val known = store.cursors()
         val now = nowMs()
-        for (chatId in selected) importChat(chatId, known[chatId] ?: 0L, now)
+        val slots = Semaphore(maxParallel.coerceAtLeast(1))
+        coroutineScope {
+            for (chatId in selected) {
+                launch {
+                    slots.withPermit {
+                        importChatResilient(chatId, known[chatId] ?: 0L, now)
+                    }
+                }
+            }
+        }
         for (chatId in known.keys - selected) store.clearCursor(chatId)
         library.removeTelegramExcept(selected)
         library.rebuildDuplicatesNow(now)
+    }
+
+    private suspend fun importChatResilient(chatId: Long, cursor: Long, now: Long) {
+        var attempt = 0
+        while (attempt < MAX_ATTEMPTS) {
+            try {
+                importChat(chatId, cursor, now)
+                return
+            } catch (error: TelegramRequestException) {
+                val transient = error.type == AuthErrorType.FloodWait || error.type == AuthErrorType.Network
+                if (!transient) return
+                attempt++
+                if (attempt >= MAX_ATTEMPTS) return
+                val pause = if (error.type == AuthErrorType.FloodWait) {
+                    error.retryAfterSeconds.coerceIn(1, 120).toLong() * 1_000L
+                } else {
+                    1_000L shl (attempt - 1).coerceAtMost(3)
+                }
+                backoff(pause)
+            }
+        }
     }
 
     private suspend fun importChat(chatId: Long, cursor: Long, now: Long) {
@@ -58,5 +96,7 @@ class TelegramLibrarySync(
 
     private companion object {
         const val MAX_PAGES = 200
+        const val MAX_ATTEMPTS = 3
+        const val DEFAULT_PARALLEL = 2
     }
 }

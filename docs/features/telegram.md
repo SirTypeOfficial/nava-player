@@ -19,11 +19,11 @@ QR login and in-app registration are out of this milestone. `authorizationStateW
 
 1. The user enters `api_id` and `api_hash` from their own Telegram application. The app stores them encrypted (Android Keystore). Release builds do not embed them. Debug prefill from `local.properties` may fill the fields on a debug build and never on a release build.
 2. The user enters a phone number, then the login code, then the 2FA password if Telegram asks. Errors (invalid code, flood wait) stay on that step. Flood wait disables the submit button until the wait ends.
-3. After authorization, Settings > Telegram lists chats and channels (title and type) with toggles. Selected chat ids and the newest imported message id per chat are stored in DataStore. Skipping leaves the set empty and the local library usable.
-4. For each selected chat, the app lists audio messages (`searchChatMessages` with the audio filter) and pages them into the library. A later sync stops once it reaches the stored message id. Unchecking a chat removes that chat's copies on the next sync.
-5. Play starts a stream from `nava-tg://file/<fileId>`. `TdlibDataSource` calls `downloadFile` at priority 32 from the requested offset and reads the partial file once those bytes exist. Local content URIs still go through `DefaultDataSource`. Bytes the user has not requested are not uploaded anywhere.
+3. After authorization, Settings > Telegram lists chats and channels from the main list and the archive. `loadChats` runs until TDLib returns 404, then `getChats` (up to 10,000 ids). Duplicate ids are dropped. The list loads off the main thread, can be filtered by title, and shows a loading state or an error with retry. Selected chat ids and the newest imported message id per chat are stored in DataStore. Skipping leaves the set empty and the local library usable.
+4. For each selected chat, the app lists audio messages (`searchChatMessages` with the audio filter) and audio-mime documents in that same message-id window. Forwarded audio stays in the audio filter because TDLib still reports it as an audio message. Sync runs at most two chats at once, resumes from the stored cursor, and on flood wait waits `retry_after` before trying that chat again. A transient failure keeps tracks already imported and does not move the cursor. Unchecking a chat removes that chat's copies on the next sync.
+5. Play starts a stream from `nava-tg://file/<fileId>`. `TdlibDataSource` calls `downloadFile` (priority 32, synchronous false) at the requested offset and waits until TDLib's downloaded prefix covers that offset (`downloadOffset` + `downloadedPrefixSize`, or `getFileDownloadedPrefixSize`). The on-disk length is not used, because TDLib preallocates. A seek outside the current prefix requests that offset again. The wait defaults to 8 seconds and is configurable on `TdlibDataSource`. Timeout, a file that cannot be downloaded, and a failed download throw a Media3 `DataSourceException` so the player can retry or skip. Closing the data source cancels the wait and the active download. Local content URIs still go through `DefaultDataSource`. Bytes the user has not requested are not uploaded anywhere.
 6. Imported rows merge into the unified library. L1 dedup treats copies that share the Telegram file unique id as the same file. Hide duplicates (default off) can hide the extra row.
-7. Logout logs the TDLib client out, deletes the local TDLib directory, and removes Telegram rows and Telegram favorites. Local files stay.
+7. Logout logs the TDLib client out, deletes the local TDLib directory, and removes Telegram rows, Telegram favorites, and sync cursors. The same cleanup runs when the session is closed, when TDLib asks for a phone number again, or when stored credentials are gone, including after a process restart. A DataStore flag (`telegram_had_session`) remembers that this install signed in, so a fresh install that never signed in is left alone. Local files stay.
 
 ## Edge cases
 
@@ -31,7 +31,8 @@ QR login and in-app registration are out of this milestone. `authorizationStateW
 - Wrong code or wrong password shows a string resource, not the exception text. Logs do not contain the phone, the code, the password, or the hash.
 - Flood wait: the button stays disabled for the server interval.
 - A chat unchecked on the next sync drops that chat's copies.
-- Seek into a range that is not downloaded yet requests that offset and fails with a timeout if the prefix does not arrive (8 seconds, same bound as the data-source ticket). The seek bar shows buffering.
+- Seek into a range outside the downloaded prefix requests that offset and fails with a timeout `DataSourceException` if the prefix does not arrive (8 seconds by default). A large on-disk file with a short prefix is not treated as ready. Closing the player cancels the wait. The seek bar shows buffering.
+- Chat load stops at 10,000 ids per list after `loadChats` reports that the list is fully loaded. Priority is not lowered for files that are no longer playing; closing the data source cancels the download that was playing.
 - Two messages with the same file unique id are one L1 group. Different unique ids are not merged by L1 even when the title matches (that is L3, already shipped).
 - The app does not send messages, join chats, or download files the user did not play or explicitly save.
 - No `.so`, session database, `api_hash`, or `google-services.json` is committed.
@@ -42,8 +43,8 @@ QR login and in-app registration are out of this milestone. `authorizationStateW
 - Credentials round-trip in the secure store. A release selector test does not read debug BuildConfig when the secure store is empty.
 - Importing two messages with one unique id yields one visible row when hide is on and two when it is off.
 - Unchecking a chat removes its copies on the next sync.
-- A test data source returns bytes for a requested offset. A stall past 8 seconds yields the timeout error.
-- Logout removes Telegram rows and keeps a local row in the same database.
+- A read is ready only when the downloaded prefix covers that offset. A stall past 8 seconds yields a timeout the player can retry. Closing the stream cancels the wait.
+- Logout, or a closed session after this device had signed in, removes Telegram rows and keeps a local row. A fresh install does not wipe.
 - User-visible auth errors exist in English and Persian.
 
 ## Tests

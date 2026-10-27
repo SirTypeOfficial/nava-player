@@ -16,6 +16,8 @@ import io.github.sirtypeofficial.nava.telegram.TelegramChat
 import io.github.sirtypeofficial.nava.telegram.TelegramClient
 import io.github.sirtypeofficial.nava.telegram.TelegramRequestException
 import io.github.sirtypeofficial.nava.telegram.classifyTdlibError
+import io.github.sirtypeofficial.nava.telegram.mergeTelegramAudioPage
+import io.github.sirtypeofficial.nava.telegram.mergeTelegramChats
 import io.github.sirtypeofficial.nava.telegram.reduceAuth
 import java.io.File
 import java.util.Locale
@@ -31,6 +33,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.drinkless.tdlib.Client
 import org.drinkless.tdlib.TdApi
@@ -128,30 +131,37 @@ class TdlibTelegramClient(
         }
     }
 
-    override suspend fun chats(): List<TelegramChat> {
-        val ids = send(TdApi.GetChats(TdApi.ChatListMain(), 100), TdApi.Chats::class.java).chatIds ?: LongArray(0)
-        return ids.map { id ->
+    override suspend fun chats(): List<TelegramChat> = withContext(Dispatchers.IO) {
+        val ids = LinkedHashSet<Long>()
+        for (list in listOf(TdApi.ChatListMain(), TdApi.ChatListArchive())) {
+            loadChatsUntilSettled(list)
+            val page = send(TdApi.GetChats(list, CHAT_LIMIT), TdApi.Chats::class.java).chatIds
+            page?.forEach { ids.add(it) }
+        }
+        val loaded = ids.map { id ->
             val chat = send(TdApi.GetChat(id), TdApi.Chat::class.java)
             TelegramChat(id = chat.id, title = chat.title.orEmpty(), kind = chat.type.toKind())
         }
+        mergeTelegramChats(listOf(loaded))
     }
 
     override suspend fun audioMessages(chatId: Long, fromMessageId: Long, limit: Int): List<TelegramAudio> {
-        val found = send(
-            TdApi.SearchChatMessages(
-                chatId,
-                null,
-                "",
-                null,
-                fromMessageId,
-                0,
-                limit.coerceIn(1, 100),
-                TdApi.SearchMessagesFilterAudio(),
-            ),
-            TdApi.FoundChatMessages::class.java,
-        )
-        return found.messages.orEmpty().mapNotNull { it?.toAudioOrNull() }
+        val capped = limit.coerceIn(1, 100)
+        val audio = searchAudio(chatId, fromMessageId, capped, TdApi.SearchMessagesFilterAudio())
+        val documents = try {
+            searchAudio(chatId, fromMessageId, capped, TdApi.SearchMessagesFilterDocument())
+        } catch (error: TelegramRequestException) {
+            if (error.type == AuthErrorType.FloodWait) throw error
+            emptyList()
+        }
+        return mergeTelegramAudioPage(audio, documents)
     }
+
+    override suspend fun downloadedPrefixSize(fileId: Int, offset: Long): Long =
+        send(
+            TdApi.GetFileDownloadedPrefixSize(fileId, offset),
+            TdApi.FileDownloadedPrefixSize::class.java,
+        ).size
 
     override fun downloadFile(fileId: Int, priority: Int, offset: Long, limit: Long): Flow<DownloadProgress> =
         kotlinx.coroutines.flow.callbackFlow {
@@ -275,7 +285,7 @@ class TdlibTelegramClient(
                                 classifyTdlibError(result.code, result.message ?: "")
                             }
                             continuation.resumeWithException(
-                                TelegramRequestException(failure.type, failure.retryAfterSeconds),
+                                TelegramRequestException(failure.type, failure.retryAfterSeconds, result.code),
                             )
                         }
                         type.isInstance(result) -> continuation.resume(type.cast(result))
@@ -290,6 +300,31 @@ class TdlibTelegramClient(
             )
         }
 
+    private suspend fun loadChatsUntilSettled(list: TdApi.ChatList) {
+        var guard = 0
+        while (guard++ < CHAT_LOAD_GUARD) {
+            try {
+                send(TdApi.LoadChats(list, CHAT_PAGE), TdApi.Ok::class.java)
+            } catch (error: TelegramRequestException) {
+                if (error.code == NOT_FOUND) return
+                throw error
+            }
+        }
+    }
+
+    private suspend fun searchAudio(
+        chatId: Long,
+        fromMessageId: Long,
+        limit: Int,
+        filter: TdApi.SearchMessagesFilter,
+    ): List<TelegramAudio> {
+        val found = send(
+            TdApi.SearchChatMessages(chatId, null, "", null, fromMessageId, 0, limit, filter),
+            TdApi.FoundChatMessages::class.java,
+        )
+        return found.messages.orEmpty().mapNotNull { it?.toAudioOrNull() }
+    }
+
     private fun databaseDir(): File = File(appContext.noBackupFilesDir, "tdlib").apply { mkdirs() }
 
     private fun filesDir(): File = File(appContext.cacheDir, "tdlib-files").apply { mkdirs() }
@@ -302,5 +337,9 @@ class TdlibTelegramClient(
 
     private companion object {
         const val TAG = "NavaTelegram"
+        const val CHAT_PAGE = 100
+        const val CHAT_LIMIT = 10_000
+        const val CHAT_LOAD_GUARD = 1_000
+        const val NOT_FOUND = 404
     }
 }

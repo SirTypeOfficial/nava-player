@@ -144,6 +144,12 @@ internal class FakeSettings(initial: Boolean = false) : SettingsRepository {
         telegramChats.value = emptySet()
         telegramCursors.value = emptyMap()
     }
+
+    private val telegramSession = MutableStateFlow(false)
+    override val telegramHadSession: Flow<Boolean> = telegramSession
+    override suspend fun setTelegramHadSession(had: Boolean) {
+        telegramSession.value = had
+    }
 }
 
 internal class FakePermissions(var granted: Boolean) : DevicePermissions {

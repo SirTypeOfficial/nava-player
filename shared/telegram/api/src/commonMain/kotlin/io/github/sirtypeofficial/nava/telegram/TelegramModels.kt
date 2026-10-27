@@ -35,10 +35,19 @@ data class DownloadProgress(
     val totalBytes: Long,
     val localPath: String,
     val completed: Boolean,
+    val downloadOffset: Long = 0L,
+    val downloadedPrefixSize: Long = 0L,
+    val canBeDownloaded: Boolean = true,
 )
+
+fun isTelegramAudioMime(mimeType: String): Boolean {
+    val mime = mimeType.trim().lowercase()
+    return mime.startsWith("audio/") && mime.length > "audio/".length
+}
 
 /** A failed TDLib call. The message is omitted so a phone number cannot leak into logs. */
 class TelegramRequestException(
     val type: AuthErrorType,
     val retryAfterSeconds: Int = 0,
+    val code: Int = 0,
 ) : Exception()

@@ -50,6 +50,9 @@ interface SettingsRepository {
     suspend fun setTelegramSyncCursor(chatId: Long, messageId: Long)
     suspend fun clearTelegramSyncCursor(chatId: Long)
     suspend fun clearTelegramLibraryState()
+
+    val telegramHadSession: Flow<Boolean>
+    suspend fun setTelegramHadSession(had: Boolean)
 }
 
 enum class SongSortField { Title, Artist, Album, DateAdded, Duration, FileName }
@@ -184,6 +187,13 @@ class DataStoreSettingsRepository(
         }
     }
 
+    override val telegramHadSession: Flow<Boolean> =
+        store.data.map { prefs -> prefs[TELEGRAM_HAD_SESSION] ?: false }
+
+    override suspend fun setTelegramHadSession(had: Boolean) {
+        store.edit { prefs -> prefs[TELEGRAM_HAD_SESSION] = had }
+    }
+
     private companion object {
         const val SOURCE_PRESET = "preset"
         const val SOURCE_DYNAMIC = "dynamic"
@@ -204,6 +214,7 @@ private val SONG_SORT = stringPreferencesKey("song_sort")
 private val SONG_SORT_DESC = booleanPreferencesKey("song_sort_desc")
 private val TELEGRAM_CHATS = stringSetPreferencesKey("telegram_music_chats")
 private val TELEGRAM_CURSORS = stringPreferencesKey("telegram_sync_cursors")
+private val TELEGRAM_HAD_SESSION = booleanPreferencesKey("telegram_had_session")
 
 private fun encodeCursors(cursors: Map<Long, Long>): String =
     cursors.entries.sortedBy { it.key }.joinToString(",") { "${it.key}=${it.value}" }

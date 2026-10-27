@@ -173,6 +173,8 @@ private class FakeTelegramClient(
     override suspend fun audioMessages(chatId: Long, fromMessageId: Long, limit: Int): List<TelegramAudio> =
         emptyList()
 
+    override suspend fun downloadedPrefixSize(fileId: Int, offset: Long): Long = 0L
+
     override fun downloadFile(fileId: Int, priority: Int, offset: Long, limit: Long): Flow<DownloadProgress> =
         emptyFlow()
 }

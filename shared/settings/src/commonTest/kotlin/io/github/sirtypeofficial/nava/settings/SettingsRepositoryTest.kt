@@ -93,6 +93,8 @@ class SettingsRepositoryTest {
         val repository = DataStoreSettingsRepository(InMemoryPreferencesStore())
         assertEquals(emptySet(), repository.telegramChatIds.first())
         assertEquals(emptyMap(), repository.telegramSyncCursors.first())
+        assertEquals(false, repository.telegramHadSession.first())
+        repository.setTelegramHadSession(true)
         repository.setTelegramChatIds(setOf(-100L, 7L))
         repository.setTelegramSyncCursor(-100L, 42L)
         repository.setTelegramSyncCursor(7L, 9L)
@@ -103,6 +105,9 @@ class SettingsRepositoryTest {
         repository.clearTelegramLibraryState()
         assertEquals(emptySet(), repository.telegramChatIds.first())
         assertEquals(emptyMap(), repository.telegramSyncCursors.first())
+        assertEquals(true, repository.telegramHadSession.first())
+        repository.setTelegramHadSession(false)
+        assertEquals(false, repository.telegramHadSession.first())
     }
 }
 
