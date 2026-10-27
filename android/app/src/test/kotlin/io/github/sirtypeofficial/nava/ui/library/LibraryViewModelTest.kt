@@ -9,6 +9,7 @@ import io.github.sirtypeofficial.nava.ui.FakeLibraryRepository
 import io.github.sirtypeofficial.nava.ui.FakePermissions
 import io.github.sirtypeofficial.nava.ui.FakePlayerController
 import io.github.sirtypeofficial.nava.ui.FakeScanner
+import io.github.sirtypeofficial.nava.ui.FakeSettings
 import io.github.sirtypeofficial.nava.ui.runVmTest
 import io.github.sirtypeofficial.nava.ui.sampleRow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +24,7 @@ class LibraryViewModelTest {
         val songs = MutableStateFlow(listOf(sampleRow("ms:1", "One"), sampleRow("ms:2", "Two")))
         val player = FakePlayerController()
         val scanner = FakeScanner()
-        val viewModel = LibraryViewModel(FakeLibraryRepository(songs), player, FakePermissions(true), scanner)
+        val viewModel = LibraryViewModel(FakeLibraryRepository(songs), player, FakePermissions(true), scanner, FakeSettings())
         advanceUntilIdle()
         assertEquals(listOf("One", "Two"), viewModel.state.value.songs.map { it.copy.title })
         assertEquals(listOf(SyncReason.ColdStart), scanner.reasons)
@@ -45,6 +46,7 @@ class LibraryViewModelTest {
             FakePlayerController(),
             permissions,
             scanner,
+            FakeSettings(),
         )
         advanceUntilIdle()
         assertEquals(AccessState.NeedsPermission, viewModel.state.value.access)
@@ -57,5 +59,28 @@ class LibraryViewModelTest {
         viewModel.onPermissionResult(true)
         advanceUntilIdle()
         assertEquals(1, scanner.reasons.size)
+    }
+
+    @Test
+    fun `hide duplicates keeps preferred songs`() = runVmTest {
+        val songs = MutableStateFlow(
+            listOf(
+                sampleRow("a", "A").copy(isPreferred = true),
+                sampleRow("b", "B").copy(isPreferred = false),
+            ),
+        )
+        val settings = FakeSettings(false)
+        val viewModel = LibraryViewModel(
+            FakeLibraryRepository(songs),
+            FakePlayerController(),
+            FakePermissions(true),
+            FakeScanner(),
+            settings,
+        )
+        advanceUntilIdle()
+        assertEquals(listOf("A", "B"), viewModel.state.value.songs.map { it.copy.title })
+        settings.setHideDuplicates(true)
+        advanceUntilIdle()
+        assertEquals(listOf("A"), viewModel.state.value.songs.map { it.copy.title })
     }
 }

@@ -7,6 +7,7 @@ import io.github.sirtypeofficial.nava.library.AlbumDetails
 import io.github.sirtypeofficial.nava.library.ArtistDetails
 import io.github.sirtypeofficial.nava.library.LibraryQuery
 import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.library.LibrarySearch
 import io.github.sirtypeofficial.nava.library.LibrarySummary
 import io.github.sirtypeofficial.nava.library.LocalCopyDraft
 import io.github.sirtypeofficial.nava.local.SyncReason
@@ -26,6 +27,7 @@ import io.github.sirtypeofficial.nava.model.PageCursor
 import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.model.TrackCopy
 import io.github.sirtypeofficial.nava.player.PlayRequest
+import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.PlayerState
 import io.github.sirtypeofficial.nava.player.RepeatMode
@@ -58,6 +60,14 @@ internal fun sampleRow(id: String, title: String, artist: String = "Artist"): Li
     clusterSize = 1,
     isPreferred = true,
 )
+
+internal class FakeSettings(initial: Boolean = false) : SettingsRepository {
+    private val values = MutableStateFlow(initial)
+    override val hideDuplicates: Flow<Boolean> = values
+    override suspend fun setHideDuplicates(enabled: Boolean) {
+        values.value = enabled
+    }
+}
 
 internal class FakePermissions(var granted: Boolean) : DevicePermissions {
     override fun audioGranted(): Boolean = granted
@@ -128,6 +138,12 @@ internal class FakeLibraryRepository(
         Page(songsFlow.value, null)
     override suspend fun albums(query: LibraryQuery, cursor: PageCursor?, limit: Int): Page<Album> = Page(emptyList(), null)
     override suspend fun artists(query: LibraryQuery, cursor: PageCursor?, limit: Int): Page<Artist> = Page(emptyList(), null)
+    var searchResult: LibrarySearch = LibrarySearch(emptyList(), emptyList(), emptyList())
+    val searches = mutableListOf<Pair<String, Boolean>>()
+    override suspend fun search(text: String, hideDuplicates: Boolean): LibrarySearch {
+        searches += text to hideDuplicates
+        return searchResult
+    }
     override suspend fun album(id: AlbumId): AlbumDetails? = null
     override suspend fun artist(id: ArtistId): ArtistDetails? = null
     override suspend fun copiesInCluster(id: ClusterId): List<TrackCopy> = emptyList()
