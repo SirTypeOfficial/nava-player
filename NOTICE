@@ -1,0 +1,31 @@
+Nava
+Copyright (C) 2026 Nava contributors
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+Portions of the design and algorithms are derived from GramMusic for iOS,
+Copyright (C) 2026 GramMusic contributors,
+https://github.com/TheMalenia/grammusic-ios
+(GPL-2.0-or-later). Only commit 8eb5080 and later of that repository
+were consulted. The GramMusic name, logo, icon, community channel, and
+Terms/Privacy text are not used and are not licensed by the GPL.
+
+Third-party components, when added by later implementation tickets:
+- TDLib (Telegram), Boost Software License 1.0. Build it against OpenSSL 3.x
+  (Apache-2.0), not the older OpenSSL 1.1.1 default.
+- Vazirmatn (SIL Open Font License 1.1), for Persian and Arabic UI text.
+- Source Sans 3 (SIL Open Font License 1.1), for Latin UI text.
+
+Ship each component's own license text beside it when the binary or font
+lands. Do not strip those notices.

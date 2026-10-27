@@ -1,0 +1,18 @@
+---
+description: Pointers to the Nava docs a coding session must follow.
+alwaysApply: true
+---
+
+# Docs map
+
+- Product and license: `docs/HANDBOOK.md`, `docs/PLAN.md`, `NOTICE`
+- Decisions: `docs/adr/README.md`
+- Architecture: `docs/architecture/overview.md`
+- Flows: `docs/user-flows/README.md`
+- Screens: `docs/screens/inventory.md` and `docs/screens/navigation.md`
+- Algorithms: `docs/algorithms/README.md`
+- UI: `docs/ui/design-system.md`, `docs/ui/components.md`, `docs/ui/localization-rtl.md`
+- Backlog: `docs/IMPLEMENTATION_GUIDE.md`
+- Agent entry: `AGENTS.md`
+
+Implement the ticket you were given. Do not widen it to the next phase.

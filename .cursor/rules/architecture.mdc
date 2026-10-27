@@ -1,0 +1,16 @@
+---
+description: Module boundaries, commonMain rules, and where the architecture docs live.
+alwaysApply: true
+---
+
+# Architecture
+
+Follow `docs/architecture/overview.md` and `docs/architecture/dependencies.md`.
+
+- `commonMain` must not import `android.*`, Media3, OkHttp, Hilt, or `java.awt`.
+- Features depend on interfaces in `docs/architecture/modules.md`, not on DAOs or ExoPlayer.
+- Pure logic (dedup, fold, queue, scheduler, LRC, merge) lives in `commonMain` and matches `docs/algorithms/`.
+- Koin wires constructors. Do not call a service locator from inside a function.
+- Proposed ADRs in `docs/adr/` are the defaults. Do not switch Room, Koin, TDLib packaging, or the flavor split inside a feature PR.
+
+Change a public signature only by editing `docs/architecture/modules.md` in the same change.
