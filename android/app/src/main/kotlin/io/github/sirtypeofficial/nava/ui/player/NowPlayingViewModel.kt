@@ -39,6 +39,7 @@ data class NowPlayingUiState(
     val errorKey: String? = null,
     val currentIndex: Int = -1,
     val queue: List<QueueItemUi> = emptyList(),
+    val mediaStoreAlbumId: Long? = null,
 )
 
 class NowPlayingViewModel(
@@ -105,6 +106,7 @@ class NowPlayingViewModel(
             repeat = playerState.repeat,
             errorKey = playerState.error?.userMessageKey(),
             currentIndex = index,
+            mediaStoreAlbumId = row?.mediaStoreAlbumId,
             queue = playerState.queue.mapIndexed { itemIndex, entry ->
                 val song = library[entry.copyId.value]
                 QueueItemUi(

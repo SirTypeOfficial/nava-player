@@ -3,12 +3,15 @@
 
 package io.github.sirtypeofficial.nava.ui.components
 
+import android.content.ContentUris
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.runtime.collectAsState
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -24,8 +28,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import coil3.compose.AsyncImagePainter
+import coil3.compose.SubcomposeAsyncImage
+import coil3.compose.SubcomposeAsyncImageContent
 import io.github.sirtypeofficial.nava.designsystem.NavaRadius
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.ui.format.formatClock
@@ -47,6 +55,33 @@ fun ArtworkPlaceholder(modifier: Modifier = Modifier) {
     }
 }
 
+private val albumArtBase: Uri = Uri.parse("content://media/external/audio/albumart")
+
+@Composable
+fun AlbumArt(
+    albumId: Long?,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null,
+) {
+    if (albumId == null || albumId == 0L) {
+        ArtworkPlaceholder(modifier)
+        return
+    }
+    SubcomposeAsyncImage(
+        model = ContentUris.withAppendedId(albumArtBase, albumId),
+        contentDescription = contentDescription,
+        modifier = modifier.clip(RoundedCornerShape(NavaRadius.medium)),
+        contentScale = ContentScale.Crop,
+    ) {
+        val state = painter.state.collectAsState().value
+        if (state is AsyncImagePainter.State.Success) {
+            SubcomposeAsyncImageContent()
+        } else {
+            ArtworkPlaceholder(Modifier.fillMaxSize())
+        }
+    }
+}
+
 @Composable
 fun TrackRow(
     title: String,
@@ -56,6 +91,7 @@ fun TrackRow(
     modifier: Modifier = Modifier,
     trackNumber: Int? = null,
     trailing: @Composable (() -> Unit)? = null,
+    albumId: Long? = null,
 ) {
     Row(
         modifier = modifier
@@ -72,9 +108,8 @@ fun TrackRow(
                 modifier = Modifier.widthIn(min = NavaSpacing.xl),
                 style = MaterialTheme.typography.titleMedium,
             )
-        } else {
-            ArtworkPlaceholder(Modifier.size(NavaSpacing.touch))
         }
+        AlbumArt(albumId, Modifier.size(NavaSpacing.touch))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = isolate(title),

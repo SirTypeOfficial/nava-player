@@ -64,7 +64,7 @@ import io.github.sirtypeofficial.nava.ui.access.MusicSourceScanner
 import io.github.sirtypeofficial.nava.ui.access.audioPermission
 import io.github.sirtypeofficial.nava.ui.access.findActivity
 import io.github.sirtypeofficial.nava.ui.access.playbackPermissions
-import io.github.sirtypeofficial.nava.ui.components.ArtworkPlaceholder
+import io.github.sirtypeofficial.nava.ui.components.AlbumArt
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import org.koin.core.context.GlobalContext
@@ -82,6 +82,7 @@ fun LibraryRoute(
             player = koin.get(),
             permissions = AndroidDevicePermissions(context.applicationContext),
             scanner = MusicSourceScanner(koin.get()),
+            settings = koin.get(),
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -174,6 +175,7 @@ fun LibraryScreen(
                             title = row.copy.title.ifBlank { stringResource(R.string.unknown_title) },
                             artist = row.copy.artists.joinToString().ifBlank { stringResource(R.string.unknown_artist) },
                             durationMs = row.copy.durationMs,
+                            albumId = row.mediaStoreAlbumId,
                             onClick = { onPlay(index) },
                         )
                     }
@@ -212,7 +214,10 @@ private fun AlbumGrid(albums: List<Album>, onAlbum: (String) -> Unit) {
                         .clickable { onAlbum(album.id.value) },
                     verticalArrangement = Arrangement.spacedBy(NavaSpacing.xs),
                 ) {
-                    ArtworkPlaceholder(modifier = Modifier.fillMaxWidth().aspectRatio(1f))
+                    AlbumArt(
+                        albumId = album.mediaStoreAlbumId,
+                        modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                    )
                     Text(
                         text = isolate(album.title),
                         style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Content),

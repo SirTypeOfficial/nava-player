@@ -12,6 +12,7 @@ import io.github.sirtypeofficial.nava.model.Artist
 import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.player.PlayerController
+import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.ui.access.DevicePermissions
 import io.github.sirtypeofficial.nava.ui.access.LibraryScanner
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,6 +41,7 @@ class LibraryViewModel(
     private val player: PlayerController,
     private val permissions: DevicePermissions,
     private val scanner: LibraryScanner,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(LibraryUiState())
     val state: StateFlow<LibraryUiState> = _state.asStateFlow()
@@ -56,8 +58,10 @@ class LibraryViewModel(
                 repository.observeSongs(),
                 repository.observeAlbums(),
                 repository.observeArtists(),
-            ) { songs, albums, artists ->
-                Triple(songs, albums, artists)
+                settings.hideDuplicates,
+            ) { songs, albums, artists, hide ->
+                val visible = if (hide) songs.filter { it.isPreferred } else songs
+                Triple(visible, albums, artists)
             }.collect { (songs, albums, artists) ->
                 _state.update { it.copy(songs = songs, albums = albums, artists = artists) }
             }

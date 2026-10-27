@@ -4,6 +4,9 @@
 package io.github.sirtypeofficial.nava
 
 import android.app.Application
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
 import io.github.sirtypeofficial.nava.database.databaseModule
 import io.github.sirtypeofficial.nava.database.dispatchersModule
 import io.github.sirtypeofficial.nava.database.openNavaDatabase
@@ -13,9 +16,13 @@ import io.github.sirtypeofficial.nava.local.platform.MediaStoreMusicSource
 import io.github.sirtypeofficial.nava.local.platform.localModule
 import io.github.sirtypeofficial.nava.model.DefaultNavaDispatchers
 import io.github.sirtypeofficial.nava.player.platform.playerModule
+import io.github.sirtypeofficial.nava.settings.settingsModule
 import org.koin.core.context.startKoin
 
-class NavaApplication : Application() {
+class NavaApplication : Application(), SingletonImageLoader.Factory {
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader.Builder(context).build()
+
     override fun onCreate() {
         super.onCreate()
         val dispatchers = DefaultNavaDispatchers()
@@ -23,6 +30,7 @@ class NavaApplication : Application() {
             modules(
                 dispatchersModule(dispatchers),
                 databaseModule(openNavaDatabase(this@NavaApplication, dispatchers.io)),
+                settingsModule(this@NavaApplication),
                 libraryModule(),
                 localModule(this@NavaApplication),
                 playerModule(this@NavaApplication),
