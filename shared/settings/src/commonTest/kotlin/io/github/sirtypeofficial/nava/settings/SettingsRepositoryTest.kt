@@ -3,10 +3,18 @@
 
 package io.github.sirtypeofficial.nava.settings
 
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import io.github.sirtypeofficial.nava.designsystem.ThemeMode
+import io.github.sirtypeofficial.nava.designsystem.ThemePreset
+import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import okio.FileSystem
@@ -22,5 +30,53 @@ class SettingsRepositoryTest {
         assertEquals(false, repository.hideDuplicates.first())
         repository.setHideDuplicates(true)
         assertEquals(true, repository.hideDuplicates.first())
+    }
+
+    @Test
+    fun themeDefaultsAndRoundTrip() = runTest {
+        // In-memory store: many rapid writes trip the atomic file move on Windows hosts.
+        val repository = DataStoreSettingsRepository(InMemoryPreferencesStore())
+        assertEquals(ThemeMode.System, repository.themeMode.first())
+        assertEquals(false, repository.amoled.first())
+        assertEquals(ThemeSource.Preset(ThemePreset.Ink.id), repository.themeSource.first())
+        assertEquals(ThemePreset.Ink.id, repository.themePresetId.first())
+        assertEquals(false, repository.artworkColors.first())
+
+        repository.setThemeMode(ThemeMode.Dark)
+        repository.setAmoled(true)
+        repository.setThemeSource(ThemeSource.Preset(ThemePreset.Ocean.id))
+        repository.setArtworkColors(true)
+        assertEquals(ThemeMode.Dark, repository.themeMode.first())
+        assertEquals(true, repository.amoled.first())
+        assertEquals(ThemeSource.Preset(ThemePreset.Ocean.id), repository.themeSource.first())
+        assertEquals(ThemePreset.Ocean.id, repository.themePresetId.first())
+        assertEquals(true, repository.artworkColors.first())
+
+        repository.setThemeSource(ThemeSource.Dynamic)
+        assertEquals(ThemeSource.Dynamic, repository.themeSource.first())
+        assertEquals(ThemePreset.Ocean.id, repository.themePresetId.first())
+
+        val accent = 0xFF6750A4.toInt()
+        repository.setThemeSource(ThemeSource.Accent(accent))
+        assertEquals(ThemeSource.Accent(accent), repository.themeSource.first())
+        assertEquals(ThemePreset.Ocean.id, repository.themePresetId.first())
+
+        repository.setThemeMode(ThemeMode.Light)
+        repository.setAmoled(false)
+        repository.setArtworkColors(false)
+        assertEquals(ThemeMode.Light, repository.themeMode.first())
+        assertEquals(false, repository.amoled.first())
+        assertEquals(false, repository.artworkColors.first())
+    }
+}
+
+private class InMemoryPreferencesStore : DataStore<Preferences> {
+    private val state = MutableStateFlow(emptyPreferences())
+    override val data: Flow<Preferences> = state
+
+    override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
+        val next = transform(state.value)
+        state.value = next
+        return next
     }
 }
