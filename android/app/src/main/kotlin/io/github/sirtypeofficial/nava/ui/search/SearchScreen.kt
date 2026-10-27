@@ -36,8 +36,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
-import io.github.sirtypeofficial.nava.ui.components.SongOverflow
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
+import io.github.sirtypeofficial.nava.ui.playlist.LibrarySongMenu
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.components.songActionReporter
 import org.koin.core.context.GlobalContext
@@ -141,7 +141,8 @@ fun SearchScreen(
                             albumId = row.mediaStoreAlbumId,
                             onClick = { onPlay(index) },
                             trailing = {
-                                SongOverflow(
+                                LibrarySongMenu(
+                                    row = row,
                                     onPlayNext = { playNext(index) },
                                     onAddToQueue = { addToQueue(index) },
                                 )

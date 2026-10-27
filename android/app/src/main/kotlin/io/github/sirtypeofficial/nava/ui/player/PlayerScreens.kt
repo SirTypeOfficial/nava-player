@@ -22,6 +22,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -132,6 +134,7 @@ fun NowPlayingScreen(
     onMove: (Int, Int) -> Unit,
     onRemove: (Int) -> Unit,
     onRetry: () -> Unit,
+    onFavorite: () -> Unit,
 ) {
     ArtworkColorTheme(albumId = state.mediaStoreAlbumId) {
         NowPlayingLayout(
@@ -147,6 +150,7 @@ fun NowPlayingScreen(
             onMove = onMove,
             onRemove = onRemove,
             onRetry = onRetry,
+            onFavorite = onFavorite,
         )
     }
 }
@@ -166,6 +170,7 @@ private fun NowPlayingLayout(
     onMove: (Int, Int) -> Unit,
     onRemove: (Int) -> Unit,
     onRetry: () -> Unit,
+    onFavorite: () -> Unit,
 ) {
     var queueOpen by remember { mutableStateOf(false) }
     LaunchedEffect(state.hasTrack) {
@@ -184,6 +189,17 @@ private fun NowPlayingLayout(
                 Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.action_close_player))
             }
             Spacer(modifier = Modifier.weight(1f))
+            if (state.hasTrack) {
+                IconButton(onClick = onFavorite, modifier = Modifier.size(NavaSpacing.touch)) {
+                    Icon(
+                        imageVector = if (state.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        contentDescription = stringResource(
+                            if (state.favorite) R.string.action_unfavorite else R.string.action_favorite,
+                        ),
+                        tint = if (state.favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
         }
         AlbumArt(state.mediaStoreAlbumId, Modifier.fillMaxWidth().heightIn(min = 240.dp))
         Text(

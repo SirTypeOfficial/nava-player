@@ -47,7 +47,7 @@ import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.model.AlbumId
 import io.github.sirtypeofficial.nava.model.ArtistId
 import io.github.sirtypeofficial.nava.ui.components.AlbumArt
-import io.github.sirtypeofficial.nava.ui.components.SongOverflow
+import io.github.sirtypeofficial.nava.ui.playlist.LibrarySongMenu
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.components.songActionReporter
@@ -177,7 +177,8 @@ private fun AlbumBody(
                         albumId = row.mediaStoreAlbumId,
                         onClick = { onPlayFrom(index) },
                         trailing = {
-                            SongOverflow(
+                            LibrarySongMenu(
+                                row = row,
                                 onPlayNext = { onPlayNext(index) },
                                 onAddToQueue = { onAddToQueue(index) },
                             )
@@ -323,7 +324,8 @@ private fun ArtistBody(
                         albumId = row.mediaStoreAlbumId,
                         onClick = { onPlayFrom(index) },
                         trailing = {
-                            SongOverflow(
+                            LibrarySongMenu(
+                                row = row,
                                 onPlayNext = { onPlayNext(index) },
                                 onAddToQueue = { onAddToQueue(index) },
                             )

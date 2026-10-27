@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Play counts and history: a play counts once per visit after min(30 s, half the track). Stored on the device only.
 - Built-in smart playlists: Recently played, Most played, Recently added, Favorites and Never played.
 - M3U and M3U8 import and export. Import reports lines it could not match and never creates placeholder tracks.
+- Playlists tab in the library: user playlists plus Favorites, Recently played, Most played, Recently added and Never played, with an empty state for each.
+- Playlist screen: play, shuffle, remove and move up or down. Rename and delete ask for a name or confirmation. Delete does not remove audio files.
+- Add to playlist from the song menu, including a new playlist. A favorite action is on that menu and a heart is on Now Playing.
+- M3U import and export through the system file picker, with a snackbar for the match and skip counts (English and Persian).
 - Telegram sign-in under Settings > Telegram through official TDLib: your own api_id and api_hash, phone number, login code and 2FA password, with a flood-wait countdown and log out (English and Persian).
 - Optional :android:telegram module: builds against prebuilt TDLib Java/JNI artifacts kept outside the repository, or as a stub when they are absent. tools/build-tdlib-android.sh rebuilds them reproducibly.
 

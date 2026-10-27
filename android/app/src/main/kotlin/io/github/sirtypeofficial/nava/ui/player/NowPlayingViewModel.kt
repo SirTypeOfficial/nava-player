@@ -5,17 +5,23 @@ package io.github.sirtypeofficial.nava.ui.player
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.sirtypeofficial.nava.library.FavoriteSource
+import io.github.sirtypeofficial.nava.library.FavoritesRepository
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.model.LibraryRow
+import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.model.userMessageKey
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.PlayerState
 import io.github.sirtypeofficial.nava.player.QueueOrigin
 import io.github.sirtypeofficial.nava.player.RepeatMode
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class QueueItemUi(
     val entryId: String,
@@ -40,18 +46,24 @@ data class NowPlayingUiState(
     val currentIndex: Int = -1,
     val queue: List<QueueItemUi> = emptyList(),
     val mediaStoreAlbumId: Long? = null,
+    val favorite: Boolean = false,
 )
 
 class NowPlayingViewModel(
     private val repository: LibraryRepository,
     private val player: PlayerController,
+    private val favorites: FavoritesRepository? = null,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val _state = MutableStateFlow(NowPlayingUiState())
     val state: StateFlow<NowPlayingUiState> = _state.asStateFlow()
 
     private var latestPlayer: PlayerState = player.state.value
     private var songs: Map<String, LibraryRow> = emptyMap()
+    private var favoriteKeys: Set<String> = emptySet()
+    private var currentCluster: String? = null
+    private var currentSource: FavoriteSource = FavoriteSource.Local
 
     init {
         viewModelScope.launch {
@@ -65,6 +77,24 @@ class NowPlayingViewModel(
                 songs = rows.associateBy { it.copy.id.value }
                 _state.value = reduce(latestPlayer, songs, _state.value.sampledAtMs)
             }
+        }
+        val favoritesRepository = favorites
+        if (favoritesRepository != null) {
+            viewModelScope.launch {
+                favoritesRepository.observe().collect { keys ->
+                    favoriteKeys = keys
+                    _state.value = reduce(latestPlayer, songs, _state.value.sampledAtMs)
+                }
+            }
+        }
+    }
+
+    fun toggleFavorite() {
+        val repository = favorites ?: return
+        val cluster = currentCluster ?: return
+        val source = currentSource
+        viewModelScope.launch {
+            withContext(ioDispatcher) { repository.toggle(cluster, source) }
         }
     }
 
@@ -94,6 +124,9 @@ class NowPlayingViewModel(
         val index = playerState.currentIndex
         val current = playerState.queue.getOrNull(index)
         val row = current?.let { library[it.copyId.value] }
+        val cluster = row?.copy?.clusterId?.value ?: row?.copy?.id?.value
+        currentCluster = cluster
+        currentSource = if (row?.copy?.source == SourceKind.Telegram) FavoriteSource.Telegram else FavoriteSource.Local
         return NowPlayingUiState(
             hasTrack = current != null,
             title = row?.copy?.title.orEmpty(),
@@ -107,6 +140,7 @@ class NowPlayingViewModel(
             errorKey = playerState.error?.userMessageKey(),
             currentIndex = index,
             mediaStoreAlbumId = row?.mediaStoreAlbumId,
+            favorite = cluster != null && cluster in favoriteKeys,
             queue = playerState.queue.mapIndexed { itemIndex, entry ->
                 val song = library[entry.copyId.value]
                 QueueItemUi(
