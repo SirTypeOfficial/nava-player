@@ -11,6 +11,8 @@ secrets.properties
 .gradle/
 build/
 **/tdlib/
+# Kotlin sources for the TDLib-backed client are code, not native artifacts.
+!android/telegram/src/tdlib/
 captures/
 .kotlin/
 .cxx/
