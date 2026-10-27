@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Now Playing artwork gradient from the album's vibrant, dominant, or muted colour, with a play/pause scale, an animated play button, elapsed and remaining time, and haptic feedback on previous, play/pause, next, and favorite. Those animations are skipped when the system animator scale is off.
+- Mini player tinted from the same colour, with a progress line. Swipe sideways to skip (the direction follows layout direction), and swipe up or tap to open Now Playing. The artwork is a shared element. Predictive back closes Now Playing.
+- Queue drag to reorder, swipe to remove, and the song menu (play next, add to playlist, favorite, remove). Move up and down stay in the menu and as accessibility actions.
+- Playlist drag to reorder through the same list component, saved with the existing playlist move. Move up and down stay for accessibility.
+- Empty, loading, and error states with an icon, a title, and a short hint on the library tabs, album, artist, and playlist screens (English and Persian).
+
+### Fixed
+- A failed library scan shows an error with retry when that tab has nothing to list.
+
 ## [0.4.0] - 2026-10-28
 
 ### Added
