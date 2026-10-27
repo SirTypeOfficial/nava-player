@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-10-27
+
+### Added
+- Album art from MediaStore loaded with Coil 3, with a placeholder fallback.
+- Search screen over songs, albums and artists with Persian/Arabic-insensitive matching (folded, indexed columns; prefix matches first).
+- Duplicate detection levels L1-L3 (same Telegram file, same size and fast hash, same normalized title/artist and duration) with a preferred copy per group.
+- Settings screen with a persisted Hide duplicates switch (DataStore).
+- Release build with R8 code and resource shrinking, arm64-v8a only by default, signed with a key kept outside the repository.
+
+### Changed
+- Database schema v2 with a 1 to 2 migration that keeps existing data.
+
 ## [0.1.0] - 2026-10-27
 
 ### Added
