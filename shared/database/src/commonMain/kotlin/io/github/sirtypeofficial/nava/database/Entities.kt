@@ -238,44 +238,59 @@ data class CopyAlbumEntity(
 @Entity(tableName = "playlist")
 data class PlaylistEntity(
     @PrimaryKey @ColumnInfo(name = "id") val id: String,
-    @ColumnInfo(name = "kind") val kind: String,
-    @ColumnInfo(name = "title") val title: String,
-    @ColumnInfo(name = "pinned") val pinned: Boolean,
-    @ColumnInfo(name = "sort_index") val sortIndex: Int,
-    @ColumnInfo(name = "rules_json") val rulesJson: String?,
+    @ColumnInfo(name = "name") val name: String,
     @ColumnInfo(name = "created_at_ms") val createdAtMs: Long,
     @ColumnInfo(name = "updated_at_ms") val updatedAtMs: Long,
 )
 
 @Entity(
-    tableName = "playlist_item",
+    tableName = "playlist_entry",
     primaryKeys = ["playlist_id", "position"],
     foreignKeys = [
         ForeignKey(
-            entity = TrackCopyEntity::class,
+            entity = PlaylistEntity::class,
             parentColumns = ["id"],
-            childColumns = ["pinned_copy_id"],
+            childColumns = ["playlist_id"],
             onDelete = ForeignKey.CASCADE,
         ),
     ],
     indices = [
-        Index(value = ["cluster_id"]),
-        Index(value = ["pinned_copy_id"]),
+        Index(value = ["playlist_id", "cluster_key"], unique = true),
     ],
 )
-data class PlaylistItemEntity(
+data class PlaylistEntryEntity(
     @ColumnInfo(name = "playlist_id") val playlistId: String,
     @ColumnInfo(name = "position") val position: Int,
-    @ColumnInfo(name = "cluster_id") val clusterId: String?,
-    @ColumnInfo(name = "pinned_copy_id") val pinnedCopyId: String,
+    @ColumnInfo(name = "cluster_key") val clusterKey: String,
+    @ColumnInfo(name = "copy_id") val copyId: String,
+    @ColumnInfo(name = "locator") val locator: String,
+)
+
+@Entity(
+    tableName = "favorite",
+    indices = [Index(value = ["source"])],
+)
+data class FavoriteEntity(
+    @PrimaryKey @ColumnInfo(name = "cluster_key") val clusterKey: String,
+    @ColumnInfo(name = "source") val source: String,
+    @ColumnInfo(name = "favorited_at_ms") val favoritedAtMs: Long,
 )
 
 @Entity(tableName = "play_stats")
 data class PlayStatsEntity(
-    @PrimaryKey @ColumnInfo(name = "cluster_id") val clusterId: String,
+    @PrimaryKey @ColumnInfo(name = "cluster_key") val clusterKey: String,
     @ColumnInfo(name = "play_count") val playCount: Int,
-    @ColumnInfo(name = "last_played_at_ms") val lastPlayedAtMs: Long?,
-    @ColumnInfo(name = "total_listened_ms") val totalListenedMs: Long,
+    @ColumnInfo(name = "last_played_at_ms") val lastPlayedAtMs: Long,
+)
+
+@Entity(
+    tableName = "play_history",
+    indices = [Index(value = ["cluster_key"])],
+)
+data class PlayHistoryEntity(
+    @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "id") val id: Long = 0,
+    @ColumnInfo(name = "cluster_key") val clusterKey: String,
+    @ColumnInfo(name = "played_at_ms") val playedAtMs: Long,
 )
 
 @Entity(tableName = "playback_queue")

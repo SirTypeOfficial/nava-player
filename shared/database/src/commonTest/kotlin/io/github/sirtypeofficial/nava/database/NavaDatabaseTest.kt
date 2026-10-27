@@ -15,7 +15,7 @@ class NavaDatabaseTest {
         val db = openInMemoryNavaDatabase(Dispatchers.IO)
         try {
             val dao = db.libraryDao()
-            assertEquals(1, dao.countFavorites())
+            assertEquals("v3", dao.meta(LibraryMetaKeys.SCHEMA_NOTE))
             dao.upsertCopy(copy("tg:demo:1:2", "telegram"))
             dao.upsertTelegram(
                 TelegramAudioEntity(
@@ -57,6 +57,24 @@ class NavaDatabaseTest {
             assertEquals("/Music/b.mp3", dao.localAudio("ms:external:5")?.displayPath)
         } finally {
             db.close()
+        }
+    }
+
+    @Test
+    fun migrationFromVersion2KeepsLibraryRows() = runTest {
+        val path = createVersion2Fixture()
+        val db = openNavaDatabaseFile(path, Dispatchers.IO)
+        try {
+            val dao = db.libraryDao()
+            assertEquals("Kept", dao.track("ms:external:9")?.title)
+            assertEquals("kept", dao.meta(LibraryMetaKeys.SCHEMA_NOTE))
+            assertEquals("Ada", dao.track("ms:external:9")?.artistDisplay)
+            // Opening validated the migrated v3 schema against the entities; the new tables are readable and empty.
+            // Writes are covered by the in-memory repository tests (file-backed writes are not supported by the host context).
+            assertEquals(null, db.playlistDao().playlist("p1"))
+        } finally {
+            db.close()
+            deleteDatabaseFile(path)
         }
     }
 }

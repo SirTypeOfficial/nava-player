@@ -38,7 +38,8 @@ internal class HostMemoryContext : Context() {
 
     override fun getApplicationContext(): Context = this
 
-    override fun getDatabasePath(name: String?): File = File(dir, name ?: "nava.db")
+    override fun getDatabasePath(name: String?): File =
+        name?.let(::File)?.takeIf { it.isAbsolute } ?: File(dir, name ?: "nava.db")
 
     override fun getFilesDir(): File = dir
 

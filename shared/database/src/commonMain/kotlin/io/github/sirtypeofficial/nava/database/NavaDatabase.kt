@@ -11,8 +11,6 @@ import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import kotlin.coroutines.CoroutineContext
 
-internal const val FAVORITES_PLAYLIST_ID: String = "playlist:favorites"
-
 object LibraryMetaKeys {
     const val MEDIASTORE_GENERATION: String = "mediastore_generation"
     const val LAST_LOCAL_SCAN_MS: String = "last_local_scan_ms"
@@ -36,18 +34,21 @@ object LibraryMetaKeys {
         CopyArtistEntity::class,
         CopyAlbumEntity::class,
         PlaylistEntity::class,
-        PlaylistItemEntity::class,
+        PlaylistEntryEntity::class,
+        FavoriteEntity::class,
         PlayStatsEntity::class,
+        PlayHistoryEntity::class,
         PlaybackQueueEntity::class,
         PlaybackStateEntity::class,
         LibraryMetaEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @ConstructedBy(NavaDatabaseConstructor::class)
 abstract class NavaDatabase : RoomDatabase() {
     abstract fun libraryDao(): LibraryDao
+    abstract fun playlistDao(): PlaylistDao
 }
 
 @Suppress("NO_ACTUAL_FOR_EXPECT", "KotlinNoActualForExpect")
@@ -55,18 +56,11 @@ expect object NavaDatabaseConstructor : RoomDatabaseConstructor<NavaDatabase> {
     override fun initialize(): NavaDatabase
 }
 
-internal object FavoritesSeed : RoomDatabase.Callback() {
+internal object LibraryMetaSeed : RoomDatabase.Callback() {
     override fun onCreate(connection: SQLiteConnection) {
         exec(
             connection,
-            "INSERT INTO playlist (" +
-                "id, kind, title, pinned, sort_index, rules_json, created_at_ms, updated_at_ms" +
-                ") VALUES (" +
-                "'$FAVORITES_PLAYLIST_ID', 'favorites', 'Favorites', 1, 0, NULL, 0, 0)",
-        )
-        exec(
-            connection,
-            "INSERT INTO library_meta (key, value) VALUES ('${LibraryMetaKeys.SCHEMA_NOTE}', 'v1')",
+            "INSERT INTO library_meta (key, value) VALUES ('${LibraryMetaKeys.SCHEMA_NOTE}', 'v3')",
         )
     }
 
@@ -81,6 +75,12 @@ internal object FavoritesSeed : RoomDatabase.Callback() {
 
 expect fun openInMemoryNavaDatabase(queryContext: CoroutineContext): NavaDatabase
 
+expect fun createVersion2Fixture(): String
+
+expect fun openNavaDatabaseFile(path: String, queryContext: CoroutineContext): NavaDatabase
+
+expect fun deleteDatabaseFile(path: String)
+
 /**
  * Adds folded search columns and the MediaStore album id used for artwork.
  * New columns sit at the end of each table so this matches a fresh version-2 create.
@@ -94,6 +94,71 @@ object Migration1To2 : Migration(1, 2) {
         exec(connection, "CREATE INDEX IF NOT EXISTS `index_track_copy_artist_folded` ON `track_copy` (`artist_folded`)")
         exec(connection, "CREATE INDEX IF NOT EXISTS `index_track_copy_album_folded` ON `track_copy` (`album_folded`)")
         exec(connection, "ALTER TABLE local_audio ADD COLUMN media_store_album_id INTEGER")
+    }
+
+    private fun exec(connection: SQLiteConnection, sql: String) {
+        connection.prepare(sql).use { statement ->
+            while (statement.step()) Unit
+        }
+    }
+}
+
+/**
+ * Replaces the unused v2 playlist / playlist_item / play_stats placeholders.
+ * Those tables had no user rows beyond a favorites seed on fresh installs.
+ * Library tables are left as they are.
+ */
+object Migration2To3 : Migration(2, 3) {
+    override fun migrate(connection: SQLiteConnection) {
+        exec(connection, "DROP TABLE IF EXISTS `playlist_item`")
+        exec(connection, "DROP TABLE IF EXISTS `playlist`")
+        exec(connection, "DROP TABLE IF EXISTS `play_stats`")
+        exec(
+            connection,
+            "CREATE TABLE IF NOT EXISTS `playlist` (" +
+                "`id` TEXT NOT NULL, `name` TEXT NOT NULL, `created_at_ms` INTEGER NOT NULL, " +
+                "`updated_at_ms` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        )
+        exec(
+            connection,
+            "CREATE TABLE IF NOT EXISTS `playlist_entry` (" +
+                "`playlist_id` TEXT NOT NULL, `position` INTEGER NOT NULL, `cluster_key` TEXT NOT NULL, " +
+                "`copy_id` TEXT NOT NULL, `locator` TEXT NOT NULL, " +
+                "PRIMARY KEY(`playlist_id`, `position`), " +
+                "FOREIGN KEY(`playlist_id`) REFERENCES `playlist`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        exec(
+            connection,
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_playlist_entry_playlist_id_cluster_key` " +
+                "ON `playlist_entry` (`playlist_id`, `cluster_key`)",
+        )
+        exec(
+            connection,
+            "CREATE TABLE IF NOT EXISTS `favorite` (" +
+                "`cluster_key` TEXT NOT NULL, `source` TEXT NOT NULL, `favorited_at_ms` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`cluster_key`))",
+        )
+        exec(
+            connection,
+            "CREATE INDEX IF NOT EXISTS `index_favorite_source` ON `favorite` (`source`)",
+        )
+        exec(
+            connection,
+            "CREATE TABLE IF NOT EXISTS `play_stats` (" +
+                "`cluster_key` TEXT NOT NULL, `play_count` INTEGER NOT NULL, " +
+                "`last_played_at_ms` INTEGER NOT NULL, PRIMARY KEY(`cluster_key`))",
+        )
+        exec(
+            connection,
+            "CREATE TABLE IF NOT EXISTS `play_history` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `cluster_key` TEXT NOT NULL, " +
+                "`played_at_ms` INTEGER NOT NULL)",
+        )
+        exec(
+            connection,
+            "CREATE INDEX IF NOT EXISTS `index_play_history_cluster_key` ON `play_history` (`cluster_key`)",
+        )
     }
 
     private fun exec(connection: SQLiteConnection, sql: String) {

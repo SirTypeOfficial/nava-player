@@ -106,6 +106,8 @@ data class MediaStoreUpsert(
 
 data class FastHashRow(val id: String, val fastHash: String?)
 
+data class CopyClusterKey(val id: String, val clusterId: String?)
+
 @Dao
 abstract class LibraryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -142,7 +144,38 @@ abstract class LibraryDao {
     abstract suspend fun deleteCopyAlbum(copyId: String)
 
     @Query("DELETE FROM track_copy WHERE id IN (:ids)")
-    abstract suspend fun deleteCopies(ids: List<String>)
+    abstract suspend fun deleteCopyRows(ids: List<String>)
+
+    @Query("SELECT id AS id, cluster_id AS clusterId FROM track_copy WHERE id IN (:ids)")
+    abstract suspend fun clusterKeysFor(ids: List<String>): List<CopyClusterKey>
+
+    @Query(
+        "SELECT COUNT(*) FROM track_copy WHERE cluster_id = :key OR (cluster_id IS NULL AND id = :key)",
+    )
+    abstract suspend fun copiesUsingClusterKey(key: String): Int
+
+    @Query("DELETE FROM play_stats WHERE cluster_key = :key")
+    abstract suspend fun deleteStatsForCluster(key: String)
+
+    @Query("DELETE FROM play_history WHERE cluster_key = :key")
+    abstract suspend fun deleteHistoryForCluster(key: String)
+
+    @Query("DELETE FROM favorite WHERE cluster_key = :key")
+    abstract suspend fun deleteFavoriteForCluster(key: String)
+
+    @Transaction
+    open suspend fun deleteCopies(ids: List<String>) {
+        if (ids.isEmpty()) return
+        val keys = clusterKeysFor(ids).map { it.clusterId ?: it.id }.distinct()
+        deleteCopyRows(ids)
+        keys.forEach { key ->
+            if (copiesUsingClusterKey(key) == 0) {
+                deleteStatsForCluster(key)
+                deleteHistoryForCluster(key)
+                deleteFavoriteForCluster(key)
+            }
+        }
+    }
 
     @Query("SELECT * FROM track_copy WHERE id = :id")
     abstract suspend fun track(id: String): TrackCopyEntity?
@@ -152,9 +185,6 @@ abstract class LibraryDao {
 
     @Query("SELECT * FROM local_audio WHERE copy_id = :id")
     abstract suspend fun localAudio(id: String): LocalAudioEntity?
-
-    @Query("SELECT COUNT(*) FROM playlist WHERE id = '$FAVORITES_PLAYLIST_ID'")
-    abstract suspend fun countFavorites(): Int
 
     @Query("SELECT id FROM track_copy WHERE source_kind = 'mediaStore'")
     abstract suspend fun mediaStoreIds(): List<String>

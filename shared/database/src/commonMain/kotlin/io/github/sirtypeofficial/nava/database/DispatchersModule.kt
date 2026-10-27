@@ -15,4 +15,5 @@ fun dispatchersModule(dispatchers: NavaDispatchers = DefaultNavaDispatchers()): 
 fun databaseModule(database: NavaDatabase): Module = module {
     single { database }
     single<LibraryDao> { get<NavaDatabase>().libraryDao() }
+    single<PlaylistDao> { get<NavaDatabase>().playlistDao() }
 }
