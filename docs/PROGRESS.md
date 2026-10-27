@@ -80,3 +80,13 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Tests added, not executed: `ReportSanitizedTest.stripsMessageAndCauseAndSkipsCancellation`, `MediaStoreMusicSourceTest.failedSyncReportsSanitizedError`.
 - Open: not run on a device. Scan failures swallowed inside `sync` are not reported again by the ViewModel.
 - Next: `.\gradlew.bat :shared:model:testAndroidHostTest --tests io.github.sirtypeofficial.nava.model.ReportSanitizedTest :android:local:testDebugUnitTest --tests io.github.sirtypeofficial.nava.local.platform.MediaStoreMusicSourceTest.failedSyncReportsSanitizedError --console=plain`
+
+### 2026-10-28 — p4a queue context, next up, resume
+- Status: done on `feat/queue-context`. Operator build: all host/unit tests green (115), foss and gms debug assemble.
+- Queue: `QueueContext`, `NextUpRule` (default same list), `QueueBuilder`, natural file-name order. Taps on Songs, album, artist, and search build the queue and `setQueue` on one ExoPlayer playlist. Play next inserts after the current item; add to queue uses the existing user-zone index (`addMediaItem`). Snackbar en/fa.
+- Sort: Songs list Title, Artist, Album, Date added, Duration, File name, asc/desc, DataStore. Settings > Playback radio list for the next-up rule.
+- Resume: `ResumeCodec` caps 5,000 ids; `ResumeThrottle` is 5s plus pause/stop. File is `noBackupFilesDir/playback-resume.txt`, written on `Dispatchers.IO`. Cold start restores paused.
+- Gapless: one ExoPlayer playlist via `setMediaItems`. No `ConcatenatingMediaSource`. Media3 gapless is the default. Crossfade is next and is not implemented.
+- Tests added and passing: `QueueBuilderTest`, `ResumeTest`, `SettingsRepositoryTest.nextUpAndSongSortRoundTrip`, `LibraryViewModelTest.sorts by file name and queues the same album`, `SettingsViewModelTest.next up rule updates state`, `PlayerControllerTest` play-next insert and paused restore.
+- Open: no folder or playlist screen yet, so those taps are not wired. `QueueContext.Folder` stores only `FolderIds.hash`. Search query is not written to the resume file. Not run on a device.
+- Next: `.\gradlew.bat :shared:player:api:testAndroidHostTest --tests io.github.sirtypeofficial.nava.player.QueueBuilderTest --tests io.github.sirtypeofficial.nava.player.ResumeTest :shared:settings:testAndroidHostTest --tests io.github.sirtypeofficial.nava.settings.SettingsRepositoryTest.nextUpAndSongSortRoundTrip :android:player:testDebugUnitTest --tests io.github.sirtypeofficial.nava.player.platform.PlayerControllerTest :android:app:testFossDebugUnitTest --tests io.github.sirtypeofficial.nava.ui.library.LibraryViewModelTest --tests io.github.sirtypeofficial.nava.ui.settings.SettingsViewModelTest --console=plain`
