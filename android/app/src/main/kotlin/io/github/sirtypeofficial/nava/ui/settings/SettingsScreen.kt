@@ -54,16 +54,19 @@ import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import io.github.sirtypeofficial.nava.designsystem.buildColorScheme
+import io.github.sirtypeofficial.nava.telegram.AuthState
+import io.github.sirtypeofficial.nava.telegram.TelegramClient
 import org.koin.core.context.GlobalContext
 
 @Composable
-fun SettingsRoute() {
+fun SettingsRoute(onTelegram: () -> Unit = {}) {
     val koin = remember { GlobalContext.get() }
     val viewModel = viewModel {
         SettingsViewModel(
             settings = koin.get(),
             repository = koin.get(),
             crashReportsAvailable = koin.get<CrashReporter>().isAvailable,
+            telegramAuth = koin.get<TelegramClient>().authState,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -76,6 +79,7 @@ fun SettingsRoute() {
         onArtworkColors = viewModel::setArtworkColors,
         onCrashReports = viewModel::setCrashReportsEnabled,
         onNextUp = viewModel::setNextUpRule,
+        onTelegram = onTelegram,
     )
 }
 
@@ -89,6 +93,7 @@ fun SettingsScreen(
     onArtworkColors: (Boolean) -> Unit,
     onCrashReports: (Boolean) -> Unit,
     onNextUp: (NextUpRule) -> Unit,
+    onTelegram: () -> Unit = {},
     dynamicColorAvailable: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
 ) {
     val darkPossible = state.themeMode == ThemeMode.Dark ||
@@ -100,6 +105,21 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = NavaSpacing.lg),
         ) {
+            SectionTitle(stringResource(R.string.settings_telegram))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = NavaSpacing.touch)
+                    .clickable(onClick = onTelegram)
+                    .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
+            ) {
+                Text(text = stringResource(R.string.settings_telegram), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = telegramStatus(state.telegram),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             SectionTitle(stringResource(R.string.settings_appearance))
             Text(
                 text = stringResource(R.string.settings_theme_mode),
@@ -271,6 +291,16 @@ fun SettingsScreen(
             }
         }
     }
+}
+
+@Composable
+private fun telegramStatus(auth: AuthState): String = when (auth) {
+    AuthState.Unavailable -> stringResource(R.string.settings_telegram_unavailable)
+    AuthState.Ready -> stringResource(R.string.settings_telegram_connected)
+    AuthState.LoggingOut -> stringResource(R.string.settings_telegram_signing_out)
+    is AuthState.Error -> stringResource(R.string.err_auth_unknown)
+    AuthState.NeedsCredentials, AuthState.Closed -> stringResource(R.string.settings_telegram_signed_out)
+    AuthState.WaitPhone, is AuthState.WaitCode, is AuthState.WaitPassword -> stringResource(R.string.settings_telegram_sign_in)
 }
 
 @Composable
