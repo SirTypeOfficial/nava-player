@@ -1,0 +1,49 @@
+# Nava - keep agents out of files that cost tokens and add no signal.
+# (.cursorignore hides files from indexing AND from agent reads.)
+
+# Build outputs & caches
+**/build/
+.gradle/
+.kotlin/
+**/.cxx/
+**/.externalNativeBuild/
+captures/
+*.hprof
+*.trace
+*.perfetto-trace
+
+# IDE
+.idea/
+*.iml
+local.properties.bak
+
+# Secrets (also git-ignored; never let an agent read them)
+local.properties
+*.jks
+*.keystore
+keystore.properties
+secrets/
+
+# Native/binary artifacts
+**/jniLibs/**/*.so
+*.apk
+*.aab
+*.aar
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+# Generated code
+**/generated/
+third_party/tdlib/src/
+
+# Large assets / media
+**/*.mp3
+**/*.flac
+**/*.m4a
+**/*.ogg
+**/*.wav
+**/*.ttf
+**/*.otf
+**/*.webp
+**/*.png
+!**/src/**/res/mipmap-anydpi*/**

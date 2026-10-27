@@ -1,0 +1,10 @@
+---
+description: Dev PC environment rules - apply when running terminal commands, installing tools/SDK packages, configuring Gradle/Android SDK/emulators, or when disk space matters.
+alwaysApply: false
+---
+# Dev environment (Windows 11, owner's PC)
+- Drive C is nearly full. Heavy tools live on D, as in `docs/IMPLEMENTATION_GUIDE.md`: `ANDROID_HOME` and `ANDROID_SDK_ROOT` = `D:\Android\Sdk`, `ANDROID_USER_HOME` = `D:\Android\.android`, `ANDROID_AVD_HOME` = `D:\Android\.android\avd`, `GRADLE_USER_HOME` = `D:\Android\.gradle`, repo `D:\Dev\nava-player`, Android Studio system dir `D:\Android\Studio-system`. Do not invent a second root such as `D:\dev`. Never create caches, SDKs, AVDs, or build dirs on C.
+- Before installing ANY tool or SDK package: check if it already exists (`where`, `Get-Command`, Android Studio's `jbr`, the D: paths above, `%LOCALAPPDATA%\Android\Sdk`). It may only be missing from PATH.
+- Ask the owner before installing software, changing env vars, moving large folders, or deleting anything outside the repo. Do not move or prune the Docker disk; the guide's recommendation is to move it to `D:\Docker`, and the owner decides.
+- Use PowerShell-compatible commands; quote paths with spaces. Prefer `gradlew.bat` from the repo root.
+- Check free space (`Get-PSDrive C,D`) before SDK installs or emulator images; warn if C has under 5 GB free.

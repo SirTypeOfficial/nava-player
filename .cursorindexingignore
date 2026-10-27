@@ -1,0 +1,8 @@
+# Not indexed for semantic search, but agents can still open them on demand.
+# Huge generated TDLib API: grep it for signatures, never read whole.
+shared/source-telegram/src/androidMain/java/org/drinkless/tdlib/TdApi.java
+**/src/test/snapshots/**
+**/schemas/**
+**/baseline-prof.txt
+docs/archive/**
+.cursor/skills/vendor/**/references/**
