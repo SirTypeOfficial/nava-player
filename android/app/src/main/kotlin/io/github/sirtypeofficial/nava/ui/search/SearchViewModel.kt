@@ -9,14 +9,18 @@ import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.model.Album
 import io.github.sirtypeofficial.nava.model.Artist
 import io.github.sirtypeofficial.nava.model.LibraryRow
-import io.github.sirtypeofficial.nava.player.PlayRequest
+import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.player.PlayerController
+import io.github.sirtypeofficial.nava.player.QueueContext
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
+import io.github.sirtypeofficial.nava.ui.playback.playVisible
+import io.github.sirtypeofficial.nava.ui.playback.sortedSongs
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -40,8 +44,18 @@ class SearchViewModel(
     private val queries = MutableStateFlow("")
     private val _state = MutableStateFlow(SearchUiState())
     val state: StateFlow<SearchUiState> = _state.asStateFlow()
+    private var nextUp = NextUpRule.SameContext
+    private var librarySongs = emptyList<LibraryRow>()
 
     init {
+        viewModelScope.launch {
+            settings.nextUpRule.collect { nextUp = NextUpRule.fromKey(it) }
+        }
+        viewModelScope.launch {
+            combine(repository.observeSongs(), settings.songSort) { songs, sort ->
+                sortedSongs(songs, sort)
+            }.collect { librarySongs = it }
+        }
         viewModelScope.launch {
             queries.debounce(200).collectLatest { text ->
                 if (text.isBlank()) {
@@ -91,15 +105,22 @@ class SearchViewModel(
     fun clear() = onQueryChange("")
 
     fun playAt(index: Int) {
-        val songs = _state.value.songs
-        if (index !in songs.indices) return
-        player.play(
-            PlayRequest(
-                copyIds = songs.map { it.copy.id },
-                startIndex = index,
-                contextLabel = null,
-                shuffle = false,
-            ),
+        player.playVisible(
+            visible = _state.value.songs,
+            index = index,
+            rule = nextUp,
+            context = QueueContext.SearchResults(_state.value.query),
+            library = librarySongs,
         )
+    }
+
+    fun playNextAt(index: Int) {
+        val id = _state.value.songs.getOrNull(index)?.copy?.id ?: return
+        player.playNext(id)
+    }
+
+    fun addToQueueAt(index: Int) {
+        val id = _state.value.songs.getOrNull(index)?.copy?.id ?: return
+        player.addToQueue(id)
     }
 }

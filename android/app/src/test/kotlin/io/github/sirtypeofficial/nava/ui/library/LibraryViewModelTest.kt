@@ -11,6 +11,9 @@ import io.github.sirtypeofficial.nava.ui.FakePlayerController
 import io.github.sirtypeofficial.nava.ui.FakeScanner
 import io.github.sirtypeofficial.nava.ui.FakeSettings
 import io.github.sirtypeofficial.nava.ui.runVmTest
+import io.github.sirtypeofficial.nava.player.NextUpRule
+import io.github.sirtypeofficial.nava.settings.SongSort
+import io.github.sirtypeofficial.nava.settings.SongSortField
 import io.github.sirtypeofficial.nava.ui.sampleRow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -82,5 +85,31 @@ class LibraryViewModelTest {
         settings.setHideDuplicates(true)
         advanceUntilIdle()
         assertEquals(listOf("A"), viewModel.state.value.songs.map { it.copy.title })
+    }
+
+    @Test
+    fun `sorts by file name and queues the same album`() = runVmTest {
+        val ten = sampleRow("ms:10", "Ten").copy(locatorSummary = "Music/track10.mp3")
+        val two = sampleRow("ms:2", "Two").copy(locatorSummary = "Music/track2.mp3")
+        val songs = MutableStateFlow(listOf(ten, two))
+        val settings = FakeSettings()
+        val player = FakePlayerController()
+        val viewModel = LibraryViewModel(FakeLibraryRepository(songs), player, FakePermissions(true), FakeScanner(), settings)
+        advanceUntilIdle()
+        settings.setSongSort(SongSort(SongSortField.FileName, descending = false))
+        advanceUntilIdle()
+        assertEquals(listOf("Two", "Ten"), viewModel.state.value.songs.map { it.copy.title })
+        val albumA = sampleRow("ms:a", "A").let { row -> row.copy(copy = row.copy.copy(album = "Same")) }
+        val albumB = sampleRow("ms:b", "B").let { row -> row.copy(copy = row.copy.copy(album = "Other")) }
+        songs.value = listOf(albumB, albumA)
+        settings.setNextUpRule(NextUpRule.SameAlbum.storageKey())
+        advanceUntilIdle()
+        val index = viewModel.state.value.songs.indexOfFirst { it.copy.id.value == "ms:a" }
+        viewModel.playAt(index)
+        assertEquals(listOf(CopyId("ms:a")), player.plays.single().copyIds)
+        viewModel.playNextAt(index)
+        viewModel.addToQueueAt(index)
+        assertEquals(CopyId("ms:a"), player.playedNext.single())
+        assertEquals(CopyId("ms:a"), player.queued.single())
     }
 }

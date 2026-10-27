@@ -6,6 +6,7 @@ package io.github.sirtypeofficial.nava.ui.settings
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
+import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.ui.FakeLibraryRepository
 import io.github.sirtypeofficial.nava.ui.FakeSettings
 import io.github.sirtypeofficial.nava.ui.runVmTest
@@ -69,6 +70,20 @@ class SettingsViewModelTest {
         viewModel.setCrashReportsEnabled(false)
         advanceUntilIdle()
         assertEquals(false, viewModel.state.value.crashReportsEnabled)
+        collector.cancel()
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `next up rule updates state`() = runVmTest {
+        val settings = FakeSettings()
+        val viewModel = SettingsViewModel(settings, FakeLibraryRepository())
+        val collector = launch { viewModel.state.collect {} }
+        advanceUntilIdle()
+        assertEquals(NextUpRule.SameContext, viewModel.state.value.nextUpRule)
+        viewModel.setNextUpRule(NextUpRule.FileNameOrder)
+        advanceUntilIdle()
+        assertEquals(NextUpRule.FileNameOrder, viewModel.state.value.nextUpRule)
         collector.cancel()
         advanceUntilIdle()
     }
