@@ -9,6 +9,7 @@ import io.github.sirtypeofficial.nava.model.AudioCodec
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -30,6 +31,28 @@ class LocalScanRepositoryTest {
             assertEquals(2, repository.observeSongs().first().size)
             assertEquals("gen-2", repository.readMeta(LibraryMetaKeys.MEDIASTORE_GENERATION))
             assertNotNull(repository.readMeta(LibraryMetaKeys.LAST_LOCAL_SCAN_MS))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun storedHashIsKeptUntilTheFileChanges() = runTest {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val repository = LibraryRepositoryImpl(db.libraryDao())
+            repository.replaceMediaStoreScan(listOf(draft(1, "A").copy(fastHash = "h1")), "g", 1)
+            repository.replaceMediaStoreScan(listOf(draft(1, "A")), "g2", 2)
+            assertEquals("h1", repository.loadMediaStoreCopies().single().fastHash)
+            val known = repository.loadMediaStoreCopies()
+            repository.writeMediaStoreMetadata(
+                listOf(draft(1, "A").copy(reuseStoredHash = false)),
+                known,
+                3,
+            ) {}
+            assertNull(repository.loadMediaStoreCopies().single().fastHash)
+            repository.updateMediaStoreHashes(listOf(MediaStoreHashUpdate("external", 1, "h2")), 4)
+            assertEquals("h2", repository.loadMediaStoreCopies().single().fastHash)
         } finally {
             db.close()
         }

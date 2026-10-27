@@ -85,6 +85,27 @@ data class SummaryRow(
     val localCount: Long,
 )
 
+data class MediaStoreSnapshotRow(
+    val mediaStoreId: Long?,
+    val copyId: String,
+    val sizeBytes: Long?,
+    val mtimeMs: Long?,
+    val fastHash: String?,
+    val clusterId: String?,
+    val manualPreferred: Boolean,
+    val hidden: Boolean,
+    val addedAtMs: Long,
+)
+
+data class MediaStoreUpsert(
+    val copy: TrackCopyEntity,
+    val local: LocalAudioEntity,
+    val artist: ArtistEntity?,
+    val album: AlbumEntity?,
+)
+
+data class FastHashRow(val id: String, val fastHash: String?)
+
 @Dao
 abstract class LibraryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -172,18 +193,51 @@ abstract class LibraryDao {
     abstract suspend fun albumIdsForArtist(artistId: String): List<String>
 
     @Transaction
-    open suspend fun upsertMediaStore(copy: TrackCopyEntity, local: LocalAudioEntity, artist: ArtistEntity?, album: AlbumEntity?) {
-        upsertCopy(copy)
-        upsertLocalAudio(local)
-        deleteCopyArtists(copy.id)
-        deleteCopyAlbum(copy.id)
+    open suspend fun upsertMediaStoreBatch(rows: List<MediaStoreUpsert>) {
+        rows.forEach { row -> writeMediaStore(row) }
+    }
+
+    @Query("UPDATE track_copy SET fast_hash = :fastHash, updated_at_ms = :now WHERE id = :id")
+    abstract suspend fun updateFastHash(id: String, fastHash: String?, now: Long)
+
+    @Transaction
+    open suspend fun updateFastHashBatch(rows: List<FastHashRow>, now: Long) {
+        rows.forEach { row -> updateFastHash(row.id, row.fastHash, now) }
+    }
+
+    @Query(
+        """
+        SELECT
+            l.media_store_id AS mediaStoreId,
+            c.id AS copyId,
+            c.size_bytes AS sizeBytes,
+            l.mtime_ms AS mtimeMs,
+            c.fast_hash AS fastHash,
+            c.cluster_id AS clusterId,
+            c.manual_preferred AS manualPreferred,
+            c.hidden AS hidden,
+            c.added_at_ms AS addedAtMs
+        FROM local_audio l
+        INNER JOIN track_copy c ON c.id = l.copy_id
+        WHERE c.source_kind = 'mediaStore' AND l.media_store_id IS NOT NULL
+        """,
+    )
+    abstract suspend fun mediaStoreSnapshots(): List<MediaStoreSnapshotRow>
+
+    private suspend fun writeMediaStore(row: MediaStoreUpsert) {
+        upsertCopy(row.copy)
+        upsertLocalAudio(row.local)
+        deleteCopyArtists(row.copy.id)
+        deleteCopyAlbum(row.copy.id)
+        val artist = row.artist
         if (artist != null) {
             upsertArtist(artist)
-            upsertCopyArtist(CopyArtistEntity(copy.id, artist.id, 0))
+            upsertCopyArtist(CopyArtistEntity(row.copy.id, artist.id, 0))
         }
+        val album = row.album
         if (album != null) {
             upsertAlbum(album)
-            upsertCopyAlbum(CopyAlbumEntity(copy.id, album.id, disc = 1, trackNumber = null))
+            upsertCopyAlbum(CopyAlbumEntity(row.copy.id, album.id, disc = 1, trackNumber = null))
         }
     }
 
