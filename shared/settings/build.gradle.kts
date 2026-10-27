@@ -9,6 +9,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(projects.shared.model)
+            implementation(projects.shared.ui.designsystem)
             implementation(libs.datastore.preferences.core)
             implementation(libs.coroutines.core)
             implementation(libs.koin.core)

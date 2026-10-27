@@ -11,8 +11,8 @@ android {
     namespace = "io.github.sirtypeofficial.nava"
     defaultConfig {
         applicationId = "io.github.sirtypeofficial.nava"
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
     val releaseSigning = releaseSigningProperties()
@@ -64,6 +64,7 @@ dependencies {
     implementation(libs.compose.material.icons.extended)
     implementation(libs.koin.core)
     implementation(libs.coil.compose)
+    implementation(libs.androidx.palette)
     implementation(libs.coroutines.core)
     implementation(libs.coroutines.android)
     testImplementation(libs.junit)
