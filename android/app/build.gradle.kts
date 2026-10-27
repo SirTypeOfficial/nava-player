@@ -30,11 +30,15 @@ android {
 
 dependencies {
     implementation(projects.shared.library)
+    implementation(projects.shared.database)
     implementation(projects.shared.settings)
     implementation(projects.shared.ui.designsystem)
+    implementation(projects.shared.model)
     implementation(projects.android.player)
     implementation(projects.android.local)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.koin.core)
+    implementation(libs.coroutines.core)
     testImplementation(libs.junit)
 }
 

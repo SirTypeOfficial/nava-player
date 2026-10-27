@@ -13,6 +13,7 @@
         android:maxSdkVersion="32" />
 
     <application
+        android:name=".NavaApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@drawable/ic_launcher"
