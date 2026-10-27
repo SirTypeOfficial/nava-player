@@ -156,6 +156,16 @@
     <string name="telegram_unavailable_body">Telegram support is not included in this build.</string>
     <string name="telegram_connecting">Connecting</string>
     <string name="telegram_signing_out">Signing out</string>
+    <string name="telegram_sources_title">Music sources</string>
+    <string name="telegram_sources_body">Choose chats and channels to add to your library.</string>
+    <string name="telegram_sources_empty">No chats found.</string>
+    <string name="telegram_sources_loading">Loading chats</string>
+    <string name="telegram_chat_private">Private chat</string>
+    <string name="telegram_chat_group">Group</string>
+    <string name="telegram_chat_channel">Channel</string>
+    <string name="telegram_chat_unknown">Chat</string>
+    <string name="telegram_chat_untitled">Untitled</string>
+    <string name="telegram_source_toggle">Include %1$s</string>
     <string name="err_auth_phone">That phone number was not accepted.</string>
     <string name="err_auth_code">That code was not accepted.</string>
     <string name="err_auth_password">That password was not accepted.</string>

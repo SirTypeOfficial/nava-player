@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-10-28
+
 ### Added
 - Opt-in crash reports for the Google Play (gms) build through Firebase Crashlytics: off by default and switched on under Settings > Privacy (English and Persian). Turning it off deletes unsent reports.
 - Sanitized non-fatal reports for scan and playback errors: error type and stack only, with no messages, paths or titles.
@@ -29,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add to playlist from the song menu, including a new playlist. A favorite action is on that menu and a heart is on Now Playing.
 - M3U import and export through the system file picker, with a snackbar for the match and skip counts (English and Persian).
 - Telegram sign-in under Settings > Telegram through official TDLib: your own api_id and api_hash, phone number, login code and 2FA password, with a flood-wait countdown and log out (English and Persian).
+- Telegram music sources: after sign-in, Settings > Telegram lists chats and channels with toggles. Selected chats are imported into the library and streamed through a Media3 data source (`nava-tg://file/<fileId>`). Copies that share a file unique id, or that match a local file on size, duration and title, are grouped, and playback prefers the local file. Log out removes Telegram tracks, Telegram favorites and the sync cursors.
 - Optional :android:telegram module: builds against prebuilt TDLib Java/JNI artifacts kept outside the repository, or as a stub when they are absent. tools/build-tdlib-android.sh rebuilds them reproducibly.
 
 ### Security

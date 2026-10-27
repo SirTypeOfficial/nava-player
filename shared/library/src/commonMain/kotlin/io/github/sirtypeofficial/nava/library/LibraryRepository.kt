@@ -8,6 +8,7 @@ import io.github.sirtypeofficial.nava.database.AlbumRow
 import io.github.sirtypeofficial.nava.database.ArtistEntity
 import io.github.sirtypeofficial.nava.database.ArtistRow
 import io.github.sirtypeofficial.nava.database.ClusterMemberUpdate
+import io.github.sirtypeofficial.nava.database.CopyArtistEntity
 import io.github.sirtypeofficial.nava.database.DedupSourceRow
 import io.github.sirtypeofficial.nava.database.DuplicateClusterEntity
 import io.github.sirtypeofficial.nava.database.DuplicateEdgeEntity
@@ -19,6 +20,7 @@ import io.github.sirtypeofficial.nava.database.LibraryMetaKeys
 import io.github.sirtypeofficial.nava.database.LocalAudioEntity
 import io.github.sirtypeofficial.nava.database.MediaStoreUpsert
 import io.github.sirtypeofficial.nava.database.StoredCopyRow
+import io.github.sirtypeofficial.nava.database.TelegramAudioEntity
 import io.github.sirtypeofficial.nava.database.TrackCopyEntity
 import io.github.sirtypeofficial.nava.dedup.DedupCopy
 import io.github.sirtypeofficial.nava.dedup.DedupInput
@@ -42,6 +44,7 @@ import io.github.sirtypeofficial.nava.model.SourceFilter
 import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.model.TextFold
 import io.github.sirtypeofficial.nava.model.TrackCopy
+import io.github.sirtypeofficial.nava.telegram.TelegramAudio
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -144,6 +147,11 @@ interface LibraryRepository {
     suspend fun updateMediaStoreHashes(updates: List<MediaStoreHashUpdate>, nowEpochMs: Long)
     suspend fun finishMediaStoreScan(generation: String, nowEpochMs: Long)
     suspend fun readMeta(key: String): String?
+    suspend fun upsertTelegramTracks(messages: List<TelegramAudio>, nowEpochMs: Long)
+    suspend fun removeTelegramExcept(keepChatIds: Set<Long>)
+    suspend fun removeAllTelegram()
+    suspend fun rebuildDuplicatesNow(nowEpochMs: Long)
+    suspend fun telegramFileIds(): Map<String, Int>
 }
 
 class LibraryRepositoryImpl(
@@ -324,6 +332,81 @@ class LibraryRepositoryImpl(
     }
 
     override suspend fun readMeta(key: String): String? = dao.meta(key)
+
+    override suspend fun upsertTelegramTracks(messages: List<TelegramAudio>, nowEpochMs: Long) {
+        messages.forEach { message ->
+            val copyId = CopyIds.telegram(AccountIds.device, message.chatId, message.messageId)
+            val existing = dao.track(copyId.value)
+            val previous = dao.telegramAudio(copyId.value)
+            val titleText = message.title.ifBlank {
+                message.fileName.substringBeforeLast('.').ifBlank { message.fileName }
+            }.ifBlank { "Audio" }
+            val artistText = message.performer.trim()
+            val codec = codecOfMime(message.mimeType)
+            val foldedArtist = TextFold.fold(artistText)
+            val artist = artistText.takeIf { it.isNotBlank() && foldedArtist.isNotEmpty() }?.let { name ->
+                ArtistEntity(id = "artist:$foldedArtist", displayName = name, sortKey = foldedArtist)
+            }
+            dao.upsertTelegramTrack(
+                copy = TrackCopyEntity(
+                    id = copyId.value,
+                    accountScope = AccountIds.device.value,
+                    title = titleText,
+                    artistDisplay = artistText,
+                    albumDisplay = null,
+                    durationMs = message.durationSec.coerceAtLeast(0) * 1_000L,
+                    bitrateBps = null,
+                    codec = codec.name,
+                    lossless = codec == AudioCodec.Flac || codec == AudioCodec.Alac ||
+                        codec == AudioCodec.Wav || codec == AudioCodec.Aiff,
+                    sizeBytes = message.size.coerceAtLeast(0L),
+                    fastHash = existing?.fastHash,
+                    sourceKind = "telegram",
+                    clusterId = existing?.clusterId,
+                    manualPreferred = existing?.manualPreferred ?: false,
+                    hidden = existing?.hidden ?: false,
+                    addedAtMs = existing?.addedAtMs ?: nowEpochMs,
+                    updatedAtMs = nowEpochMs,
+                    titleFolded = TextFold.fold(titleText),
+                    artistFolded = foldedArtist,
+                    albumFolded = "",
+                ),
+                audio = TelegramAudioEntity(
+                    copyId = copyId.value,
+                    accountId = AccountIds.device.value,
+                    chatId = message.chatId,
+                    messageId = message.messageId,
+                    remoteUniqueId = message.fileUniqueId,
+                    remoteFileId = message.fileId.toString(),
+                    mime = message.mimeType.ifBlank { null },
+                    fileName = message.fileName.ifBlank { null },
+                    caption = null,
+                    messageEpochSec = 0L,
+                    downloaded = previous?.downloaded ?: false,
+                    localPath = previous?.localPath,
+                ),
+                artist = artist,
+                artistLink = artist?.let { CopyArtistEntity(copyId.value, it.id, 0) },
+            )
+        }
+    }
+
+    override suspend fun removeTelegramExcept(keepChatIds: Set<Long>) {
+        val drop = dao.telegramFiles().filter { it.chatId !in keepChatIds }.map { it.copyId }
+        drop.chunked(500).forEach { ids -> dao.deleteCopies(ids) }
+    }
+
+    override suspend fun removeAllTelegram() {
+        dao.telegramFiles().map { it.copyId }.chunked(500).forEach { ids -> dao.deleteCopies(ids) }
+    }
+
+    override suspend fun rebuildDuplicatesNow(nowEpochMs: Long) = rebuildDuplicates(nowEpochMs)
+
+    override suspend fun telegramFileIds(): Map<String, Int> =
+        dao.telegramFiles().mapNotNull { row ->
+            val fileId = row.remoteFileId.toIntOrNull() ?: return@mapNotNull null
+            row.copyId to fileId
+        }.toMap()
 
     private fun StoredCopyRow.matches(query: LibraryQuery): Boolean {
         val sourceOk = when (query.filter) {
@@ -536,6 +619,18 @@ private fun ArtistRow.toArtist(): Artist = Artist(
     trackCount = trackCount.toInt(),
 )
 
+private fun codecOfMime(mime: String): AudioCodec = when (mime.lowercase()) {
+    "audio/mpeg", "audio/mp3" -> AudioCodec.Mp3
+    "audio/mp4", "audio/aac", "audio/aacp" -> AudioCodec.Aac
+    "audio/flac" -> AudioCodec.Flac
+    "audio/alac" -> AudioCodec.Alac
+    "audio/opus" -> AudioCodec.Opus
+    "audio/ogg", "audio/vorbis" -> AudioCodec.Vorbis
+    "audio/wav", "audio/x-wav", "audio/wave" -> AudioCodec.Wav
+    "audio/aiff", "audio/x-aiff" -> AudioCodec.Aiff
+    else -> AudioCodec.Unknown
+}
+
 private fun sourceKindFromStorage(value: String): SourceKind = when (value) {
     "telegram" -> SourceKind.Telegram
     "saf" -> SourceKind.Saf
@@ -580,7 +675,7 @@ private fun DedupSourceRow.toDedupCopy(): DedupCopy {
         lossless = lossless,
         bitrateBps = bitrateBps,
         tagScore = tags,
-        priorityRank = 0,
+        priorityRank = if (sourceKind == "telegram") 0 else 1,
         timeEpochMs = mtimeMs ?: addedAtMs,
         clusterId = clusterId,
     )

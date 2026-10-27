@@ -108,6 +108,12 @@ data class FastHashRow(val id: String, val fastHash: String?)
 
 data class CopyClusterKey(val id: String, val clusterId: String?)
 
+data class TelegramFileRef(
+    val copyId: String,
+    val remoteFileId: String,
+    val chatId: Long,
+)
+
 @Dao
 abstract class LibraryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -182,6 +188,25 @@ abstract class LibraryDao {
 
     @Query("SELECT * FROM telegram_audio WHERE copy_id = :id")
     abstract suspend fun telegramAudio(id: String): TelegramAudioEntity?
+
+    @Query("SELECT copy_id AS copyId, remote_file_id AS remoteFileId, chat_id AS chatId FROM telegram_audio")
+    abstract suspend fun telegramFiles(): List<TelegramFileRef>
+
+    @Transaction
+    open suspend fun upsertTelegramTrack(
+        copy: TrackCopyEntity,
+        audio: TelegramAudioEntity,
+        artist: ArtistEntity?,
+        artistLink: CopyArtistEntity?,
+    ) {
+        upsertCopy(copy)
+        upsertTelegram(audio)
+        deleteCopyArtists(copy.id)
+        if (artist != null && artistLink != null) {
+            upsertArtist(artist)
+            upsertCopyArtist(artistLink)
+        }
+    }
 
     @Query("SELECT * FROM local_audio WHERE copy_id = :id")
     abstract suspend fun localAudio(id: String): LocalAudioEntity?

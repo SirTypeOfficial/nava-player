@@ -14,15 +14,22 @@ import io.github.sirtypeofficial.nava.database.dispatchersModule
 import io.github.sirtypeofficial.nava.database.openNavaDatabase
 import io.github.sirtypeofficial.nava.diagnostics.createCrashReporter
 import io.github.sirtypeofficial.nava.diagnostics.crashReporterModule
+import io.github.sirtypeofficial.nava.library.FavoritesRepository
+import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.library.TelegramImportStore
+import io.github.sirtypeofficial.nava.library.TelegramLogoutCleanup
 import io.github.sirtypeofficial.nava.library.libraryModule
+import io.github.sirtypeofficial.nava.ui.telegram.telegramSyncModule
 import io.github.sirtypeofficial.nava.playback.playStatsModule
 import io.github.sirtypeofficial.nava.local.MusicSource
 import io.github.sirtypeofficial.nava.local.platform.MediaStoreMusicSource
 import io.github.sirtypeofficial.nava.local.platform.localModule
 import io.github.sirtypeofficial.nava.model.DefaultNavaDispatchers
+import io.github.sirtypeofficial.nava.player.platform.TelegramPlaybackIndex
 import io.github.sirtypeofficial.nava.player.platform.playerModule
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.settingsModule
+import io.github.sirtypeofficial.nava.telegram.TelegramClient
 import io.github.sirtypeofficial.nava.telegram.platform.telegramModule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +74,7 @@ class NavaApplication : Application(), SingletonImageLoader.Factory {
                 localModule(this@NavaApplication),
                 playerModule(this@NavaApplication),
                 telegramModule(this@NavaApplication, BuildConfig.VERSION_NAME),
+                telegramSyncModule(),
             )
         }.koin
         applicationScope.launch {
@@ -75,5 +83,16 @@ class NavaApplication : Application(), SingletonImageLoader.Factory {
             }
         }
         (koin.get<MusicSource>() as MediaStoreMusicSource).start()
+        applicationScope.launch(Dispatchers.IO) {
+            koin.get<TelegramPlaybackIndex>().rememberAll(koin.get<LibraryRepository>().telegramFileIds())
+        }
+        TelegramLogoutCleanup(
+            auth = koin.get<TelegramClient>().authState,
+            library = koin.get(),
+            favorites = koin.get<FavoritesRepository>(),
+            store = koin.get<TelegramImportStore>(),
+            onCleared = { koin.get<TelegramPlaybackIndex>().clear() },
+            scope = applicationScope,
+        ).start()
     }
 }

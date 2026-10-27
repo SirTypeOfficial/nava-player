@@ -13,8 +13,8 @@ Feature specs for work that is not finished live in `docs/features/`. There is n
 | 0.1.0 | Foundation | Done |
 | 0.2.0 | Library polish and dedup | Done |
 | 0.3.0 | Themes | Done |
-| 0.3.x | Startup, scan, Crashlytics, releasing | Done, unreleased |
-| 0.4.0 | Telegram (official TDLib, Java/JNI) | In progress |
+| 0.3.x | Startup, scan, Crashlytics, releasing | Done (shipped in 0.4.0) |
+| 0.4.0 | Telegram (official TDLib, Java/JNI) | Done |
 | 0.5.0 | Queue and playback | In progress |
 | 0.6.0 | Playlists | Next |
 | 0.7.0 | Premium UI | Later |
@@ -54,9 +54,9 @@ Released 2026-10-27.
 - Appearance section in Settings, in English and Persian.
 - Local scans compute the fast content hash so level 2 duplicate detection runs for local files.
 
-## 0.3.x — Unreleased — Done, unreleased
+## 0.3.x — Done
 
-On `CHANGELOG.md` `[Unreleased]`. Not tagged.
+Shipped as part of the 0.4.0 tag.
 
 - Startup ANR fix: MediaStore scan and hashing run off the main thread. Overlapping scans are serialized into one follow-up.
 - Incremental scan: unchanged files keep their hash. On Android 11+ an unchanged MediaStore generation skips the scan. Metadata batches of 500, hash batches of 100, dedup once at the end. Library progress line (`Scanning x / y`), English and Persian. StrictMode logging in debuggable builds.
@@ -64,9 +64,9 @@ On `CHANGELOG.md` `[Unreleased]`. Not tagged.
 - Sanitized non-fatal reports for scan and playback (type and stack only).
 - `docs/RELEASING.md`: upload key, signing lookup, Firebase setup, bundles, versioning.
 
-## 0.4.0 — Telegram — In progress
+## 0.4.0 — Telegram — Done
 
-Official TDLib **1.8.69** through the Java/JNI API (`org.drinkless.tdlib.TdApi`, `libtdjni.so`). Native build is running. Spec: `docs/features/telegram.md`.
+Official TDLib **1.8.69** through the Java/JNI API (`org.drinkless.tdlib.TdApi`, `libtdjni.so`). Released 2026-10-28 (tag only, no binaries published). Native build: arm64-v8a, reproducible with `tools/build-tdlib-android.sh`. Spec: `docs/features/telegram.md`.
 
 - `api_id` and `api_hash` entered at runtime and stored encrypted. They are never committed.
 - Phone, code, and 2FA login.
@@ -78,7 +78,7 @@ The `td_json` plus generated-Kotlin path stays in ADR-0002 as history and as the
 
 ## 0.5.0 — Queue and playback — In progress
 
-The 0.1.0 queue (play, shuffle, repeat, move, remove, jump) is Done. Queue context landed in PR #8 (unreleased). Spec: `docs/features/queue-context.md`.
+The 0.1.0 queue (play, shuffle, repeat, move, remove, jump) is Done. Queue context, the playlists data layer and the playlists UI shipped in the 0.4.0 tag. Spec: `docs/features/queue-context.md`.
 
 - Done: next-up rules (same list, same album, same folder, file name, whole library).
 - Done: play next and add to queue.

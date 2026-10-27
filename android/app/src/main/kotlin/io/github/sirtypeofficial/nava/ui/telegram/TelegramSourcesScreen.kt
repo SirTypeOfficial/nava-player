@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Nava contributors
+
+package io.github.sirtypeofficial.nava.ui.telegram
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.sirtypeofficial.nava.R
+import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
+import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.library.TelegramLibrarySync
+import io.github.sirtypeofficial.nava.player.platform.TelegramPlaybackIndex
+import io.github.sirtypeofficial.nava.settings.SettingsRepository
+import io.github.sirtypeofficial.nava.telegram.TelegramChatKind
+import io.github.sirtypeofficial.nava.telegram.TelegramClient
+import kotlinx.coroutines.flow.first
+import org.koin.core.context.GlobalContext
+
+@Composable
+fun TelegramSourcesRoute() {
+    val koin = GlobalContext.get()
+    val viewModel = viewModel {
+        val settings = koin.get<SettingsRepository>()
+        val sync = koin.get<TelegramLibrarySync>()
+        val library = koin.get<LibraryRepository>()
+        val index = koin.get<TelegramPlaybackIndex>()
+        TelegramSourcesViewModel(
+            loadChats = { koin.get<TelegramClient>().chats() },
+            readSelected = { settings.telegramChatIds.first() },
+            writeSelected = { settings.setTelegramChatIds(it) },
+            syncTracks = {
+                sync.sync()
+                index.rememberAll(library.telegramFileIds())
+            },
+        )
+    }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { viewModel.refresh() }
+    TelegramSourcesList(state = state, onToggle = viewModel::toggle)
+}
+
+@Composable
+fun TelegramSourcesList(
+    state: TelegramSourcesUiState,
+    onToggle: (Long, Boolean) -> Unit,
+) {
+    Column(modifier = Modifier.padding(top = NavaSpacing.lg)) {
+        Text(stringResource(R.string.telegram_sources_title), style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = stringResource(R.string.telegram_sources_body),
+            modifier = Modifier.padding(top = NavaSpacing.sm),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        if (state.loading) {
+            val loading = stringResource(R.string.telegram_sources_loading)
+            CircularProgressIndicator(
+                modifier = Modifier
+                    .padding(top = NavaSpacing.sm)
+                    .semantics { contentDescription = loading },
+            )
+        } else if (state.rows.isEmpty()) {
+            Text(
+                text = stringResource(R.string.telegram_sources_empty),
+                modifier = Modifier.padding(top = NavaSpacing.sm),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
+        state.rows.forEach { row ->
+            val title = row.title.ifBlank { stringResource(R.string.telegram_chat_untitled) }
+            val toggle = stringResource(R.string.telegram_source_toggle, title)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = NavaSpacing.touch),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = title, style = MaterialTheme.typography.bodyLarge)
+                    Text(text = row.kind.label(), style = MaterialTheme.typography.bodyMedium)
+                }
+                Switch(
+                    checked = row.selected,
+                    onCheckedChange = { onToggle(row.id, it) },
+                    modifier = Modifier.semantics { contentDescription = toggle },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TelegramChatKind.label(): String = when (this) {
+    TelegramChatKind.Private -> stringResource(R.string.telegram_chat_private)
+    TelegramChatKind.Group -> stringResource(R.string.telegram_chat_group)
+    TelegramChatKind.Channel -> stringResource(R.string.telegram_chat_channel)
+    TelegramChatKind.Unknown -> stringResource(R.string.telegram_chat_unknown)
+}

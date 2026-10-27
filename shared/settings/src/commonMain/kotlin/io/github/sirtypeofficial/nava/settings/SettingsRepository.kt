@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import io.github.sirtypeofficial.nava.designsystem.ThemeAccentSwatches
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemePreset
@@ -41,6 +42,14 @@ interface SettingsRepository {
 
     val songSort: Flow<SongSort>
     suspend fun setSongSort(sort: SongSort)
+
+    val telegramChatIds: Flow<Set<Long>>
+    suspend fun setTelegramChatIds(ids: Set<Long>)
+
+    val telegramSyncCursors: Flow<Map<Long, Long>>
+    suspend fun setTelegramSyncCursor(chatId: Long, messageId: Long)
+    suspend fun clearTelegramSyncCursor(chatId: Long)
+    suspend fun clearTelegramLibraryState()
 }
 
 enum class SongSortField { Title, Artist, Album, DateAdded, Duration, FileName }
@@ -141,6 +150,40 @@ class DataStoreSettingsRepository(
         }
     }
 
+    override val telegramChatIds: Flow<Set<Long>> = store.data.map { prefs ->
+        prefs[TELEGRAM_CHATS].orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
+    }
+
+    override suspend fun setTelegramChatIds(ids: Set<Long>) {
+        store.edit { prefs -> prefs[TELEGRAM_CHATS] = ids.map { it.toString() }.toSet() }
+    }
+
+    override val telegramSyncCursors: Flow<Map<Long, Long>> =
+        store.data.map { prefs -> decodeCursors(prefs[TELEGRAM_CURSORS]) }
+
+    override suspend fun setTelegramSyncCursor(chatId: Long, messageId: Long) {
+        store.edit { prefs ->
+            val next = decodeCursors(prefs[TELEGRAM_CURSORS]).toMutableMap()
+            next[chatId] = messageId
+            prefs[TELEGRAM_CURSORS] = encodeCursors(next)
+        }
+    }
+
+    override suspend fun clearTelegramSyncCursor(chatId: Long) {
+        store.edit { prefs ->
+            val next = decodeCursors(prefs[TELEGRAM_CURSORS]).toMutableMap()
+            next.remove(chatId)
+            prefs[TELEGRAM_CURSORS] = encodeCursors(next)
+        }
+    }
+
+    override suspend fun clearTelegramLibraryState() {
+        store.edit { prefs ->
+            prefs.remove(TELEGRAM_CHATS)
+            prefs.remove(TELEGRAM_CURSORS)
+        }
+    }
+
     private companion object {
         const val SOURCE_PRESET = "preset"
         const val SOURCE_DYNAMIC = "dynamic"
@@ -159,6 +202,24 @@ private val CRASH_REPORTS = booleanPreferencesKey("crash_reports_enabled")
 private val NEXT_UP = stringPreferencesKey("next_up_rule")
 private val SONG_SORT = stringPreferencesKey("song_sort")
 private val SONG_SORT_DESC = booleanPreferencesKey("song_sort_desc")
+private val TELEGRAM_CHATS = stringSetPreferencesKey("telegram_music_chats")
+private val TELEGRAM_CURSORS = stringPreferencesKey("telegram_sync_cursors")
+
+private fun encodeCursors(cursors: Map<Long, Long>): String =
+    cursors.entries.sortedBy { it.key }.joinToString(",") { "${it.key}=${it.value}" }
+
+private fun decodeCursors(raw: String?): Map<Long, Long> {
+    if (raw.isNullOrBlank()) return emptyMap()
+    val out = mutableMapOf<Long, Long>()
+    raw.split(',').forEach { part ->
+        val bits = part.split('=')
+        if (bits.size != 2) return@forEach
+        val chat = bits[0].toLongOrNull() ?: return@forEach
+        val message = bits[1].toLongOrNull() ?: return@forEach
+        out[chat] = message
+    }
+    return out
+}
 
 private fun ThemeMode.storageKey(): String = when (this) {
     ThemeMode.System -> "system"

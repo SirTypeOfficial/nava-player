@@ -19,9 +19,9 @@ QR login and in-app registration are out of this milestone. `authorizationStateW
 
 1. The user enters `api_id` and `api_hash` from their own Telegram application. The app stores them encrypted (Android Keystore). Release builds do not embed them. Debug prefill from `local.properties` may fill the fields on a debug build and never on a release build.
 2. The user enters a phone number, then the login code, then the 2FA password if Telegram asks. Errors (invalid code, flood wait) stay on that step. Flood wait disables the submit button until the wait ends.
-3. After authorization, the user picks chats and channels to import. Skipping stores an empty set and leaves the local library usable.
-4. For each selected chat, the app lists audio messages (`searchChatMessages` with the audio filter) and pages them into the library.
-5. Play starts a stream. `TdlibDataSource` calls `downloadFile` with an offset and a priority so seek and playback can pull the needed range. Bytes the user has not requested are not uploaded anywhere.
+3. After authorization, Settings > Telegram lists chats and channels (title and type) with toggles. Selected chat ids and the newest imported message id per chat are stored in DataStore. Skipping leaves the set empty and the local library usable.
+4. For each selected chat, the app lists audio messages (`searchChatMessages` with the audio filter) and pages them into the library. A later sync stops once it reaches the stored message id. Unchecking a chat removes that chat's copies on the next sync.
+5. Play starts a stream from `nava-tg://file/<fileId>`. `TdlibDataSource` calls `downloadFile` at priority 32 from the requested offset and reads the partial file once those bytes exist. Local content URIs still go through `DefaultDataSource`. Bytes the user has not requested are not uploaded anywhere.
 6. Imported rows merge into the unified library. L1 dedup treats copies that share the Telegram file unique id as the same file. Hide duplicates (default off) can hide the extra row.
 7. Logout logs the TDLib client out, deletes the local TDLib directory, and removes Telegram rows and Telegram favorites. Local files stay.
 
