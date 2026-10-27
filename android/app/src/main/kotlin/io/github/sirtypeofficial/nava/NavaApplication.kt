@@ -30,8 +30,10 @@ import io.github.sirtypeofficial.nava.player.platform.playerModule
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.settingsModule
 import io.github.sirtypeofficial.nava.telegram.TelegramClient
+import io.github.sirtypeofficial.nava.telegram.platform.TelegramCredentialStore
 import io.github.sirtypeofficial.nava.telegram.platform.telegramModule
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -86,6 +88,8 @@ class NavaApplication : Application(), SingletonImageLoader.Factory {
         applicationScope.launch(Dispatchers.IO) {
             koin.get<TelegramPlaybackIndex>().rememberAll(koin.get<LibraryRepository>().telegramFileIds())
         }
+        val settings = koin.get<SettingsRepository>()
+        val credentials = koin.get<TelegramCredentialStore>()
         TelegramLogoutCleanup(
             auth = koin.get<TelegramClient>().authState,
             library = koin.get(),
@@ -93,6 +97,9 @@ class NavaApplication : Application(), SingletonImageLoader.Factory {
             store = koin.get<TelegramImportStore>(),
             onCleared = { koin.get<TelegramPlaybackIndex>().clear() },
             scope = applicationScope,
+            hadSession = { settings.telegramHadSession.first() },
+            setHadSession = { had -> settings.setTelegramHadSession(had) },
+            credentialsStored = { credentials.hasCredentials() },
         ).start()
     }
 }

@@ -9,11 +9,13 @@ import io.github.sirtypeofficial.nava.model.AudioCodec
 import io.github.sirtypeofficial.nava.model.CopyIds
 import io.github.sirtypeofficial.nava.model.SourceFilter
 import io.github.sirtypeofficial.nava.model.SourceKind
+import io.github.sirtypeofficial.nava.telegram.AuthErrorType
 import io.github.sirtypeofficial.nava.telegram.AuthState
 import io.github.sirtypeofficial.nava.telegram.DownloadProgress
 import io.github.sirtypeofficial.nava.telegram.TelegramAudio
 import io.github.sirtypeofficial.nava.telegram.TelegramChat
 import io.github.sirtypeofficial.nava.telegram.TelegramClient
+import io.github.sirtypeofficial.nava.telegram.TelegramRequestException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -23,6 +25,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 
@@ -112,6 +118,104 @@ class TelegramLibrarySyncTest {
             db.close()
         }
     }
+
+    @Test
+    fun floodWaitBacksOffThenResumesFromTheCursor() = runTest {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val library = LibraryRepositoryImpl(db.libraryDao())
+            library.upsertTelegramTracks(listOf(audio(1, 4, title = "Kept")), 1L)
+            val store = MemoryImportStore()
+            store.setSelectedChatIds(setOf(1L))
+            store.setCursor(1L, 4L)
+            var calls = 0
+            val delays = mutableListOf<Long>()
+            val client = HookClient { _, _, _ ->
+                calls++
+                if (calls == 1) throw TelegramRequestException(AuthErrorType.FloodWait, retryAfterSeconds = 3)
+                listOf(audio(1, 8, title = "Newer"), audio(1, 4, title = "Kept"))
+            }
+            TelegramLibrarySync(
+                client,
+                library,
+                store,
+                nowMs = { 20L },
+                pageSize = 10,
+                backoff = { delays += it },
+            ).sync()
+            assertEquals(listOf(3_000L), delays)
+            assertEquals(setOf(4L, 8L), messageIds(library, 1))
+            assertEquals(8L, store.cursor(1))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun transientFailureKeepsImportedTracksAndTheCursor() = runTest {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val library = LibraryRepositoryImpl(db.libraryDao())
+            library.upsertTelegramTracks(listOf(audio(1, 4, title = "Kept"), audio(9, 1, title = "Drop")), 1L)
+            val store = MemoryImportStore()
+            store.setSelectedChatIds(setOf(1L))
+            store.setCursor(1L, 4L)
+            val client = HookClient { _, _, _ -> throw TelegramRequestException(AuthErrorType.Network) }
+            TelegramLibrarySync(client, library, store, nowMs = { 20L }, backoff = {}).sync()
+            assertEquals(setOf(4L), messageIds(library, 1))
+            assertTrue(messageIds(library, 9).isEmpty())
+            assertEquals(4L, store.cursor(1))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun syncsAtMostTwoChatsAtOnce() = runTest {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val library = LibraryRepositoryImpl(db.libraryDao())
+            val store = MemoryImportStore()
+            store.setSelectedChatIds(setOf(1L, 2L, 3L, 4L))
+            var inFlight = 0
+            var peak = 0
+            val entered = Channel<Unit>(8)
+            val release = Channel<Unit>(8)
+            val client = HookClient { _, _, _ ->
+                inFlight++
+                peak = maxOf(peak, inFlight)
+                entered.send(Unit)
+                release.receive()
+                inFlight--
+                emptyList()
+            }
+            val job = launch {
+                TelegramLibrarySync(
+                    client,
+                    library,
+                    store,
+                    nowMs = { 1L },
+                    pageSize = 1,
+                    maxParallel = 2,
+                ).sync()
+            }
+            entered.receive()
+            entered.receive()
+            assertEquals(2, peak)
+            assertEquals(2, inFlight)
+            release.send(Unit)
+            release.send(Unit)
+            entered.receive()
+            entered.receive()
+            assertEquals(2, peak)
+            release.send(Unit)
+            release.send(Unit)
+            job.join()
+            assertEquals(0, inFlight)
+        } finally {
+            db.close()
+        }
+    }
 }
 
 class TelegramLogoutCleanupTest {
@@ -150,18 +254,17 @@ class TelegramLogoutCleanupTest {
             store.setCursor(4L, 2L)
             val auth = MutableStateFlow<AuthState>(AuthState.NeedsCredentials)
             var cleared = 0
-            val finished = Channel<Unit>(capacity = 4)
+            var had = false
             val cleanup = TelegramLogoutCleanup(
                 auth = auth,
                 library = library,
                 favorites = favorites,
                 store = store,
-                onCleared = {
-                    cleared++
-                    finished.trySend(Unit)
-                },
+                onCleared = { cleared++ },
                 scope = backgroundScope,
                 nowMs = { 8L },
+                hadSession = { had },
+                setHadSession = { had = it },
             )
             cleanup.start()
             advanceUntilIdle()
@@ -171,9 +274,10 @@ class TelegramLogoutCleanupTest {
             assertEquals(0, cleared)
             auth.value = AuthState.Ready
             advanceUntilIdle()
+            eventually { had }
             auth.value = AuthState.LoggingOut
             advanceUntilIdle()
-            finished.receive()
+            eventually { cleared == 1 }
             assertEquals(0, library.songs(LibraryQuery(filter = SourceFilter.Telegram), null, 10).items.size)
             assertEquals(1, library.songs(LibraryQuery(filter = SourceFilter.OnDevice), null, 10).items.size)
             assertEquals(false, favorites.isFavorite("tg-key"))
@@ -183,10 +287,121 @@ class TelegramLogoutCleanupTest {
             assertEquals(1, cleared)
             auth.value = AuthState.Closed
             advanceUntilIdle()
-            finished.receive()
+            assertEquals(1, cleared)
             assertEquals(1, library.songs(LibraryQuery(filter = SourceFilter.OnDevice), null, 10).items.size)
         } finally {
             db.close()
+        }
+    }
+
+    @Test
+    fun preLoginCloseWipesWhenTheSessionFlagIsSet() = runTest {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val library = LibraryRepositoryImpl(db.libraryDao())
+            library.upsertTelegramTracks(listOf(audio(4, 2, title = "Remote")), 1L)
+            val favorites = FavoritesRepositoryImpl(db.playlistDao()) { 1L }
+            favorites.toggle("tg-key", FavoriteSource.Telegram)
+            val store = MemoryImportStore()
+            store.setCursor(4L, 2L)
+            var had = true
+            val auth = MutableStateFlow<AuthState>(AuthState.WaitPhone)
+            var cleared = 0
+            TelegramLogoutCleanup(
+                auth = auth,
+                library = library,
+                favorites = favorites,
+                store = store,
+                onCleared = { cleared++ },
+                scope = backgroundScope,
+                hadSession = { had },
+                setHadSession = { had = it },
+                credentialsStored = { true },
+            ).start()
+            advanceUntilIdle()
+            eventually { !had }
+            assertEquals(0, library.songs(LibraryQuery(filter = SourceFilter.Telegram), null, 10).items.size)
+            assertEquals(false, favorites.isFavorite("tg-key"))
+            assertEquals(emptyMap(), store.cursors())
+            assertEquals(false, had)
+            assertEquals(1, cleared)
+            auth.value = AuthState.Closed
+            advanceUntilIdle()
+            assertEquals(1, cleared)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun freshInstallDoesNotWipe() = runTest {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val library = LibraryRepositoryImpl(db.libraryDao())
+            library.upsertTelegramTracks(listOf(audio(4, 2, title = "Remote")), 1L)
+            var had = false
+            var cleared = 0
+            val auth = MutableStateFlow<AuthState>(AuthState.Closed)
+            TelegramLogoutCleanup(
+                auth = auth,
+                library = library,
+                favorites = FavoritesRepositoryImpl(db.playlistDao()) { 1L },
+                store = MemoryImportStore(),
+                onCleared = { cleared++ },
+                scope = backgroundScope,
+                hadSession = { had },
+                setHadSession = { had = it },
+                credentialsStored = { false },
+            ).start()
+            advanceUntilIdle()
+            auth.value = AuthState.WaitPhone
+            advanceUntilIdle()
+            auth.value = AuthState.NeedsCredentials
+            advanceUntilIdle()
+            assertEquals(1, library.songs(LibraryQuery(filter = SourceFilter.Telegram), null, 10).items.size)
+            assertEquals(0, cleared)
+            assertEquals(false, had)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun missingCredentialsWipeOnlyAfterASession() = runTest {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val library = LibraryRepositoryImpl(db.libraryDao())
+            library.upsertTelegramTracks(listOf(audio(4, 2, title = "Remote")), 1L)
+            var had = true
+            val auth = MutableStateFlow<AuthState>(AuthState.NeedsCredentials)
+            TelegramLogoutCleanup(
+                auth = auth,
+                library = library,
+                favorites = FavoritesRepositoryImpl(db.playlistDao()) { 1L },
+                store = MemoryImportStore(),
+                scope = backgroundScope,
+                hadSession = { had },
+                setHadSession = { had = it },
+                credentialsStored = { false },
+            ).start()
+            advanceUntilIdle()
+            eventually { !had }
+            assertEquals(0, library.songs(LibraryQuery(filter = SourceFilter.Telegram), null, 10).items.size)
+            assertEquals(false, had)
+            auth.value = AuthState.NeedsCredentials
+            advanceUntilIdle()
+            assertEquals(false, had)
+        } finally {
+            db.close()
+        }
+    }
+}
+
+/** Room runs on real IO threads, so wait in real time for the background collector. */
+private suspend fun eventually(condition: suspend () -> Boolean) {
+    withContext(Dispatchers.Default) {
+        withTimeout(5_000) {
+            while (!condition()) delay(10)
         }
     }
 }
@@ -235,6 +450,24 @@ private class PagingClient(private val items: List<TelegramAudio>) : TelegramCli
         return window.take(limit)
     }
 
+    override suspend fun downloadedPrefixSize(fileId: Int, offset: Long): Long = 0L
+
+    override fun downloadFile(fileId: Int, priority: Int, offset: Long, limit: Long): Flow<DownloadProgress> = emptyFlow()
+}
+
+private class HookClient(
+    private val audio: suspend (chatId: Long, fromMessageId: Long, limit: Int) -> List<TelegramAudio>,
+) : TelegramClient {
+    override val authState: StateFlow<AuthState> = MutableStateFlow(AuthState.Ready)
+    override suspend fun setCredentials(apiId: Int, apiHash: String) = Unit
+    override suspend fun submitPhone(phone: String) = Unit
+    override suspend fun submitCode(code: String) = Unit
+    override suspend fun submitPassword(password: String) = Unit
+    override suspend fun logOut() = Unit
+    override suspend fun chats(): List<TelegramChat> = emptyList()
+    override suspend fun audioMessages(chatId: Long, fromMessageId: Long, limit: Int): List<TelegramAudio> =
+        audio(chatId, fromMessageId, limit)
+    override suspend fun downloadedPrefixSize(fileId: Int, offset: Long): Long = 0L
     override fun downloadFile(fileId: Int, priority: Int, offset: Long, limit: Long): Flow<DownloadProgress> = emptyFlow()
 }
 

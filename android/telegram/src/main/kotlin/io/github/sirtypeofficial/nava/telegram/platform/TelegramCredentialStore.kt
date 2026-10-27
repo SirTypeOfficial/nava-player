@@ -29,6 +29,8 @@ class TelegramCredentialStore(context: Context) {
         }
     }
 
+    fun hasCredentials(): Boolean = load() != null
+
     fun load(): TelegramCredentials? {
         synchronized(lock) {
             val decoded = read() ?: return null

@@ -3,6 +3,7 @@
 
 package io.github.sirtypeofficial.nava.library
 
+import io.github.sirtypeofficial.nava.telegram.AuthErrorType
 import io.github.sirtypeofficial.nava.telegram.AuthState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -16,16 +17,25 @@ class TelegramLogoutCleanup(
     private val onCleared: () -> Unit = {},
     private val scope: CoroutineScope,
     private val nowMs: () -> Long = { System.currentTimeMillis() },
+    private val hadSession: suspend () -> Boolean = { false },
+    private val setHadSession: suspend (Boolean) -> Unit = {},
+    private val credentialsStored: suspend () -> Boolean = { true },
 ) {
     fun start() {
         scope.launch {
-            var previous: AuthState? = null
+            var had = hadSession()
             auth.collect { state ->
-                val ended = state is AuthState.LoggingOut ||
-                    (state is AuthState.Closed &&
-                        (previous is AuthState.Ready || previous is AuthState.LoggingOut))
-                previous = state
-                if (ended) wipe()
+                if (state is AuthState.Ready) {
+                    if (!had) {
+                        had = true
+                        setHadSession(true)
+                    }
+                    return@collect
+                }
+                if (!shouldWipe(state, had, credentialsStored())) return@collect
+                wipe()
+                had = false
+                setHadSession(false)
             }
         }
     }
@@ -36,5 +46,15 @@ class TelegramLogoutCleanup(
         favorites.clearTelegram()
         store.clear()
         onCleared()
+    }
+
+    private fun shouldWipe(state: AuthState, had: Boolean, credentials: Boolean): Boolean {
+        if (!had) return false
+        return when (state) {
+            AuthState.LoggingOut, AuthState.Closed, AuthState.WaitPhone -> true
+            AuthState.NeedsCredentials -> !credentials
+            is AuthState.Error -> state.type == AuthErrorType.InvalidCredentials
+            else -> false
+        }
     }
 }
