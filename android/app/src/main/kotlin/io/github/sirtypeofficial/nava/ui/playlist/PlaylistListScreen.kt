@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -47,6 +48,7 @@ import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.library.UserPlaylist
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
+import io.github.sirtypeofficial.nava.ui.components.StatusMessage
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import kotlinx.coroutines.Dispatchers
@@ -215,12 +217,24 @@ private fun PlaylistListBody(
             )
         }
         item(key = "yours-label", contentType = "label") { SectionLabel(R.string.playlist_section_yours) }
-        if (state.playlists.isEmpty()) {
+        if (!state.ready) {
+            item(key = "loading-yours", contentType = "loading") {
+                StatusMessage(
+                    title = stringResource(R.string.state_loading_title),
+                    body = stringResource(R.string.state_loading_body),
+                    icon = Icons.Filled.PlaylistAdd,
+                    modifier = Modifier.fillMaxWidth(),
+                    loading = true,
+                )
+            }
+        } else if (state.playlists.isEmpty()) {
             item(key = "empty-yours", contentType = "empty") {
-                Column(modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm)) {
-                    Text(stringResource(R.string.empty_playlists_title), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.empty_playlists_body), style = MaterialTheme.typography.bodyLarge)
-                }
+                StatusMessage(
+                    title = stringResource(R.string.empty_playlists_title),
+                    body = stringResource(R.string.empty_playlists_body),
+                    icon = Icons.Filled.PlaylistAdd,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
         items(state.playlists, key = { it.id.value }, contentType = { "playlist" }) { playlist ->

@@ -18,6 +18,7 @@ import io.github.sirtypeofficial.nava.ui.sampleRow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -111,5 +112,25 @@ class LibraryViewModelTest {
         viewModel.addToQueueAt(index)
         assertEquals(CopyId("ms:a"), player.playedNext.single())
         assertEquals(CopyId("ms:a"), player.queued.single())
+    }
+
+    @Test
+    fun `a failed scan shows an error and retry scans again`() = runVmTest {
+        val scanner = FakeScanner()
+        scanner.failure = IllegalStateException("provider")
+        val viewModel = LibraryViewModel(
+            FakeLibraryRepository(),
+            FakePlayerController(),
+            FakePermissions(true),
+            scanner,
+            FakeSettings(),
+        )
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value.scanFailed)
+        scanner.failure = null
+        viewModel.retryScan()
+        advanceUntilIdle()
+        assertFalse(viewModel.state.value.scanFailed)
+        assertEquals(listOf(SyncReason.ColdStart, SyncReason.UserRefresh), scanner.reasons)
     }
 }

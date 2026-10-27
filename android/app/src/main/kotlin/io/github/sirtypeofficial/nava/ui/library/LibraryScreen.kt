@@ -28,11 +28,14 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.MusicOff
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Sort
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -42,7 +45,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -50,7 +52,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -77,6 +78,7 @@ import io.github.sirtypeofficial.nava.ui.access.audioPermission
 import io.github.sirtypeofficial.nava.ui.access.findActivity
 import io.github.sirtypeofficial.nava.ui.access.playbackPermissions
 import io.github.sirtypeofficial.nava.ui.components.AlbumArt
+import io.github.sirtypeofficial.nava.ui.components.StatusMessage
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
 import io.github.sirtypeofficial.nava.ui.playlist.LibrarySongMenu
 import io.github.sirtypeofficial.nava.ui.playlist.PlaylistsPane
@@ -137,6 +139,7 @@ fun LibraryRoute(
                 report = report,
             )
         },
+        onRetry = viewModel::retryScan,
         onGrant = {
             val activity = context.findActivity()
             val permission = audioPermission()
@@ -168,10 +171,11 @@ fun LibraryScreen(
     onArtist: (String) -> Unit,
     playlistContent: @Composable (report: (String) -> Unit) -> Unit,
     onGrant: () -> Unit,
+    onRetry: () -> Unit,
 ) {
     WithSnackbar(Modifier.fillMaxSize()) { report ->
         val (playNext, addToQueue) = songActionReporter(report, onPlayNext, onAddToQueue)
-        LibraryColumn(state, onTab, onPlay, playNext, addToQueue, onSort, onAlbum, onArtist, onGrant, report, playlistContent)
+        LibraryColumn(state, onTab, onPlay, playNext, addToQueue, onSort, onAlbum, onArtist, onGrant, onRetry, report, playlistContent)
     }
 }
 
@@ -186,6 +190,7 @@ private fun LibraryColumn(
     onAlbum: (String) -> Unit,
     onArtist: (String) -> Unit,
     onGrant: () -> Unit,
+    onRetry: () -> Unit,
     report: (String) -> Unit,
     playlistContent: @Composable (report: (String) -> Unit) -> Unit,
 ) {
@@ -221,23 +226,56 @@ private fun LibraryColumn(
             )
         }
         Box(modifier = Modifier.weight(1f)) {
+            val tabEmpty = when (state.tab) {
+                LibraryTab.Songs -> state.songs.isEmpty()
+                LibraryTab.Albums -> state.albums.isEmpty()
+                LibraryTab.Artists -> state.artists.isEmpty()
+                LibraryTab.Playlists -> false
+            }
             when {
                 state.tab == LibraryTab.Playlists -> playlistContent(report)
-                state.access == AccessState.NeedsPermission -> PermissionEmpty(onGrant)
-                state.loading && !state.scanning -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                state.tab == LibraryTab.Songs && state.songs.isEmpty() && !state.scanning -> EmptyMessage(
+                state.access == AccessState.NeedsPermission -> StatusMessage(
+                    title = stringResource(R.string.empty_permission_title),
+                    body = stringResource(R.string.empty_permission_body),
+                    icon = Icons.Filled.MusicOff,
+                    modifier = Modifier.fillMaxSize(),
+                    action = stringResource(R.string.permission_allow),
+                    onAction = onGrant,
+                )
+                state.scanFailed && !state.scanning && tabEmpty -> StatusMessage(
+                    title = stringResource(R.string.state_library_error_title),
+                    body = stringResource(R.string.state_library_error_body),
+                    icon = Icons.Filled.Error,
+                    modifier = Modifier.fillMaxSize(),
+                    action = stringResource(R.string.action_retry),
+                    onAction = onRetry,
+                )
+                state.loading && !state.scanning -> StatusMessage(
+                    title = stringResource(R.string.state_loading_title),
+                    body = stringResource(R.string.state_loading_body),
+                    icon = Icons.Filled.MusicNote,
+                    modifier = Modifier.fillMaxSize(),
+                    loading = true,
+                )
+                state.tab == LibraryTab.Songs && state.songs.isEmpty() && !state.scanning -> StatusMessage(
                     title = stringResource(R.string.empty_library_title),
                     body = stringResource(R.string.empty_library_body),
+                    icon = Icons.Filled.MusicNote,
+                    modifier = Modifier.fillMaxSize(),
                 )
-                state.tab == LibraryTab.Albums && state.albums.isEmpty() && !state.scanning -> EmptyMessage(
+                state.tab == LibraryTab.Albums && state.albums.isEmpty() && !state.scanning -> StatusMessage(
                     title = stringResource(R.string.empty_albums_title),
                     body = stringResource(R.string.empty_albums_body),
+                    icon = Icons.Filled.Album,
+                    modifier = Modifier.fillMaxSize(),
                     action = stringResource(R.string.action_show_songs),
                     onAction = { onTab(LibraryTab.Songs) },
                 )
-                state.tab == LibraryTab.Artists && state.artists.isEmpty() && !state.scanning -> EmptyMessage(
+                state.tab == LibraryTab.Artists && state.artists.isEmpty() && !state.scanning -> StatusMessage(
                     title = stringResource(R.string.empty_artists_title),
                     body = stringResource(R.string.empty_artists_body),
+                    icon = Icons.Filled.Person,
+                    modifier = Modifier.fillMaxSize(),
                     action = stringResource(R.string.action_show_songs),
                     onAction = { onTab(LibraryTab.Songs) },
                 )
@@ -311,48 +349,6 @@ private fun AlbumGrid(albums: List<Album>, onAlbum: (String) -> Unit) {
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PermissionEmpty(onGrant: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(NavaSpacing.lg),
-        verticalArrangement = Arrangement.spacedBy(NavaSpacing.md, Alignment.CenterVertically),
-    ) {
-        Text(text = stringResource(R.string.empty_permission_title), style = MaterialTheme.typography.headlineSmall)
-        Text(text = stringResource(R.string.empty_permission_body), style = MaterialTheme.typography.bodyLarge)
-        Button(
-            onClick = onGrant,
-            modifier = Modifier.fillMaxWidth().heightIn(min = NavaSpacing.touch),
-        ) {
-            Text(stringResource(R.string.permission_allow))
-        }
-    }
-}
-
-@Composable
-private fun EmptyMessage(
-    title: String,
-    body: String,
-    action: String? = null,
-    onAction: () -> Unit = {},
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(NavaSpacing.lg),
-        verticalArrangement = Arrangement.spacedBy(NavaSpacing.sm, Alignment.CenterVertically),
-    ) {
-        Text(text = title, style = MaterialTheme.typography.titleLarge)
-        Text(text = body, style = MaterialTheme.typography.bodyLarge)
-        if (action != null) {
-            TextButton(onClick = onAction, modifier = Modifier.heightIn(min = NavaSpacing.touch)) {
-                Text(action)
             }
         }
     }

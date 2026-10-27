@@ -7,7 +7,6 @@ package io.github.sirtypeofficial.nava.ui.library
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,8 +19,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,7 +32,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -47,6 +47,7 @@ import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.model.AlbumId
 import io.github.sirtypeofficial.nava.model.ArtistId
 import io.github.sirtypeofficial.nava.ui.components.AlbumArt
+import io.github.sirtypeofficial.nava.ui.components.StatusMessage
 import io.github.sirtypeofficial.nava.ui.playlist.LibrarySongMenu
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
@@ -117,13 +118,18 @@ private fun AlbumBody(
             },
         )
         when {
-            state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-            state.missing -> Text(
-                text = stringResource(R.string.album_missing),
-                modifier = Modifier.padding(NavaSpacing.lg),
-                style = MaterialTheme.typography.bodyLarge,
+            state.loading -> StatusMessage(
+                title = stringResource(R.string.state_loading_title),
+                body = stringResource(R.string.state_loading_body),
+                icon = Icons.Filled.Album,
+                modifier = Modifier.fillMaxSize(),
+                loading = true,
+            )
+            state.missing -> StatusMessage(
+                title = stringResource(R.string.album_missing),
+                body = stringResource(R.string.album_missing_hint),
+                icon = Icons.Filled.Error,
+                modifier = Modifier.fillMaxSize(),
             )
             else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
                 item(key = "header", contentType = "header") {
@@ -253,13 +259,18 @@ private fun ArtistBody(
             },
         )
         when {
-            state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-            state.missing -> Text(
-                text = stringResource(R.string.artist_missing),
-                modifier = Modifier.padding(NavaSpacing.lg),
-                style = MaterialTheme.typography.bodyLarge,
+            state.loading -> StatusMessage(
+                title = stringResource(R.string.state_loading_title),
+                body = stringResource(R.string.state_loading_body),
+                icon = Icons.Filled.Person,
+                modifier = Modifier.fillMaxSize(),
+                loading = true,
+            )
+            state.missing -> StatusMessage(
+                title = stringResource(R.string.artist_missing),
+                body = stringResource(R.string.artist_missing_hint),
+                icon = Icons.Filled.Error,
+                modifier = Modifier.fillMaxSize(),
             )
             else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
                 item(key = "play", contentType = "header") {

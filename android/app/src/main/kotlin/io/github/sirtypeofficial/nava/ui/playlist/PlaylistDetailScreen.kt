@@ -13,13 +13,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.DragIndicator
+import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -51,6 +54,8 @@ import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
+import io.github.sirtypeofficial.nava.ui.components.ReorderableLazyList
+import io.github.sirtypeofficial.nava.ui.components.StatusMessage
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.format.isolate
@@ -113,6 +118,7 @@ fun PlaylistDetailRoute(
             onRemove = viewModel::remove,
             onMoveUp = viewModel::moveUp,
             onMoveDown = viewModel::moveDown,
+            onMove = viewModel::move,
             onRename = viewModel::rename,
             onDelete = viewModel::delete,
             onBeginNaming = viewModel::beginNaming,
@@ -142,6 +148,7 @@ private fun PlaylistDetailScreen(
     onRemove: (Int) -> Unit,
     onMoveUp: (Int) -> Unit,
     onMoveDown: (Int) -> Unit,
+    onMove: (Int, Int) -> Unit,
     onRename: (String) -> Unit,
     onDelete: () -> Unit,
     onBeginNaming: () -> Unit,
@@ -194,13 +201,18 @@ private fun PlaylistDetailScreen(
             },
         )
         when {
-            state.loading -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-            state.missing -> Text(
-                text = stringResource(R.string.playlist_missing),
-                modifier = Modifier.padding(NavaSpacing.lg),
-                style = MaterialTheme.typography.bodyLarge,
+            state.loading -> StatusMessage(
+                title = stringResource(R.string.state_loading_title),
+                body = stringResource(R.string.state_loading_body),
+                icon = Icons.Filled.QueueMusic,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                loading = true,
+            )
+            state.missing -> StatusMessage(
+                title = stringResource(R.string.playlist_missing),
+                body = stringResource(R.string.playlist_missing_hint),
+                icon = Icons.Filled.Error,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
             )
             else -> {
                 PlayActions(
@@ -211,59 +223,46 @@ private fun PlaylistDetailScreen(
                 if (state.songs.isEmpty()) {
                     val emptyTitle = state.smart?.let { stringResource(it.emptyTitleRes()) } ?: stringResource(R.string.empty_playlist_title)
                     val emptyBody = state.smart?.let { stringResource(it.emptyBodyRes()) } ?: stringResource(R.string.empty_playlist_body)
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(NavaSpacing.lg),
-                        verticalArrangement = Arrangement.spacedBy(NavaSpacing.sm),
-                    ) {
-                        Text(emptyTitle, style = MaterialTheme.typography.titleLarge)
-                        Text(emptyBody, style = MaterialTheme.typography.bodyLarge)
+                    StatusMessage(
+                        title = emptyTitle,
+                        body = emptyBody,
+                        icon = Icons.Filled.QueueMusic,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                    )
+                } else if (state.editable) {
+                    ReorderableLazyList(
+                        items = state.songs,
+                        key = { it.copyId },
+                        onMove = onMove,
+                        modifier = Modifier.weight(1f),
+                    ) { index, song, dragHandle ->
+                        PlaylistSongRow(
+                            song = song,
+                            index = index,
+                            lastIndex = state.songs.lastIndex,
+                            dragHandle = dragHandle,
+                            onPlayAt = { onPlayAt(index) },
+                            onPlayNext = { onPlayNext(index) },
+                            onAddToQueue = { onAddToQueue(index) },
+                            onMoveUp = { onMoveUp(song.position) },
+                            onMoveDown = { onMoveDown(song.position) },
+                            onRemove = { onRemove(song.position) },
+                        )
                     }
                 } else {
                     LazyColumn(modifier = Modifier.weight(1f)) {
                         itemsIndexed(state.songs, key = { _, song -> song.copyId }, contentType = { _, _ -> "song" }) { index, song ->
-                            TrackRow(
-                                title = song.title.ifBlank { stringResource(R.string.unknown_title) },
-                                artist = "",
-                                durationMs = song.durationMs,
-                                onClick = { onPlayAt(index) },
-                                trailing = {
-                                    LibrarySongMenu(
-                                        clusterKey = song.clusterKey,
-                                        copyId = CopyId(song.copyId),
-                                        source = song.source,
-                                        onPlayNext = { onPlayNext(index) },
-                                        onAddToQueue = { onAddToQueue(index) },
-                                        extra = { dismiss ->
-                                            if (state.editable) {
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.action_move_up)) },
-                                                    enabled = index > 0,
-                                                    onClick = {
-                                                        dismiss()
-                                                        onMoveUp(song.position)
-                                                    },
-                                                )
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.action_move_down)) },
-                                                    enabled = index < state.songs.lastIndex,
-                                                    onClick = {
-                                                        dismiss()
-                                                        onMoveDown(song.position)
-                                                    },
-                                                )
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.action_remove_from_playlist)) },
-                                                    onClick = {
-                                                        dismiss()
-                                                        onRemove(song.position)
-                                                    },
-                                                )
-                                            }
-                                        },
-                                    )
-                                },
+                            PlaylistSongRow(
+                                song = song,
+                                index = index,
+                                lastIndex = state.songs.lastIndex,
+                                dragHandle = null,
+                                onPlayAt = { onPlayAt(index) },
+                                onPlayNext = { onPlayNext(index) },
+                                onAddToQueue = { onAddToQueue(index) },
+                                onMoveUp = { onMoveUp(song.position) },
+                                onMoveDown = { onMoveDown(song.position) },
+                                onRemove = { onRemove(song.position) },
                             )
                         }
                     }
@@ -287,6 +286,74 @@ private fun PlaylistDetailScreen(
             onConfirm = {
                 deleting = false
                 onDelete()
+            },
+        )
+    }
+}
+
+@Composable
+private fun PlaylistSongRow(
+    song: PlaylistSongUi,
+    index: Int,
+    lastIndex: Int,
+    dragHandle: Modifier?,
+    onPlayAt: () -> Unit,
+    onPlayNext: () -> Unit,
+    onAddToQueue: () -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (dragHandle != null) {
+            Icon(
+                imageVector = Icons.Filled.DragIndicator,
+                contentDescription = stringResource(R.string.action_reorder),
+                modifier = dragHandle.size(NavaSpacing.touch).padding(NavaSpacing.md),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        TrackRow(
+            title = song.title.ifBlank { stringResource(R.string.unknown_title) },
+            artist = "",
+            durationMs = song.durationMs,
+            onClick = onPlayAt,
+            modifier = Modifier.weight(1f),
+            trailing = {
+                LibrarySongMenu(
+                    clusterKey = song.clusterKey,
+                    copyId = CopyId(song.copyId),
+                    source = song.source,
+                    onPlayNext = onPlayNext,
+                    onAddToQueue = onAddToQueue,
+                    extra = { dismiss ->
+                        if (dragHandle != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_move_up)) },
+                                enabled = index > 0,
+                                onClick = {
+                                    dismiss()
+                                    onMoveUp()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_move_down)) },
+                                enabled = index < lastIndex,
+                                onClick = {
+                                    dismiss()
+                                    onMoveDown()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_remove_from_playlist)) },
+                                onClick = {
+                                    dismiss()
+                                    onRemove()
+                                },
+                            )
+                        }
+                    },
+                )
             },
         )
     }

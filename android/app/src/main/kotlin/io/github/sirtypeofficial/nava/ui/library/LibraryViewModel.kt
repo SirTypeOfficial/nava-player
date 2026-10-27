@@ -46,6 +46,7 @@ data class LibraryUiState(
     val scanDone: Int = 0,
     val scanTotal: Int = 0,
     val songSort: SongSort = SongSort(),
+    val scanFailed: Boolean = false,
 )
 
 class LibraryViewModel(
@@ -66,7 +67,7 @@ class LibraryViewModel(
             _state.update { it.copy(access = AccessState.Ready) }
             refresh(SyncReason.ColdStart)
         } else {
-            _state.update { it.copy(access = AccessState.NeedsPermission, loading = false) }
+            _state.update { it.copy(access = AccessState.NeedsPermission, loading = false, scanFailed = false) }
         }
         viewModelScope.launch {
             scanner.scanProgress.collect { progress ->
@@ -112,7 +113,7 @@ class LibraryViewModel(
 
     fun onPermissionResult(audioGranted: Boolean) {
         if (!audioGranted) {
-            _state.update { it.copy(access = AccessState.NeedsPermission, loading = false, scanning = false) }
+            _state.update { it.copy(access = AccessState.NeedsPermission, loading = false, scanning = false, scanFailed = false) }
             return
         }
         val alreadyReady = _state.value.access == AccessState.Ready
@@ -123,6 +124,8 @@ class LibraryViewModel(
     fun selectTab(tab: LibraryTab) {
         _state.update { it.copy(tab = tab) }
     }
+
+    fun retryScan() = refresh(SyncReason.UserRefresh)
 
     fun setSongSort(sort: SongSort) {
         viewModelScope.launch { settings.setSongSort(sort) }
@@ -150,7 +153,7 @@ class LibraryViewModel(
 
     private fun refresh(reason: SyncReason) {
         viewModelScope.launch {
-            _state.update { it.copy(loading = false) }
+            _state.update { it.copy(loading = false, scanFailed = false) }
             try {
                 scanner.scan(reason)
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -158,7 +161,7 @@ class LibraryViewModel(
             } catch (e: Exception) {
                 // A failed scan (revoked permission, provider crash) must never take the app down.
                 crashReporter.reportSanitized(ErrorArea.Scan, e)
-                _state.update { it.copy(scanning = false) }
+                _state.update { it.copy(scanning = false, scanFailed = true) }
             }
         }
     }

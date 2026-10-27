@@ -30,6 +30,7 @@ data class PlaylistListUiState(
     val nameError: Boolean = false,
     val nameSaved: Boolean = false,
     val notice: M3uNotice? = null,
+    val ready: Boolean = false,
 )
 
 class PlaylistListViewModel(
@@ -43,7 +44,7 @@ class PlaylistListViewModel(
     init {
         viewModelScope.launch {
             playlists.observeAll().collect { rows ->
-                mutable.update { it.copy(playlists = rows) }
+                mutable.update { it.copy(playlists = rows, ready = true) }
             }
         }
         refresh()

@@ -216,4 +216,19 @@
     <string name="snackbar_file_failed">فایل خوانده نشد.</string>
     <string name="snackbar_export_written">خروجی ذخیره شد.</string>
     <string name="snackbar_export_failed">خروجی نوشته نشد.</string>
+    <string name="cd_artwork">جلد آلبوم</string>
+    <string name="cd_seek">جای پخش</string>
+    <string name="cd_elapsed">زمان گذشته %1$s</string>
+    <string name="cd_remaining">زمان مانده %1$s</string>
+    <string name="cd_progress">پیشرفت پخش</string>
+    <string name="action_reorder">جابه&#x200c;جایی</string>
+    <string name="state_loading_title">در حال بارگذاری</string>
+    <string name="state_loading_body">چند لحظه طول می&#x200c;کشد.</string>
+    <string name="state_library_error_title">کتابخانه خوانده نشد</string>
+    <string name="state_library_error_body">دسترسی یا حافظه، اسکن را متوقف کرد.</string>
+    <string name="album_missing_hint">ممکن است از این گوشی پاک شده باشد.</string>
+    <string name="artist_missing_hint">ممکن است از این گوشی پاک شده باشد.</string>
+    <string name="playlist_missing_hint">ممکن است حذف شده باشد.</string>
+    <string name="queue_empty_title">صف خالی است</string>
+    <string name="queue_empty_body">یک قطعه را پخش کنید تا اینجا دیده شود.</string>
 </resources>

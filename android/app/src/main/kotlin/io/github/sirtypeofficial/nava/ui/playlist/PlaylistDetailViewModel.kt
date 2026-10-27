@@ -6,6 +6,7 @@ package io.github.sirtypeofficial.nava.ui.playlist
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.sirtypeofficial.nava.library.FavoriteSource
+import io.github.sirtypeofficial.nava.library.PlaylistDetail
 import io.github.sirtypeofficial.nava.library.PlaylistRepository
 import io.github.sirtypeofficial.nava.library.PlaylistTrack
 import io.github.sirtypeofficial.nava.library.SmartPlaylistRow
@@ -14,6 +15,7 @@ import io.github.sirtypeofficial.nava.model.PlaylistId
 import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueContext
+import io.github.sirtypeofficial.nava.ui.components.reorderTarget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +24,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 data class PlaylistSongUi(
@@ -55,24 +59,24 @@ class PlaylistDetailViewModel(
 ) : ViewModel() {
     private val mutable = MutableStateFlow(PlaylistDetailUiState(smart = smart))
     val state: StateFlow<PlaylistDetailUiState> = mutable.asStateFlow()
+    private var pendingMoves = 0
+    private var latestDetail: PlaylistDetail? = null
+    private val moveLock = Mutex()
 
     init {
         when {
             smart != null -> reload()
             !playlistId.isNullOrBlank() -> viewModelScope.launch {
                 playlists.observe(PlaylistId(playlistId)).collect { detail ->
-                    mutable.update { current ->
-                        if (detail == null) {
+                    if (detail == null) {
+                        pendingMoves = 0
+                        latestDetail = null
+                        mutable.update { current ->
                             current.copy(missing = true, loading = false, editable = false, songs = emptyList())
-                        } else {
-                            current.copy(
-                                title = detail.name,
-                                songs = detail.entries.map { it.toUi() },
-                                editable = true,
-                                missing = false,
-                                loading = false,
-                            )
                         }
+                    } else {
+                        latestDetail = detail
+                        publishDetail(detail)
                     }
                 }
             }
@@ -128,6 +132,32 @@ class PlaylistDetailViewModel(
         }
     }
 
+    fun move(fromIndex: Int, toIndex: Int) {
+        val id = playlistId ?: return
+        val songs = mutable.value.songs.toMutableList()
+        val target = reorderTarget(fromIndex, toIndex, songs.size) ?: return
+        val fromPosition = songs[fromIndex].position
+        val toPosition = songs[target].position
+        val movedSong = songs.removeAt(fromIndex)
+        songs.add(target, movedSong)
+        pendingMoves += 1
+        mutable.update { it.copy(songs = songs.mapIndexed { index, song -> song.copy(position = index) }) }
+        viewModelScope.launch {
+            try {
+                moveLock.withLock {
+                    withContext(ioDispatcher) { playlists.move(PlaylistId(id), fromPosition, toPosition) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The next playlist emission restores the saved order.
+            } finally {
+                pendingMoves -= 1
+                if (pendingMoves == 0) latestDetail?.let(::publishDetail)
+            }
+        }
+    }
+
     fun moveUp(position: Int) = moveToward(position, -1)
 
     fun moveDown(position: Int) = moveToward(position, 1)
@@ -157,6 +187,18 @@ class PlaylistDetailViewModel(
     suspend fun export(): String? {
         val id = playlistId ?: return null
         return withContext(ioDispatcher) { playlists.exportM3u(PlaylistId(id)) }
+    }
+
+    private fun publishDetail(detail: PlaylistDetail) {
+        mutable.update { current ->
+            current.copy(
+                title = detail.name,
+                songs = if (pendingMoves > 0) current.songs else detail.entries.map { it.toUi() },
+                editable = true,
+                missing = false,
+                loading = false,
+            )
+        }
     }
 
     private fun moveToward(position: Int, delta: Int) {
