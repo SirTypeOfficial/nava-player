@@ -91,6 +91,7 @@ data class LocalCopyDraft(
     val mtimeEpochMs: Long,
     val relativeFolder: String,
     val mediaStoreAlbumId: Long? = null,
+    val fastHash: String? = null,
 )
 
 interface LibraryRepository {
@@ -350,7 +351,7 @@ private fun LocalCopyDraft.toCopy(nowEpochMs: Long, existing: TrackCopyEntity?):
         codec = codec.name,
         lossless = lossless,
         sizeBytes = sizeBytes,
-        fastHash = existing?.fastHash,
+        fastHash = this.fastHash ?: existing?.fastHash,
         sourceKind = "mediaStore",
         clusterId = existing?.clusterId,
         manualPreferred = existing?.manualPreferred ?: false,

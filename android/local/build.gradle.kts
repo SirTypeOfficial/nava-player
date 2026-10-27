@@ -15,6 +15,7 @@ android {
 dependencies {
     api(projects.shared.local)
     implementation(projects.shared.library)
+    implementation(projects.shared.dedup)
     implementation(projects.shared.database)
     implementation(projects.shared.model)
     implementation(libs.coroutines.core)
