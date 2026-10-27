@@ -14,8 +14,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Playlist drag to reorder through the same list component, saved with the existing playlist move. Move up and down stay for accessibility.
 - Empty, loading, and error states with an icon, a title, and a short hint on the library tabs, album, artist, and playlist screens (English and Persian).
 
+### Changed
+- Audio files sent as documents (audio MIME type) are imported with audio messages. Forwarded audio is included because Telegram still reports it as audio.
+- Closing the player cancels the Telegram download for the file that was playing. Other queued files are not reprioritized.
+
 ### Fixed
 - A failed library scan shows an error with retry when that tab has nothing to list.
+- Telegram playback waits on TDLib's downloaded prefix, not the on-disk file length, and a seek outside that prefix starts a new download. A timeout or a failed download is reported to the player instead of hanging, and closing playback cancels the wait.
+- The Telegram chat list loads the main and archive lists past the first 100 chats, drops duplicate ids, and can be filtered by title. A failed load shows an error with retry (English and Persian).
+- If this device had a Telegram session and the session is closed, asks for a phone number again, or the stored credentials are gone, Telegram tracks, Telegram favorites, and sync cursors are removed. A fresh install that never signed in is left alone.
+- Telegram sync resumes from the saved cursor, waits out flood-wait, keeps already imported tracks when a chat fails, and imports at most two chats at once.
 
 ## [0.4.0] - 2026-10-28
 
