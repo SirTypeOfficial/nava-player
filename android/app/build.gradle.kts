@@ -11,8 +11,20 @@ android {
     namespace = "io.github.sirtypeofficial.nava"
     defaultConfig {
         applicationId = "io.github.sirtypeofficial.nava"
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+    }
+
+    val releaseSigning = releaseSigningProperties()
+    signingConfigs {
+        if (releaseSigning != null) {
+            create("release") {
+                storeFile = file(releaseSigning.getProperty("storeFile"))
+                storePassword = releaseSigning.getProperty("storePassword")
+                keyAlias = releaseSigning.getProperty("keyAlias")
+                keyPassword = releaseSigning.getProperty("keyPassword")
+            }
+        }
     }
 
     val prefill = debugCredentialPrefill()
@@ -22,6 +34,14 @@ android {
             buildConfigField("String", "TELEGRAM_API_HASH", javaStringLiteral(prefill.apiHash))
         }
         getByName("release") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Phones in the target audience are arm64; pass -Pnava.allAbis=true for a universal build.
+            if (!providers.gradleProperty("nava.allAbis").isPresent) {
+                ndk { abiFilters += "arm64-v8a" }
+            }
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             buildConfigField("int", "TELEGRAM_API_ID", "0")
             buildConfigField("String", "TELEGRAM_API_HASH", "\"\"")
         }
@@ -43,6 +63,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.compose.material.icons.extended)
     implementation(libs.koin.core)
+    implementation(libs.coil.compose)
     implementation(libs.coroutines.core)
     implementation(libs.coroutines.android)
     testImplementation(libs.junit)
@@ -83,4 +104,19 @@ private fun javaStringLiteral(value: String): String = buildString(value.length 
         }
     }
     append('"')
+}
+
+/**
+ * Release signing lives outside the repository. The properties file path comes from the
+ * `nava.signingProperties` Gradle property or `NAVA_SIGNING_PROPERTIES`, falling back to
+ * `~/.nava-keys/keystore.properties`. Without it the release build is left unsigned.
+ */
+private fun releaseSigningProperties(): Properties? {
+    val path = providers.gradleProperty("nava.signingProperties")
+        .orElse(providers.environmentVariable("NAVA_SIGNING_PROPERTIES"))
+        .orElse(System.getProperty("user.home") + "/.nava-keys/keystore.properties")
+        .get()
+    val file = File(path)
+    if (!file.isFile) return null
+    return Properties().apply { file.reader().use { load(it) } }
 }
