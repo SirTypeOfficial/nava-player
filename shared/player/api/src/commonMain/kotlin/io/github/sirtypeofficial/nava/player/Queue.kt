@@ -27,6 +27,7 @@ data class PlayRequest(
     val startIndex: Int,
     val contextLabel: String?,
     val shuffle: Boolean,
+    val context: QueueContext? = null,
 )
 
 data class PlayerState(
@@ -48,6 +49,7 @@ data class QueueSnapshot(
     val shuffle: Boolean,
     val repeat: RepeatMode,
     val contextLabel: String?,
+    val context: QueueContext? = null,
 )
 
 interface QueueManager {
@@ -81,6 +83,7 @@ interface PlayerController {
     fun setShuffle(enabled: Boolean)
     fun cycleRepeat()
     fun stop()
+    fun restorePaused(ids: List<CopyId>, index: Int, positionMs: Long)
 }
 
 enum class SkipDecision { Skip, Pause }
@@ -113,6 +116,7 @@ class DefaultQueueManager(
             shuffle = request.shuffle,
             repeat = current.repeat,
             contextLabel = request.contextLabel,
+            context = request.context,
         )
         resetListen()
     }
