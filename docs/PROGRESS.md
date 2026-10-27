@@ -107,6 +107,13 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Next: p5b playlist UI. `.\gradlew.bat :shared:database:testAndroidHostTest --tests io.github.sirtypeofficial.nava.database.NavaDatabaseTest :shared:library:testAndroidHostTest --tests io.github.sirtypeofficial.nava.library.PlaylistRepositoryTest --tests io.github.sirtypeofficial.nava.library.FavoritesRepositoryTest --tests io.github.sirtypeofficial.nava.library.M3uImportExportTest --tests io.github.sirtypeofficial.nava.library.SmartPlaylistQueryTest --tests io.github.sirtypeofficial.nava.library.KoinGraphTest :shared:player:api:testAndroidHostTest --tests io.github.sirtypeofficial.nava.player.PlayCountTest :android:app:assembleFossDebug --console=plain`
 - Operator build (2026-10-28): all host and unit tests green (131), foss and gms debug assemble. Room generated schemas/3.json. The migration test reads the migrated file database; host file-backed writes are not supported, so writes stay covered by the in-memory repository tests.
 
+### 2026-10-28 — p5b playlists UI
+- Status: implemented on `feat/playlists-ui`. Gradle was not run (task forbade it); operator builds.
+- Files: Playlists library tab, detail, create/rename/delete dialogs, add-to-playlist sheet, favorite on the song menu and Now Playing, M3U import/export via the system picker. ViewModels: `PlaylistListViewModel`, `PlaylistDetailViewModel`, `SongActionsViewModel`. Strings in `values` and `values-fa`. Schema unchanged.
+- Tests added, not executed: `PlaylistListViewModelTest`, `PlaylistDetailViewModelTest`, `SongActionsViewModelTest`, `NowPlayingViewModelTest.heart toggles the playing copy`.
+- Open: reorder is move up/down, not drag. Smart lists refresh when the screen resumes. Queue rows have no song menu. Not run on a device.
+- Operator: `.\gradlew.bat :android:app:testFossDebugUnitTest --tests io.github.sirtypeofficial.nava.ui.playlist.PlaylistListViewModelTest --tests io.github.sirtypeofficial.nava.ui.playlist.PlaylistDetailViewModelTest --tests io.github.sirtypeofficial.nava.ui.playlist.SongActionsViewModelTest --tests io.github.sirtypeofficial.nava.ui.player.NowPlayingViewModelTest :android:app:assembleFossDebug --console=plain`
+
 ### 2026-10-28 — m4b TDLib Java/JNI client and login
 - Status: implemented on feat/m4-telegram. Gradle was not run (task forbade it); operator builds.
 - Wiring: `:android:telegram` uses `nava.tdlibDir`, else `NAVA_TDLIB_DIR`, else `<repo>/../nava-artifacts/tdlib`. `TdApi.java` present: Java/JNI + `src/tdlib/kotlin`, `TDLIB_AVAILABLE=true`. Absent: `src/notdlib/kotlin` stub, `TDLIB_AVAILABLE=false`. foss and gms both depend on it.
