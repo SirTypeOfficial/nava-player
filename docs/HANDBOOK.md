@@ -177,7 +177,7 @@ These were open in PLAN section 13 or in the stack table. Implementation follows
 | Topic | Default | ADR |
 |---|---|---|
 | Shared core from the first commit | Yes, KMP, iOS target compiles, iOS app waits | [0001](adr/0001-kmp-from-day-one.md) |
-| TDLib packaging | Official `td_json`, generated Kotlin, JNI on Android. Version pin is [`TDLIB_VERSION.md`](TDLIB_VERSION.md) (1.8.69, commit still a placeholder). | [0002](adr/0002-tdlib-packaging.md) |
+| TDLib packaging | Android uses official Java/JNI (`TdApi`, `libtdjni.so`), 1.8.69. `td_json` stays the recorded later iOS option. Pin: [`TDLIB_VERSION.md`](TDLIB_VERSION.md). | [0002](adr/0002-tdlib-packaging.md) |
 | Database | Room KMP, unless the Phase 0 FTS spike fails | [0003](adr/0003-room-kmp-vs-sqldelight.md) |
 | DI | Koin | [0004](adr/0004-koin-vs-hilt.md) |
 | Playback service | Media3 `MediaLibraryService` | [0005](adr/0005-media3-service-design.md) |
