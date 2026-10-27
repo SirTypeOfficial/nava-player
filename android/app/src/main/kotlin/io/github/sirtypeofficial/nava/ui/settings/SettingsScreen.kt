@@ -5,13 +5,28 @@
 
 package io.github.sirtypeofficial.nava.ui.settings
 
+import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -20,13 +35,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
+import io.github.sirtypeofficial.nava.designsystem.ThemeAccentSwatches
+import io.github.sirtypeofficial.nava.designsystem.ThemeMode
+import io.github.sirtypeofficial.nava.designsystem.ThemePreset
+import io.github.sirtypeofficial.nava.designsystem.ThemeSource
+import io.github.sirtypeofficial.nava.designsystem.buildColorScheme
 import org.koin.core.context.GlobalContext
 
 @Composable
@@ -36,50 +59,228 @@ fun SettingsRoute() {
         SettingsViewModel(settings = koin.get(), repository = koin.get())
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    SettingsScreen(state, viewModel::setHideDuplicates)
+    SettingsScreen(
+        state = state,
+        onHideDuplicates = viewModel::setHideDuplicates,
+        onThemeMode = viewModel::setThemeMode,
+        onAmoled = viewModel::setAmoled,
+        onThemeSource = viewModel::setThemeSource,
+        onArtworkColors = viewModel::setArtworkColors,
+    )
 }
 
 @Composable
 fun SettingsScreen(
     state: SettingsUiState,
     onHideDuplicates: (Boolean) -> Unit,
+    onThemeMode: (ThemeMode) -> Unit,
+    onAmoled: (Boolean) -> Unit,
+    onThemeSource: (ThemeSource) -> Unit,
+    onArtworkColors: (Boolean) -> Unit,
+    dynamicColorAvailable: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
 ) {
-    val label = stringResource(R.string.settings_hide_duplicates)
+    val darkPossible = state.themeMode == ThemeMode.Dark ||
+        (state.themeMode == ThemeMode.System && isSystemInDarkTheme())
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(title = { Text(stringResource(R.string.nav_settings)) })
-        Text(
-            text = stringResource(R.string.settings_library),
-            modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Row(
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = NavaSpacing.touch)
-                .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = NavaSpacing.lg),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = label, style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    text = stringResource(R.string.settings_hide_duplicates_body),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Switch(
-                checked = state.hideDuplicates,
-                onCheckedChange = onHideDuplicates,
-                modifier = Modifier.semantics { contentDescription = label },
-            )
-        }
-        if (state.duplicateGroups > 0) {
+            SectionTitle(stringResource(R.string.settings_appearance))
             Text(
-                text = stringResource(R.string.settings_duplicate_groups, state.duplicateGroups),
-                modifier = Modifier.padding(horizontal = NavaSpacing.lg),
+                text = stringResource(R.string.settings_theme_mode),
+                modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = NavaSpacing.lg),
+            ) {
+                ThemeMode.entries.forEachIndexed { index, mode ->
+                    SegmentedButton(
+                        selected = state.themeMode == mode,
+                        onClick = { onThemeMode(mode) },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = ThemeMode.entries.size),
+                        modifier = Modifier.heightIn(min = NavaSpacing.touch),
+                    ) {
+                        Text(stringResource(mode.label()))
+                    }
+                }
+            }
+            SettingSwitch(
+                title = stringResource(R.string.settings_amoled),
+                body = stringResource(R.string.settings_amoled_body),
+                checked = state.amoled,
+                onCheckedChange = onAmoled,
+                enabled = darkPossible,
+            )
+            if (dynamicColorAvailable) {
+                SettingSwitch(
+                    title = stringResource(R.string.settings_dynamic),
+                    body = stringResource(R.string.settings_dynamic_body),
+                    checked = state.themeSource is ThemeSource.Dynamic,
+                    onCheckedChange = { enabled ->
+                        onThemeSource(
+                            if (enabled) {
+                                ThemeSource.Dynamic
+                            } else {
+                                ThemeSource.Preset(state.rememberedPresetId)
+                            },
+                        )
+                    },
+                )
+            }
+            SectionTitle(stringResource(R.string.settings_presets))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = NavaSpacing.lg),
+            ) {
+                val selectedPreset = (state.themeSource as? ThemeSource.Preset)?.id
+                ThemePreset.entries.forEach { preset ->
+                    val swatch = buildColorScheme(
+                        ThemeSource.Preset(preset.id),
+                        dark = false,
+                        amoled = false,
+                    ).primary
+                    FilterChip(
+                        selected = selectedPreset == preset.id,
+                        onClick = { onThemeSource(ThemeSource.Preset(preset.id)) },
+                        label = { Text(stringResource(preset.label())) },
+                        leadingIcon = {
+                            Box(
+                                modifier = Modifier
+                                    .size(NavaSpacing.md)
+                                    .clip(CircleShape)
+                                    .background(swatch),
+                            )
+                        },
+                        modifier = Modifier
+                            .padding(end = NavaSpacing.sm)
+                            .heightIn(min = NavaSpacing.touch),
+                    )
+                }
+            }
+            SectionTitle(stringResource(R.string.settings_accent))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = NavaSpacing.lg),
+            ) {
+                val selectedAccent = (state.themeSource as? ThemeSource.Accent)?.argb
+                ThemeAccentSwatches.forEachIndexed { index, argb ->
+                    val swatch = buildColorScheme(ThemeSource.Accent(argb), dark = false, amoled = false).primary
+                    val description = stringResource(R.string.settings_accent_swatch, index + 1)
+                    val selected = selectedAccent == argb
+                    Box(
+                        modifier = Modifier
+                            .padding(end = NavaSpacing.sm)
+                            .size(NavaSpacing.touch)
+                            .selectable(
+                                selected = selected,
+                                onClick = { onThemeSource(ThemeSource.Accent(argb)) },
+                                role = Role.RadioButton,
+                            )
+                            .semantics { contentDescription = description }
+                            .padding(NavaSpacing.xs)
+                            .border(
+                                width = if (selected) 2.dp else 1.dp,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.outline
+                                },
+                                shape = CircleShape,
+                            )
+                            .padding(NavaSpacing.xs)
+                            .clip(CircleShape)
+                            .background(swatch),
+                    )
+                }
+            }
+            SettingSwitch(
+                title = stringResource(R.string.settings_artwork_colors),
+                body = stringResource(R.string.settings_artwork_colors_body),
+                checked = state.artworkColors,
+                onCheckedChange = onArtworkColors,
+            )
+            SectionTitle(stringResource(R.string.settings_library))
+            SettingSwitch(
+                title = stringResource(R.string.settings_hide_duplicates),
+                body = stringResource(R.string.settings_hide_duplicates_body),
+                checked = state.hideDuplicates,
+                onCheckedChange = onHideDuplicates,
+            )
+            if (state.duplicateGroups > 0) {
+                Text(
+                    text = stringResource(R.string.settings_duplicate_groups, state.duplicateGroups),
+                    modifier = Modifier.padding(horizontal = NavaSpacing.lg),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
+        style = MaterialTheme.typography.titleMedium,
+    )
+}
+
+@Composable
+private fun SettingSwitch(
+    title: String,
+    body: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = NavaSpacing.touch)
+            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+            modifier = Modifier.semantics { contentDescription = title },
+        )
+    }
+}
+
+private fun ThemeMode.label(): Int = when (this) {
+    ThemeMode.System -> R.string.settings_theme_system
+    ThemeMode.Light -> R.string.settings_theme_light
+    ThemeMode.Dark -> R.string.settings_theme_dark
+}
+
+private fun ThemePreset.label(): Int = when (this) {
+    ThemePreset.Ink -> R.string.theme_preset_ink
+    ThemePreset.Ocean -> R.string.theme_preset_ocean
+    ThemePreset.Forest -> R.string.theme_preset_forest
+    ThemePreset.Sunset -> R.string.theme_preset_sunset
+    ThemePreset.Rose -> R.string.theme_preset_rose
+    ThemePreset.Lavender -> R.string.theme_preset_lavender
 }
