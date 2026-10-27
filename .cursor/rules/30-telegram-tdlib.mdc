@@ -1,0 +1,12 @@
+---
+description: Rules for Telegram and TDLib code and login flows
+globs: ["**/telegram/**", "**/tdlib/**", "**/*Telegram*.kt", "**/*Td*.kt"]
+alwaysApply: false
+---
+# Telegram / TDLib
+- Official TDLib from tdlib/td only. The version and commit are `docs/TDLIB_VERSION.md`. Build it in CI. Never commit binaries or a real `api_hash`.
+- Packaging is ADR-0002: `td_json` and generated Kotlin in `commonMain`, behind `TelegramClient`. Java `TdApi` is an `androidMain` fallback only after that ADR records the fallback as in use. Skills that mention `libtdjni` or `TdApi.java` follow this ADR and the path map in `docs/SKILLS.md`.
+- Credentials: the product path is in-app entry stored in `SecureStore`. `local.properties` may prefill debug `BuildConfig` only. Release builds ignore BuildConfig. Never hardcode, log, print, or commit them. See `docs/architecture/security.md`.
+- TDLib types do not leak above `:shared:telegram:tdjson`. Map them to domain models there.
+- An action other Telegram users can see (send, forward, join, a bot query that posts) runs only after an explicit tap. MVP sends nothing. Handle `FLOOD_WAIT` with backoff.
+- Read skill `tdlib-android-integration` before changing this area.

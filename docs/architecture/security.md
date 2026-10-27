@@ -115,6 +115,6 @@ SAF access is a document tree grant, not a permission in this list.
 
 ## Supply chain
 
-- TDLib comes from the official repository at commit `e0943d06`, built in CI, OpenSSL 3.x.
+- TDLib comes from the official repository at the commit in `docs/TDLIB_VERSION.md`, built in CI, OpenSSL 3.x. Do not build while that commit is `PLACEHOLDER`.
 - Dependency verification (Gradle dependency lock or a verified catalog) is a Phase 0 ticket. A new Maven coordinate is called out in the PR.
 - Hook and CI scripts do not print the environment when it may contain `TELEGRAM_API_HASH`.

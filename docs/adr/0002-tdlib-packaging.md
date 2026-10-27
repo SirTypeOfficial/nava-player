@@ -14,9 +14,9 @@ Users must supply their own `api_id` and `api_hash`. Developers may pre-fill a d
 
 ## Decision
 
-1. Build official TDLib from commit `e0943d06` with OpenSSL 3.x in GitHub Actions. Publish the `libtdjson.so` artifacts for `arm64-v8a` and `x86_64` only. Do not build TDLib on the Windows PC and do not install the NDK for it in Phase 0.
+1. Build official TDLib from the commit in [`../TDLIB_VERSION.md`](../TDLIB_VERSION.md) with OpenSSL 3.x in GitHub Actions. Publish the `libtdjson.so` artifacts for `arm64-v8a` and `x86_64` only. Do not build TDLib on the Windows PC and do not install the NDK for it in Phase 0. The table currently names version **1.8.69** and a commit of `PLACEHOLDER`. Do not substitute GramMusic's `e0943d06` (1.8.64) unless this ADR is revised. Do not build while the commit is still `PLACEHOLDER`.
 2. The shared client speaks JSON. `TelegramClient` and the generated TL models live in `commonMain`. `TdTransport` is expect/actual: JNI `td_json_client` on Android, cinterop on iOS later.
-3. Generate Kotlin from `td_api.tl` at that same commit. Check the generated sources in. The generator has no network at app runtime.
+3. Generate Kotlin from `td_api.tl` at the commit in `docs/TDLIB_VERSION.md`. Check the generated sources in. The generator has no network at app runtime. Skip generation while the commit is `PLACEHOLDER`.
 4. Do not depend on a community TDlib AAR.
 5. If the generator cannot represent a type the MVP needs, the fallback is the official Java `TdApi` classes **inside `androidMain` only**, still behind `TelegramClient`. Record that fallback in this ADR before using it. Do not expose `TdApi` types above `:shared:telegram:tdjson`.
 6. Credentials:

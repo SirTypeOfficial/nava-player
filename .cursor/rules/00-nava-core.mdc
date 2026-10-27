@@ -1,0 +1,13 @@
+---
+description: Nava standing project rules (always on)
+alwaysApply: true
+---
+# Nava core rules
+- Model: grok-4.7 only, fast mode OFF, no Max mode, no paid add-ons. Never use Claude/GPT/other models inside Cursor or X. Second opinions: owner pastes into claude.ai / chatgpt.com web chats manually.
+- Never spawn subagents for exploration, browser testing or computer use. Verify UI via Compose UI tests + Roborazzi, logic via unit tests.
+- Work in small tasks from `docs/IMPLEMENTATION_GUIDE.md`; one task per chat; update `docs/PROGRESS.md`; stop when acceptance passes. Follow skill `token-cost-saver`.
+- Secrets (`local.properties`, api_id/api_hash, keystores): never print, log, paste or commit.
+- License GPL-3.0-or-later. Keep credit to GramMusic contributors for ported logic; never use the GramMusic name/logo or Telegram branding.
+- Telegram: official TDLib (tdlib/td) only, owner's own api_id/api_hash; no scraping, no third-party Telegram SDKs.
+- Never publish, push to main, release, message or send anything without the owner's explicit approval. Work on feature branches + PRs.
+- Architecture: `docs/architecture/overview.md` (Gradle `:shared:*`, `:android:*`). Skill names like `app-android` are aliases; map them in `docs/SKILLS.md`.

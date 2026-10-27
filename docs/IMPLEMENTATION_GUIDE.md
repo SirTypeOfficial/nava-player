@@ -207,7 +207,7 @@ Tests: `KoinGraphTest`.
 
 Depends on: P0-08.
 
-A generator reads `td_api.tl` from TDLib commit `e0943d06` (vendor the slice of the TL file the generator needs, or download it in the generator task and cache it). Generate Kotlin for the MVP methods listed in [`architecture/modules.md`](architecture/modules.md). Check generated sources in. The generator has no runtime network.
+A generator reads `td_api.tl` from the commit in [`TDLIB_VERSION.md`](TDLIB_VERSION.md) (vendor the slice of the TL file the generator needs, or download it in the generator task and cache it). Generate Kotlin for the MVP methods listed in [`architecture/modules.md`](architecture/modules.md). Check generated sources in. The generator has no network at app runtime. If the commit cell is still `PLACEHOLDER`, this ticket stops after the generator can accept a SHA. It does not download a guessed tag.
 
 Acceptance: generated types cover auth states and `searchChatMessages`. A test decodes a fixture JSON update into `AuthState`.
 
@@ -247,7 +247,7 @@ Tests: auth happy path and the duplicate pair.
 
 Depends on: P0-05, P0-06, P0-09.
 
-GitHub Actions on Linux: ktlint, detekt, unit tests, `assembleFossDebug`. A separate workflow file `tdlib.yml` with `workflow_dispatch` documents the Docker build of TDLib `e0943d06` with OpenSSL 3 for `arm64-v8a` and `x86_64` and uploads the `.so` artifacts. The workflow does not run on every PR.
+GitHub Actions on Linux: ktlint, detekt, unit tests, `assembleFossDebug`. A separate workflow file `tdlib.yml` with `workflow_dispatch` documents the Docker build of the commit in [`TDLIB_VERSION.md`](TDLIB_VERSION.md) with OpenSSL 3 for `arm64-v8a` and `x86_64` and uploads the `.so` artifacts. The workflow does not run on every PR, and it does not run while the commit is `PLACEHOLDER`.
 
 Acceptance: the Linux workflow is green. The TDLib workflow is valid YAML and pinned to the commit. It does not print secrets.
 

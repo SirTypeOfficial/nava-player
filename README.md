@@ -13,7 +13,10 @@ Nava is not GramMusic and is not affiliated with Telegram.
 | [docs/HANDBOOK.md](docs/HANDBOOK.md) | Vision, principles, glossary, MVP versus 1.0, license. Persian summary at the top. |
 | [docs/PLAN.md](docs/PLAN.md) | Full engineering plan (Persian), including the feature catalog and phases. |
 | [docs/IMPLEMENTATION_GUIDE.md](docs/IMPLEMENTATION_GUIDE.md) | Phase 0 and Phase 1 tickets, and the Windows 11 D: drive setup. |
-| [AGENTS.md](AGENTS.md) | Rules for a Cursor coding session. |
+| [docs/SKILLS.md](docs/SKILLS.md) | Cursor skills, vendored upstream copies, and the path map from those skills onto this repo. |
+| [docs/PROGRESS.md](docs/PROGRESS.md) | Empty handoff log. One short block per finished ticket. |
+| [docs/TDLIB_VERSION.md](docs/TDLIB_VERSION.md) | Pinned TDLib version (1.8.69) and how to fill in the commit. |
+| [AGENTS.md](AGENTS.md) | Short entry point for a coding session. |
 | [docs/adr/README.md](docs/adr/README.md) | Decisions that were open in the plan, with the default that coding should follow. |
 
 ## Architecture
