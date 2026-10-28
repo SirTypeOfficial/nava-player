@@ -275,3 +275,8 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Tests added: `TelegramDownloadLocationsTest`, `TelegramLocalMatcherTest`, `TelegramLibrarySyncTest.linkedTelegramDownloadSchedulesNoDownloadAndShowsOneRow`, `NavaDatabaseTest.localCopyLinkRoundTripsAndSizeQueryUsesTheIndexedColumn`, `DuplicateDetectionTest.linkedLocalCopyIsOneClusterAndPrefersTheLocalFile`, `MediaStoreMusicSourceTest.telegramFolderAudioIsIncludedWhenIsMusicIsZero`, `TelegramFileUriTest.linkedLocalFileWinsAndAMissingFileFallsThrough`
 - Open: no onboarding screen exists, so the hint is only in Settings > Library. The first `:shared:database` compile writes `schemas/.../5.json`; commit that file. SAF grants the tree and adds the folder to included folders; there is no document walker yet. MediaStore still indexes audio under `Android/media`.
 - Operator: `.\gradlew.bat :shared:local:testAndroidHostTest :shared:library:testAndroidHostTest :shared:database:testAndroidHostTest :shared:dedup:testAndroidHostTest :android:local:testDebugUnitTest :android:player:testDebugUnitTest --console=plain`
+
+### 2026-10-28 — 0.6.0 test build
+- Status: done (branch chore/release-0.6.0, tag v0.6.0, no GitHub Release)
+- versionCode 6 / 0.6.0. CHANGELOG [0.6.0]; fastlane changelogs/6.txt (en-US, fa-IR).
+- Test APK: gms release, signed with the upload key, real TDLib, arm64-v8a.
