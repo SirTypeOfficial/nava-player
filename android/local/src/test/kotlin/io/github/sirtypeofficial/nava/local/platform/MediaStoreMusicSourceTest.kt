@@ -11,7 +11,9 @@ import io.github.sirtypeofficial.nava.database.LibraryMetaKeys
 import io.github.sirtypeofficial.nava.database.openInMemoryNavaDatabase
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.library.LibraryRepositoryImpl
+import io.github.sirtypeofficial.nava.library.LocalCopyDraft
 import io.github.sirtypeofficial.nava.library.MediaStoreCopy
+import io.github.sirtypeofficial.nava.model.AudioCodec
 import io.github.sirtypeofficial.nava.local.SyncReason
 import io.github.sirtypeofficial.nava.model.CrashReporter
 import io.github.sirtypeofficial.nava.model.ErrorArea
@@ -25,6 +27,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -168,7 +171,51 @@ class MediaStoreMusicSourceTest {
             db.close()
         }
     }
+
+    @Test
+    fun unchangedFileKeepsReplayGainAndAChangedFileClearsIt() {
+        val previous = MediaStoreCopy(
+            mediaStoreId = 1,
+            sizeBytes = 1_000,
+            mtimeEpochMs = 5,
+            fastHash = "h",
+            copyId = "ms:external:1",
+            clusterId = null,
+            manualPreferred = false,
+            hidden = false,
+            addedAtMs = 1,
+            trackGainDb = -6.5f,
+            trackPeak = 0.8f,
+            albumGainDb = -4f,
+            albumPeak = 1f,
+            replayGainSeen = true,
+        )
+        val same = planLocalDraft(sampleDraft(), previous)
+        assertEquals(-6.5f, same.trackGainDb)
+        assertEquals(true, same.replayGainSeen)
+        assertEquals("h", same.fastHash)
+        val changed = planLocalDraft(sampleDraft().copy(mtimeEpochMs = 9), previous)
+        assertNull(changed.trackGainDb)
+        assertFalse(changed.replayGainSeen)
+        assertFalse(changed.reuseStoredHash)
+    }
 }
+
+private fun sampleDraft() = LocalCopyDraft(
+    volumeName = "external",
+    mediaStoreId = 1,
+    title = "Song",
+    artist = "Ada",
+    album = "Ones",
+    durationMs = 60_000,
+    bitrateBps = null,
+    codec = AudioCodec.Mp3,
+    lossless = false,
+    sizeBytes = 1_000,
+    displayPath = "/Music/Song.mp3",
+    mtimeEpochMs = 5,
+    relativeFolder = "/Music",
+)
 
 private class RecordingCrashReporter : CrashReporter {
     override val isAvailable: Boolean = true

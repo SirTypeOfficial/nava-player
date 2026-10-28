@@ -103,6 +103,11 @@ data class LocalCopyDraft(
     val mediaStoreAlbumId: Long? = null,
     val fastHash: String? = null,
     val reuseStoredHash: Boolean = true,
+    val trackGainDb: Float? = null,
+    val trackPeak: Float? = null,
+    val albumGainDb: Float? = null,
+    val albumPeak: Float? = null,
+    val replayGainSeen: Boolean = false,
 )
 
 data class MediaStoreCopy(
@@ -115,6 +120,11 @@ data class MediaStoreCopy(
     val manualPreferred: Boolean,
     val hidden: Boolean,
     val addedAtMs: Long,
+    val trackGainDb: Float? = null,
+    val trackPeak: Float? = null,
+    val albumGainDb: Float? = null,
+    val albumPeak: Float? = null,
+    val replayGainSeen: Boolean = false,
 )
 
 data class MediaStoreHashUpdate(
@@ -319,6 +329,11 @@ class LibraryRepositoryImpl(
                 manualPreferred = row.manualPreferred,
                 hidden = row.hidden,
                 addedAtMs = row.addedAtMs,
+                trackGainDb = row.trackGainDb,
+                trackPeak = row.trackPeak,
+                albumGainDb = row.albumGainDb,
+                albumPeak = row.albumPeak,
+                replayGainSeen = row.replayGainSeen,
             )
         }
 
@@ -405,6 +420,11 @@ class LibraryRepositoryImpl(
                     titleFolded = TextFold.fold(titleText),
                     artistFolded = foldedArtist,
                     albumFolded = "",
+                    replayGainTrackDb = existing?.replayGainTrackDb,
+                    replayGainTrackPeak = existing?.replayGainTrackPeak,
+                    replayGainAlbumDb = existing?.replayGainAlbumDb,
+                    replayGainAlbumPeak = existing?.replayGainAlbumPeak,
+                    replayGainSeen = existing?.replayGainSeen ?: false,
                 ),
                 audio = TelegramAudioEntity(
                     copyId = copyId.value,
@@ -578,6 +598,11 @@ private fun LocalCopyDraft.toCopy(nowEpochMs: Long, existing: MediaStoreCopy?): 
         titleFolded = TextFold.fold(titleText),
         artistFolded = TextFold.fold(artistText),
         albumFolded = TextFold.fold(albumText.orEmpty()),
+        replayGainTrackDb = trackGainDb,
+        replayGainTrackPeak = trackPeak,
+        replayGainAlbumDb = albumGainDb,
+        replayGainAlbumPeak = albumPeak,
+        replayGainSeen = replayGainSeen,
     )
 }
 

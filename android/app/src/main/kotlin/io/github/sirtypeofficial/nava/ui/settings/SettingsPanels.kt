@@ -49,6 +49,7 @@ internal fun AudioSettingsSection(
     onSkipSilence: (Boolean) -> Unit,
     onSpeed: (Float) -> Unit,
     onPitch: (Float) -> Unit,
+    onCrossfade: (Int) -> Unit,
 ) {
     SectionTitle(stringResource(R.string.settings_audio))
     val gainOff = stringResource(R.string.settings_rg_off)
@@ -111,14 +112,14 @@ internal fun AudioSettingsSection(
         onCheckedChange = onEqualizerEnabled,
         enabled = equalizerReady,
     )
-    if (equalizer.presets.isEmpty()) {
+    if (equalizer.support == EqualizerSupport.Unknown && equalizer.presets.isEmpty() && equalizer.bandCount == 0) {
         Text(
             text = stringResource(R.string.settings_equalizer_waiting),
             modifier = Modifier.padding(horizontal = NavaSpacing.lg),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    } else {
+    } else if (equalizer.presets.isNotEmpty()) {
         val presetLabel = equalizer.presets.getOrNull(audio.equalizerPreset)
             ?: stringResource(R.string.settings_none)
         ChoiceRow(
@@ -164,6 +165,25 @@ internal fun AudioSettingsSection(
         steps = 29,
         description = pitchCd,
         onChange = onPitch,
+    )
+    Text(
+        text = stringResource(R.string.settings_crossfade_body),
+        modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    val crossfadeCd = if (audio.crossfadeSeconds == 0) {
+        stringResource(R.string.settings_crossfade_off_cd)
+    } else {
+        stringResource(R.string.settings_crossfade_cd, audio.crossfadeSeconds)
+    }
+    LabeledSlider(
+        title = stringResource(R.string.settings_crossfade),
+        value = audio.crossfadeSeconds.toFloat(),
+        range = 0f..12f,
+        steps = 11,
+        description = crossfadeCd,
+        onChange = { onCrossfade(kotlin.math.round(it).toInt()) },
     )
 }
 

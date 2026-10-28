@@ -57,6 +57,35 @@ class LocalScanRepositoryTest {
             db.close()
         }
     }
+
+    @Test
+    fun replayGainRoundTripsOnTheCopy() = runTest {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val repository = LibraryRepositoryImpl(db.libraryDao())
+            repository.replaceMediaStoreScan(
+                listOf(
+                    draft(1, "A").copy(
+                        trackGainDb = -6.5f,
+                        trackPeak = 0.8f,
+                        albumGainDb = -4f,
+                        albumPeak = 1f,
+                        replayGainSeen = true,
+                    ),
+                ),
+                "g",
+                1,
+            )
+            val stored = repository.loadMediaStoreCopies().single()
+            assertEquals(-6.5f, stored.trackGainDb)
+            assertEquals(0.8f, stored.trackPeak)
+            assertEquals(-4f, stored.albumGainDb)
+            assertEquals(1f, stored.albumPeak)
+            assertEquals(true, stored.replayGainSeen)
+        } finally {
+            db.close()
+        }
+    }
 }
 
 private fun draft(id: Long, title: String) = LocalCopyDraft(

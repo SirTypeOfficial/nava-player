@@ -84,9 +84,9 @@ The 0.1.0 queue (play, shuffle, repeat, move, remove, jump) is Done. Queue conte
 - Done: play next and add to queue.
 - Done: songs sort options.
 - Done: resume the last queue, restored paused.
-- Done: gapless playback (one Media3 playlist).
-- Next: crossfade.
-- ReplayGain and loudness normalization.
+- Done: gapless playback (one Media3 playlist). Crossfade off leaves that playlist as it is.
+- Done: crossfade off, or 1–12 seconds (default off). Equal-power volume ramp on the one player. The same album title skips the fade.
+- Done: ReplayGain from local tags (`REPLAYGAIN_TRACK_GAIN`, `REPLAYGAIN_ALBUM_GAIN`, and peaks). Loudness normalization without a tag is still later.
 
 ## 0.6.0 — Playlists — Next
 
@@ -114,7 +114,7 @@ Spec: `docs/features/now-playing-ui.md`.
 
 Spec: `docs/features/settings.md`.
 
-- Audio: ReplayGain and normalization, equalizer through the `AudioEffect` session, skip silence, speed.
+- Audio: loudness normalization when a file has no ReplayGain tag is still open. Tag ReplayGain, crossfade, the equalizer, skip silence, and speed are already in Settings.
 - Library: folder include and exclude, minimum duration.
 - Playback, appearance, and privacy.
 

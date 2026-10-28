@@ -6,13 +6,12 @@ package io.github.sirtypeofficial.nava.player.platform
 import io.github.sirtypeofficial.nava.settings.AudioSettings
 import io.github.sirtypeofficial.nava.settings.ReplayGainTags
 import io.github.sirtypeofficial.nava.settings.clampRate
-import io.github.sirtypeofficial.nava.settings.replayGainDb
-import io.github.sirtypeofficial.nava.settings.replayGainVolume
+import io.github.sirtypeofficial.nava.settings.playbackVolume
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Read when the playback service is created. Media3 applies
- * [androidx.media3.exoplayer.ExoPlayer.Builder.setHandleAudioBecomingNoisy] only at build time.
+ * Initial value for the player builder. The service also calls
+ * [androidx.media3.exoplayer.ExoPlayer.setHandleAudioBecomingNoisy] whenever the setting changes.
  */
 object PauseOnNoisy {
     val enabled = AtomicBoolean(true)
@@ -58,11 +57,25 @@ fun applyPlaybackAudio(
     settings: AudioSettings,
     tags: ReplayGainTags,
     binding: AudioEffectBinding,
+    positionMs: Long = 0L,
+    durationMs: Long = 0L,
+    currentAlbum: String? = null,
+    nextAlbum: String? = null,
+    hasPrevious: Boolean = false,
+    previousAlbum: String? = null,
 ) {
     sink.skipSilence = settings.skipSilence
     sink.speed = clampRate(settings.speed)
     sink.pitch = clampRate(settings.pitch)
-    val db = replayGainDb(settings.replayGain, settings.preampDb, settings.preventClipping, tags)
-    sink.volume = replayGainVolume(db)
+    sink.volume = playbackVolume(
+        settings = settings,
+        tags = tags,
+        positionMs = positionMs,
+        durationMs = durationMs,
+        currentAlbum = currentAlbum,
+        nextAlbum = nextAlbum,
+        hasPrevious = hasPrevious,
+        previousAlbum = previousAlbum,
+    )
     binding.bind(sink.sessionId, settings.equalizerEnabled)
 }

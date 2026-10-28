@@ -79,6 +79,11 @@ data class TrackCopyEntity(
     @ColumnInfo(name = "title_folded", defaultValue = "''") val titleFolded: String = "",
     @ColumnInfo(name = "artist_folded", defaultValue = "''") val artistFolded: String = "",
     @ColumnInfo(name = "album_folded", defaultValue = "''") val albumFolded: String = "",
+    @ColumnInfo(name = "replay_gain_track_db") val replayGainTrackDb: Float? = null,
+    @ColumnInfo(name = "replay_gain_track_peak") val replayGainTrackPeak: Float? = null,
+    @ColumnInfo(name = "replay_gain_album_db") val replayGainAlbumDb: Float? = null,
+    @ColumnInfo(name = "replay_gain_album_peak") val replayGainAlbumPeak: Float? = null,
+    @ColumnInfo(name = "replay_gain_seen", defaultValue = "0") val replayGainSeen: Boolean = false,
 )
 
 @Entity(

@@ -1,6 +1,6 @@
 # UF-07 Playback and queue
 
-Phase: MVP for play, pause, seek, next, previous, queue, shuffle, repeat, resume, gapless, notification, and lock screen. Speed, pitch, sleep timer, crossfade, and A-B repeat are later. Their buttons are absent, not disabled.
+Phase: MVP for play, pause, seek, next, previous, queue, shuffle, repeat, resume, gapless, notification, and lock screen. Speed and pitch are in Settings. Crossfade is off, or 1–12 seconds, in Settings > Audio. Sleep timer and A-B repeat are later. Their buttons are absent, not disabled.
 
 ## Flowchart
 

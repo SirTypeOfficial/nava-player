@@ -113,12 +113,14 @@ class SettingsViewModelTest {
 
         viewModel.setReplayGain(ReplayGainMode.Track)
         viewModel.setSpeed(1.5f)
+        viewModel.setCrossfadeSeconds(14)
         viewModel.setMinDuration(MinTrackDuration.Sec10)
         viewModel.clearPlayHistory()
         advanceUntilIdle()
 
         assertEquals(ReplayGainMode.Track, viewModel.state.value.audio.replayGain)
         assertEquals(1.5f, viewModel.state.value.audio.speed, 0.001f)
+        assertEquals(12, viewModel.state.value.audio.crossfadeSeconds)
         assertEquals(MinTrackDuration.Sec10, viewModel.state.value.libraryScan.minDuration)
         assertEquals(listOf(SyncReason.UserRefresh), scanner.reasons)
         assertEquals(true, stats.cleared)

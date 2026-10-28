@@ -129,7 +129,11 @@ class SettingsRepositoryTest {
                 skipSilence = true,
                 speed = 0.25f,
                 pitch = 3f,
+                crossfadeSeconds = 20,
             ),
+        )
+        repository.setEqualizerCatalog(
+            EqualizerCatalog(presets = listOf("Flat", "Rock"), bandCount = 5, levelMin = -1_500, levelMax = 1_500),
         )
         repository.setLibraryScan(
             LibraryScanFilter(
@@ -153,6 +157,11 @@ class SettingsRepositoryTest {
         assertEquals(true, audio.skipSilence)
         assertEquals(0.5f, audio.speed)
         assertEquals(2f, audio.pitch)
+        assertEquals(12, audio.crossfadeSeconds)
+        assertEquals(
+            EqualizerCatalog(presets = listOf("Flat", "Rock"), bandCount = 5, levelMin = -1_500, levelMax = 1_500),
+            repository.equalizerCatalog.first(),
+        )
         assertEquals(
             LibraryScanFilter(
                 minDuration = MinTrackDuration.Off,

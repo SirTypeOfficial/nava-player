@@ -257,7 +257,7 @@
     <string name="settings_equalizer">Equalizer</string>
     <string name="settings_equalizer_body">Bands and presets use the player audio session.</string>
     <string name="settings_equalizer_unsupported">This device has no equalizer. Playback continues without one.</string>
-    <string name="settings_equalizer_waiting">Presets show up once audio is playing.</string>
+    <string name="settings_equalizer_waiting">Presets appear when this device reports an equalizer.</string>
     <string name="settings_eq_preset">Preset</string>
     <string name="settings_eq_band">Band %1$d</string>
     <string name="settings_eq_band_cd">Band %1$d, %2$d millibels</string>
@@ -280,8 +280,12 @@
     <string name="settings_pick_exclude">Add a folder to exclude</string>
     <string name="settings_remove_folder">Remove %1$s</string>
     <string name="settings_pause_noisy">Pause when unplugged</string>
-    <string name="settings_pause_noisy_body">Pause when sound moves to the speaker. Applied when playback starts.</string>
-    <string name="settings_gapless_note">Tracks play from one playlist, so playback is gapless. Crossfade is not available.</string>
+    <string name="settings_pause_noisy_body">Pause when sound moves to the speaker. Takes effect right away.</string>
+    <string name="settings_gapless_note">With crossfade off, tracks stay in one playlist and play without a gap.</string>
+    <string name="settings_crossfade">Crossfade</string>
+    <string name="settings_crossfade_body">The end of a track fades into the next. Off keeps playback gapless. Tracks from the same album are not faded.</string>
+    <string name="settings_crossfade_cd">Crossfade, %1$d seconds</string>
+    <string name="settings_crossfade_off_cd">Crossfade, off</string>
     <string name="settings_clear_search">Clear search history</string>
     <string name="settings_clear_search_body">Removes the searches stored on this device.</string>
     <string name="settings_clear_plays">Clear play history</string>
@@ -295,7 +299,7 @@
     <string name="settings_source">Source code</string>
     <string name="settings_oss">Open-source licences</string>
     <string name="settings_oss_body">Nava is GPL-3.0-or-later. Third-party libraries are included under their own licences.</string>
-    <string name="settings_rg_gap">ReplayGain tags are not read from files yet. The choice is saved and applied when a tag is present.</string>
+    <string name="settings_rg_gap">Local scans read ReplayGain tags. An unchanged file is skipped. The first scan after this update reads tags once.</string>
     <string name="settings_choice_cd">%1$s, %2$s</string>
     <string name="settings_none">None</string>
 </resources>

@@ -15,7 +15,7 @@ class NavaDatabaseTest {
         val db = openInMemoryNavaDatabase(Dispatchers.IO)
         try {
             val dao = db.libraryDao()
-            assertEquals("v3", dao.meta(LibraryMetaKeys.SCHEMA_NOTE))
+            assertEquals("v4", dao.meta(LibraryMetaKeys.SCHEMA_NOTE))
             dao.upsertCopy(copy("tg:demo:1:2", "telegram"))
             dao.upsertTelegram(
                 TelegramAudioEntity(
@@ -66,15 +66,46 @@ class NavaDatabaseTest {
         val db = openNavaDatabaseFile(path, Dispatchers.IO)
         try {
             val dao = db.libraryDao()
-            assertEquals("Kept", dao.track("ms:external:9")?.title)
+            val kept = dao.track("ms:external:9")
+            assertEquals("Kept", kept?.title)
             assertEquals("kept", dao.meta(LibraryMetaKeys.SCHEMA_NOTE))
-            assertEquals("Ada", dao.track("ms:external:9")?.artistDisplay)
-            // Opening validated the migrated v3 schema against the entities; the new tables are readable and empty.
+            assertEquals("Ada", kept?.artistDisplay)
+            assertEquals(null, kept?.replayGainTrackDb)
+            assertEquals(false, kept?.replayGainSeen)
+            // Opening validated the migrated v4 schema against the entities; the new tables are readable and empty.
             // Writes are covered by the in-memory repository tests (file-backed writes are not supported by the host context).
             assertEquals(null, db.playlistDao().playlist("p1"))
         } finally {
             db.close()
             deleteDatabaseFile(path)
+        }
+    }
+
+    @Test
+    fun replayGainColumnsRoundTrip() = runTest {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val dao = db.libraryDao()
+            dao.upsertCopy(
+                copy("ms:external:5", "mediaStore").copy(
+                    replayGainTrackDb = -6.5f,
+                    replayGainTrackPeak = 0.5f,
+                    replayGainAlbumDb = -3f,
+                    replayGainAlbumPeak = 1f,
+                    replayGainSeen = true,
+                ),
+            )
+            val row = dao.track("ms:external:5")
+            assertEquals(-6.5f, row?.replayGainTrackDb)
+            assertEquals(0.5f, row?.replayGainTrackPeak)
+            assertEquals(-3f, row?.replayGainAlbumDb)
+            assertEquals(1f, row?.replayGainAlbumPeak)
+            assertEquals(true, row?.replayGainSeen)
+            val gain = dao.replayGain("ms:external:5")
+            assertEquals(-6.5f, gain?.trackGainDb)
+            assertEquals(1f, gain?.albumPeak)
+        } finally {
+            db.close()
         }
     }
 }

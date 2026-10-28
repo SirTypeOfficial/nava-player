@@ -184,6 +184,8 @@ class SettingsViewModel(
 
     fun setPitch(pitch: Float) = updateAudio { it.copy(pitch = pitch) }
 
+    fun setCrossfadeSeconds(seconds: Int) = updateAudio { it.copy(crossfadeSeconds = seconds) }
+
     fun setMinDuration(duration: MinTrackDuration) = updateScan { it.copy(minDuration = duration) }
 
     fun addIncludeFolder(folder: String) = updateScan { current ->

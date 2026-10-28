@@ -72,6 +72,18 @@ class LibraryAudioSettingsTest {
         assertNull(relativeFolderFromDocumentId("primary:"))
         assertEquals(listOf("night", "Day"), rememberSearchQuery(listOf("Night", "Day"), " night "))
         assertEquals(listOf("Day", "Night"), rememberSearchQuery(listOf("Night"), "Day"))
+        assertEquals(
+            EqualizerCatalog(presets = listOf("Flat"), bandCount = 5),
+            resolvedEqualizerCatalog(EqualizerCatalog(presets = listOf("Flat"), bandCount = 5), null),
+        )
+        assertEquals(
+            EqualizerCatalog(presets = listOf("Live"), bandCount = 2),
+            resolvedEqualizerCatalog(
+                EqualizerCatalog(presets = listOf("Flat"), bandCount = 5),
+                EqualizerCatalog(presets = listOf("Live"), bandCount = 2),
+            ),
+        )
+        assertNull(resolvedEqualizerCatalog(EqualizerCatalog(), null))
     }
 }
 

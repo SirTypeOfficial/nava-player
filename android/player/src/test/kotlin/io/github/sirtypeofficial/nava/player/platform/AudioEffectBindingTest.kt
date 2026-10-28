@@ -52,6 +52,42 @@ class AudioEffectBindingTest {
         assertEquals(0.501f, sink.volume, 0.01f)
         assertEquals(4, fake.session)
     }
+
+    @Test
+    fun crossfadeOffKeepsReplayGainAndADifferentAlbumFadesTheHead() {
+        val sink = FakeSink(sessionId = 1)
+        val binding = AudioEffectBinding(FakeEffect())
+        val settings = AudioSettings(
+            replayGain = ReplayGainMode.Track,
+            crossfadeSeconds = 4,
+        )
+        val tags = ReplayGainTags(trackGainDb = -6f, trackPeak = 1f)
+        applyPlaybackAudio(
+            sink = sink,
+            settings = settings,
+            tags = tags,
+            binding = binding,
+            positionMs = 0L,
+            durationMs = 10_000L,
+            currentAlbum = "Ones",
+            nextAlbum = "Ones",
+            hasPrevious = true,
+            previousAlbum = "Ones",
+        )
+        assertEquals(0.501f, sink.volume, 0.02f)
+        applyPlaybackAudio(
+            sink = sink,
+            settings = settings,
+            tags = tags,
+            binding = binding,
+            positionMs = 0L,
+            durationMs = 10_000L,
+            currentAlbum = "Ones",
+            nextAlbum = "Twos",
+            hasPrevious = true,
+        )
+        assertEquals(0f, sink.volume, 0.02f)
+    }
 }
 
 private class FakeEffect : SessionEffect {
