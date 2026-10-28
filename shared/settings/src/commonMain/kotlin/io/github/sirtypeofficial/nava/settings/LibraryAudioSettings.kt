@@ -41,6 +41,8 @@ data class AudioSettings(
     val speed: Float = 1f,
     val pitch: Float = 1f,
     val crossfadeSeconds: Int = 0,
+    /** Used only when ReplayGain is on and the active tag is missing. Default on. */
+    val normalizeUntagged: Boolean = true,
 )
 
 data class EqualizerCatalog(
@@ -108,33 +110,56 @@ fun preampToStored(db: Float): Int = (clampPreamp(db) * 100f).roundToInt()
 
 fun rateToStored(value: Float): Int = (clampRate(value) * 1_000f).roundToInt().coerceIn(500, 2_000)
 
+const val LOUDNESS_TARGET_LUFS = -18.0
+
 /**
- * ReplayGain adjustment in dB. Off, or a missing tag, changes nothing.
- * Peak is linear full-scale amplitude. With clipping prevention, gain is lowered
- * so peak * 10^(gain/20) stays at or under 1.
+ * ReplayGain adjustment in dB. Off keeps unity. A missing tag keeps unity until
+ * [measuredLufs] is set and [normalizeUntagged] is on. Then gain is
+ * [LOUDNESS_TARGET_LUFS] minus the measurement, clamped to -12..+6 dB.
+ * Peak is linear full-scale amplitude. With clipping prevention, a known peak
+ * lowers gain so peak * 10^(gain/20) stays at or under 1. Untagged measurements
+ * have no peak; [replayGainVolume] still refuses to boost the player above 1.
  */
 fun replayGainDb(
     mode: ReplayGainMode,
     preampDb: Float,
     preventClipping: Boolean,
     tags: ReplayGainTags,
+    measuredLufs: Double? = null,
+    normalizeUntagged: Boolean = true,
 ): Float {
     if (mode == ReplayGainMode.Off) return 0f
-    val gain = when (mode) {
-        ReplayGainMode.Off -> return 0f
+    val tagged = when (mode) {
         ReplayGainMode.Track -> tags.trackGainDb
         ReplayGainMode.Album -> tags.albumGainDb ?: tags.trackGainDb
-    } ?: return 0f
-    val peak = when (mode) {
-        ReplayGainMode.Album -> tags.albumPeak ?: tags.trackPeak
-        else -> tags.trackPeak
+        ReplayGainMode.Off -> null
+    }
+    val gain = tagged ?: untaggedLoudnessGainDb(measuredLufs, normalizeUntagged) ?: return 0f
+    val peak = if (tagged != null) {
+        when (mode) {
+            ReplayGainMode.Album -> tags.albumPeak ?: tags.trackPeak
+            else -> tags.trackPeak
+        }
+    } else {
+        null
     }
     var total = gain + clampPreamp(preampDb)
     if (preventClipping && peak != null && peak > 0f) {
         val limit = (-20.0 * log10(peak.toDouble())).toFloat()
         if (total > limit) total = limit
     }
+    if (tagged == null && preventClipping && total > 0f) {
+        // No stored peak. Clipping prevention treats that as full scale, so the
+        // sum cannot go positive. replayGainVolume also refuses a boost above 1.
+        total = 0f
+    }
     return total
+}
+
+/** Target minus measurement, or null when normalization does not apply. */
+fun untaggedLoudnessGainDb(measuredLufs: Double?, enabled: Boolean): Float? {
+    if (!enabled || measuredLufs == null || !measuredLufs.isFinite()) return null
+    return (LOUDNESS_TARGET_LUFS - measuredLufs).toFloat().coerceIn(-12f, 6f)
 }
 
 /** Player volume in 0..1. Boost above unity is clamped; the player volume cannot exceed 1. */

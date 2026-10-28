@@ -243,6 +243,8 @@
     <string name="settings_rg_off">خاموش</string>
     <string name="settings_rg_track">قطعه</string>
     <string name="settings_rg_album">آلبوم</string>
+    <string name="settings_normalize_untagged">نرمال&#x200c;سازی قطعه&#x200c;های بدون برچسب</string>
+    <string name="settings_normalize_untagged_body">وقتی ReplayGain روشن است، قطعه بدون برچسب ReplayGain با بلندی اندازه&#x200c;گیری&#x200c;شده هم&#x200c;تراز می&#x200c;شود. پخش اول فقط اندازه می&#x200c;گیرد.</string>
     <string name="settings_preamp">پیش&#x200c;تقویت</string>
     <string name="settings_preamp_cd">پیش&#x200c;تقویت %1$.1f دسی&#x200c;بل</string>
     <string name="settings_prevent_clipping">جلوگیری از برش صدا</string>

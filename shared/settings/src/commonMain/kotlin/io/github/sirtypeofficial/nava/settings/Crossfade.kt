@@ -67,9 +67,17 @@ fun playbackVolume(
     nextAlbum: String?,
     hasPrevious: Boolean,
     previousAlbum: String? = null,
+    measuredLufs: Double? = null,
 ): Float {
     val base = replayGainVolume(
-        replayGainDb(settings.replayGain, settings.preampDb, settings.preventClipping, tags),
+        replayGainDb(
+            mode = settings.replayGain,
+            preampDb = settings.preampDb,
+            preventClipping = settings.preventClipping,
+            tags = tags,
+            measuredLufs = measuredLufs,
+            normalizeUntagged = settings.normalizeUntagged,
+        ),
     )
     val fade = crossfadeMultiplier(
         positionMs = positionMs,

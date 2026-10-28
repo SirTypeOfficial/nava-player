@@ -88,7 +88,7 @@ The 0.1.0 queue (play, shuffle, repeat, move, remove, jump) is Done. Queue conte
 - Done: resume the last queue, restored paused.
 - Done: gapless playback (one Media3 playlist). Crossfade off leaves that playlist as it is.
 - Done: crossfade off, or 1–12 seconds (default off). Equal-power volume ramp on the one player. The same album title skips the fade.
-- Done: ReplayGain from local tags (`REPLAYGAIN_TRACK_GAIN`, `REPLAYGAIN_ALBUM_GAIN`, and peaks). Loudness normalization without a tag is still later.
+- Done: ReplayGain from local tags (`REPLAYGAIN_TRACK_GAIN`, `REPLAYGAIN_ALBUM_GAIN`, and peaks). Loudness for a file with no tag is measured on the first play (BS.1770) and applied from `loudness.txt` on the next play.
 - Done: sleep timer in the playback service. Presets 5/10/15/30/45/60/90, a custom minute count, or the end of the current track. Optional fade over the last 30 seconds. Extend by 5 minutes or cancel. Spec: `docs/features/sleep-timer.md`.
 - Now Playing home-screen widget (Glance 1.2.0): title, artist, artwork, previous, play/pause, and next. A tap opens Now Playing. Starts at 2×1 and resizes horizontally or vertically. Spec: `docs/features/widget.md`.
 - Done: offline lyrics on Now Playing. A sidecar `.lrc` or `.LRC` file with the same name, or embedded ID3 USLT/SYLT, Vorbis `LYRICS` / `UNSYNCEDLYRICS`, and MP4 `©lyr`, read when the listener opens lyrics. Telegram tracks and online lookup are later. Spec: `docs/features/lyrics.md`.
@@ -121,7 +121,7 @@ Spec: `docs/features/now-playing-ui.md`. Home shelves: `docs/features/home.md`.
 
 Spec: `docs/features/settings.md`.
 
-- Audio: loudness normalization when a file has no ReplayGain tag is still open. Tag ReplayGain, crossfade, the equalizer, skip silence, and speed shipped in 0.5.0.
+- Audio: loudness normalization without a ReplayGain tag is done. The first play measures; the next play applies it. Tag ReplayGain, crossfade, the equalizer, skip silence, and speed shipped in 0.5.0.
 - Library folder include and exclude, and minimum duration, shipped in 0.5.0. Playback, appearance, privacy, and About shipped with that release. The privacy policy screen is on master in `[Unreleased]`.
 
 Appearance (0.3.0) and the `gms` crash-report switch (0.3.x) are already shipped. 0.8 groups them with the controls above.

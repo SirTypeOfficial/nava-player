@@ -163,6 +163,8 @@ class SettingsViewModel(
 
     fun setReplayGain(mode: ReplayGainMode) = updateAudio { it.copy(replayGain = mode) }
 
+    fun setNormalizeUntagged(enabled: Boolean) = updateAudio { it.copy(normalizeUntagged = enabled) }
+
     fun setPreamp(db: Float) = updateAudio { it.copy(preampDb = db) }
 
     fun setPreventClipping(enabled: Boolean) = updateAudio { it.copy(preventClipping = enabled) }

@@ -65,6 +65,7 @@ fun applyPlaybackAudio(
     hasPrevious: Boolean = false,
     previousAlbum: String? = null,
     sleepFade: Float = 1f,
+    measuredLufs: Double? = null,
 ) {
     sink.skipSilence = settings.skipSilence
     sink.speed = clampRate(settings.speed)
@@ -79,6 +80,7 @@ fun applyPlaybackAudio(
             nextAlbum = nextAlbum,
             hasPrevious = hasPrevious,
             previousAlbum = previousAlbum,
+            measuredLufs = measuredLufs,
         ),
         sleepFade,
     )
