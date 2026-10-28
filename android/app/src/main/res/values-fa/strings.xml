@@ -228,6 +228,8 @@
     <string name="state_loading_body">چند لحظه طول می&#x200c;کشد.</string>
     <string name="state_library_error_title">کتابخانه خوانده نشد</string>
     <string name="state_library_error_body">دسترسی یا حافظه، اسکن را متوقف کرد.</string>
+    <string name="state_page_error_title">این صفحه خوانده نشد</string>
+    <string name="state_page_error_body">فهرست کامل نشد. دوباره تلاش کنید.</string>
     <string name="album_missing_hint">ممکن است از این گوشی پاک شده باشد.</string>
     <string name="artist_missing_hint">ممکن است از این گوشی پاک شده باشد.</string>
     <string name="playlist_missing_hint">ممکن است حذف شده باشد.</string>

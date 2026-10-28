@@ -5,17 +5,22 @@ package io.github.sirtypeofficial.nava.ui.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
+import io.github.sirtypeofficial.nava.library.LibraryQuery
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.local.ScanProgress
 import io.github.sirtypeofficial.nava.local.SyncReason
 import io.github.sirtypeofficial.nava.model.Album
 import io.github.sirtypeofficial.nava.model.Artist
+import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.CrashReporter
 import io.github.sirtypeofficial.nava.model.ErrorArea
 import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.model.NoopCrashReporter
 import io.github.sirtypeofficial.nava.model.reportSanitized
 import io.github.sirtypeofficial.nava.player.NextUpRule
+import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueContext
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
@@ -24,10 +29,12 @@ import io.github.sirtypeofficial.nava.ui.playback.playVisible
 import io.github.sirtypeofficial.nava.ui.playback.sortedSongs
 import io.github.sirtypeofficial.nava.ui.access.DevicePermissions
 import io.github.sirtypeofficial.nava.ui.access.LibraryScanner
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -38,9 +45,6 @@ enum class AccessState { NeedsPermission, Ready }
 data class LibraryUiState(
     val access: AccessState = AccessState.NeedsPermission,
     val tab: LibraryTab = LibraryTab.Songs,
-    val songs: List<LibraryRow> = emptyList(),
-    val albums: List<Album> = emptyList(),
-    val artists: List<Artist> = emptyList(),
     val loading: Boolean = true,
     val scanning: Boolean = false,
     val scanDone: Int = 0,
@@ -61,6 +65,22 @@ class LibraryViewModel(
     val state: StateFlow<LibraryUiState> = _state.asStateFlow()
     private var nextUp = NextUpRule.SameContext
     private var songSort = SongSort()
+    private var hideDuplicates = false
+
+    val songs: Flow<PagingData<LibraryRow>> = combine(
+        settings.hideDuplicates,
+        settings.songSort,
+    ) { hide, sort ->
+        hideDuplicates = hide
+        songSort = sort
+        hide to sort
+    }.flatMapLatest { (hide, sort) ->
+        repository.pagedSongs(LibraryQuery(hideDuplicates = hide), ordered = { rows -> sortedSongs(rows, sort) })
+    }.cachedIn(viewModelScope)
+
+    val albums: Flow<PagingData<Album>> = repository.pagedAlbums(LibraryQuery()).cachedIn(viewModelScope)
+
+    val artists: Flow<PagingData<Artist>> = repository.pagedArtists(LibraryQuery()).cachedIn(viewModelScope)
 
     init {
         if (permissions.audioGranted()) {
@@ -88,26 +108,13 @@ class LibraryViewModel(
             settings.nextUpRule.collect { nextUp = NextUpRule.fromKey(it) }
         }
         viewModelScope.launch {
-            combine(
-                repository.observeSongs(),
-                repository.observeAlbums(),
-                repository.observeArtists(),
-                settings.hideDuplicates,
-                settings.songSort,
-            ) { songs, albums, artists, hide, sort ->
-                val visible = if (hide) songs.filter { it.isPreferred } else songs
-                LibraryLists(sortedSongs(visible, sort), albums, artists, sort)
-            }.collect { lists ->
-                songSort = lists.sort
-                _state.update {
-                    it.copy(
-                        songs = lists.songs,
-                        albums = lists.albums,
-                        artists = lists.artists,
-                        songSort = lists.sort,
-                    )
-                }
+            settings.songSort.collect { sort ->
+                songSort = sort
+                _state.update { it.copy(songSort = sort) }
             }
+        }
+        viewModelScope.launch {
+            settings.hideDuplicates.collect { hideDuplicates = it }
         }
     }
 
@@ -131,24 +138,49 @@ class LibraryViewModel(
         viewModelScope.launch { settings.setSongSort(sort) }
     }
 
-    fun playAt(index: Int) {
-        player.playVisible(
-            visible = _state.value.songs,
-            index = index,
-            rule = nextUp,
-            context = QueueContext.Library(songSort.token()),
-            library = _state.value.songs,
-        )
+    fun play(copyId: String) {
+        viewModelScope.launch {
+            val rows = orderedRows()
+            val index = rows.indexOfFirst { it.copy.id.value == copyId }
+            if (index < 0) return@launch
+            player.playVisible(
+                visible = rows,
+                index = index,
+                rule = nextUp,
+                context = QueueContext.Library(songSort.token()),
+                library = rows,
+            )
+        }
     }
 
-    fun playNextAt(index: Int) {
-        val id = _state.value.songs.getOrNull(index)?.copy?.id ?: return
-        player.playNext(id)
+    fun playNext(copyId: String) {
+        viewModelScope.launch {
+            if (orderedRows().none { it.copy.id.value == copyId }) return@launch
+            player.playNext(CopyId(copyId))
+        }
     }
 
-    fun addToQueueAt(index: Int) {
-        val id = _state.value.songs.getOrNull(index)?.copy?.id ?: return
-        player.addToQueue(id)
+    fun addToQueue(copyId: String) {
+        viewModelScope.launch {
+            if (orderedRows().none { it.copy.id.value == copyId }) return@launch
+            player.addToQueue(CopyId(copyId))
+        }
+    }
+
+    fun playAll(shuffle: Boolean) {
+        viewModelScope.launch {
+            val ids = repository.songIds(libraryQuery(), ordered = { rows -> sortedSongs(rows, songSort) })
+            if (ids.isEmpty()) return@launch
+            player.play(
+                PlayRequest(
+                    copyIds = ids,
+                    startIndex = 0,
+                    contextLabel = "library",
+                    shuffle = shuffle,
+                    context = QueueContext.Library(songSort.token()),
+                ),
+            )
+        }
     }
 
     private fun refresh(reason: SyncReason) {
@@ -165,11 +197,9 @@ class LibraryViewModel(
             }
         }
     }
-}
 
-private data class LibraryLists(
-    val songs: List<LibraryRow>,
-    val albums: List<Album>,
-    val artists: List<Artist>,
-    val sort: SongSort,
-)
+    private fun libraryQuery() = LibraryQuery(hideDuplicates = hideDuplicates)
+
+    private suspend fun orderedRows(): List<LibraryRow> =
+        sortedSongs(repository.songs(libraryQuery(), null, Int.MAX_VALUE).items, songSort)
+}
