@@ -69,6 +69,9 @@ interface SettingsRepository {
     val searchHistory: Flow<List<String>>
     suspend fun rememberSearch(query: String)
     suspend fun clearSearchHistory()
+
+    val sleepTimer: Flow<SleepTimerPreference>
+    suspend fun setSleepTimer(value: SleepTimerPreference)
 }
 
 enum class SongSortField { Title, Artist, Album, DateAdded, Duration, FileName }
@@ -272,6 +275,17 @@ class DataStoreSettingsRepository(
         store.edit { prefs -> prefs.remove(SEARCH_HISTORY) }
     }
 
+    override val sleepTimer: Flow<SleepTimerPreference> = store.data.map { prefs -> prefs.toSleepTimer() }
+
+    override suspend fun setSleepTimer(value: SleepTimerPreference) {
+        val stored = value.normalized()
+        store.edit { prefs ->
+            prefs[SLEEP_MINUTES] = stored.minutes
+            prefs[SLEEP_END] = stored.endOfTrack
+            prefs[SLEEP_FADE] = stored.fade
+        }
+    }
+
     private companion object {
         const val SOURCE_PRESET = "preset"
         const val SOURCE_DYNAMIC = "dynamic"
@@ -308,6 +322,9 @@ private val EXCLUDE_FOLDERS = stringSetPreferencesKey("library_exclude_folders")
 private val PAUSE_NOISY = booleanPreferencesKey("pause_on_becoming_noisy")
 private val SEARCH_HISTORY = stringPreferencesKey("search_history")
 private val CROSSFADE = intPreferencesKey("crossfade_seconds")
+private val SLEEP_MINUTES = intPreferencesKey("sleep_timer_minutes")
+private val SLEEP_END = booleanPreferencesKey("sleep_timer_end_of_track")
+private val SLEEP_FADE = booleanPreferencesKey("sleep_timer_fade")
 private val EQ_PRESET_NAMES = stringPreferencesKey("equalizer_preset_names")
 private val EQ_BAND_COUNT = intPreferencesKey("equalizer_band_count")
 private val EQ_LEVEL_MIN = intPreferencesKey("equalizer_level_min")
@@ -360,6 +377,12 @@ private fun Preferences.toEqualizerCatalog(): EqualizerCatalog = EqualizerCatalo
     levelMin = this[EQ_LEVEL_MIN] ?: -1_500,
     levelMax = this[EQ_LEVEL_MAX] ?: 1_500,
 )
+
+private fun Preferences.toSleepTimer(): SleepTimerPreference = SleepTimerPreference(
+    minutes = this[SLEEP_MINUTES] ?: 30,
+    endOfTrack = this[SLEEP_END] ?: false,
+    fade = this[SLEEP_FADE] ?: false,
+).normalized()
 
 private fun Preferences.toLibraryScan(): LibraryScanFilter = LibraryScanFilter(
     minDuration = minTrackDurationOf(this[MIN_DURATION]),

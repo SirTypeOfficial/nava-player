@@ -175,6 +175,18 @@ class SettingsRepositoryTest {
         repository.clearSearchHistory()
         assertEquals(emptyList(), repository.searchHistory.first())
     }
+
+    @Test
+    fun sleepTimerPreferenceRoundTrip() = runTest {
+        val repository = DataStoreSettingsRepository(InMemoryPreferencesStore())
+        assertEquals(SleepTimerPreference(), repository.sleepTimer.first())
+        repository.setSleepTimer(SleepTimerPreference(minutes = 90, endOfTrack = false, fade = true))
+        assertEquals(SleepTimerPreference(minutes = 90, fade = true), repository.sleepTimer.first())
+        repository.setSleepTimer(SleepTimerPreference(minutes = 0, endOfTrack = true, fade = false))
+        assertEquals(SleepTimerPreference(minutes = 1, endOfTrack = true, fade = false), repository.sleepTimer.first())
+        repository.setSleepTimer(SleepTimerPreference(minutes = 400, endOfTrack = false, fade = true))
+        assertEquals(SleepTimerPreference(minutes = 360, fade = true), repository.sleepTimer.first())
+    }
 }
 
 private class InMemoryPreferencesStore : DataStore<Preferences> {
