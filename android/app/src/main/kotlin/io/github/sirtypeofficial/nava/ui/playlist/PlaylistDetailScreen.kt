@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DragIndicator
@@ -30,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -50,6 +50,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.paging.LoadState
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.collectAsLazyPagingItems
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.model.CopyId
@@ -82,6 +85,7 @@ fun PlaylistDetailRoute(
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val tracks = viewModel.tracks.collectAsLazyPagingItems()
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, viewModel, smart) {
         val observer = LifecycleEventObserver { _, event ->
@@ -110,8 +114,9 @@ fun PlaylistDetailRoute(
         }
         PlaylistDetailScreen(
             state = state,
+            tracks = tracks,
             onBack = onBack,
-            onPlayAt = viewModel::playAt,
+            onPlay = viewModel::playCopy,
             onPlayAll = viewModel::playAll,
             onPlayNext = viewModel::playNext,
             onAddToQueue = viewModel::addToQueue,
@@ -119,6 +124,8 @@ fun PlaylistDetailRoute(
             onMoveUp = viewModel::moveUp,
             onMoveDown = viewModel::moveDown,
             onMove = viewModel::move,
+            onBeginEdit = viewModel::beginEdit,
+            onEndEdit = viewModel::endEdit,
             onRename = viewModel::rename,
             onDelete = viewModel::delete,
             onBeginNaming = viewModel::beginNaming,
@@ -140,15 +147,18 @@ fun PlaylistDetailRoute(
 @Composable
 private fun PlaylistDetailScreen(
     state: PlaylistDetailUiState,
+    tracks: LazyPagingItems<PlaylistSongUi>,
     onBack: () -> Unit,
-    onPlayAt: (Int) -> Unit,
+    onPlay: (String) -> Unit,
     onPlayAll: (Boolean) -> Unit,
-    onPlayNext: (Int) -> Unit,
-    onAddToQueue: (Int) -> Unit,
+    onPlayNext: (String) -> Unit,
+    onAddToQueue: (String) -> Unit,
     onRemove: (Int) -> Unit,
     onMoveUp: (Int) -> Unit,
     onMoveDown: (Int) -> Unit,
     onMove: (Int, Int) -> Unit,
+    onBeginEdit: () -> Unit,
+    onEndEdit: () -> Unit,
     onRename: (String) -> Unit,
     onDelete: () -> Unit,
     onBeginNaming: () -> Unit,
@@ -188,6 +198,11 @@ private fun PlaylistDetailScreen(
                 }
             },
             actions = {
+                if (state.editing) {
+                    TextButton(onClick = onEndEdit) { Text(stringResource(R.string.action_done)) }
+                } else if (state.editable) {
+                    TextButton(onClick = onBeginEdit) { Text(stringResource(R.string.action_reorder)) }
+                }
                 if (state.editable) {
                     DetailMenu(
                         onRename = {
@@ -200,71 +215,94 @@ private fun PlaylistDetailScreen(
                 }
             },
         )
+        val refresh = tracks.loadState.refresh
+        val canPlay = if (state.editing) state.editSongs.isNotEmpty() else tracks.itemCount > 0
+        val emptyTitle = state.smart?.let { stringResource(it.emptyTitleRes()) } ?: stringResource(R.string.empty_playlist_title)
+        val emptyBody = state.smart?.let { stringResource(it.emptyBodyRes()) } ?: stringResource(R.string.empty_playlist_body)
         when {
-            state.loading -> StatusMessage(
-                title = stringResource(R.string.state_loading_title),
-                body = stringResource(R.string.state_loading_body),
-                icon = Icons.Filled.QueueMusic,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                loading = true,
-            )
             state.missing -> StatusMessage(
                 title = stringResource(R.string.playlist_missing),
                 body = stringResource(R.string.playlist_missing_hint),
                 icon = Icons.Filled.Error,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
-            else -> {
+            state.editing -> {
                 PlayActions(
-                    enabled = state.songs.isNotEmpty(),
+                    enabled = canPlay,
                     onPlayAll = { onPlayAll(false) },
                     onShuffle = { onPlayAll(true) },
                 )
-                if (state.songs.isEmpty()) {
-                    val emptyTitle = state.smart?.let { stringResource(it.emptyTitleRes()) } ?: stringResource(R.string.empty_playlist_title)
-                    val emptyBody = state.smart?.let { stringResource(it.emptyBodyRes()) } ?: stringResource(R.string.empty_playlist_body)
-                    StatusMessage(
-                        title = emptyTitle,
-                        body = emptyBody,
-                        icon = Icons.Filled.QueueMusic,
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                ReorderableLazyList(
+                    items = state.editSongs,
+                    key = { it.copyId },
+                    onMove = onMove,
+                    modifier = Modifier.weight(1f),
+                ) { index, song, dragHandle ->
+                    PlaylistSongRow(
+                        song = song,
+                        index = index,
+                        lastIndex = state.editSongs.lastIndex,
+                        dragHandle = dragHandle,
+                        allowRemove = true,
+                        onPlay = { onPlay(song.copyId) },
+                        onPlayNext = { onPlayNext(song.copyId) },
+                        onAddToQueue = { onAddToQueue(song.copyId) },
+                        onMoveUp = { onMoveUp(song.position) },
+                        onMoveDown = { onMoveDown(song.position) },
+                        onRemove = { onRemove(song.position) },
                     )
-                } else if (state.editable) {
-                    ReorderableLazyList(
-                        items = state.songs,
-                        key = { it.copyId },
-                        onMove = onMove,
-                        modifier = Modifier.weight(1f),
-                    ) { index, song, dragHandle ->
+                }
+            }
+            tracks.itemCount == 0 && (state.loading || refresh is LoadState.Loading) -> StatusMessage(
+                title = stringResource(R.string.state_loading_title),
+                body = stringResource(R.string.state_loading_body),
+                icon = Icons.Filled.QueueMusic,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                loading = true,
+            )
+            tracks.itemCount == 0 && refresh is LoadState.Error -> StatusMessage(
+                title = stringResource(R.string.state_page_error_title),
+                body = stringResource(R.string.state_page_error_body),
+                icon = Icons.Filled.Error,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                action = stringResource(R.string.action_retry),
+                onAction = tracks::retry,
+            )
+            tracks.itemCount == 0 -> StatusMessage(
+                title = emptyTitle,
+                body = emptyBody,
+                icon = Icons.Filled.QueueMusic,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
+            else -> {
+                PlayActions(
+                    enabled = canPlay,
+                    onPlayAll = { onPlayAll(false) },
+                    onShuffle = { onPlayAll(true) },
+                )
+                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    items(
+                        count = tracks.itemCount,
+                        key = { index -> tracks.peek(index)?.copyId ?: "song-$index" },
+                        contentType = { _ -> "song" },
+                    ) { index ->
+                        val song = tracks[index] ?: return@items
                         PlaylistSongRow(
                             song = song,
                             index = index,
-                            lastIndex = state.songs.lastIndex,
-                            dragHandle = dragHandle,
-                            onPlayAt = { onPlayAt(index) },
-                            onPlayNext = { onPlayNext(index) },
-                            onAddToQueue = { onAddToQueue(index) },
+                            lastIndex = tracks.itemCount - 1,
+                            dragHandle = null,
+                            allowRemove = state.editable,
+                            onPlay = { onPlay(song.copyId) },
+                            onPlayNext = { onPlayNext(song.copyId) },
+                            onAddToQueue = { onAddToQueue(song.copyId) },
                             onMoveUp = { onMoveUp(song.position) },
                             onMoveDown = { onMoveDown(song.position) },
                             onRemove = { onRemove(song.position) },
                         )
                     }
-                } else {
-                    LazyColumn(modifier = Modifier.weight(1f)) {
-                        itemsIndexed(state.songs, key = { _, song -> song.copyId }, contentType = { _, _ -> "song" }) { index, song ->
-                            PlaylistSongRow(
-                                song = song,
-                                index = index,
-                                lastIndex = state.songs.lastIndex,
-                                dragHandle = null,
-                                onPlayAt = { onPlayAt(index) },
-                                onPlayNext = { onPlayNext(index) },
-                                onAddToQueue = { onAddToQueue(index) },
-                                onMoveUp = { onMoveUp(song.position) },
-                                onMoveDown = { onMoveDown(song.position) },
-                                onRemove = { onRemove(song.position) },
-                            )
-                        }
+                    item(key = "songs-append", contentType = "append") {
+                        PlaylistPagingAppend(tracks.loadState.append, tracks::retry)
                     }
                 }
             }
@@ -297,7 +335,8 @@ private fun PlaylistSongRow(
     index: Int,
     lastIndex: Int,
     dragHandle: Modifier?,
-    onPlayAt: () -> Unit,
+    allowRemove: Boolean,
+    onPlay: () -> Unit,
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
     onMoveUp: () -> Unit,
@@ -317,7 +356,7 @@ private fun PlaylistSongRow(
             title = song.title.ifBlank { stringResource(R.string.unknown_title) },
             artist = "",
             durationMs = song.durationMs,
-            onClick = onPlayAt,
+            onClick = onPlay,
             modifier = Modifier.weight(1f),
             trailing = {
                 LibrarySongMenu(
@@ -344,6 +383,8 @@ private fun PlaylistSongRow(
                                     onMoveDown()
                                 },
                             )
+                        }
+                        if (allowRemove) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.action_remove_from_playlist)) },
                                 onClick = {
@@ -356,6 +397,28 @@ private fun PlaylistSongRow(
                 )
             },
         )
+    }
+}
+
+@Composable
+private fun PlaylistPagingAppend(append: LoadState, onRetry: () -> Unit) {
+    when (append) {
+        is LoadState.Loading -> StatusMessage(
+            title = stringResource(R.string.state_loading_title),
+            body = stringResource(R.string.state_loading_body),
+            icon = Icons.Filled.QueueMusic,
+            modifier = Modifier.fillMaxWidth(),
+            loading = true,
+        )
+        is LoadState.Error -> StatusMessage(
+            title = stringResource(R.string.state_page_error_title),
+            body = stringResource(R.string.state_page_error_body),
+            icon = Icons.Filled.Error,
+            modifier = Modifier.fillMaxWidth(),
+            action = stringResource(R.string.action_retry),
+            onAction = onRetry,
+        )
+        is LoadState.NotLoading -> Unit
     }
 }
 

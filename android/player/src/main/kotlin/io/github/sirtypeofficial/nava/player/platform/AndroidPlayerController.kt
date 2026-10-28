@@ -102,6 +102,7 @@ class AndroidPlayerController(
         val after = queue.snapshot.value
         if (after.entries.isEmpty()) {
             loadedIds = emptyList()
+            sleep.onStop()
             client.stop()
             publish()
         } else {
@@ -120,6 +121,7 @@ class AndroidPlayerController(
     }
 
     override fun stop() {
+        sleep.onStop()
         queue.stop()
         loadedIds = emptyList()
         client.stop()

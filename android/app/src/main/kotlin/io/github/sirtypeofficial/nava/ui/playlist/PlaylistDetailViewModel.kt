@@ -5,11 +5,16 @@ package io.github.sirtypeofficial.nava.ui.playlist
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.paging.Pager
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
+import androidx.paging.map
 import io.github.sirtypeofficial.nava.library.FavoriteSource
-import io.github.sirtypeofficial.nava.library.PlaylistDetail
+import io.github.sirtypeofficial.nava.library.LibraryPaging
 import io.github.sirtypeofficial.nava.library.PlaylistRepository
 import io.github.sirtypeofficial.nava.library.PlaylistTrack
 import io.github.sirtypeofficial.nava.library.SmartPlaylistRow
+import io.github.sirtypeofficial.nava.library.libraryListPagingSource
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.PlaylistId
 import io.github.sirtypeofficial.nava.player.PlayRequest
@@ -19,9 +24,14 @@ import io.github.sirtypeofficial.nava.ui.components.reorderTarget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -40,7 +50,8 @@ data class PlaylistSongUi(
 data class PlaylistDetailUiState(
     val smart: SmartList? = null,
     val title: String = "",
-    val songs: List<PlaylistSongUi> = emptyList(),
+    val editSongs: List<PlaylistSongUi> = emptyList(),
+    val editing: Boolean = false,
     val editable: Boolean = false,
     val missing: Boolean = false,
     val loading: Boolean = true,
@@ -59,24 +70,56 @@ class PlaylistDetailViewModel(
 ) : ViewModel() {
     private val mutable = MutableStateFlow(PlaylistDetailUiState(smart = smart))
     val state: StateFlow<PlaylistDetailUiState> = mutable.asStateFlow()
+    private val smartRefresh = MutableStateFlow(0)
     private var pendingMoves = 0
-    private var latestDetail: PlaylistDetail? = null
     private val moveLock = Mutex()
 
-    init {
+    val tracks: Flow<PagingData<PlaylistSongUi>> = run {
+        val list = smart
+        val id = playlistId
         when {
-            smart != null -> reload()
-            !playlistId.isNullOrBlank() -> viewModelScope.launch {
-                playlists.observe(PlaylistId(playlistId)).collect { detail ->
-                    if (detail == null) {
-                        pendingMoves = 0
-                        latestDetail = null
-                        mutable.update { current ->
-                            current.copy(missing = true, loading = false, editable = false, songs = emptyList())
+            list != null -> smartRefresh.flatMapLatest {
+                flow {
+                    val rows = withContext(ioDispatcher) { queries.rows(list) }
+                    mutable.update { it.copy(loading = false, editable = false, missing = false) }
+                    emit(rows)
+                }
+            }.flatMapLatest { rows ->
+                Pager(LibraryPaging.config) {
+                    libraryListPagingSource(rows.mapIndexed { index, row -> row.toUi(index) })
+                }.flow
+            }
+            !id.isNullOrBlank() -> playlists.pagedTracks(PlaylistId(id)).map { page ->
+                page.map { track: PlaylistTrack -> track.toUi() }
+            }
+            else -> flowOf(PagingData.empty())
+        }
+    }.cachedIn(viewModelScope)
+
+    init {
+        val raw = playlistId
+        when {
+            smart != null -> Unit
+            !raw.isNullOrBlank() -> {
+                val id = raw
+                viewModelScope.launch {
+                    playlists.observeMeta(PlaylistId(id)).collect { meta ->
+                        if (meta == null) {
+                            pendingMoves = 0
+                            mutable.update { current ->
+                                current.copy(
+                                    missing = true,
+                                    loading = false,
+                                    editable = false,
+                                    editing = false,
+                                    editSongs = emptyList(),
+                                )
+                            }
+                        } else {
+                            mutable.update { current ->
+                                current.copy(title = meta.name, editable = true, missing = false, loading = false)
+                            }
                         }
-                    } else {
-                        latestDetail = detail
-                        publishDetail(detail)
                     }
                 }
             }
@@ -85,19 +128,8 @@ class PlaylistDetailViewModel(
     }
 
     fun reload() {
-        val list = smart ?: return
-        viewModelScope.launch {
-            val rows = withContext(ioDispatcher) { queries.rows(list) }
-            mutable.update {
-                it.copy(
-                    smart = list,
-                    songs = rows.mapIndexed { index, row -> row.toUi(index) },
-                    editable = false,
-                    missing = false,
-                    loading = false,
-                )
-            }
-        }
+        if (smart == null) return
+        smartRefresh.update { it + 1 }
     }
 
     fun beginNaming() {
@@ -108,25 +140,60 @@ class PlaylistDetailViewModel(
         mutable.update { it.copy(nameSaved = false) }
     }
 
-    fun playAt(index: Int) = play(index, shuffle = false)
+    fun beginEdit() {
+        val id = playlistId ?: return
+        viewModelScope.launch {
+            val rows = withContext(ioDispatcher) { playlists.tracks(PlaylistId(id)) }
+            mutable.update { it.copy(editing = true, editSongs = rows.map { row -> row.toUi() }) }
+        }
+    }
+
+    fun endEdit() {
+        pendingMoves = 0
+        mutable.update { it.copy(editing = false, editSongs = emptyList()) }
+    }
+
+    fun playAt(index: Int) {
+        viewModelScope.launch {
+            val ids = loadIds()
+            if (index !in ids.indices) return@launch
+            playIds(ids, index, shuffle = false)
+        }
+    }
+
+    fun playCopy(copyId: String) {
+        viewModelScope.launch {
+            val ids = currentIds()
+            val index = ids.indexOfFirst { it.value == copyId }
+            if (index < 0) return@launch
+            playIds(ids, index, shuffle = false)
+        }
+    }
 
     fun playAll(shuffle: Boolean) {
-        if (mutable.value.songs.isEmpty()) return
-        play(0, shuffle)
+        viewModelScope.launch {
+            val ids = currentIds()
+            if (ids.isEmpty()) return@launch
+            playIds(ids, 0, shuffle)
+        }
     }
 
-    fun playNext(index: Int) {
-        val id = mutable.value.songs.getOrNull(index)?.copyId ?: return
-        player.playNext(CopyId(id))
+    fun playNext(copyId: String) {
+        player.playNext(CopyId(copyId))
     }
 
-    fun addToQueue(index: Int) {
-        val id = mutable.value.songs.getOrNull(index)?.copyId ?: return
-        player.addToQueue(CopyId(id))
+    fun addToQueue(copyId: String) {
+        player.addToQueue(CopyId(copyId))
     }
 
     fun remove(position: Int) {
         val id = playlistId ?: return
+        if (mutable.value.editing) {
+            mutable.update { state ->
+                val kept = state.editSongs.filterNot { it.position == position }
+                state.copy(editSongs = kept.mapIndexed { index, song -> song.copy(position = index) })
+            }
+        }
         viewModelScope.launch {
             withContext(ioDispatcher) { playlists.removeAt(PlaylistId(id), position) }
         }
@@ -134,15 +201,17 @@ class PlaylistDetailViewModel(
 
     fun move(fromIndex: Int, toIndex: Int) {
         val id = playlistId ?: return
-        val songs = mutable.value.songs.toMutableList()
+        if (!mutable.value.editing) return
+        val songs = mutable.value.editSongs.toMutableList()
         val target = reorderTarget(fromIndex, toIndex, songs.size) ?: return
         val fromPosition = songs[fromIndex].position
         val toPosition = songs[target].position
         val movedSong = songs.removeAt(fromIndex)
         songs.add(target, movedSong)
         pendingMoves += 1
-        mutable.update { it.copy(songs = songs.mapIndexed { index, song -> song.copy(position = index) }) }
+        mutable.update { it.copy(editSongs = songs.mapIndexed { index, song -> song.copy(position = index) }) }
         viewModelScope.launch {
+            var failed = false
             try {
                 moveLock.withLock {
                     withContext(ioDispatcher) { playlists.move(PlaylistId(id), fromPosition, toPosition) }
@@ -150,17 +219,20 @@ class PlaylistDetailViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // The next playlist emission restores the saved order.
+                failed = true
             } finally {
                 pendingMoves -= 1
-                if (pendingMoves == 0) latestDetail?.let(::publishDetail)
+                if (failed && pendingMoves == 0) {
+                    val rows = withContext(ioDispatcher) { playlists.tracks(PlaylistId(id)) }
+                    mutable.update { it.copy(editSongs = rows.map { row -> row.toUi() }) }
+                }
             }
         }
     }
 
-    fun moveUp(position: Int) = moveToward(position, -1)
+    fun moveUp(position: Int) = moveByPosition(position, -1)
 
-    fun moveDown(position: Int) = moveToward(position, 1)
+    fun moveDown(position: Int) = moveByPosition(position, 1)
 
     fun rename(name: String) {
         val id = playlistId ?: return
@@ -189,37 +261,43 @@ class PlaylistDetailViewModel(
         return withContext(ioDispatcher) { playlists.exportM3u(PlaylistId(id)) }
     }
 
-    private fun publishDetail(detail: PlaylistDetail) {
-        mutable.update { current ->
-            current.copy(
-                title = detail.name,
-                songs = if (pendingMoves > 0) current.songs else detail.entries.map { it.toUi() },
-                editable = true,
-                missing = false,
-                loading = false,
-            )
-        }
-    }
-
-    private fun moveToward(position: Int, delta: Int) {
+    private fun moveByPosition(position: Int, delta: Int) {
         val id = playlistId ?: return
-        val songs = mutable.value.songs
-        val index = songs.indexOfFirst { it.position == position }
-        val targetIndex = index + delta
-        if (index < 0 || targetIndex !in songs.indices) return
-        val target = songs[targetIndex].position
+        if (mutable.value.editing) {
+            val songs = mutable.value.editSongs
+            val index = songs.indexOfFirst { it.position == position }
+            val targetIndex = index + delta
+            if (index < 0 || targetIndex !in songs.indices) return
+            move(index, targetIndex)
+            return
+        }
+        val target = position + delta
+        if (target < 0) return
         viewModelScope.launch {
             withContext(ioDispatcher) { playlists.move(PlaylistId(id), position, target) }
         }
     }
 
-    private fun play(index: Int, shuffle: Boolean) {
-        val songs = mutable.value.songs
-        if (index !in songs.indices) return
+    private suspend fun currentIds(): List<CopyId> {
+        val local = mutable.value.editSongs
+        if (mutable.value.editing && local.isNotEmpty()) return local.map { CopyId(it.copyId) }
+        return loadIds()
+    }
+
+    private suspend fun loadIds(): List<CopyId> = withContext(ioDispatcher) {
+        val list = smart
+        if (list != null) {
+            queries.rows(list).map { CopyId(it.copyId) }
+        } else {
+            playlistId?.let { playlists.trackIds(PlaylistId(it)) }.orEmpty()
+        }
+    }
+
+    private fun playIds(ids: List<CopyId>, index: Int, shuffle: Boolean) {
         val contextId = smart?.let { "smart:${it.route}" } ?: playlistId ?: return
         player.play(
             PlayRequest(
-                copyIds = songs.map { CopyId(it.copyId) },
+                copyIds = ids,
                 startIndex = index,
                 contextLabel = contextId,
                 shuffle = shuffle,

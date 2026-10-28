@@ -4,9 +4,13 @@
 package io.github.sirtypeofficial.nava.player.platform
 
 import io.github.sirtypeofficial.nava.model.CopyId
+import io.github.sirtypeofficial.nava.player.ArmedSleep
 import io.github.sirtypeofficial.nava.player.ResumeCodec
 import io.github.sirtypeofficial.nava.player.ResumeState
 import io.github.sirtypeofficial.nava.player.ResumeThrottle
+import io.github.sirtypeofficial.nava.player.SleepTimer
+import io.github.sirtypeofficial.nava.player.SleepTimerStore
+import io.github.sirtypeofficial.nava.player.planSleepRestore
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -50,14 +54,35 @@ class FileResumeStore(
 class PlaybackResume(
     private val controller: AndroidPlayerController,
     private val store: ResumeStore,
+    private val sleep: SleepTimer,
+    private val sleepStore: SleepTimerStore,
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     fun start() {
         scope.launch {
             val saved = readOrNull()
-            if (saved != null && saved.mediaIds.isNotEmpty()) {
-                controller.restorePaused(saved.mediaIds.map(::CopyId), saved.index, saved.positionMs)
+            val currentId = saved?.mediaIds?.getOrNull(saved.index)
+            val armed = readSleep()
+            val plan = planSleepRestore(armed, clock(), currentId)
+            if (!plan.startPlayback) {
+                writeSleep(null)
+                try {
+                    store.write(null)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                }
+            } else {
+                if (saved != null && saved.mediaIds.isNotEmpty()) {
+                    controller.restorePaused(saved.mediaIds.map(::CopyId), saved.index, saved.positionMs)
+                }
+                val next = plan.armed
+                if (next != null) {
+                    sleep.restore(next)
+                } else if (armed != null) {
+                    writeSleep(null)
+                }
             }
             var lastWriteMs = 0L
             val ticker = launch {
@@ -82,6 +107,23 @@ class PlaybackResume(
         throw e
     } catch (_: Exception) {
         null
+    }
+
+    private fun readSleep() = try {
+        sleepStore.read()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun writeSleep(armed: ArmedSleep?) {
+        try {
+            sleepStore.write(armed)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
     }
 
     private fun persist(lastWriteMs: Long, pauseOrStop: Boolean): Long {

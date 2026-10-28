@@ -234,6 +234,7 @@
     <string name="cd_remaining">Remaining %1$s</string>
     <string name="cd_progress">Playback progress</string>
     <string name="action_reorder">Reorder</string>
+    <string name="action_done">Done</string>
     <string name="state_loading_title">Loading</string>
     <string name="state_loading_body">This takes a moment.</string>
     <string name="state_library_error_title">The library could not be read</string>

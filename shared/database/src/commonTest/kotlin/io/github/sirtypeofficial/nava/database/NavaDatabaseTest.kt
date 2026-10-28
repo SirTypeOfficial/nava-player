@@ -3,6 +3,7 @@
 
 package io.github.sirtypeofficial.nava.database
 
+import androidx.paging.PagingSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -104,6 +105,30 @@ class NavaDatabaseTest {
             val gain = dao.replayGain("ms:external:5")
             assertEquals(-6.5f, gain?.trackGainDb)
             assertEquals(1f, gain?.albumPeak)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun playlistEntriesPageInPositionOrder() = runTest {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val dao = db.playlistDao()
+            dao.insertPlaylist(PlaylistEntity("p", "P", 1, 1))
+            dao.insertEntry(PlaylistEntryEntity("p", 2, "k2", "c", "/c"))
+            dao.insertEntry(PlaylistEntryEntity("p", 0, "k0", "a", "/a"))
+            dao.insertEntry(PlaylistEntryEntity("p", 1, "k1", "b", "/b"))
+            val source = dao.entriesPaging("p")
+            val loaded = source.load(
+                PagingSource.LoadParams.Refresh(
+                    key = null,
+                    loadSize = 10,
+                    placeholdersEnabled = false,
+                ),
+            ) as PagingSource.LoadResult.Page<Int, PlaylistEntryRow>
+            assertEquals(listOf(0, 1, 2), loaded.data.map { it.position })
+            assertEquals(listOf("a", "b", "c"), loaded.data.map { it.copyId })
         } finally {
             db.close()
         }

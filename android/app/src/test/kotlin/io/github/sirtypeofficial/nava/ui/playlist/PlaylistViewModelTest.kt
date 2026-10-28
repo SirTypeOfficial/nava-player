@@ -12,6 +12,9 @@ import io.github.sirtypeofficial.nava.library.PlaylistRepository
 import io.github.sirtypeofficial.nava.library.PlaylistTrack
 import io.github.sirtypeofficial.nava.library.SmartPlaylistRow
 import io.github.sirtypeofficial.nava.library.UserPlaylist
+import androidx.paging.testing.asSnapshot
+import io.github.sirtypeofficial.nava.library.LibraryPaging
+import io.github.sirtypeofficial.nava.library.libraryListPagingSource
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.PlaylistId
 import io.github.sirtypeofficial.nava.player.QueueContext
@@ -21,6 +24,10 @@ import io.github.sirtypeofficial.nava.ui.runVmTest
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import androidx.paging.Pager
+import androidx.paging.PagingData
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -53,6 +60,7 @@ class PlaylistListViewModelTest {
             assertEquals(listOf("Night"), viewModel.state.value.playlists.map { it.name })
         } finally {
             viewModel.viewModelScope.cancel()
+            advanceUntilIdle()
         }
     }
 
@@ -79,6 +87,7 @@ class PlaylistListViewModelTest {
             assertEquals(listOf("Mix" to "#EXTM3U", "Empty" to "missing"), repository.imports)
         } finally {
             viewModel.viewModelScope.cancel()
+            advanceUntilIdle()
         }
     }
 }
@@ -103,14 +112,16 @@ class PlaylistDetailViewModelTest {
             advanceUntilIdle()
             assertEquals("Night", viewModel.state.value.title)
             assertTrue(viewModel.state.value.editable)
-            assertEquals(FavoriteSource.Telegram, viewModel.state.value.songs[1].source)
+            assertEquals(FavoriteSource.Telegram, viewModel.tracks.asSnapshot()[1].source)
             viewModel.playAt(1)
+            advanceUntilIdle()
             val played = player.plays.single()
             assertEquals(listOf(CopyId("a"), CopyId("b")), played.copyIds)
             assertEquals(1, played.startIndex)
             assertFalse(played.shuffle)
             assertEquals(QueueContext.Playlist("p1"), played.context)
             viewModel.playAll(shuffle = true)
+            advanceUntilIdle()
             assertTrue(player.plays.last().shuffle)
             assertEquals(0, player.plays.last().startIndex)
             viewModel.moveUp(1)
@@ -128,6 +139,7 @@ class PlaylistDetailViewModelTest {
             assertTrue(viewModel.state.value.deleted)
         } finally {
             viewModel.viewModelScope.cancel()
+            advanceUntilIdle()
         }
     }
 
@@ -147,6 +159,8 @@ class PlaylistDetailViewModelTest {
         val viewModel = PlaylistDetailViewModel("p1", null, repository, FakeSmartPlaylistSource(), FakePlayerController(), dispatcher())
         try {
             advanceUntilIdle()
+            viewModel.beginEdit()
+            advanceUntilIdle()
             viewModel.move(0, 0)
             viewModel.move(4, 1)
             viewModel.move(0, 1)
@@ -154,6 +168,7 @@ class PlaylistDetailViewModelTest {
             assertEquals(listOf(Triple("p1", 0, 1)), repository.moved)
         } finally {
             viewModel.viewModelScope.cancel()
+            advanceUntilIdle()
         }
     }
 
@@ -167,8 +182,9 @@ class PlaylistDetailViewModelTest {
         try {
             advanceUntilIdle()
             assertFalse(viewModel.state.value.editable)
-            assertEquals(listOf("s1"), viewModel.state.value.songs.map { it.title })
+            assertEquals(listOf("s1"), viewModel.tracks.asSnapshot().map { it.title })
             viewModel.playAt(0)
+            advanceUntilIdle()
             assertEquals(QueueContext.Playlist("smart:recently_played"), player.plays.single().context)
             viewModel.moveUp(0)
             viewModel.delete()
@@ -177,6 +193,7 @@ class PlaylistDetailViewModelTest {
             assertTrue(repository.deleted.isEmpty())
         } finally {
             viewModel.viewModelScope.cancel()
+            advanceUntilIdle()
         }
     }
 
@@ -189,6 +206,37 @@ class PlaylistDetailViewModelTest {
             assertFalse(viewModel.state.value.loading)
         } finally {
             viewModel.viewModelScope.cancel()
+            advanceUntilIdle()
+        }
+    }
+
+    @Test
+    fun `play all uses every id not only the loaded page`() = runVmTest {
+        val repository = FakePlaylistRepository()
+        repository.pageLimit = 1
+        repository.detail.value = PlaylistDetail(
+            id = PlaylistId("p1"),
+            name = "Night",
+            createdAtMs = 0,
+            updatedAtMs = 0,
+            entries = listOf(
+                PlaylistTrack(0, "c1", CopyId("a"), "/a", "A", 1),
+                PlaylistTrack(1, "c2", CopyId("b"), "/b", "B", 2),
+                PlaylistTrack(2, "c3", CopyId("c"), "/c", "C", 3),
+            ),
+        )
+        val player = FakePlayerController()
+        val viewModel = PlaylistDetailViewModel("p1", null, repository, FakeSmartPlaylistSource(), player, dispatcher())
+        try {
+            advanceUntilIdle()
+            assertEquals(listOf("a"), viewModel.tracks.asSnapshot().map { it.copyId })
+            viewModel.playAll(shuffle = false)
+            advanceUntilIdle()
+            assertEquals(listOf(CopyId("a"), CopyId("b"), CopyId("c")), player.plays.single().copyIds)
+            assertEquals(0, player.plays.single().startIndex)
+        } finally {
+            viewModel.viewModelScope.cancel()
+            advanceUntilIdle()
         }
     }
 }
@@ -213,6 +261,7 @@ class SongActionsViewModelTest {
             assertEquals(listOf("p9" to listOf("copy")), playlists.added)
         } finally {
             viewModel.viewModelScope.cancel()
+            advanceUntilIdle()
         }
     }
 
@@ -233,6 +282,7 @@ class SongActionsViewModelTest {
             assertNull(viewModel.state.value.pendingCopyId)
         } finally {
             viewModel.viewModelScope.cancel()
+            advanceUntilIdle()
         }
     }
 }
@@ -267,6 +317,7 @@ private class FakePlaylistRepository : PlaylistRepository {
     val imports = mutableListOf<Pair<String, String>>()
     var importResult = M3uImportResult(emptyList(), 0, null)
     var addCount = 1
+    var pageLimit: Int? = null
 
     override suspend fun create(name: String): PlaylistId {
         val trimmed = name.trim()
@@ -303,6 +354,20 @@ private class FakePlaylistRepository : PlaylistRepository {
     override fun observeAll(): Flow<List<UserPlaylist>> = lists
 
     override fun observe(id: PlaylistId): Flow<PlaylistDetail?> = detail
+
+    override fun observeMeta(id: PlaylistId): Flow<UserPlaylist?> = detail.map { row ->
+        row?.let { UserPlaylist(it.id, it.name, it.createdAtMs, it.updatedAtMs, it.entries.size) }
+    }
+
+    override fun pagedTracks(id: PlaylistId): Flow<PagingData<PlaylistTrack>> = detail.flatMapLatest { row ->
+        val entries = row?.entries.orEmpty().let { all -> pageLimit?.let { all.take(it) } ?: all }
+        Pager(config = LibraryPaging.config, pagingSourceFactory = { libraryListPagingSource(entries) }).flow
+    }
+
+    override suspend fun tracks(id: PlaylistId): List<PlaylistTrack> = detail.value?.entries.orEmpty()
+
+    override suspend fun trackIds(id: PlaylistId): List<CopyId> =
+        detail.value?.entries?.map { it.copyId }.orEmpty()
 
     override suspend fun importM3u(name: String, text: String): M3uImportResult {
         val trimmed = name.trim()

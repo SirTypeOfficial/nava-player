@@ -3,6 +3,7 @@
 
 package io.github.sirtypeofficial.nava.database
 
+import androidx.paging.PagingSource
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -98,6 +99,33 @@ abstract class PlaylistDao {
         """,
     )
     abstract fun observeEntries(playlistId: String): Flow<List<PlaylistEntryRow>>
+
+    @Query(
+        """
+        SELECT e.position AS position, e.cluster_key AS clusterKey, e.copy_id AS copyId,
+               e.locator AS locator, c.title AS title, c.duration_ms AS durationMs
+        FROM playlist_entry e
+        LEFT JOIN track_copy c ON c.id = e.copy_id
+        WHERE e.playlist_id = :playlistId
+        ORDER BY e.position
+        """,
+    )
+    abstract suspend fun entryRows(playlistId: String): List<PlaylistEntryRow>
+
+    @Query(
+        """
+        SELECT e.position AS position, e.cluster_key AS clusterKey, e.copy_id AS copyId,
+               e.locator AS locator, c.title AS title, c.duration_ms AS durationMs
+        FROM playlist_entry e
+        LEFT JOIN track_copy c ON c.id = e.copy_id
+        WHERE e.playlist_id = :playlistId
+        ORDER BY e.position
+        """,
+    )
+    abstract fun entriesPaging(playlistId: String): PagingSource<Int, PlaylistEntryRow>
+
+    @Query("SELECT copy_id FROM playlist_entry WHERE playlist_id = :playlistId ORDER BY position")
+    abstract suspend fun entryCopyIds(playlistId: String): List<String>
 
     @Query("SELECT * FROM playlist_entry WHERE playlist_id = :playlistId ORDER BY position")
     abstract suspend fun entries(playlistId: String): List<PlaylistEntryEntity>

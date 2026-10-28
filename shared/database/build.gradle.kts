@@ -16,6 +16,8 @@ kotlin {
         commonMain.dependencies {
             implementation(projects.shared.model)
             api(libs.room.runtime)
+            api(libs.room.paging)
+            api(libs.paging.common)
             implementation(libs.sqlite.bundled)
             implementation(libs.coroutines.core)
             implementation(libs.koin.core)

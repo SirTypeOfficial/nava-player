@@ -13,12 +13,14 @@ Let the user keep ordered lists, mark favorites, import and export M3U, and reco
 - Add-to-playlist sheet, opened from the track menu (S25), album, artist, search, queue, Now Playing, and a chat's audio list
 - History list (new; can be a smart playlist row plus a full list)
 
+Playlist detail loads user playlists with a Room `PagingSource` ordered by `position` (Paging 3, same page size as library songs). Smart playlists (Recently played, Most played, Recently added, Favorites, Never played) are paged in the list too, but not from Room. Each row is a preferred copy chosen in Kotlin from the cluster, play stats, and favorites, so there is no single SQL query to page. Recently played, most played, recently added, and never played are also capped at 100 rows before that paging. Favorites is not capped.
+
 ## User flows
 
 1. Create a playlist with a non-empty name. Rename and delete it. Delete asks for confirmation and does not delete audio files.
 2. Add one track or the current selection from any screen that shows tracks. Duplicates of the same cluster already in the list are skipped.
-3. Reorder by drag. Remove a row. The playlist order is manual and is not rewritten by library sort.
-4. Play the playlist from a row or from Play. That list becomes the queue context (0.5).
+3. Reorder by drag. Remove a row. The playlist order is manual and is not rewritten by library sort. Browsing a playlist is paged. Drag reorder loads every row only while Reorder is on, because the drag list needs the whole order. Done returns to the paged list. Remove works from a paged row by its saved position.
+4. Play the playlist from a row or from Play. That list becomes the queue context (0.5). Play, shuffle, and play-from-row use every id in order, not only the rows already on screen.
 5. Export writes an extended M3U (`#EXTINF` with duration and title). Local rows use their file path. Telegram rows use a Nava URI that names the file unique id. Import reads M3U and M3U8, matches paths and URIs to library copies, and reports lines it could not match. Unmatched lines are skipped, not created as fake tracks.
 6. Favorites: the heart toggles the cluster. Hearting a duplicate group fills every member. Logout of Telegram removes Telegram favorites and keeps local ones.
 7. A play is counted once per visit when position crosses `min(30 seconds, half the duration)`. Skipping earlier does not count. The count and last-played time are stored on the cluster, not on each copy. History appends that event on device only.
@@ -45,7 +47,8 @@ Let the user keep ordered lists, mark favorites, import and export M3U, and reco
 
 ## Tests
 
-- `PlaylistRepositoryTest`: create, rename, delete, reorder, dedupe add, empty playlist.
+- `PlaylistRepositoryTest`: create, rename, delete, reorder, dedupe add, empty playlist, paged order.
+- `NavaDatabaseTest`: playlist paging query returns rows in position order.
 - `FavoritesRepositoryTest`: cluster heart, logout wipe of Telegram rows only.
 - `PlayCountTest`: under threshold, over 30 seconds, over half of a short file, repeat of the same visit.
 - `M3uImportExportTest`: the three-line fixture and a round-trip.
