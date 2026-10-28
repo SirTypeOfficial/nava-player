@@ -335,4 +335,10 @@
     <string name="home_action_telegram">Open Telegram</string>
     <string name="home_failed_title">Home did not load</string>
     <string name="home_failed_body">The shelves could not be built. Try again.</string>
+    <!-- context: home-screen widget name in the widget picker -->
+    <string name="widget_now_playing_name">Now playing</string>
+    <!-- context: home-screen widget description in the widget picker -->
+    <string name="widget_now_playing_description">Title, artist, and playback controls on the home screen</string>
+    <!-- context: home-screen widget when the queue is empty -->
+    <string name="widget_nothing_playing">Nothing playing</string>
 </resources>

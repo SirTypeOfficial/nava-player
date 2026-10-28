@@ -325,4 +325,7 @@
     <string name="home_action_telegram">باز کردن تلگرام</string>
     <string name="home_failed_title">خانه بار نشد</string>
     <string name="home_failed_body">قفسه&#x200c;ها ساخته نشدند. یک بار دیگر تلاش کن.</string>
+    <string name="widget_now_playing_name">در حال پخش</string>
+    <string name="widget_now_playing_description">عنوان، هنرمند و دکمه&#x200c;های پخش روی صفحهٔ اصلی</string>
+    <string name="widget_nothing_playing">چیزی پخش نمی&#x200c;شود</string>
 </resources>

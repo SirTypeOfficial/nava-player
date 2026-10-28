@@ -61,7 +61,7 @@ fun playerModule(context: Context): Module = module {
         val appContext = context.applicationContext
         val store = object : ResumeStore {
             private val delegate by lazy {
-                FileResumeStore(File(appContext.noBackupFilesDir, "playback-resume.txt"))
+                FileResumeStore(File(appContext.noBackupFilesDir, PLAYBACK_RESUME_FILE_NAME))
             }
 
             override fun read(): ResumeState? = delegate.read()

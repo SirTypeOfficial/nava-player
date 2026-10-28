@@ -30,6 +30,7 @@ import io.github.sirtypeofficial.nava.model.DefaultNavaDispatchers
 import io.github.sirtypeofficial.nava.player.platform.PauseOnNoisy
 import io.github.sirtypeofficial.nava.player.platform.TelegramPlaybackIndex
 import io.github.sirtypeofficial.nava.player.platform.playerModule
+import io.github.sirtypeofficial.nava.widget.widgetModule
 import kotlinx.coroutines.flow.first
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.settingsModule
@@ -78,6 +79,7 @@ class NavaApplication : Application(), SingletonImageLoader.Factory {
                 playStatsModule(),
                 localModule(this@NavaApplication),
                 playerModule(this@NavaApplication),
+                widgetModule(this@NavaApplication),
                 telegramModule(this@NavaApplication, BuildConfig.VERSION_NAME),
                 telegramSyncModule(),
             )

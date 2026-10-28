@@ -62,6 +62,7 @@ class NavaPlaybackService : MediaSessionService() {
     private val sleepTimer: SleepTimer by lazy { GlobalContext.get().get() }
     private val playScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val controller: PlayerController by lazy { GlobalContext.get().get<PlayerController>() }
+    private var widgets: PlaybackWidgetBridge? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -197,10 +198,12 @@ class NavaPlaybackService : MediaSessionService() {
                     exoPlayer.pause()
                 }
                 reloadGain()
+                widgets?.onPlaybackChanged()
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 push(latestAudio.get())
+                widgets?.onPlaybackChanged()
             }
 
             override fun onPositionDiscontinuity(
@@ -255,6 +258,17 @@ class NavaPlaybackService : MediaSessionService() {
         val notifications = DefaultMediaNotificationProvider.Builder(this).build()
         notifications.setSmallIcon(android.R.drawable.ic_media_play)
         setMediaNotificationProvider(notifications)
+        widgets = PlaybackWidgetBridge(
+            service = this,
+            scope = playScope,
+            player = { player },
+        ).also { it.start() }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val result = super.onStartCommand(intent, flags, startId)
+        widgets?.onStartCommand(intent)
+        return result
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
@@ -268,6 +282,8 @@ class NavaPlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         audioRunning = false
+        widgets?.stop()
+        widgets = null
         fadeTick?.let { mainHandler.removeCallbacks(it) }
         sleepTick?.let { mainHandler.removeCallbacks(it) }
         equalizer?.release()

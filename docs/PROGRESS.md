@@ -192,4 +192,11 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Tests: instrumentation only (`BaselineProfileGenerator`, `StartupBenchmarks`). No new unit test.
 - Open: profile not generated on a device. Seed is what release builds ship until `src/fossRelease/generated/baselineProfiles/` is committed. Not run on a device.
 - Operator: `.\gradlew.bat :android:app:assembleFossDebug :android:app:assembleGmsDebug :android:app:testFossDebugUnitTest :android:baselineprofile:assembleFossNonMinifiedRelease --console=plain`
+### 2026-10-28 — p14 Now Playing home-screen widget
+- Status: verified by the operator. 236 unit tests pass, both debug flavours assemble, `lintFossDebug` has no errors.
+- Versions: Glance 1.2.0 (`glance-appwidget`, `glance-material3`) on both flavors. AndroidX only, so `foss` does not pull Play services.
+- Files: version catalog and app dependencies; receiver, widget info, preview and loading layouts, transport and note icons; en + fa strings; `widgetModule` in `NavaApplication`; `MainActivity` and `NavaApp` open Now Playing from `EXTRA_OPEN_NOW_PLAYING`. Glance uses Compose `DpSize`, `GlanceTheme`, `provideContent`, and `updateAppWidgetState` with `PreferencesGlanceStateDefinition`. The app now depends on `media3-session` (widget transport `MediaController`) and `datastore-preferences-core` directly. `docs/features/widget.md`.
+- Tests: `WidgetStateTest` (push throttling, sample size). The 2000 px case now expects 8, matching the halving rule.
+- Open: not run on a device. An armed widget tap before the database is ready waits until the first screen, then opens Now Playing.
+- Operator: `.\gradlew.bat :android:player:testDebugUnitTest --tests io.github.sirtypeofficial.nava.player.platform.WidgetStateTest :android:app:assembleFossDebug --console=plain`
 
