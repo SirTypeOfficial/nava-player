@@ -72,6 +72,10 @@
     <string name="search_clear">پاک کردن جستجو</string>
     <string name="search_results_count">%1$d نتیجه</string>
     <string name="settings_library">کتابخانه</string>
+    <string name="settings_find_telegram_downloads">پیدا کردن موسیقی دانلودشده توسط تلگرام</string>
+    <string name="settings_find_telegram_downloads_body">پوشه موسیقی ذخیره&#x200c;شده تلگرام به پوشه&#x200c;های شامل اضافه می&#x200c;شود تا نوا همان فایل&#x200c;ها را بدون دانلود دوباره پخش کند.</string>
+    <string name="source_telegram">تلگرام</string>
+    <string name="source_telegram_downloaded">تلگرام (دانلودشده)</string>
     <string name="settings_hide_duplicates">پنهان کردن تکراری&#x200c;ها</string>
     <string name="settings_hide_duplicates_body">از هر قطعه یک نسخه نشان داده می&#x200c;شود.</string>
     <string name="settings_duplicate_groups">%1$d گروه تکراری</string>

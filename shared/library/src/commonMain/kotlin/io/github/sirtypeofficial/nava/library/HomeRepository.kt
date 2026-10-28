@@ -84,6 +84,6 @@ private fun StoredCopyRow.toHomeTrack(
         lastPlayedAtMs = stat?.lastPlayedAtMs,
         favoritedAtMs = favorite?.favoritedAtMs,
         mediaStoreAlbumId = mediaStoreAlbumId,
-        telegram = sourceKind == "telegram",
+        telegram = sourceKind == "telegram" || sourceKind == "telegram_downloaded",
     )
 }

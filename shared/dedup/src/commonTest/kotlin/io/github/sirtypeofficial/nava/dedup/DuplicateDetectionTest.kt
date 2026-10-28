@@ -20,6 +20,29 @@ class DuplicateDetectionTest {
     }
 
     @Test
+    fun linkedLocalCopyIsOneClusterAndPrefersTheLocalFile() {
+        val result = detect(
+            input(
+                copy(
+                    "tg",
+                    remote = "file-1",
+                    title = "Remote title",
+                    artists = listOf("Other"),
+                    size = 4_096,
+                    local = false,
+                    duration = 10_000,
+                    linked = "disk",
+                ),
+                copy("disk", title = "On disk", artists = listOf("Ada"), size = 4_096, local = true, duration = 180_000),
+            ),
+        )
+        val cluster = result.clusters.single()
+        assertEquals(listOf("disk", "tg"), cluster.memberIds)
+        assertEquals("disk", cluster.preferredId)
+        assertEquals(EdgeLevel.L1, cluster.level)
+    }
+
+    @Test
     fun telegramMatchesLocalOnSizeDurationTitleAndPrefersLocal() {
         val result = detect(
             input(
@@ -361,6 +384,7 @@ private fun copy(
     time: Long = 0,
     fileName: String? = null,
     clusterId: String? = null,
+    linked: String? = null,
 ) = DedupCopy(
     id = id,
     remoteUniqueId = remote,
@@ -376,4 +400,5 @@ private fun copy(
     tagScore = tagScore,
     timeEpochMs = time,
     clusterId = clusterId,
+    linkedCopyId = linked,
 )

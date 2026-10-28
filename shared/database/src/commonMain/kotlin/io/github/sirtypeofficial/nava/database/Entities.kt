@@ -100,6 +100,7 @@ data class TrackCopyEntity(
         Index(value = ["remote_unique_id"]),
         Index(value = ["account_id", "chat_id"]),
         Index(value = ["account_id", "chat_id", "message_id"], unique = true),
+        Index(value = ["local_copy_id"]),
     ],
 )
 data class TelegramAudioEntity(
@@ -115,6 +116,7 @@ data class TelegramAudioEntity(
     @ColumnInfo(name = "message_epoch_sec") val messageEpochSec: Long,
     @ColumnInfo(name = "downloaded") val downloaded: Boolean,
     @ColumnInfo(name = "local_path") val localPath: String?,
+    @ColumnInfo(name = "local_copy_id") val localCopyId: String? = null,
 )
 
 @Entity(

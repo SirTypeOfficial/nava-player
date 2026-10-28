@@ -33,6 +33,7 @@ data class StoredCopyRow(
     val memberCount: Int,
     val mediaStoreAlbumId: Long?,
     val preferredCopyId: String?,
+    val localCopyId: String?,
 )
 
 data class AlbumRow(
@@ -70,6 +71,7 @@ data class DedupSourceRow(
     val downloaded: Int,
     val mediaStoreAlbumId: Long?,
     val mtimeMs: Long?,
+    val linkedCopyId: String?,
 )
 
 data class ClusterMemberUpdate(
@@ -125,6 +127,23 @@ data class TelegramFileRef(
     val copyId: String,
     val remoteFileId: String,
     val chatId: Long,
+)
+
+data class LocalSizeCandidate(
+    val id: String,
+    val title: String,
+    val artistDisplay: String,
+    val durationMs: Long,
+    val sizeBytes: Long,
+    val sourceKind: String,
+    val displayPath: String,
+)
+
+data class TelegramLocalLinkRow(
+    val telegramCopyId: String,
+    val localCopyId: String,
+    val displayPath: String,
+    val documentUri: String?,
 )
 
 @Dao
@@ -205,6 +224,29 @@ abstract class LibraryDao {
     @Query("SELECT copy_id AS copyId, remote_file_id AS remoteFileId, chat_id AS chatId FROM telegram_audio")
     abstract suspend fun telegramFiles(): List<TelegramFileRef>
 
+    @Query(
+        """
+        SELECT c.id AS id, c.title AS title, c.artist_display AS artistDisplay,
+            c.duration_ms AS durationMs, l.size_bytes AS sizeBytes, c.source_kind AS sourceKind,
+            l.display_path AS displayPath
+        FROM local_audio l
+        INNER JOIN track_copy c ON c.id = l.copy_id
+        WHERE l.size_bytes = :sizeBytes
+        """,
+    )
+    abstract suspend fun localCopiesBySize(sizeBytes: Long): List<LocalSizeCandidate>
+
+    @Query(
+        """
+        SELECT t.copy_id AS telegramCopyId, l.copy_id AS localCopyId,
+            l.display_path AS displayPath, l.document_uri AS documentUri
+        FROM telegram_audio t
+        INNER JOIN local_audio l ON l.copy_id = t.local_copy_id
+        WHERE t.local_copy_id IS NOT NULL AND t.local_copy_id != ''
+        """,
+    )
+    abstract suspend fun telegramLocalLinks(): List<TelegramLocalLinkRow>
+
     @Transaction
     open suspend fun upsertTelegramTrack(
         copy: TrackCopyEntity,
@@ -224,7 +266,7 @@ abstract class LibraryDao {
     @Query("SELECT * FROM local_audio WHERE copy_id = :id")
     abstract suspend fun localAudio(id: String): LocalAudioEntity?
 
-    @Query("SELECT id FROM track_copy WHERE source_kind = 'mediaStore'")
+    @Query("SELECT id FROM track_copy WHERE source_kind IN ('mediaStore', 'telegram_downloaded')")
     abstract suspend fun mediaStoreIds(): List<String>
 
     @Query("SELECT value FROM library_meta WHERE key = :key")
@@ -292,7 +334,7 @@ abstract class LibraryDao {
             c.replay_gain_seen AS replayGainSeen
         FROM local_audio l
         INNER JOIN track_copy c ON c.id = l.copy_id
-        WHERE c.source_kind = 'mediaStore' AND l.media_store_id IS NOT NULL
+        WHERE c.source_kind IN ('mediaStore', 'telegram_downloaded') AND l.media_store_id IS NOT NULL
         """,
     )
     abstract suspend fun mediaStoreSnapshots(): List<MediaStoreSnapshotRow>
@@ -350,7 +392,8 @@ abstract class LibraryDao {
             c.manual_preferred AS manualPreferred,
             COALESCE(d.member_count, 1) AS memberCount,
             l.media_store_album_id AS mediaStoreAlbumId,
-            d.preferred_copy_id AS preferredCopyId
+            d.preferred_copy_id AS preferredCopyId,
+            t.local_copy_id AS localCopyId
         FROM track_copy c
         LEFT JOIN local_audio l ON l.copy_id = c.id
         LEFT JOIN telegram_audio t ON t.copy_id = c.id
@@ -395,7 +438,7 @@ abstract class LibraryDao {
         SELECT
             (SELECT COUNT(*) FROM track_copy) AS copyCount,
             (SELECT COUNT(*) FROM duplicate_cluster) AS clusterCount,
-            (SELECT COUNT(*) FROM track_copy WHERE source_kind = 'telegram') AS telegramCount,
+            (SELECT COUNT(*) FROM track_copy WHERE source_kind IN ('telegram', 'telegram_downloaded')) AS telegramCount,
             (SELECT COUNT(*) FROM track_copy WHERE source_kind IN ('mediaStore', 'saf')) AS localCount
         FROM library_meta
         WHERE key = '${LibraryMetaKeys.SCHEMA_NOTE}'
@@ -466,7 +509,8 @@ abstract class LibraryDao {
             COALESCE(t.file_name, l.display_path) AS fileName,
             CASE WHEN c.source_kind != 'telegram' OR t.downloaded != 0 THEN 1 ELSE 0 END AS downloaded,
             l.media_store_album_id AS mediaStoreAlbumId,
-            l.mtime_ms AS mtimeMs
+            l.mtime_ms AS mtimeMs,
+            t.local_copy_id AS linkedCopyId
         FROM track_copy c
         LEFT JOIN local_audio l ON l.copy_id = c.id
         LEFT JOIN telegram_audio t ON t.copy_id = c.id
@@ -498,7 +542,8 @@ abstract class LibraryDao {
             c.manual_preferred AS manualPreferred,
             COALESCE(d.member_count, 1) AS memberCount,
             l.media_store_album_id AS mediaStoreAlbumId,
-            d.preferred_copy_id AS preferredCopyId
+            d.preferred_copy_id AS preferredCopyId,
+            t.local_copy_id AS localCopyId
         FROM track_copy c
         LEFT JOIN local_audio l ON l.copy_id = c.id
         LEFT JOIN telegram_audio t ON t.copy_id = c.id

@@ -3,7 +3,10 @@
 
 package io.github.sirtypeofficial.nava.library
 
+import io.github.sirtypeofficial.nava.model.AccountIds
+import io.github.sirtypeofficial.nava.model.CopyIds
 import io.github.sirtypeofficial.nava.telegram.AuthErrorType
+import io.github.sirtypeofficial.nava.telegram.TelegramAudio
 import io.github.sirtypeofficial.nava.telegram.TelegramClient
 import io.github.sirtypeofficial.nava.telegram.TelegramRequestException
 import kotlinx.coroutines.coroutineScope
@@ -12,6 +15,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+
+fun interface TelegramDownloadScheduler {
+    suspend fun schedule(audio: TelegramAudio)
+}
+
+fun shouldScheduleTelegramDownload(linkedLocalCopyId: String?): Boolean = linkedLocalCopyId.isNullOrBlank()
 
 interface TelegramImportStore {
     suspend fun selectedChatIds(): Set<Long>
@@ -30,6 +39,7 @@ class TelegramLibrarySync(
     private val pageSize: Int = 50,
     private val maxParallel: Int = DEFAULT_PARALLEL,
     private val backoff: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
+    private val downloads: TelegramDownloadScheduler = TelegramDownloadScheduler { },
 ) {
     private val gate = Mutex()
 
@@ -86,7 +96,13 @@ class TelegramLibrarySync(
             if (fresh.isEmpty()) break
             newest = maxOf(newest, fresh.maxOf { it.messageId })
             val novel = if (cursor == 0L) fresh else fresh.filter { it.messageId > cursor }
-            if (novel.isNotEmpty()) library.upsertTelegramTracks(novel, now)
+            if (novel.isNotEmpty()) {
+                library.upsertTelegramTracks(novel, now)
+                for (message in novel) {
+                    val id = CopyIds.telegram(AccountIds.device, message.chatId, message.messageId)
+                    if (shouldScheduleTelegramDownload(library.linkedLocalCopy(id))) downloads.schedule(message)
+                }
+            }
             val oldest = fresh.minOf { it.messageId }
             if ((cursor != 0L && oldest <= cursor) || oldest == from) break
             from = oldest

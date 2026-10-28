@@ -43,6 +43,7 @@ import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.model.Page
 import io.github.sirtypeofficial.nava.model.PageCursor
 import io.github.sirtypeofficial.nava.model.SourceFilter
+import io.github.sirtypeofficial.nava.local.TelegramDownloadLocations
 import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.model.TextFold
 import io.github.sirtypeofficial.nava.model.TrackCopy
@@ -177,6 +178,8 @@ interface LibraryRepository {
     suspend fun removeAllTelegram()
     suspend fun rebuildDuplicatesNow(nowEpochMs: Long)
     suspend fun telegramFileIds(): Map<String, Int>
+    suspend fun linkedLocalCopy(copyId: CopyId): String?
+    suspend fun telegramLocalLinks(): Map<String, String>
 }
 
 class LibraryRepositoryImpl(
@@ -248,7 +251,9 @@ class LibraryRepositoryImpl(
     override suspend fun search(text: String, hideDuplicates: Boolean): LibrarySearch {
         val folded = TextFold.fold(text)
         if (folded.isEmpty()) return LibrarySearch(emptyList(), emptyList(), emptyList())
-        val songs = dao.searchCopies("$folded%", "%$folded%", if (hideDuplicates) 1 else 0).map { it.toLibraryRow() }
+        val songs = dao.searchCopies("$folded%", "%$folded%", if (hideDuplicates) 1 else 0)
+            .filter { it.localCopyId.isNullOrBlank() || it.sourceKind != "telegram" }
+            .map { it.toLibraryRow() }
         val albums = observeAlbums().first().mapNotNull { album ->
             val rank = bestRank(TextFold.fold(album.title), album.artistName?.let(TextFold::fold), folded)
                 ?: return@mapNotNull null
@@ -397,6 +402,7 @@ class LibraryRepositoryImpl(
             val artist = artistText.takeIf { it.isNotBlank() && foldedArtist.isNotEmpty() }?.let { name ->
                 ArtistEntity(id = "artist:$foldedArtist", displayName = name, sortKey = foldedArtist)
             }
+            val linked = linkLocalCopy(message)
             dao.upsertTelegramTrack(
                 copy = TrackCopyEntity(
                     id = copyId.value,
@@ -439,6 +445,7 @@ class LibraryRepositoryImpl(
                     messageEpochSec = 0L,
                     downloaded = previous?.downloaded ?: false,
                     localPath = previous?.localPath,
+                    localCopyId = linked,
                 ),
                 artist = artist,
                 artistLink = artist?.let { CopyArtistEntity(copyId.value, it.id, 0) },
@@ -463,14 +470,46 @@ class LibraryRepositoryImpl(
             row.copyId to fileId
         }.toMap()
 
+    override suspend fun linkedLocalCopy(copyId: CopyId): String? =
+        dao.telegramAudio(copyId.value)?.localCopyId?.takeIf { it.isNotBlank() }
+
+    override suspend fun telegramLocalLinks(): Map<String, String> =
+        dao.telegramLocalLinks().mapNotNull { row ->
+            linkedPlaybackUri(row.localCopyId, row.documentUri, row.displayPath)?.let { row.telegramCopyId to it }
+        }.toMap()
+
+    private suspend fun linkLocalCopy(message: TelegramAudio): String? {
+        if (message.size <= 0L) return null
+        val candidates = dao.localCopiesBySize(message.size).map { row ->
+            LocalCandidate(
+                id = row.id,
+                displayName = row.displayPath.substringAfterLast('/').substringAfterLast('\\'),
+                sizeBytes = row.sizeBytes,
+                durationMs = row.durationMs,
+                title = row.title,
+                artist = row.artistDisplay,
+                path = row.displayPath,
+                telegramDownload = row.sourceKind == TelegramDownloadLocations.DOWNLOADED_SOURCE ||
+                    TelegramDownloadLocations.classify(row.displayPath) != null,
+            )
+        }
+        val match = TelegramLocalMatcher.match(message, candidates)
+        return when (match.strength) {
+            MatchStrength.Strong, MatchStrength.Probable -> match.candidateId
+            else -> null
+        }
+    }
+
     private fun StoredCopyRow.matches(query: LibraryQuery): Boolean {
         val sourceOk = when (query.filter) {
             SourceFilter.All -> true
-            SourceFilter.Telegram -> sourceKind == "telegram"
-            SourceFilter.OnDevice -> sourceKind == "mediaStore" || sourceKind == "saf"
+            SourceFilter.Telegram -> sourceKind == "telegram" || sourceKind == "telegram_downloaded"
+            SourceFilter.OnDevice -> sourceKind == "mediaStore" || sourceKind == "saf" ||
+                sourceKind == "telegram_downloaded"
             SourceFilter.Downloaded -> sourceKind != "telegram" || downloaded != 0
         }
         if (!sourceOk) return false
+        if (query.chatId == null && sourceKind == "telegram" && !localCopyId.isNullOrBlank()) return false
         if (query.chatId != null && chatId != query.chatId) return false
         val folder = relativeFolder
         if (query.folderPrefix != null && (folder == null || !folder.startsWith(query.folderPrefix))) return false
@@ -589,7 +628,7 @@ private fun LocalCopyDraft.toCopy(nowEpochMs: Long, existing: MediaStoreCopy?): 
         lossless = lossless,
         sizeBytes = sizeBytes,
         fastHash = hash,
-        sourceKind = "mediaStore",
+        sourceKind = TelegramDownloadLocations.sourceKindForPaths(displayPath, relativeFolder),
         clusterId = existing?.clusterId,
         manualPreferred = existing?.manualPreferred ?: false,
         hidden = existing?.hidden ?: false,
@@ -714,8 +753,22 @@ private fun codecOfMime(mime: String): AudioCodec = when (mime.lowercase()) {
 
 private fun sourceKindFromStorage(value: String): SourceKind = when (value) {
     "telegram" -> SourceKind.Telegram
+    "telegram_downloaded" -> SourceKind.TelegramDownloaded
     "saf" -> SourceKind.Saf
     else -> SourceKind.MediaStore
+}
+
+internal fun linkedPlaybackUri(localCopyId: String, documentUri: String?, displayPath: String): String? {
+    documentUri?.takeIf { it.isNotBlank() }?.let { return it }
+    if (localCopyId.startsWith("ms:")) {
+        val rest = localCopyId.removePrefix("ms:")
+        val id = rest.substringAfterLast(':')
+        if (id.toLongOrNull() != null) {
+            val volume = rest.substringBeforeLast(':').ifBlank { "external" }
+            return "content://media/$volume/audio/media/$id"
+        }
+    }
+    return displayPath.takeIf { it.isNotBlank() }
 }
 
 private fun codecFromStorage(value: String): AudioCodec =
@@ -759,5 +812,6 @@ private fun DedupSourceRow.toDedupCopy(): DedupCopy {
         priorityRank = if (sourceKind == "telegram") 0 else 1,
         timeEpochMs = mtimeMs ?: addedAtMs,
         clusterId = clusterId,
+        linkedCopyId = linkedCopyId,
     )
 }

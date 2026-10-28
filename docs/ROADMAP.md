@@ -74,6 +74,7 @@ Official TDLib **1.8.69** through the Java/JNI API (`org.drinkless.tdlib.TdApi`,
 - Chat and channel picker. Audio message listing.
 - `TdlibDataSource` streaming via `downloadFile` with priority and offset.
 - Library merge with local tracks. L1 dedup by Telegram file unique id.
+- Core rule: reuse music the official Telegram apps already saved. Do not download a track again when a local copy exists. Match on size and name (or size, duration, and title), play the local file, and label it Telegram (downloaded). Spec: `docs/specs/telegram-downloads-reuse.md`.
 
 The `td_json` plus generated-Kotlin path stays in ADR-0002 as history and as the recorded option for a later iOS client. It is not the Android 0.4 implementation. `docs/PLAN.md` section 2 has the decision note.
 

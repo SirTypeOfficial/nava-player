@@ -53,6 +53,7 @@ class TdlibDataSource(
     private var position = 0L
     private var bytesRemaining = 0L
     private var opened = false
+    private var localOnly = false
 
     @Volatile
     private var closed = false
@@ -61,6 +62,33 @@ class TdlibDataSource(
         transferInitializing(dataSpec)
         fileId = fileIdOf(dataSpec.uri)
         val start = dataSpec.position.coerceAtLeast(0L)
+        localOnly = false
+        val cached = completedPath(fileId)
+        if (cached != null) {
+            try {
+                localOnly = true
+                sourceUri = dataSpec.uri
+                position = start
+                val random = useFile(cached, start)
+                val length = random.length()
+                val resolved = when {
+                    dataSpec.length >= 0L -> dataSpec.length
+                    length > start -> length - start
+                    else -> C.LENGTH_UNSET.toLong()
+                }
+                bytesRemaining = resolved
+                opened = true
+                transferStarted(dataSpec)
+                return resolved
+            } catch (cancelled: CancellationException) {
+                throw cancelled()
+            } catch (_: Exception) {
+                localOnly = false
+                file?.close()
+                file = null
+                sourcePath = null
+            }
+        }
         val requested = dataSpec.length
         val limit = if (requested < 0L) 0L else requested
         val tick = await(fileId, start, 1L, limit)
@@ -95,6 +123,7 @@ class TdlibDataSource(
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
         if (length == 0) return 0
         if (bytesRemaining == 0L) return C.RESULT_END_OF_INPUT
+        if (localOnly) return readLocal(buffer, offset, length)
         val want = if (bytesRemaining < 0L) length else min(length.toLong(), bytesRemaining).toInt()
         if (want == 0) return C.RESULT_END_OF_INPUT
         val tick = await(fileId, position, want.toLong(), 0L)
@@ -135,6 +164,26 @@ class TdlibDataSource(
                 transferEnded()
             }
         }
+    }
+
+    private fun readLocal(buffer: ByteArray, offset: Int, length: Int): Int {
+        val current = file ?: return C.RESULT_END_OF_INPUT
+        val want = if (bytesRemaining < 0L) length else min(length.toLong(), bytesRemaining).toInt()
+        if (want == 0) return C.RESULT_END_OF_INPUT
+        val read = current.read(buffer, offset, want)
+        if (read < 0) return C.RESULT_END_OF_INPUT
+        position += read
+        if (bytesRemaining > 0L) bytesRemaining -= read
+        bytesTransferred(read)
+        return read
+    }
+
+    private fun completedPath(id: Int): String? = try {
+        runBlocking(Dispatchers.IO) { client.completedLocalPath(id) }
+    } catch (cancelled: CancellationException) {
+        throw cancelled()
+    } catch (_: Exception) {
+        null
     }
 
     private fun await(id: Int, at: Long, minimum: Long, limit: Long): FileGrowth {

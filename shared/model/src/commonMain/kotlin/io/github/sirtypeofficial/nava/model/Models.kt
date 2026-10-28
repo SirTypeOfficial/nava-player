@@ -3,7 +3,7 @@
 
 package io.github.sirtypeofficial.nava.model
 
-enum class SourceKind { Telegram, MediaStore, Saf }
+enum class SourceKind { Telegram, TelegramDownloaded, MediaStore, Saf }
 
 enum class AudioCodec { Mp3, Aac, Flac, Alac, Opus, Vorbis, Wav, Aiff, Unknown }
 

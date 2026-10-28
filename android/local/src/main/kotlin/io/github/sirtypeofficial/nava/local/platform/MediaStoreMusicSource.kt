@@ -20,6 +20,7 @@ import io.github.sirtypeofficial.nava.library.LocalCopyDraft
 import io.github.sirtypeofficial.nava.library.MediaStoreCopy
 import io.github.sirtypeofficial.nava.library.MediaStoreHashUpdate
 import io.github.sirtypeofficial.nava.local.MusicSource
+import io.github.sirtypeofficial.nava.local.TelegramDownloadLocations
 import io.github.sirtypeofficial.nava.local.ScanProgress
 import io.github.sirtypeofficial.nava.local.SourceAvailability
 import io.github.sirtypeofficial.nava.local.SyncReason
@@ -237,9 +238,12 @@ class MediaStoreMusicSource(
             add(MediaStore.Audio.Media.DATA)
             add(MediaStore.Audio.Media.MIME_TYPE)
             add(MediaStore.Audio.Media.IS_MUSIC)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(MediaStore.Audio.Media.VOLUME_NAME)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                add(MediaStore.Audio.Media.VOLUME_NAME)
+                add(MediaStore.Audio.Media.RELATIVE_PATH)
+            }
         }.toTypedArray()
-        val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} >= ?"
+        val selection = "${MediaStore.Audio.Media.DURATION} >= ?"
         val args = arrayOf(filter.minDuration.millis.toString())
         val drafts = mutableListOf<LocalCopyDraft>()
         resolver.query(
@@ -261,13 +265,19 @@ class MediaStoreMusicSource(
             val mimeCol = cursor.getColumnIndex(MediaStore.Audio.Media.MIME_TYPE)
             val musicCol = cursor.getColumnIndex(MediaStore.Audio.Media.IS_MUSIC)
             val volumeCol = cursor.getColumnIndex(MediaStore.Audio.Media.VOLUME_NAME)
+            val relativeCol = cursor.getColumnIndex(MediaStore.Audio.Media.RELATIVE_PATH)
             while (cursor.moveToNext()) {
                 val isMusic = if (musicCol >= 0) cursor.getInt(musicCol) else 1
                 val duration = cursor.getLong(durationCol)
                 val path = if (dataCol >= 0) cursor.getString(dataCol).orEmpty() else ""
-                val relativeFolder = path.substringBeforeLast('/', "")
-                if (isMusic == 0 || !scanAccepts(duration, relativeFolder, filter)) continue
+                val relativePath = if (relativeCol >= 0) cursor.getString(relativeCol).orEmpty() else ""
+                val relativeFolder = relativePath.trim().trim('/').ifBlank { path.substringBeforeLast('/', "") }
+                val telegramDownload = TelegramDownloadLocations.classify(relativePath) != null ||
+                    TelegramDownloadLocations.classify(path) != null
                 val mime = if (mimeCol >= 0) cursor.getString(mimeCol) else null
+                val audioMime = mime?.startsWith("audio/", ignoreCase = true) == true
+                if (isMusic == 0 && !(telegramDownload && audioMime)) continue
+                if (!scanAccepts(duration, relativeFolder, filter)) continue
                 val codec = codecFor(mime)
                 val volume = if (volumeCol >= 0) cursor.getString(volumeCol) else null
                 val volumeName = volume?.ifBlank { null } ?: "external"

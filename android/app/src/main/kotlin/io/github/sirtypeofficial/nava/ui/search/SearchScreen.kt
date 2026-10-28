@@ -42,6 +42,7 @@ import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
+import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
 import io.github.sirtypeofficial.nava.ui.playlist.LibrarySongMenu
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.components.songActionReporter
@@ -152,6 +153,7 @@ fun SearchScreen(
                             artist = row.copy.artists.joinToString().ifBlank { stringResource(R.string.unknown_artist) },
                             durationMs = row.copy.durationMs,
                             albumId = row.mediaStoreAlbumId,
+                            sourceLabel = trackSourceLabel(row.copy.source),
                             onClick = { onPlay(index) },
                             trailing = {
                                 LibrarySongMenu(
