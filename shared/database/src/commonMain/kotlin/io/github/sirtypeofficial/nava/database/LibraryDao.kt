@@ -95,6 +95,19 @@ data class MediaStoreSnapshotRow(
     val manualPreferred: Boolean,
     val hidden: Boolean,
     val addedAtMs: Long,
+    val trackGainDb: Float?,
+    val trackPeak: Float?,
+    val albumGainDb: Float?,
+    val albumPeak: Float?,
+    val replayGainSeen: Boolean,
+)
+
+data class ReplayGainRow(
+    val albumDisplay: String?,
+    val trackGainDb: Float?,
+    val trackPeak: Float?,
+    val albumGainDb: Float?,
+    val albumPeak: Float?,
 )
 
 data class MediaStoreUpsert(
@@ -271,13 +284,30 @@ abstract class LibraryDao {
             c.cluster_id AS clusterId,
             c.manual_preferred AS manualPreferred,
             c.hidden AS hidden,
-            c.added_at_ms AS addedAtMs
+            c.added_at_ms AS addedAtMs,
+            c.replay_gain_track_db AS trackGainDb,
+            c.replay_gain_track_peak AS trackPeak,
+            c.replay_gain_album_db AS albumGainDb,
+            c.replay_gain_album_peak AS albumPeak,
+            c.replay_gain_seen AS replayGainSeen
         FROM local_audio l
         INNER JOIN track_copy c ON c.id = l.copy_id
         WHERE c.source_kind = 'mediaStore' AND l.media_store_id IS NOT NULL
         """,
     )
     abstract suspend fun mediaStoreSnapshots(): List<MediaStoreSnapshotRow>
+
+    @Query(
+        """
+        SELECT album_display AS albumDisplay,
+            replay_gain_track_db AS trackGainDb,
+            replay_gain_track_peak AS trackPeak,
+            replay_gain_album_db AS albumGainDb,
+            replay_gain_album_peak AS albumPeak
+        FROM track_copy WHERE id = :id
+        """,
+    )
+    abstract suspend fun replayGain(id: String): ReplayGainRow?
 
     private suspend fun writeMediaStore(row: MediaStoreUpsert) {
         upsertCopy(row.copy)

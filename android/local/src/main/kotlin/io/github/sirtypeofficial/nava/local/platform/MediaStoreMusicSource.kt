@@ -31,6 +31,8 @@ import io.github.sirtypeofficial.nava.model.NoopCrashReporter
 import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.model.reportSanitized
 import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
+import io.github.sirtypeofficial.nava.settings.ReplayGainTags
+import io.github.sirtypeofficial.nava.settings.replayGainTagsFromBytes
 import io.github.sirtypeofficial.nava.settings.scanAccepts
 import java.io.IOException
 import java.io.InputStream
@@ -62,6 +64,7 @@ class MediaStoreMusicSource(
     debounceMs: Long = 2_000,
     private val now: () -> Long = System::currentTimeMillis,
     private val hashContent: (ContentResolver, Uri, Long) -> String? = ::contentFastHash,
+    private val readGain: (ContentResolver, Uri) -> ReplayGainTags = ::readReplayGainHead,
     private val crashReporter: CrashReporter = NoopCrashReporter,
 ) : MusicSource {
     override val kind: SourceKind = SourceKind.MediaStore
@@ -162,16 +165,17 @@ class MediaStoreMusicSource(
         val queryMs = measureTimeMillis { raw = readTracks(resolver, filter) }
         Log.d(TAG, "query ${queryMs}ms count=${raw.size}")
         val knownById = known.associateBy { it.mediaStoreId }
-        val planned = raw.map { draft -> planDraft(draft, knownById[draft.mediaStoreId]) }
-        val needsHash = planned.filter { it.reuseStoredHash.not() }
+        val planned = raw.map { draft -> planLocalDraft(draft, knownById[draft.mediaStoreId]) }
+        val withTags = withReplayGain(planned, resolver, readGain)
+        val needsHash = withTags.filter { it.reuseStoredHash.not() }
         progressState.value = ScanProgress.Scanning(phase = 1, done = 0, total = planned.size)
         var report = SyncReport(0, 0, 0)
         val metaMs = measureTimeMillis {
-            report = repository.writeMediaStoreMetadata(planned, known, now()) { written ->
-                progressState.value = ScanProgress.Scanning(phase = 1, done = written, total = planned.size)
+            report = repository.writeMediaStoreMetadata(withTags, known, now()) { written ->
+                progressState.value = ScanProgress.Scanning(phase = 1, done = written, total = withTags.size)
             }
         }
-        Log.d(TAG, "metadata ${metaMs}ms rows=${planned.size} removed=${report.removed}")
+        Log.d(TAG, "metadata ${metaMs}ms rows=${withTags.size} removed=${report.removed}")
         var hashed = 0
         var hashedOk = 0
         var failedHashes = 0
@@ -197,7 +201,7 @@ class MediaStoreMusicSource(
         Log.d(TAG, "hash ${hashMs}ms files=$hashed")
         crashReporter.breadcrumb("scan: hashed=$hashedOk failedHashes=$failedHashes ms=$hashMs")
         val dedupMs = measureTimeMillis { repository.finishMediaStoreScan(generation, now()) }
-        Log.d(TAG, "dedup ${dedupMs}ms count=${planned.size}")
+        Log.d(TAG, "dedup ${dedupMs}ms count=${withTags.size}")
         availabilityState.value = if (planned.isEmpty()) SourceAvailability.Empty else SourceAvailability.Available
         changeEvents.tryEmit(Unit)
         return report
@@ -209,7 +213,8 @@ class MediaStoreMusicSource(
             if (stored != null && stored == generation) {
                 val known = repository.loadMediaStoreCopies()
                 val missingHash = known.any { it.fastHash == null && (it.sizeBytes ?: 0L) > 0L }
-                if (!missingHash) {
+                val needsTags = known.any { !it.replayGainSeen && (it.sizeBytes ?: 0L) > 0L }
+                if (!missingHash && !needsTags) {
                     Log.d(TAG, "skip generation match copies=${known.size}")
                     return null
                 }
@@ -304,16 +309,65 @@ class MediaStoreMusicSource(
 private const val TAG = "NavaScan"
 private const val HASH_BATCH = 100
 
-private fun planDraft(draft: LocalCopyDraft, previous: MediaStoreCopy?): LocalCopyDraft {
+internal fun planLocalDraft(draft: LocalCopyDraft, previous: MediaStoreCopy?): LocalCopyDraft {
     if (
         previous != null &&
         previous.sizeBytes == draft.sizeBytes &&
         previous.mtimeEpochMs == draft.mtimeEpochMs &&
         (previous.fastHash != null || draft.sizeBytes <= 0L)
     ) {
-        return draft.copy(fastHash = previous.fastHash)
+        return draft.copy(
+            fastHash = previous.fastHash,
+            trackGainDb = previous.trackGainDb,
+            trackPeak = previous.trackPeak,
+            albumGainDb = previous.albumGainDb,
+            albumPeak = previous.albumPeak,
+            replayGainSeen = previous.replayGainSeen,
+        )
     }
-    return draft.copy(fastHash = null, reuseStoredHash = false)
+    return draft.copy(
+        fastHash = null,
+        reuseStoredHash = false,
+        trackGainDb = null,
+        trackPeak = null,
+        albumGainDb = null,
+        albumPeak = null,
+        replayGainSeen = false,
+    )
+}
+
+private suspend fun withReplayGain(
+    drafts: List<LocalCopyDraft>,
+    resolver: ContentResolver,
+    readGain: (ContentResolver, Uri) -> ReplayGainTags,
+): List<LocalCopyDraft> {
+    var reads = 0
+    val tagged = drafts.map { draft ->
+        coroutineContext.ensureActive()
+        when {
+            draft.sizeBytes <= 0L -> draft.copy(replayGainSeen = true)
+            draft.replayGainSeen -> draft
+            else -> {
+                reads += 1
+                val tags = try {
+                    readGain(resolver, mediaStoreUri(draft.volumeName, draft.mediaStoreId))
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    ReplayGainTags()
+                }
+                draft.copy(
+                    trackGainDb = tags.trackGainDb,
+                    trackPeak = tags.trackPeak,
+                    albumGainDb = tags.albumGainDb,
+                    albumPeak = tags.albumPeak,
+                    replayGainSeen = true,
+                )
+            }
+        }
+    }
+    if (reads > 0) Log.d(TAG, "replaygain reads=$reads")
+    return tagged
 }
 
 private fun hashOrNull(resolver: ContentResolver, draft: LocalCopyDraft, hashContent: (ContentResolver, Uri, Long) -> String?): String? {
@@ -328,6 +382,18 @@ private fun hashOrNull(resolver: ContentResolver, draft: LocalCopyDraft, hashCon
 }
 
 private const val HASH_WINDOW = 65_536
+private const val TAG_WINDOW = 262_144
+
+internal fun readReplayGainHead(resolver: ContentResolver, uri: Uri): ReplayGainTags {
+    val bytes = try {
+        resolver.openInputStream(uri)?.use { readUpTo(it, TAG_WINDOW) }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    } ?: return ReplayGainTags()
+    return replayGainTagsFromBytes(bytes)
+}
 
 internal fun contentFastHash(resolver: ContentResolver, uri: Uri, sizeBytes: Long): String? {
     if (sizeBytes <= 0L) return null

@@ -42,7 +42,7 @@ object LibraryMetaKeys {
         PlaybackStateEntity::class,
         LibraryMetaEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 @ConstructedBy(NavaDatabaseConstructor::class)
@@ -60,7 +60,7 @@ internal object LibraryMetaSeed : RoomDatabase.Callback() {
     override fun onCreate(connection: SQLiteConnection) {
         exec(
             connection,
-            "INSERT INTO library_meta (key, value) VALUES ('${LibraryMetaKeys.SCHEMA_NOTE}', 'v3')",
+            "INSERT INTO library_meta (key, value) VALUES ('${LibraryMetaKeys.SCHEMA_NOTE}', 'v4')",
         )
     }
 
@@ -159,6 +159,23 @@ object Migration2To3 : Migration(2, 3) {
             connection,
             "CREATE INDEX IF NOT EXISTS `index_play_history_cluster_key` ON `play_history` (`cluster_key`)",
         )
+    }
+
+    private fun exec(connection: SQLiteConnection, sql: String) {
+        connection.prepare(sql).use { statement ->
+            while (statement.step()) Unit
+        }
+    }
+}
+
+/** Nullable ReplayGain columns. Existing rows stay unseen until a scan reads tags. */
+object Migration3To4 : Migration(3, 4) {
+    override fun migrate(connection: SQLiteConnection) {
+        exec(connection, "ALTER TABLE track_copy ADD COLUMN replay_gain_track_db REAL")
+        exec(connection, "ALTER TABLE track_copy ADD COLUMN replay_gain_track_peak REAL")
+        exec(connection, "ALTER TABLE track_copy ADD COLUMN replay_gain_album_db REAL")
+        exec(connection, "ALTER TABLE track_copy ADD COLUMN replay_gain_album_peak REAL")
+        exec(connection, "ALTER TABLE track_copy ADD COLUMN replay_gain_seen INTEGER NOT NULL DEFAULT 0")
     }
 
     private fun exec(connection: SQLiteConnection, sql: String) {
