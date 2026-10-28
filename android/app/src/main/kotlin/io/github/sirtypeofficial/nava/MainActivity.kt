@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
             val mode by settingsRepository.themeMode.collectAsStateWithLifecycle(ThemeMode.System)
             val amoled by settingsRepository.amoled.collectAsStateWithLifecycle(false)
             val source by settingsRepository.themeSource.collectAsStateWithLifecycle(
-                ThemeSource.Preset(ThemePreset.Ink.id),
+                ThemeSource.Preset(ThemePreset.Nava.id),
             )
             val dark = when (mode) {
                 ThemeMode.Dark -> true

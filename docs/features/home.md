@@ -24,7 +24,7 @@ A library with no tracks and no playlists shows one empty state: scan this phone
 
 ## Behaviour
 
-The greeting uses the device zone offset and an injectable clock. Morning is 05–11, afternoon 12–16, evening 17–21, and night is every other hour.
+The greeting uses the device zone offset and an injectable clock. Morning is 05–11, afternoon 12–16, evening 17–21, and night is every other hour. The expanded title uses the bold headline style. Jump back in is a two-column grid of compact tiles. The other shelves are horizontal rows of square cards with 8 dp artwork, a bold title, and a secondary subtitle. Shelf titles are bold. The first load shows `HomeSkeleton` instead of a spinner. Shelf entrance uses `MotionEmphasizedMs` and is skipped when the animator scale is off.
 
 Tapping a track plays that shelf. Tapping a mix plays the mix. Tapping an album or playlist opens it. Long-press on a track opens the song menu (play next, queue, favorite, add to playlist). Album rows have no separate menu.
 

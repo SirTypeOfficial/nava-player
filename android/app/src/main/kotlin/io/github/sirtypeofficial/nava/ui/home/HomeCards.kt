@@ -41,7 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaRadius
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
+import io.github.sirtypeofficial.nava.ui.components.MotionPressMs
 import io.github.sirtypeofficial.nava.library.FavoriteSource
 import io.github.sirtypeofficial.nava.library.HomeItem
 import io.github.sirtypeofficial.nava.library.HomeShelf
@@ -63,8 +64,8 @@ import io.github.sirtypeofficial.nava.ui.playlist.LocalSongActions
 import io.github.sirtypeofficial.nava.ui.playlist.SmartList
 import io.github.sirtypeofficial.nava.ui.playlist.smartTitle
 
-private val cardWidth = 148.dp
-private val shape = RoundedCornerShape(NavaRadius.medium)
+private val cardWidth = 168.dp
+private val shape = RoundedCornerShape(NavaRadius.small)
 
 @Composable
 internal fun HomeShelfBlock(
@@ -161,17 +162,18 @@ private fun CompactCard(
     Row(
         modifier = modifier
             .pressScale(reduced, description, onClick = { open(item, onAlbum, onPlaylist, onSmart) })
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .padding(NavaSpacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(NavaSpacing.sm),
     ) {
-        AlbumArt(item.artwork(), Modifier.size(NavaSpacing.touch))
+        AlbumArt(item.artwork(), Modifier.size(NavaSpacing.touch), corner = NavaRadius.small)
         Text(
             text = isolate(title),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.titleMedium,
         )
     }
 }
@@ -194,13 +196,14 @@ private fun TrackCard(
             Modifier
                 .size(cardWidth)
                 .pressScale(reduced, description, onClick = onClick, onLongClick = { open = true }),
+            corner = NavaRadius.small,
         )
         Text(
             text = isolate(item.title),
             modifier = Modifier.padding(top = NavaSpacing.xs),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.titleMedium,
         )
         if (item.subtitle.isNotBlank()) {
             Text(
@@ -268,13 +271,14 @@ private fun ArtCard(
         AlbumArt(
             albumId,
             Modifier.size(cardWidth).pressScale(reduced, description, onClick),
+            corner = NavaRadius.small,
         )
         Text(
             text = isolate(title),
             modifier = Modifier.padding(top = NavaSpacing.xs),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.titleMedium,
         )
         if (!subtitle.isNullOrBlank()) {
             Text(
@@ -385,13 +389,16 @@ private fun Modifier.pressScale(
 ): Modifier {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
+    val scale = animateFloatAsState(
         targetValue = if (reduced || !pressed) 1f else 0.96f,
-        animationSpec = if (reduced) snap() else tween(durationMillis = 120),
+        animationSpec = if (reduced) snap() else tween(durationMillis = MotionPressMs),
         label = "home-press",
     )
     return this
-        .scale(scale)
+        .graphicsLayer {
+            scaleX = scale.value
+            scaleY = scale.value
+        }
         .clip(shape)
         .semantics(mergeDescendants = true) {
             role = Role.Button

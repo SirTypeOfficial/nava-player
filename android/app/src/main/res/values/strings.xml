@@ -110,6 +110,7 @@
     <string name="theme_preset_sunset">Sunset</string>
     <string name="theme_preset_rose">Rose</string>
     <string name="theme_preset_lavender">Lavender</string>
+    <string name="theme_preset_nava">Nava</string>
     <string name="search_placeholder_title">Search</string>
     <string name="search_placeholder_body">Search arrives in a later update.</string>
     <string name="settings_placeholder_title">Settings</string>

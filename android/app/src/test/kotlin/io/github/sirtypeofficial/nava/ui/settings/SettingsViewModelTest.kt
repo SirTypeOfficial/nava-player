@@ -29,7 +29,7 @@ class SettingsViewModelTest {
         advanceUntilIdle()
         assertEquals(ThemeMode.System, viewModel.state.value.themeMode)
         assertEquals(false, viewModel.state.value.amoled)
-        assertEquals(ThemeSource.Preset(ThemePreset.Ink.id), viewModel.state.value.themeSource)
+        assertEquals(ThemeSource.Preset(ThemePreset.Nava.id), viewModel.state.value.themeSource)
         assertEquals(false, viewModel.state.value.artworkColors)
 
         viewModel.setThemeMode(ThemeMode.Dark)

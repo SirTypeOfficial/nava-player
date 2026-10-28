@@ -5,9 +5,6 @@ package io.github.sirtypeofficial.nava.designsystem
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -28,6 +25,24 @@ class ContrastTest {
             }
         }
         assertTrue(failures.isEmpty(), failures.joinToString("\n"))
+    }
+
+    @Test
+    fun navaDarkMeetsWcagAa() {
+        val scheme = buildColorScheme(ThemeSource.Preset(ThemePreset.Nava.id), dark = true, amoled = false)
+        val failures = textAndIconPairs(scheme).mapNotNull { pair ->
+            val ratio = contrastRatio(pair.foreground, pair.background)
+            if (ratio + 0.001 < pair.minimum) "${pair.label} $ratio" else null
+        }
+        assertEquals(Color(0xFF121212), scheme.background)
+        assertEquals(Color(0xFF1DB954), scheme.primary)
+        assertTrue(failures.isEmpty(), failures.joinToString("\n"))
+        val light = buildColorScheme(ThemeSource.Preset(ThemePreset.Nava.id), dark = false, amoled = false)
+        val lightFailures = textAndIconPairs(light).mapNotNull { pair ->
+            val ratio = contrastRatio(pair.foreground, pair.background)
+            if (ratio + 0.001 < pair.minimum) "light ${pair.label} $ratio" else null
+        }
+        assertTrue(lightFailures.isEmpty(), lightFailures.joinToString("\n"))
     }
 }
 
@@ -50,16 +65,3 @@ private fun textAndIconPairs(scheme: ColorScheme): List<ContrastPair> = listOf(
     ContrastPair("onErrorContainer/errorContainer", scheme.onErrorContainer, scheme.errorContainer, 4.5),
 )
 
-private fun contrastRatio(foreground: Color, background: Color): Double {
-    val lighter = max(foreground.relativeLuminance(), background.relativeLuminance())
-    val darker = min(foreground.relativeLuminance(), background.relativeLuminance())
-    return (lighter + 0.05) / (darker + 0.05)
-}
-
-private fun Color.relativeLuminance(): Double {
-    fun channel(value: Float): Double {
-        val encoded = value.toDouble()
-        return if (encoded <= 0.04045) encoded / 12.92 else ((encoded + 0.055) / 1.055).pow(2.4)
-    }
-    return 0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue)
-}

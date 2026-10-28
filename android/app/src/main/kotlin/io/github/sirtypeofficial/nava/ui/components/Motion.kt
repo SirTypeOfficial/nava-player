@@ -7,6 +7,9 @@ import android.animation.ValueAnimator
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalView
 
+const val MotionPressMs = 200
+const val MotionEmphasizedMs = 280
+
 @Composable
 fun reducedMotion(): Boolean {
     val view = LocalView.current

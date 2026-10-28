@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImagePainter
 import coil3.compose.SubcomposeAsyncImage
 import coil3.compose.SubcomposeAsyncImageContent
@@ -44,10 +45,14 @@ import io.github.sirtypeofficial.nava.ui.format.formatClock
 import io.github.sirtypeofficial.nava.ui.format.isolate
 
 @Composable
-fun ArtworkPlaceholder(modifier: Modifier = Modifier, contentDescription: String? = null) {
+fun ArtworkPlaceholder(
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null,
+    corner: Dp = NavaRadius.medium,
+) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(NavaRadius.medium))
+            .clip(RoundedCornerShape(corner))
             .background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
@@ -73,22 +78,23 @@ fun AlbumArt(
     albumId: Long?,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
+    corner: Dp = NavaRadius.medium,
 ) {
     if (albumId == null || albumId == 0L) {
-        ArtworkPlaceholder(modifier, contentDescription)
+        ArtworkPlaceholder(modifier, contentDescription, corner)
         return
     }
     SubcomposeAsyncImage(
         model = ContentUris.withAppendedId(albumArtBase, albumId),
         contentDescription = contentDescription,
-        modifier = modifier.clip(RoundedCornerShape(NavaRadius.medium)),
+        modifier = modifier.clip(RoundedCornerShape(corner)),
         contentScale = ContentScale.Crop,
     ) {
         val state = painter.state.collectAsState().value
         if (state is AsyncImagePainter.State.Success) {
             SubcomposeAsyncImageContent()
         } else {
-            ArtworkPlaceholder(Modifier.fillMaxSize(), contentDescription)
+            ArtworkPlaceholder(Modifier.fillMaxSize(), contentDescription, corner)
         }
     }
 }

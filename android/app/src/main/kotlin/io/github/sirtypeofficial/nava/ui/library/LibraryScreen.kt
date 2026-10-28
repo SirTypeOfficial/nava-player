@@ -56,7 +56,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -73,6 +72,7 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sirtypeofficial.nava.R
+import io.github.sirtypeofficial.nava.designsystem.NavaRadius
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.settings.SongSortField
@@ -87,6 +87,7 @@ import io.github.sirtypeofficial.nava.ui.access.audioPermission
 import io.github.sirtypeofficial.nava.ui.access.findActivity
 import io.github.sirtypeofficial.nava.ui.access.playbackPermissions
 import io.github.sirtypeofficial.nava.ui.components.AlbumArt
+import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
 import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
@@ -309,13 +310,7 @@ private fun LibraryColumn(
                     action = stringResource(R.string.action_retry),
                     onAction = page::retry,
                 )
-                waiting && !state.scanning -> StatusMessage(
-                    title = stringResource(R.string.state_loading_title),
-                    body = stringResource(R.string.state_loading_body),
-                    icon = Icons.Filled.MusicNote,
-                    modifier = Modifier.fillMaxSize(),
-                    loading = true,
-                )
+                waiting && !state.scanning -> SkeletonLines(modifier = Modifier.fillMaxSize())
                 state.tab == LibraryTab.Songs && idleEmpty && !state.scanning -> StatusMessage(
                     title = stringResource(R.string.empty_library_title),
                     body = stringResource(R.string.empty_library_body),
@@ -384,7 +379,7 @@ private fun SongPagingList(
                 )
             }
             item(key = "songs-append", contentType = "append") {
-                PagingAppend(songs.loadState.append, songs::retry, Icons.Filled.MusicNote)
+                PagingAppend(songs.loadState.append, songs::retry)
             }
         }
     }
@@ -426,7 +421,7 @@ private fun ArtistPagingList(artists: LazyPagingItems<Artist>, onArtist: (String
             )
         }
         item(key = "artists-append", contentType = "append") {
-            PagingAppend(artists.loadState.append, artists::retry, Icons.Filled.Person)
+            PagingAppend(artists.loadState.append, artists::retry)
         }
     }
 }
@@ -457,6 +452,7 @@ private fun AlbumGrid(albums: LazyPagingItems<Album>, onAlbum: (String) -> Unit)
                     AlbumArt(
                         albumId = album.mediaStoreAlbumId,
                         modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                        corner = NavaRadius.small,
                     )
                     Text(
                         text = isolate(album.title),
@@ -474,22 +470,16 @@ private fun AlbumGrid(albums: LazyPagingItems<Album>, onAlbum: (String) -> Unit)
                 }
             }
             item(key = "albums-append", contentType = "append", span = { GridItemSpan(maxLineSpan) }) {
-                PagingAppend(albums.loadState.append, albums::retry, Icons.Filled.Album)
+                PagingAppend(albums.loadState.append, albums::retry)
             }
         }
     }
 }
 
 @Composable
-private fun PagingAppend(append: LoadState, onRetry: () -> Unit, icon: ImageVector) {
+private fun PagingAppend(append: LoadState, onRetry: () -> Unit) {
     when (append) {
-        is LoadState.Loading -> StatusMessage(
-            title = stringResource(R.string.state_loading_title),
-            body = stringResource(R.string.state_loading_body),
-            icon = icon,
-            modifier = Modifier.fillMaxWidth(),
-            loading = true,
-        )
+        is LoadState.Loading -> SkeletonLines(rows = 2, modifier = Modifier.fillMaxWidth())
         is LoadState.Error -> StatusMessage(
             title = stringResource(R.string.state_page_error_title),
             body = stringResource(R.string.state_page_error_body),

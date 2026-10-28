@@ -124,7 +124,7 @@ class DataStoreSettingsRepository(
 
     override val themeSource: Flow<ThemeSource> = store.data.map { prefs -> prefs.toThemeSource() }
 
-    override val themePresetId: Flow<String> = store.data.map { prefs -> prefs[THEME_PRESET] ?: ThemePreset.Ink.id }
+    override val themePresetId: Flow<String> = store.data.map { prefs -> prefs[THEME_PRESET] ?: ThemePreset.Nava.id }
 
     override suspend fun setThemeSource(source: ThemeSource) {
         store.edit { prefs ->
@@ -394,7 +394,7 @@ private fun Preferences.toLibraryScan(): LibraryScanFilter = LibraryScanFilter(
 )
 
 private fun Preferences.toThemeSource(): ThemeSource {
-    val preset = this[THEME_PRESET] ?: ThemePreset.Ink.id
+    val preset = this[THEME_PRESET] ?: ThemePreset.Nava.id
     return when (this[THEME_SOURCE]) {
         "dynamic" -> ThemeSource.Dynamic
         "accent" -> ThemeSource.Accent(this[THEME_ACCENT] ?: ThemeAccentSwatches.first())

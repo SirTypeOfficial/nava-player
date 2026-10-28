@@ -248,6 +248,13 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Tests added: `LoudnessMeterTest` (48 kHz ITU coefficients; 997 Hz stereo at −20 dBFS peak is about −20.0 LUFS, not −23, because the channel sum and the −0.691 offset cancel the sine crest factor), `LoudnessStoreTest`, `LoudnessGainTest`, `SettingsRepositoryTest` round-trip, `AudioEffectBindingTest.untaggedMeasurementLowersVolumeAndATagWins`.
 - Open: not run on a device. Player volume still cannot exceed 1, so a positive loudness gain is audible only when preamp is negative. A track shorter than 400 ms is not stored.
 
+### 2026-10-28 — p24 dark-first bold UI
+- Status: implemented, Gradle not run
+- Files: Nava preset + typography (`ThemeSettings`, `PresetSchemes`, `NavaTheme`); `Skeleton`, `DetailChrome`, `Motion`; Home, mini player, Now Playing, album/artist/playlist detail, library and search loading; default preset id `nava` in settings
+- Tests: `ContrastTest.navaDarkMeetsWcagAa`, `ColorSchemeTest.navaDarkUsesNearBlackLayers`, `AccentContrastTest`, `SkeletonMotionTest`. Greeting stays in `HomeShelvesTest`.
+- Open: operator build/lint. Device pass for 120 fps scroll, RTL, and shared-element artwork. Baseline profile generation still open, so 0.7.0 stays In progress.
+- Operator: `.\gradlew.bat :shared:ui:designsystem:testAndroidHostTest :shared:settings:testAndroidHostTest :android:app:testFossDebugUnitTest --tests io.github.sirtypeofficial.nava.designsystem.ContrastTest --tests io.github.sirtypeofficial.nava.designsystem.ColorSchemeTest --tests io.github.sirtypeofficial.nava.designsystem.AccentContrastTest --tests io.github.sirtypeofficial.nava.settings.SettingsRepositoryTest --tests io.github.sirtypeofficial.nava.ui.components.SkeletonMotionTest --console=plain`
+
 ### 2026-10-28 — 1.0 checklist
 - Status: docs only. `docs/release/checklist-1.0.md` lists every 1.0 gate with its check and status. ROADMAP marks 0.8.0 done on master and 0.9.0 in progress.
 - Open: every remaining gate needs a device, the owner, or store assets (see the checklist).

@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Nava contributors
 
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-
 package io.github.sirtypeofficial.nava.ui.library
 
 import androidx.compose.foundation.clickable
@@ -12,48 +10,49 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sirtypeofficial.nava.R
+import io.github.sirtypeofficial.nava.designsystem.NavaRadius
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.model.AlbumId
 import io.github.sirtypeofficial.nava.model.ArtistId
+import io.github.sirtypeofficial.nava.ui.components.AccentHeader
 import io.github.sirtypeofficial.nava.ui.components.AlbumArt
+import io.github.sirtypeofficial.nava.ui.components.DetailTopBar
+import io.github.sirtypeofficial.nava.ui.components.RoundPlayShuffle
+import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
 import io.github.sirtypeofficial.nava.ui.playlist.LibrarySongMenu
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
 import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
+import io.github.sirtypeofficial.nava.ui.components.detailTitleVisible
 import io.github.sirtypeofficial.nava.ui.components.songActionReporter
+import io.github.sirtypeofficial.nava.ui.player.rememberArtworkAccent
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import org.koin.core.context.GlobalContext
 
@@ -73,6 +72,7 @@ fun AlbumRoute(
         onBack,
         onArtist,
         viewModel::playFrom,
+        { viewModel.playAll(true) },
         viewModel::playNextAt,
         viewModel::addToQueueAt,
     )
@@ -84,12 +84,13 @@ fun AlbumScreen(
     onBack: () -> Unit,
     onArtist: (String) -> Unit,
     onPlayFrom: (Int) -> Unit,
+    onShuffle: () -> Unit,
     onPlayNext: (Int) -> Unit,
     onAddToQueue: (Int) -> Unit,
 ) {
     WithSnackbar(Modifier.fillMaxSize()) { report ->
         val (playNext, addToQueue) = songActionReporter(report, onPlayNext, onAddToQueue)
-        AlbumBody(state, onBack, onArtist, onPlayFrom, playNext, addToQueue)
+        AlbumBody(state, onBack, onArtist, onPlayFrom, onShuffle, playNext, addToQueue)
     }
 }
 
@@ -99,49 +100,42 @@ private fun AlbumBody(
     onBack: () -> Unit,
     onArtist: (String) -> Unit,
     onPlayFrom: (Int) -> Unit,
+    onShuffle: () -> Unit,
     onPlayNext: (Int) -> Unit,
     onAddToQueue: (Int) -> Unit,
 ) {
     val playLabel = stringResource(R.string.album_play_cd, state.title)
+    val title = isolate(state.title.ifBlank { stringResource(R.string.unknown_title) })
+    val listState = rememberLazyListState()
+    val showingList = !state.loading && !state.missing
+    val accent = rememberArtworkAccent(state.mediaStoreAlbumId)?.let { Color(it) }
     Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {
-                Text(
-                    text = isolate(state.title.ifBlank { stringResource(R.string.unknown_title) }),
-                    style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Content),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                }
-            },
+        DetailTopBar(
+            title = title,
+            showTitle = detailTitleVisible(listState, showingList),
+            onBack = onBack,
         )
         when {
-            state.loading -> StatusMessage(
-                title = stringResource(R.string.state_loading_title),
-                body = stringResource(R.string.state_loading_body),
-                icon = Icons.Filled.Album,
-                modifier = Modifier.fillMaxSize(),
-                loading = true,
-            )
+            state.loading -> SkeletonLines(modifier = Modifier.fillMaxSize())
             state.missing -> StatusMessage(
                 title = stringResource(R.string.album_missing),
                 body = stringResource(R.string.album_missing_hint),
                 icon = Icons.Filled.Error,
                 modifier = Modifier.fillMaxSize(),
             )
-            else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+            else -> LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                 item(key = "header", contentType = "header") {
-                    Column(
-                        modifier = Modifier.padding(NavaSpacing.lg),
-                        verticalArrangement = Arrangement.spacedBy(NavaSpacing.sm),
-                    ) {
+                    AccentHeader(accent = accent) {
                         AlbumArt(
                             albumId = state.mediaStoreAlbumId,
-                            modifier = Modifier.width(160.dp).heightIn(min = 160.dp),
+                            modifier = Modifier.size(200.dp),
+                            corner = NavaRadius.small,
+                        )
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.headlineMedium.copy(textDirection = TextDirection.Content),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         val artist = state.artistName
                         if (!artist.isNullOrBlank()) {
@@ -165,15 +159,12 @@ private fun AlbumBody(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Button(
-                            onClick = { onPlayFrom(0) },
+                        RoundPlayShuffle(
                             enabled = state.tracks.isNotEmpty(),
-                            modifier = Modifier
-                                .heightIn(min = NavaSpacing.touch)
-                                .semantics { contentDescription = playLabel },
-                        ) {
-                            Text(stringResource(R.string.album_play))
-                        }
+                            playDescription = playLabel,
+                            onPlay = { onPlayFrom(0) },
+                            onShuffle = onShuffle,
+                        )
                     }
                 }
                 itemsIndexed(state.tracks, key = { _, row -> row.copy.id.value }, contentType = { _, _ -> "song" }) { index, row ->
@@ -215,6 +206,7 @@ fun ArtistRoute(
         onBack,
         onAlbum,
         viewModel::playFrom,
+        { viewModel.playAll(true) },
         viewModel::playNextAt,
         viewModel::addToQueueAt,
     )
@@ -226,12 +218,13 @@ fun ArtistScreen(
     onBack: () -> Unit,
     onAlbum: (String) -> Unit,
     onPlayFrom: (Int) -> Unit,
+    onShuffle: () -> Unit,
     onPlayNext: (Int) -> Unit,
     onAddToQueue: (Int) -> Unit,
 ) {
     WithSnackbar(Modifier.fillMaxSize()) { report ->
         val (playNext, addToQueue) = songActionReporter(report, onPlayNext, onAddToQueue)
-        ArtistBody(state, onBack, onAlbum, onPlayFrom, playNext, addToQueue)
+        ArtistBody(state, onBack, onAlbum, onPlayFrom, onShuffle, playNext, addToQueue)
     }
 }
 
@@ -241,51 +234,44 @@ private fun ArtistBody(
     onBack: () -> Unit,
     onAlbum: (String) -> Unit,
     onPlayFrom: (Int) -> Unit,
+    onShuffle: () -> Unit,
     onPlayNext: (Int) -> Unit,
     onAddToQueue: (Int) -> Unit,
 ) {
     val playLabel = stringResource(R.string.artist_play_all_cd, state.name)
+    val title = isolate(state.name.ifBlank { stringResource(R.string.unknown_artist) })
+    val listState = rememberLazyListState()
+    val showingList = !state.loading && !state.missing
+    val accent = rememberArtworkAccent(state.albums.firstOrNull()?.mediaStoreAlbumId)?.let { Color(it) }
     Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {
-                Text(
-                    text = isolate(state.name.ifBlank { stringResource(R.string.unknown_artist) }),
-                    style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Content),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                }
-            },
+        DetailTopBar(
+            title = title,
+            showTitle = detailTitleVisible(listState, showingList),
+            onBack = onBack,
         )
         when {
-            state.loading -> StatusMessage(
-                title = stringResource(R.string.state_loading_title),
-                body = stringResource(R.string.state_loading_body),
-                icon = Icons.Filled.Person,
-                modifier = Modifier.fillMaxSize(),
-                loading = true,
-            )
+            state.loading -> SkeletonLines(modifier = Modifier.fillMaxSize())
             state.missing -> StatusMessage(
                 title = stringResource(R.string.artist_missing),
                 body = stringResource(R.string.artist_missing_hint),
                 icon = Icons.Filled.Error,
                 modifier = Modifier.fillMaxSize(),
             )
-            else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
-                item(key = "play", contentType = "header") {
-                    Button(
-                        onClick = { onPlayFrom(0) },
-                        enabled = state.tracks.isNotEmpty(),
-                        modifier = Modifier
-                            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm)
-                            .heightIn(min = NavaSpacing.touch)
-                            .semantics { contentDescription = playLabel },
-                    ) {
-                        Text(stringResource(R.string.artist_play_all))
+            else -> LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                item(key = "header", contentType = "header") {
+                    AccentHeader(accent = accent) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.headlineMedium.copy(textDirection = TextDirection.Content),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        RoundPlayShuffle(
+                            enabled = state.tracks.isNotEmpty(),
+                            playDescription = playLabel,
+                            onPlay = { onPlayFrom(0) },
+                            onShuffle = onShuffle,
+                        )
                     }
                 }
                 if (state.albums.isNotEmpty()) {
@@ -293,7 +279,7 @@ private fun ArtistBody(
                         Text(
                             text = stringResource(R.string.section_albums),
                             modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleLarge,
                         )
                     }
                     item(key = "albums", contentType = "albums") {
@@ -310,7 +296,8 @@ private fun ArtistBody(
                                 ) {
                                     AlbumArt(
                                         albumId = album.mediaStoreAlbumId,
-                                        modifier = Modifier.width(140.dp).heightIn(min = 140.dp),
+                                        modifier = Modifier.size(140.dp),
+                                        corner = NavaRadius.small,
                                     )
                                     Text(
                                         text = isolate(album.title),
@@ -327,7 +314,7 @@ private fun ArtistBody(
                     Text(
                         text = stringResource(R.string.section_songs),
                         modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleLarge,
                     )
                 }
                 itemsIndexed(state.tracks, key = { _, row -> row.copy.id.value }, contentType = { _, _ -> "song" }) { index, row ->

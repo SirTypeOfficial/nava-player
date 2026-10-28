@@ -530,6 +530,7 @@ internal fun telegramDownloadsInitialUri(): Uri = DocumentsContract.buildDocumen
 )
 
 private fun ThemePreset.label(): Int = when (this) {
+    ThemePreset.Nava -> R.string.theme_preset_nava
     ThemePreset.Ink -> R.string.theme_preset_ink
     ThemePreset.Ocean -> R.string.theme_preset_ocean
     ThemePreset.Forest -> R.string.theme_preset_forest

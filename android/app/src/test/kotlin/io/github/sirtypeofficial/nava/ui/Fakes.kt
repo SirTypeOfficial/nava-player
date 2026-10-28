@@ -87,8 +87,8 @@ internal class FakeSettings(initial: Boolean = false) : SettingsRepository {
     private val values = MutableStateFlow(initial)
     private val mode = MutableStateFlow(ThemeMode.System)
     private val amoledValues = MutableStateFlow(false)
-    private val source = MutableStateFlow<ThemeSource>(ThemeSource.Preset(ThemePreset.Ink.id))
-    private val preset = MutableStateFlow(ThemePreset.Ink.id)
+    private val source = MutableStateFlow<ThemeSource>(ThemeSource.Preset(ThemePreset.Nava.id))
+    private val preset = MutableStateFlow(ThemePreset.Nava.id)
     private val artwork = MutableStateFlow(false)
 
     override val hideDuplicates: Flow<Boolean> = values

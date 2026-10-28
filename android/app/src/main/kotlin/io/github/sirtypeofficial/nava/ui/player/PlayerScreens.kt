@@ -13,7 +13,9 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -24,6 +26,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +47,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -55,9 +60,8 @@ import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Subject
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -80,7 +84,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
@@ -104,9 +107,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.sirtypeofficial.nava.R
+import io.github.sirtypeofficial.nava.designsystem.NavaRadius
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
+import io.github.sirtypeofficial.nava.designsystem.readableAccent
+import io.github.sirtypeofficial.nava.designsystem.tintKeepingContrast
 import io.github.sirtypeofficial.nava.player.RepeatMode
 import io.github.sirtypeofficial.nava.ui.components.AlbumArt
+import io.github.sirtypeofficial.nava.ui.components.MotionEmphasizedMs
 import io.github.sirtypeofficial.nava.ui.components.reducedMotion
 import io.github.sirtypeofficial.nava.ui.format.formatClock
 import io.github.sirtypeofficial.nava.ui.format.formatRemainingClock
@@ -135,11 +142,33 @@ fun MiniPlayer(
     val reduced = reducedMotion()
     val accent = rememberArtworkAccent(state.mediaStoreAlbumId)
     val surface = MaterialTheme.colorScheme.surfaceContainerHigh
-    val tint = if (accent == null) surface else lerp(surface, Color(accent), 0.42f)
+    val accentColor = accent?.let { Color(it) }
+    val tintTarget = if (accentColor == null) {
+        surface
+    } else {
+        tintKeepingContrast(surface, accentColor, MaterialTheme.colorScheme.onSurface, 0.42f)
+    }
+    val tint by animateColorAsState(
+        targetValue = tintTarget,
+        animationSpec = if (reduced) snap() else tween(MotionEmphasizedMs, easing = FastOutSlowInEasing),
+        label = "mini-tint",
+    )
+    val progressColor = readableAccent(
+        accentColor ?: MaterialTheme.colorScheme.primary,
+        tint,
+        MaterialTheme.colorScheme.primary,
+        minimum = 3.0,
+    )
     val position = rememberPlaybackPosition(state)
     val fraction = if (state.durationMs <= 0L) 0f else (position.toFloat() / state.durationMs.toFloat()).coerceIn(0f, 1f)
     val toggle = hapticClick(onToggle)
-    Surface(color = tint, modifier = Modifier.fillMaxWidth()) {
+    Surface(
+        color = tint,
+        shape = RoundedCornerShape(NavaRadius.medium),
+        modifier = Modifier
+            .padding(horizontal = NavaSpacing.sm, vertical = NavaSpacing.xs)
+            .fillMaxWidth(),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -223,13 +252,24 @@ fun MiniPlayer(
             ) {
                 PlayPauseIcon(playing = state.isPlaying, reduced = reduced, playLabel = playLabel, pauseLabel = pauseLabel)
             }
+            IconButton(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onNext()
+                },
+                modifier = Modifier.size(NavaSpacing.touch),
+            ) {
+                Icon(Icons.Filled.SkipNext, contentDescription = nextLabel)
+            }
             }
             LinearProgressIndicator(
                 progress = { fraction },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(3.dp)
+                    .height(2.dp)
                     .semantics { contentDescription = progressLabel },
+                color = progressColor,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             )
         }
     }
@@ -262,18 +302,21 @@ fun NowPlayingScreen(
     val reduced = reducedMotion()
     ArtworkColorTheme(albumId = state.mediaStoreAlbumId) {
         val accent = LocalArtworkAccent.current
+        val background = MaterialTheme.colorScheme.background
+        val topTarget = if (accent == null) {
+            background
+        } else {
+            tintKeepingContrast(background, accent, MaterialTheme.colorScheme.onSurface, 0.72f)
+        }
+        val top by animateColorAsState(
+            targetValue = topTarget,
+            animationSpec = if (reduced) snap() else tween(MotionEmphasizedMs, easing = FastOutSlowInEasing),
+            label = "np-accent",
+        )
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(
-                    if (accent == null) {
-                        Modifier
-                    } else {
-                        Modifier.background(
-                            Brush.verticalGradient(listOf(accent.copy(alpha = 0.72f), Color.Transparent)),
-                        )
-                    },
-                ),
+                .background(Brush.verticalGradient(listOf(top, background))),
         ) {
             NowPlayingLayout(
                 state = state,
@@ -397,7 +440,7 @@ private fun NowPlayingLayout(
             )
             Text(
                 text = isolate(state.title.ifBlank { stringResource(R.string.unknown_title) }),
-                style = MaterialTheme.typography.headlineSmall.copy(textDirection = TextDirection.Content),
+                style = MaterialTheme.typography.headlineMedium.copy(textDirection = TextDirection.Content),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -490,6 +533,10 @@ private fun SeekRow(state: NowPlayingUiState, onSeek: (Long) -> Unit) {
             },
             valueRange = 0f..rangeEnd,
             enabled = duration > 0L,
+            colors = SliderDefaults.colors(
+                thumbColor = MaterialTheme.colorScheme.primary,
+                activeTrackColor = MaterialTheme.colorScheme.primary,
+            ),
             modifier = Modifier.semantics {
                 contentDescription = seekLabel
                 stateDescription = elapsedLabel

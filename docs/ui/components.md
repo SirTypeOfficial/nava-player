@@ -16,6 +16,8 @@ Package `io.github.sirtypeofficial.nava.designsystem.component`. Each component 
 
 States: playing, paused, buffering (toggle slot shows a 24 dp progress circle and ignores `onToggle`). Hidden by the shell when the queue is empty, not by an internal flag.
 
+The bar is a rounded card (`NavaRadius.medium`) inset above the bottom navigation. Its surface is the theme container mixed toward the artwork accent, animated over `MotionEmphasizedMs`, and capped by `tintKeepingContrast` so the title stays WCAG AA. A 2 dp progress line uses the accent only when that color meets 3:1 on the tinted surface. Play/pause and next are visible; previous stays a swipe and an accessibility action. The artwork is a shared element (`SharedTransitionLayout`, Compose 1.12) into Now Playing.
+
 ## TrackRow
 
 | Prop | Type |
@@ -104,6 +106,14 @@ Title, optional subtitle, trailing slot (switch, chevron, or value text). The wh
 ## HintBanner
 
 Title, body, two actions. Used for the duplicate hint. Not modal.
+
+## Skeleton
+
+`Skeleton` is a rounded placeholder. `SkeletonLines` and `HomeSkeleton` group them and expose one "Loading" description. When `skeletonShimmers` is false (animator scale is 0), the color stays `surfaceContainerHigh` and does not pulse.
+
+## AccentHeader and RoundPlayShuffle
+
+`AccentHeader` paints a vertical gradient from the artwork accent (or the preset primary) down to `background`. The top stop is `tintKeepingContrast` against `onSurface`. `DetailTopBar` keeps the back button pinned; the large title scrolls with the list and returns to the bar after the header leaves. `RoundPlayShuffle` is a 56 dp primary circle and a shuffle circle, both at least 48 dp. Play does not mirror. Back uses `AutoMirrored`.
 
 ## States that are not separate components
 

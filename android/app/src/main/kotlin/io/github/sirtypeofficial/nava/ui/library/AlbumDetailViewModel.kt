@@ -71,13 +71,18 @@ class AlbumDetailViewModel(
         }
     }
 
-    fun playFrom(index: Int) {
+    fun playFrom(index: Int) = start(index, shuffle = false)
+
+    fun playAll(shuffle: Boolean) = start(0, shuffle)
+
+    private fun start(index: Int, shuffle: Boolean) {
         player.playVisible(
             visible = _state.value.tracks,
             index = index,
             rule = nextUp,
             context = QueueContext.Album(albumId.value),
             library = librarySongs,
+            shuffle = shuffle,
         )
     }
 
