@@ -27,6 +27,10 @@ import io.github.sirtypeofficial.nava.model.NoopCrashReporter
 import io.github.sirtypeofficial.nava.model.reportSanitized
 import io.github.sirtypeofficial.nava.player.PlayStatsRecorder
 import io.github.sirtypeofficial.nava.player.PlayerController
+import io.github.sirtypeofficial.nava.player.SleepTick
+import io.github.sirtypeofficial.nava.player.SleepTimer
+import io.github.sirtypeofficial.nava.player.composeSleepVolume
+import io.github.sirtypeofficial.nava.player.sleepSessionSnapshot
 import io.github.sirtypeofficial.nava.settings.AudioSettings
 import io.github.sirtypeofficial.nava.settings.ReplayGainTags
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
@@ -54,6 +58,8 @@ class NavaPlaybackService : MediaSessionService() {
     private val latestPreviousAlbum = AtomicReference<String?>(null)
     private val mainHandler = Handler(Looper.getMainLooper())
     private var fadeTick: Runnable? = null
+    private var sleepTick: Runnable? = null
+    private val sleepTimer: SleepTimer by lazy { GlobalContext.get().get() }
     private val playScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val controller: PlayerController by lazy { GlobalContext.get().get<PlayerController>() }
 
@@ -85,15 +91,20 @@ class NavaPlaybackService : MediaSessionService() {
         val sink = ExoAudioSink(exoPlayer)
         fun volumeNow(audio: AudioSettings): Float {
             val duration = exoPlayer.duration
-            return playbackVolume(
-                settings = audio,
-                tags = latestTags.get(),
-                positionMs = exoPlayer.currentPosition.coerceAtLeast(0L),
-                durationMs = if (duration > 0L) duration else 0L,
-                currentAlbum = latestAlbum.get(),
-                nextAlbum = latestNextAlbum.get(),
-                hasPrevious = exoPlayer.currentMediaItemIndex > 0,
-                previousAlbum = latestPreviousAlbum.get(),
+            val durationMs = if (duration > 0L) duration else 0L
+            val positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+            return composeSleepVolume(
+                playbackVolume(
+                    settings = audio,
+                    tags = latestTags.get(),
+                    positionMs = positionMs,
+                    durationMs = durationMs,
+                    currentAlbum = latestAlbum.get(),
+                    nextAlbum = latestNextAlbum.get(),
+                    hasPrevious = exoPlayer.currentMediaItemIndex > 0,
+                    previousAlbum = latestPreviousAlbum.get(),
+                ),
+                sleepTimer.fadeGain(System.currentTimeMillis(), positionMs, durationMs),
             )
         }
         fun scheduleFade(audio: AudioSettings) {
@@ -106,17 +117,20 @@ class NavaPlaybackService : MediaSessionService() {
         fun push(audio: AudioSettings) {
             if (!audioRunning) return
             latestAudio.set(audio)
+            val positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+            val durationMs = exoPlayer.duration.let { if (it > 0L) it else 0L }
             applyPlaybackAudio(
                 sink = sink,
                 settings = audio,
                 tags = latestTags.get(),
                 binding = binding,
-                positionMs = exoPlayer.currentPosition.coerceAtLeast(0L),
-                durationMs = exoPlayer.duration.let { if (it > 0L) it else 0L },
+                positionMs = positionMs,
+                durationMs = durationMs,
                 currentAlbum = latestAlbum.get(),
                 nextAlbum = latestNextAlbum.get(),
                 hasPrevious = exoPlayer.currentMediaItemIndex > 0,
                 previousAlbum = latestPreviousAlbum.get(),
+                sleepFade = sleepTimer.fadeGain(System.currentTimeMillis(), positionMs, durationMs),
             )
             effect.apply(audio)
             scheduleFade(audio)
@@ -127,6 +141,32 @@ class NavaPlaybackService : MediaSessionService() {
             scheduleFade(latestAudio.get())
         }
         fadeTick = tick
+        lateinit var scheduleSleep: () -> Unit
+        val sleepRunnable = Runnable {
+            if (!audioRunning) return@Runnable
+            val positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+            val durationMs = exoPlayer.duration.let { if (it > 0L) it else 0L }
+            val timedFire = sleepTimer.onTick() is SleepTick.Fire
+            val endFire = if (sleepTimer.endOfTrackDue(positionMs, durationMs)) {
+                sleepTimer.onTrackEnded() is SleepTick.Fire
+            } else {
+                false
+            }
+            if (timedFire || endFire) exoPlayer.pause()
+            push(latestAudio.get())
+            scheduleSleep()
+            publishSleepExtras()
+        }
+        sleepTick = sleepRunnable
+        scheduleSleep = {
+            mainHandler.removeCallbacks(sleepRunnable)
+            val delayMs = sleepTimer.tickDelayMs(
+                now = System.currentTimeMillis(),
+                positionMs = exoPlayer.currentPosition.coerceAtLeast(0L),
+                durationMs = exoPlayer.duration.let { if (it > 0L) it else 0L },
+            )
+            if (delayMs != null) mainHandler.postDelayed(sleepRunnable, delayMs)
+        }
         fun reloadGain() {
             val id = exoPlayer.currentMediaItem?.mediaId
             val nextIndex = exoPlayer.currentMediaItemIndex + 1
@@ -151,6 +191,11 @@ class NavaPlaybackService : MediaSessionService() {
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO &&
+                    sleepTimer.onTrackEnded() is SleepTick.Fire
+                ) {
+                    exoPlayer.pause()
+                }
                 reloadGain()
             }
 
@@ -194,7 +239,19 @@ class NavaPlaybackService : MediaSessionService() {
                 controller.previous()
             }
         }
-        mediaSession = MediaSession.Builder(this, sessionPlayer).build()
+        mediaSession = MediaSession.Builder(this, sessionPlayer)
+            .setCallback(SleepSessionCallback(packageName, sleepTimer))
+            .build()
+        playScope.launch {
+            sleepTimer.state.collect {
+                publishSleepExtras()
+                mainHandler.post {
+                    if (!audioRunning) return@post
+                    push(latestAudio.get())
+                    scheduleSleep()
+                }
+            }
+        }
         val notifications = DefaultMediaNotificationProvider.Builder(this).build()
         notifications.setSmallIcon(android.R.drawable.ic_media_play)
         setMediaNotificationProvider(notifications)
@@ -212,6 +269,7 @@ class NavaPlaybackService : MediaSessionService() {
     override fun onDestroy() {
         audioRunning = false
         fadeTick?.let { mainHandler.removeCallbacks(it) }
+        sleepTick?.let { mainHandler.removeCallbacks(it) }
         equalizer?.release()
         equalizer = null
         playCount?.stop()
@@ -223,6 +281,11 @@ class NavaPlaybackService : MediaSessionService() {
         player?.release()
         player = null
         super.onDestroy()
+    }
+
+    private fun publishSleepExtras() {
+        val session = mediaSession ?: return
+        session.setSessionExtras(sleepSessionSnapshot(sleepTimer.state.value, System.currentTimeMillis()).toBundle())
     }
 
     private val playerErrorListener = object : Player.Listener {
