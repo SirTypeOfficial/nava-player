@@ -519,8 +519,21 @@ abstract class LibraryDao {
             WHEN c.album_folded LIKE :infix THEN 5
             ELSE 6
         END, c.title, c.id
-        LIMIT 100
         """,
     )
     abstract suspend fun searchCopies(prefix: String, infix: String, hide: Int): List<StoredCopyRow>
+
+    @Query(
+        """
+        SELECT copy_id AS copyId, artist_id AS artistId, position AS position
+        FROM copy_artist
+        """,
+    )
+    abstract suspend fun copyArtistLinks(): List<CopyArtistLink>
 }
+
+data class CopyArtistLink(
+    val copyId: String,
+    val artistId: String,
+    val position: Int,
+)

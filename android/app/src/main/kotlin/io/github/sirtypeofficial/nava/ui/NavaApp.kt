@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -46,6 +47,7 @@ import androidx.navigation.navArgument
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
+import io.github.sirtypeofficial.nava.ui.home.HomeRoute
 import io.github.sirtypeofficial.nava.ui.library.AlbumRoute
 import io.github.sirtypeofficial.nava.ui.library.ArtistRoute
 import io.github.sirtypeofficial.nava.ui.library.LibraryRoute
@@ -66,6 +68,7 @@ import io.github.sirtypeofficial.nava.ui.player.NowPlayingViewModel
 import io.github.sirtypeofficial.nava.ui.player.SleepTimerActions
 import org.koin.core.context.GlobalContext
 
+private const val HOME = "home"
 private const val LIBRARY = "library"
 private const val SEARCH = "search"
 private const val SETTINGS = "settings"
@@ -73,6 +76,7 @@ private const val TELEGRAM = "settings/telegram"
 private const val NOW = "now"
 
 private enum class MainTab(val route: String, val label: Int) {
+    Home(HOME, R.string.nav_home),
     Library(LIBRARY, R.string.nav_library),
     Search(SEARCH, R.string.nav_search),
     Settings(SETTINGS, R.string.nav_settings),
@@ -121,9 +125,17 @@ fun NavaApp() {
     Column(modifier = Modifier.fillMaxSize()) {
         NavHost(
             navController = nav,
-            startDestination = LIBRARY,
+            startDestination = HOME,
             modifier = Modifier.weight(1f),
         ) {
+            composable(HOME) {
+                HomeRoute(
+                    onAlbum = { nav.navigate(albumRoute(it)) },
+                    onPlaylist = { nav.navigate(userPlaylistRoute(it)) },
+                    onSmartPlaylist = { nav.navigate(smartPlaylistRoute(it)) },
+                    onTelegram = { nav.navigate(TELEGRAM) { launchSingleTop = true } },
+                )
+            }
             composable(LIBRARY) {
                 LibraryRoute(
                     onAlbum = { nav.navigate(albumRoute(it)) },
@@ -269,17 +281,18 @@ private fun NavaBottomBar(selected: MainTab, onSelect: (MainTab) -> Unit) {
 
 private fun NavHostController.openTab(route: String) {
     navigate(route) {
-        popUpTo(LIBRARY) { saveState = true }
+        popUpTo(HOME) { saveState = true }
         launchSingleTop = true
         restoreState = true
     }
 }
 
 private fun selectedTab(route: String?): MainTab = when {
-    route == null || route == LIBRARY || route.startsWith("album") || route.startsWith("artist") || route.startsWith("playlist") -> MainTab.Library
+    route == null || route == HOME -> MainTab.Home
+    route == LIBRARY || route.startsWith("album") || route.startsWith("artist") || route.startsWith("playlist") -> MainTab.Library
     route.startsWith(SEARCH) -> MainTab.Search
     route.startsWith(SETTINGS) -> MainTab.Settings
-    else -> MainTab.Library
+    else -> MainTab.Home
 }
 
 private fun albumRoute(id: String): String = "album/${Uri.encode(id)}"
@@ -291,6 +304,7 @@ private fun smartPlaylistRoute(list: SmartList): String = "playlist/smart/${list
 private fun artistRoute(id: String): String = "artist/${Uri.encode(id)}"
 
 private fun MainTab.icon() = when (this) {
+    MainTab.Home -> Icons.Filled.Home
     MainTab.Library -> Icons.Filled.LibraryMusic
     MainTab.Search -> Icons.Filled.Search
     MainTab.Settings -> Icons.Filled.Settings

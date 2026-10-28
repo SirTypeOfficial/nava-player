@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Nava</string>
+    <string name="nav_home">خانه</string>
     <string name="nav_library">کتابخانه</string>
     <string name="nav_search">جستجو</string>
     <string name="nav_settings">تنظیمات</string>
@@ -307,4 +308,21 @@
     <string name="sleep_cancel">لغو تایمر خواب</string>
     <string name="cd_sleep_remaining">تایمر خواب، %1$s مانده</string>
     <string name="cd_sleep_end_of_track">تایمر خواب، تا پایان همین قطعه</string>
+    <string name="home_greeting_morning">صبح بخیر</string>
+    <string name="home_greeting_afternoon">ظهر بخیر</string>
+    <string name="home_greeting_evening">عصر بخیر</string>
+    <string name="home_greeting_night">شب بخیر</string>
+    <string name="home_jump_back">ادامه شنیدن</string>
+    <string name="home_for_you">برای تو</string>
+    <string name="home_daily_mix">میکس روزانه</string>
+    <string name="home_daily_mix_cd">میکس روزانه، %1$s</string>
+    <string name="home_open_cd">باز کردن %1$s</string>
+    <string name="home_play_cd">پخش %1$s</string>
+    <string name="home_loading">قفسه&#x200c;ها آماده می&#x200c;شوند</string>
+    <string name="home_empty_title">موسیقی&#x200c;ات این&#x200c;جا می&#x200c;آید</string>
+    <string name="home_empty_body">موسیقی این گوشی را بررسی کن، یا قطعه&#x200c;ها را از تلگرام بیاور.</string>
+    <string name="home_action_scan">بررسی موسیقی</string>
+    <string name="home_action_telegram">باز کردن تلگرام</string>
+    <string name="home_failed_title">خانه بار نشد</string>
+    <string name="home_failed_body">قفسه&#x200c;ها ساخته نشدند. یک بار دیگر تلاش کن.</string>
 </resources>

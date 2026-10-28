@@ -101,15 +101,15 @@ Specs: `docs/features/playlists.md`, `docs/features/smart-playlists.md`.
 
 ## 0.7.0 — Premium UI — Later
 
-Spec: `docs/features/now-playing-ui.md`.
+Spec: `docs/features/now-playing-ui.md`. Home shelves: `docs/features/home.md`.
 
 - Dark-first layout and bold type.
 - Immersive Now Playing with an artwork gradient.
 - Shared-element transitions. Swipe the mini player up into Now Playing.
-- Home sections: Recently played, Most played, Recently added, Playlists, Telegram.
+- Home (p12, on `feat/home-screen`): first bottom-bar destination. Greeting, Jump back in, Recently played, Most played (30 days, then all-time), Recently added, Favorites, Your playlists, and on-device daily mixes. Empty library offers a scan and Telegram. Search songs use Paging 3 with no 100-row cap.
 - Empty, loading, and error states.
 - Spacing tokens, Material 3 motion, predictive back, haptics, edge-to-edge.
-- Paging 3 for library songs, albums, and artists (done in p10). Baseline profiles.
+- Paging 3 for library songs, albums, and artists (done in p10). Baseline profiles are still later.
 
 ## 0.8.0 — Settings surface — Later
 

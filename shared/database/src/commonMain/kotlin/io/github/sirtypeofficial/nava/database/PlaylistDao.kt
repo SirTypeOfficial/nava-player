@@ -203,4 +203,17 @@ abstract class PlaylistDao {
         """,
     )
     abstract suspend fun clusterCopies(): List<ClusterCopyRow>
+
+    @Query(
+        """
+        SELECT playlist_id AS playlistId, cluster_key AS clusterKey
+        FROM playlist_entry
+        """,
+    )
+    abstract suspend fun playlistClusters(): List<PlaylistClusterRow>
 }
+
+data class PlaylistClusterRow(
+    val playlistId: String,
+    val clusterKey: String,
+)

@@ -14,21 +14,21 @@ The mini player uses that colour on its surface and a progress line. A horizonta
 
 The queue is one list: long-press the handle to drag, swipe a row to remove it, and open the song menu for play next, add to playlist, favorite, and remove. Move up and down stay in that menu and as accessibility actions. Playlist detail uses the same handle and persists with `PlaylistRepository.move`.
 
-Home and the baseline profile below are not part of p6a. Library songs, albums, and artists use Paging 3 (p10). Playlist detail stays one list so drag-to-reorder can see every row. Dragging does not auto-scroll a long list.
+Home shipped in p12 (`docs/features/home.md`). The baseline profile below is still open. Library songs, albums, and artists use Paging 3 (p10). Search songs are paged the same way and are no longer capped at 100. Playlist detail stays one list so drag-to-reorder can see every row. Dragging does not auto-scroll a long list.
 
 ## Screens
 
-- Home (new): Recently played, Most played, Recently added, Playlists, Telegram
+- Home (p12): Jump back in, Recently played, Most played, Recently added, Favorites, Playlists, Made for you. Telegram is the empty-library action, not its own shelf.
 - Now Playing (S14)
 - Mini player
 - Library and playlist lists that can grow past a few hundred rows
 
 ## User flows
 
-1. Cold start with a library opens Home. Each section shows up to a short row of items and a way to open the full list. An empty section uses the empty state, not a blank gap.
+1. Cold start with a library opens Home. Empty shelves are omitted. A library with no tracks explains that a scan or a Telegram import fills Home.
 2. The user swipes the mini player up, or taps it, and lands on Now Playing. The artwork is the shared element. Predictive back and the system back gesture return to the previous screen and the mini player.
 3. Now Playing is edge-to-edge. The artwork fills the top. A gradient from the artwork color keeps the title and controls readable. Transport controls, seek, favorite, and queue stay on the bottom.
-4. Loading shows a placeholder, not a spinner that covers the last good title. Errors use the UF-14 pattern: what failed, and one retry action. Empty Home explains that scans and Telegram import fill the sections.
+4. Loading shows a placeholder, not a spinner that covers the last good title. Errors use the UF-14 pattern: what failed, and one retry action. Empty Home explains that scans and Telegram import fill the shelves.
 5. Haptics fire on play/pause and on favorite. They follow the system haptic setting.
 6. Library songs, albums, and artists use Paging 3. Scrolling does not load every row's artwork at once. Chat audio and playlist detail are still open.
 7. A release build ships a baseline profile that covers Home, library scroll, and opening Now Playing.
@@ -44,7 +44,7 @@ Home and the baseline profile below are not part of p6a. Library songs, albums, 
 
 ## Acceptance criteria
 
-- Home section order is Recently played, Most played, Recently added, Playlists, Telegram.
+- Home shelf order is Jump back in, Recently played, Most played, Recently added, Favorites, Playlists, Made for you. Empty shelves are hidden.
 - Mini player swipe and tap both open Now Playing. Back returns to the source screen.
 - Contrast of title and controls on the gradient meets WCAG AA in every preset, including AMOLED and artwork colors. A test checks token pairs, not a screenshot.
 - Empty, loading, and error states exist for Home and Now Playing, in English and Persian, with TalkBack labels on every control.

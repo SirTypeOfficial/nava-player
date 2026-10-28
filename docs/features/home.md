@@ -1,0 +1,42 @@
+# Home
+
+Milestone: 0.7.0. Implemented in p12. Now Playing motion that already shipped stays in `docs/features/now-playing-ui.md`.
+
+## Purpose
+
+Home is the first bottom-bar destination. It greets the listener and shows a short, fixed set of shelves from the on-device library. Nothing is loaded from the network.
+
+## Shelves
+
+Empty shelves are omitted. Order, when a shelf has items:
+
+1. Jump back in — up to 6 recently played albums and playlists, two columns.
+2. Recently played — up to 12 tracks.
+3. Most played — play events in the last 30 days. If that window is empty, all-time play counts.
+4. Recently added — by scan or import time, up to 12 tracks.
+5. Favorites — up to 12 tracks.
+6. Your playlists — non-empty smart playlists, then user playlists.
+7. Made for you — up to 4 daily mixes, one per top artist.
+
+A daily mix is that artist's tracks, then tracks that share an album or a genre, in that order. The same input always builds the same mix. Genre is honoured when the snapshot has one. The database does not store genre yet, so today's mixes add same-album tracks only.
+
+A library with no tracks and no playlists shows one empty state: scan this phone, or open Telegram.
+
+## Behaviour
+
+The greeting uses the device zone offset and an injectable clock. Morning is 05–11, afternoon 12–16, evening 17–21, and night is every other hour.
+
+Tapping a track plays that shelf. Tapping a mix plays the mix. Tapping an album or playlist opens it. Long-press on a track opens the song menu (play next, queue, favorite, add to playlist). Album rows have no separate menu.
+
+Shelf building is one snapshot on the injected IO dispatcher. Lists use stable keys. The top gradient reuses the artwork accent helper. Press scale and the first-load shelf motion are skipped when the animator scale is off. Copy is English and Persian.
+
+## Tests
+
+- `HomeShelvesTest` — order, limits, hidden shelves, mix order, greeting.
+- `HomeRepositoryTest` — a recorded play shows up on the recent shelf.
+- `HomeViewModelTest` — snapshot, play, empty, failure, scan permission.
+- `SearchRepositoryTest.searchPagesPastTheOldCapAndKeepsRankOrder` — more than 100 hits, prefix before infix, paged with the existing cursor source.
+
+## Still open
+
+Baseline profile generation. Shared-element moves from these cards into album or Now Playing. A persisted genre column.

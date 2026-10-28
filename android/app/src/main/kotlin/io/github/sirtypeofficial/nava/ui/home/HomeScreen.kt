@@ -1,0 +1,267 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Nava contributors
+
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
+package io.github.sirtypeofficial.nava.ui.home
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.sirtypeofficial.nava.R
+import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
+import io.github.sirtypeofficial.nava.library.FavoritesRepository
+import io.github.sirtypeofficial.nava.library.Greeting
+import io.github.sirtypeofficial.nava.library.HomeRepository
+import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.library.PlaylistRepository
+import io.github.sirtypeofficial.nava.model.NavaDispatchers
+import io.github.sirtypeofficial.nava.ui.access.AndroidDevicePermissions
+import io.github.sirtypeofficial.nava.ui.access.MusicSourceScanner
+import io.github.sirtypeofficial.nava.ui.access.audioPermission
+import io.github.sirtypeofficial.nava.ui.components.StatusMessage
+import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
+import io.github.sirtypeofficial.nava.ui.components.reducedMotion
+import io.github.sirtypeofficial.nava.ui.player.rememberArtworkAccent
+import io.github.sirtypeofficial.nava.ui.playlist.SmartList
+import kotlinx.coroutines.delay
+import org.koin.core.context.GlobalContext
+
+@Composable
+fun HomeRoute(
+    onAlbum: (String) -> Unit,
+    onPlaylist: (String) -> Unit,
+    onSmartPlaylist: (SmartList) -> Unit,
+    onTelegram: () -> Unit,
+) {
+    val context = LocalContext.current
+    val koin = remember { GlobalContext.get() }
+    val viewModel = viewModel {
+        HomeViewModel(
+            home = koin.get<HomeRepository>(),
+            librarySignals = koin.get<LibraryRepository>().observeSummary(),
+            playlistSignals = koin.get<PlaylistRepository>().observeAll(),
+            favoriteSignals = koin.get<FavoritesRepository>().observe(),
+            player = koin.get(),
+            scanner = MusicSourceScanner(koin.get()),
+            permissions = AndroidDevicePermissions(context.applicationContext),
+            ioDispatcher = koin.get<NavaDispatchers>().io,
+        )
+    }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, viewModel) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.refresh()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        viewModel.onPermissionResult(result[audioPermission()] == true)
+    }
+    LaunchedEffect(state.needsPermission) {
+        if (state.needsPermission) {
+            launcher.launch(arrayOf(audioPermission()))
+            viewModel.consumePermissionRequest()
+        }
+    }
+    HomeScreen(
+        state = state,
+        onAlbum = onAlbum,
+        onPlaylist = onPlaylist,
+        onSmartPlaylist = onSmartPlaylist,
+        onTelegram = onTelegram,
+        onScan = viewModel::scan,
+        onRetry = viewModel::refresh,
+        onPlayTrack = viewModel::playTrack,
+        onPlayMix = viewModel::playMix,
+        onPlayNext = viewModel::playNext,
+        onAddToQueue = viewModel::addToQueue,
+    )
+}
+
+@Composable
+fun HomeScreen(
+    state: HomeUiState,
+    onAlbum: (String) -> Unit,
+    onPlaylist: (String) -> Unit,
+    onSmartPlaylist: (SmartList) -> Unit,
+    onTelegram: () -> Unit,
+    onScan: () -> Unit,
+    onRetry: () -> Unit,
+    onPlayTrack: (String, String) -> Unit,
+    onPlayMix: (String) -> Unit,
+    onPlayNext: (String) -> Unit,
+    onAddToQueue: (String) -> Unit,
+) {
+    val reduced = reducedMotion()
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val accent = rememberArtworkAccent(state.accentAlbumId)
+    val greeting = greetingLabel(state.greeting)
+    val played = stringResource(R.string.snackbar_play_next)
+    val queued = stringResource(R.string.snackbar_added_to_queue)
+    WithSnackbar(Modifier.fillMaxSize()) { report ->
+        Box(Modifier.fillMaxSize()) {
+            if (accent != null) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(220.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(accent).copy(alpha = 0.45f), Color.Transparent),
+                            ),
+                        ),
+                )
+            }
+            Scaffold(
+                modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+                containerColor = Color.Transparent,
+                topBar = {
+                    LargeTopAppBar(
+                        title = { Text(greeting) },
+                        scrollBehavior = scroll,
+                        colors = TopAppBarDefaults.largeTopAppBarColors(
+                            containerColor = Color.Transparent,
+                            scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                        ),
+                    )
+                },
+            ) { padding ->
+                when {
+                    state.loading && state.shelves.isEmpty() -> StatusMessage(
+                        title = greeting,
+                        body = stringResource(R.string.home_loading),
+                        icon = Icons.Filled.MusicNote,
+                        modifier = Modifier.padding(padding),
+                        loading = true,
+                    )
+                    state.failed && state.shelves.isEmpty() -> StatusMessage(
+                        title = stringResource(R.string.home_failed_title),
+                        body = stringResource(R.string.home_failed_body),
+                        icon = Icons.Filled.MusicNote,
+                        modifier = Modifier.padding(padding),
+                        action = stringResource(R.string.action_retry),
+                        onAction = onRetry,
+                    )
+                    state.empty -> EmptyHome(Modifier.padding(padding), onScan, onTelegram)
+                    else -> LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(padding),
+                    ) {
+                        itemsIndexed(state.shelves, key = { _, shelf -> shelf.key }, contentType = { _, _ -> "shelf" }) { index, shelf ->
+                            ShelfEnter(index, reduced) {
+                                HomeShelfBlock(
+                                    shelf = shelf,
+                                    reduced = reduced,
+                                    onAlbum = onAlbum,
+                                    onPlaylist = onPlaylist,
+                                    onSmart = onSmartPlaylist,
+                                    onPlayTrack = onPlayTrack,
+                                    onPlayMix = onPlayMix,
+                                    onPlayNext = { id ->
+                                        onPlayNext(id)
+                                        report(played)
+                                    },
+                                    onAddToQueue = { id ->
+                                        onAddToQueue(id)
+                                        report(queued)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyHome(modifier: Modifier, onScan: () -> Unit, onTelegram: () -> Unit) {
+    Column(modifier) {
+        StatusMessage(
+            title = stringResource(R.string.home_empty_title),
+            body = stringResource(R.string.home_empty_body),
+            icon = Icons.Filled.MusicNote,
+            action = stringResource(R.string.home_action_scan),
+            onAction = onScan,
+        )
+        TextButton(
+            onClick = onTelegram,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = NavaSpacing.touch)
+                .padding(horizontal = NavaSpacing.lg),
+        ) {
+            Text(stringResource(R.string.home_action_telegram))
+        }
+    }
+}
+
+@Composable
+private fun ShelfEnter(index: Int, reduced: Boolean, content: @Composable () -> Unit) {
+    var shown by remember { mutableStateOf(reduced) }
+    LaunchedEffect(reduced) {
+        if (reduced) {
+            shown = true
+        } else if (!shown) {
+            delay(index * 40L)
+            shown = true
+        }
+    }
+    val enter = fadeIn(tween(if (reduced) 0 else 280)) + slideInVertically(tween(if (reduced) 0 else 280)) { it / 5 }
+    AnimatedVisibility(visible = shown, enter = enter) {
+        content()
+    }
+}
+
+@Composable
+private fun greetingLabel(greeting: Greeting): String = when (greeting) {
+    Greeting.Morning -> stringResource(R.string.home_greeting_morning)
+    Greeting.Afternoon -> stringResource(R.string.home_greeting_afternoon)
+    Greeting.Evening -> stringResource(R.string.home_greeting_evening)
+    Greeting.Night -> stringResource(R.string.home_greeting_night)
+}

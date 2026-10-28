@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Nava contributors
+
+package io.github.sirtypeofficial.nava.ui.home
+
+import io.github.sirtypeofficial.nava.library.Greeting
+import io.github.sirtypeofficial.nava.library.HomeItem
+import io.github.sirtypeofficial.nava.library.HomeModel
+import io.github.sirtypeofficial.nava.library.HomeRepository
+import io.github.sirtypeofficial.nava.library.HomeShelf
+import io.github.sirtypeofficial.nava.library.HomeShelfKind
+import io.github.sirtypeofficial.nava.library.LibrarySummary
+import io.github.sirtypeofficial.nava.library.UserPlaylist
+import io.github.sirtypeofficial.nava.local.SyncReason
+import io.github.sirtypeofficial.nava.model.CopyId
+import io.github.sirtypeofficial.nava.ui.FakePermissions
+import io.github.sirtypeofficial.nava.ui.FakePlayerController
+import io.github.sirtypeofficial.nava.ui.FakeScanner
+import io.github.sirtypeofficial.nava.ui.runVmTest
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class HomeViewModelTest {
+    @Test
+    fun `publishes the snapshot and plays a shelf or mix`() = runVmTest {
+        val home = FakeHome(
+            HomeModel(
+                greeting = Greeting.Evening,
+                shelves = listOf(
+                    HomeShelf(
+                        kind = HomeShelfKind.RecentlyPlayed,
+                        key = "recently-played",
+                        items = listOf(track("a"), track("b")),
+                    ),
+                    HomeShelf(
+                        kind = HomeShelfKind.Mixes,
+                        key = "for-you",
+                        items = listOf(
+                            HomeItem.Mix(
+                                key = "mix:id:ada",
+                                artistId = "ada",
+                                artistName = "Ada",
+                                copyIds = listOf("a", "b"),
+                                mediaStoreAlbumId = null,
+                            ),
+                        ),
+                    ),
+                ),
+                accentAlbumId = 4L,
+            ),
+        )
+        val player = FakePlayerController()
+        val scanner = FakeScanner()
+        val viewModel = homeVm(home, player, scanner, granted = true)
+        advanceUntilIdle()
+        assertEquals(Greeting.Evening, viewModel.state.value.greeting)
+        assertEquals(4L, viewModel.state.value.accentAlbumId)
+        assertEquals(listOf(210), home.offsets)
+        assertEquals(listOf(SyncReason.ColdStart), scanner.reasons)
+        assertFalse(viewModel.state.value.empty)
+        viewModel.playTrack("recently-played", "b")
+        assertEquals(listOf(CopyId("a"), CopyId("b")), player.plays.single().copyIds)
+        assertEquals(1, player.plays.single().startIndex)
+        viewModel.playMix("mix:id:ada")
+        assertEquals(0, player.plays.last().startIndex)
+        assertEquals(listOf(CopyId("a"), CopyId("b")), player.plays.last().copyIds)
+    }
+
+    @Test
+    fun `empty snapshot stays empty and a failure can be retried`() = runVmTest {
+        val home = FakeHome(HomeModel(Greeting.Morning, emptyList(), null))
+        val viewModel = homeVm(home, FakePlayerController(), FakeScanner(), granted = false)
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value.empty)
+        assertTrue(viewModel.state.value.shelves.isEmpty())
+        home.failure = IllegalStateException("down")
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value.failed)
+        assertFalse(viewModel.state.value.empty)
+    }
+
+    @Test
+    fun `scan asks for access until it is granted`() = runVmTest {
+        val home = FakeHome(HomeModel(Greeting.Night, emptyList(), null))
+        val scanner = FakeScanner()
+        val permissions = FakePermissions(false)
+        val viewModel = homeVm(home, FakePlayerController(), scanner, granted = false, permissions = permissions)
+        advanceUntilIdle()
+        viewModel.scan()
+        assertTrue(viewModel.state.value.needsPermission)
+        assertTrue(scanner.reasons.isEmpty())
+        permissions.granted = true
+        viewModel.onPermissionResult(true)
+        advanceUntilIdle()
+        assertEquals(listOf(SyncReason.AfterPermission), scanner.reasons)
+        assertFalse(viewModel.state.value.needsPermission)
+    }
+}
+
+private fun track(id: String) = HomeItem.Track(
+    key = "track:$id",
+    copyId = id,
+    clusterKey = id,
+    title = id,
+    subtitle = "Ada",
+    mediaStoreAlbumId = null,
+    telegram = false,
+)
+
+private fun TestScope.homeVm(
+    home: FakeHome,
+    player: FakePlayerController,
+    scanner: FakeScanner,
+    granted: Boolean,
+    permissions: FakePermissions = FakePermissions(granted),
+) = HomeViewModel(
+    home = home,
+    librarySignals = MutableStateFlow(LibrarySummary(0, 0, 0, 0, 0)),
+    playlistSignals = MutableStateFlow<List<UserPlaylist>>(emptyList()),
+    favoriteSignals = MutableStateFlow(emptySet()),
+    player = player,
+    scanner = scanner,
+    permissions = permissions,
+    ioDispatcher = StandardTestDispatcher(testScheduler),
+    clock = { 0L },
+    zoneOffsetMinutes = { 210 },
+)
+
+private class FakeHome(var model: HomeModel) : HomeRepository {
+    val offsets = mutableListOf<Int>()
+    var failure: Exception? = null
+
+    override suspend fun load(zoneOffsetMinutes: Int): HomeModel {
+        offsets += zoneOffsetMinutes
+        failure?.let { throw it }
+        return model
+    }
+}
