@@ -3,6 +3,8 @@
 
 package io.github.sirtypeofficial.nava.library
 
+import androidx.paging.Pager
+import androidx.paging.PagingData
 import io.github.sirtypeofficial.nava.database.AlbumEntity
 import io.github.sirtypeofficial.nava.database.AlbumRow
 import io.github.sirtypeofficial.nava.database.ArtistEntity
@@ -47,8 +49,11 @@ import io.github.sirtypeofficial.nava.model.TrackCopy
 import io.github.sirtypeofficial.nava.telegram.TelegramAudio
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 data class LibraryQuery(
@@ -126,6 +131,16 @@ interface LibraryRepository {
     suspend fun songs(query: LibraryQuery, cursor: PageCursor?, limit: Int): Page<LibraryRow>
     suspend fun albums(query: LibraryQuery, cursor: PageCursor?, limit: Int): Page<Album>
     suspend fun artists(query: LibraryQuery, cursor: PageCursor?, limit: Int): Page<Artist>
+    fun pagedSongs(
+        query: LibraryQuery,
+        ordered: (List<LibraryRow>) -> List<LibraryRow> = { it },
+    ): Flow<PagingData<LibraryRow>>
+    fun pagedAlbums(query: LibraryQuery): Flow<PagingData<Album>>
+    fun pagedArtists(query: LibraryQuery): Flow<PagingData<Artist>>
+    suspend fun songIds(
+        query: LibraryQuery,
+        ordered: (List<LibraryRow>) -> List<LibraryRow> = { it },
+    ): List<CopyId>
     suspend fun search(text: String, hideDuplicates: Boolean): LibrarySearch
     suspend fun album(id: AlbumId): AlbumDetails?
     suspend fun artist(id: ArtistId): ArtistDetails?
@@ -199,6 +214,26 @@ class LibraryRepositoryImpl(
         }
         return pageOf(filtered, cursor, limit)
     }
+
+    override fun pagedSongs(
+        query: LibraryQuery,
+        ordered: (List<LibraryRow>) -> List<LibraryRow>,
+    ): Flow<PagingData<LibraryRow>> = pagingFlow(observeSongs()) {
+        ordered(songs(query, null, Int.MAX_VALUE).items)
+    }
+
+    override fun pagedAlbums(query: LibraryQuery): Flow<PagingData<Album>> = pagingFlow(observeAlbums()) {
+        albums(query, null, Int.MAX_VALUE).items
+    }
+
+    override fun pagedArtists(query: LibraryQuery): Flow<PagingData<Artist>> = pagingFlow(observeArtists()) {
+        artists(query, null, Int.MAX_VALUE).items
+    }
+
+    override suspend fun songIds(
+        query: LibraryQuery,
+        ordered: (List<LibraryRow>) -> List<LibraryRow>,
+    ): List<CopyId> = ordered(songs(query, null, Int.MAX_VALUE).items).map { it.copy.id }
 
     override suspend fun search(text: String, hideDuplicates: Boolean): LibrarySearch {
         val folded = TextFold.fold(text)
@@ -483,7 +518,28 @@ class LibraryRepositoryImpl(
     }
 }
 
-private fun <T> pageOf(items: List<T>, cursor: PageCursor?, limit: Int): Page<T> {
+private fun <T : Any> pagingFlow(invalidations: Flow<*>, load: suspend () -> List<T>): Flow<PagingData<T>> = channelFlow {
+    var current: LibraryCursorPagingSource<T>? = null
+    val updates = launch {
+        invalidations.drop(1).collect { current?.invalidate() }
+    }
+    try {
+        Pager(
+            config = LibraryPaging.config,
+            pagingSourceFactory = {
+                var snapshot: List<T>? = null
+                LibraryCursorPagingSource { cursor, limit ->
+                    val rows = snapshot ?: load().also { snapshot = it }
+                    pageOf(rows, cursor, limit)
+                }.also { current = it }
+            },
+        ).flow.collect { send(it) }
+    } finally {
+        updates.cancel()
+    }
+}
+
+internal fun <T> pageOf(items: List<T>, cursor: PageCursor?, limit: Int): Page<T> {
     val offset = cursor?.value?.toIntOrNull()?.coerceAtLeast(0) ?: 0
     val page = items.drop(offset).take(limit)
     val next = if (offset + page.size < items.size) PageCursor((offset + page.size).toString()) else null

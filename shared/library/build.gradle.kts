@@ -17,10 +17,12 @@ kotlin {
             implementation(projects.shared.local)
             implementation(libs.coroutines.core)
             implementation(libs.koin.core)
+            implementation(libs.paging.common)
         }
         commonTest.dependencies {
             implementation(libs.coroutines.test)
             implementation(libs.koin.test)
+            implementation(libs.paging.testing)
         }
     }
 }
