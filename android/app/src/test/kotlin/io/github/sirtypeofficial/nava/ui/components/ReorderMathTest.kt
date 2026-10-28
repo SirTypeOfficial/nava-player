@@ -27,4 +27,14 @@ class ReorderMathTest {
         assertEquals(-2, dragStep(-100f, 48f))
         assertEquals(0, dragStep(20f, 0f))
     }
+
+    @Test
+    fun `edge scroll speeds up deeper in the zone`() {
+        assertEquals(0f, edgeAutoScrollSpeed(200f, 1_000f, 100f, 800f), 0.01f)
+        assertEquals(-800f, edgeAutoScrollSpeed(0f, 1_000f, 100f, 800f), 0.01f)
+        assertEquals(-400f, edgeAutoScrollSpeed(50f, 1_000f, 100f, 800f), 0.01f)
+        assertEquals(800f, edgeAutoScrollSpeed(1_000f, 1_000f, 100f, 800f), 0.01f)
+        assertEquals(400f, edgeAutoScrollSpeed(950f, 1_000f, 100f, 800f), 0.01f)
+        assertEquals(0f, edgeAutoScrollSpeed(10f, 0f, 100f, 800f), 0.01f)
+    }
 }

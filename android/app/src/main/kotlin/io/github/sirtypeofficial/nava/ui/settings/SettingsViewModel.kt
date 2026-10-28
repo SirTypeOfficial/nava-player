@@ -9,16 +9,38 @@ import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.library.PlayStatsRepository
+import io.github.sirtypeofficial.nava.local.SyncReason
 import io.github.sirtypeofficial.nava.player.NextUpRule
+import io.github.sirtypeofficial.nava.player.platform.EqualizerSupport
+import io.github.sirtypeofficial.nava.settings.AudioSettings
+import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
+import io.github.sirtypeofficial.nava.settings.MinTrackDuration
+import io.github.sirtypeofficial.nava.settings.ReplayGainMode
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
+import io.github.sirtypeofficial.nava.settings.normalizeFolder
+import io.github.sirtypeofficial.nava.settings.parentFolder
 import io.github.sirtypeofficial.nava.telegram.AuthState
+import io.github.sirtypeofficial.nava.ui.access.LibraryScanner
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+data class EqualizerUi(
+    val support: EqualizerSupport = EqualizerSupport.Unknown,
+    val presets: List<String> = emptyList(),
+    val bandCount: Int = 0,
+    val levelMin: Int = -1_500,
+    val levelMax: Int = 1_500,
+)
 
 data class SettingsUiState(
     val hideDuplicates: Boolean = false,
@@ -32,6 +54,11 @@ data class SettingsUiState(
     val crashReportsAvailable: Boolean = false,
     val nextUpRule: NextUpRule = NextUpRule.SameContext,
     val telegram: AuthState = AuthState.Unavailable,
+    val audio: AudioSettings = AudioSettings(),
+    val libraryScan: LibraryScanFilter = LibraryScanFilter(),
+    val knownFolders: List<String> = emptyList(),
+    val pauseOnBecomingNoisy: Boolean = true,
+    val equalizer: EqualizerUi = EqualizerUi(),
 )
 
 class SettingsViewModel(
@@ -39,7 +66,12 @@ class SettingsViewModel(
     repository: LibraryRepository,
     private val crashReportsAvailable: Boolean = false,
     telegramAuth: Flow<AuthState> = flowOf(AuthState.Unavailable),
+    private val scanner: LibraryScanner? = null,
+    private val playStats: PlayStatsRepository? = null,
+    equalizer: Flow<EqualizerUi> = flowOf(EqualizerUi()),
 ) : ViewModel() {
+    private val audioGate = Mutex()
+    private val scanGate = Mutex()
     private val appearance = combine(
         settings.themeMode,
         settings.amoled,
@@ -71,8 +103,34 @@ class SettingsViewModel(
         )
     }
 
-    val state: StateFlow<SettingsUiState> = combine(base, telegramAuth) { ui, auth ->
-        ui.copy(telegram = auth)
+    private val folders = repository.observeSongs().map { rows ->
+        rows.map { parentFolder(it.locatorSummary) }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .sorted()
+    }
+
+    private val extras = combine(
+        settings.pauseOnBecomingNoisy,
+        folders,
+        equalizer,
+    ) { noisy, known, eq ->
+        Triple(noisy, known, eq)
+    }
+
+    val state: StateFlow<SettingsUiState> = combine(
+        combine(base, telegramAuth) { ui, auth -> ui.copy(telegram = auth) },
+        settings.audioSettings,
+        settings.libraryScan,
+        extras,
+    ) { ui, audio, scan, extra ->
+        ui.copy(
+            audio = audio,
+            libraryScan = scan,
+            pauseOnBecomingNoisy = extra.first,
+            knownFolders = extra.second,
+            equalizer = extra.third,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
     fun setHideDuplicates(enabled: Boolean) {
@@ -101,6 +159,76 @@ class SettingsViewModel(
 
     fun setNextUpRule(rule: NextUpRule) {
         viewModelScope.launch { settings.setNextUpRule(rule.storageKey()) }
+    }
+
+    fun setReplayGain(mode: ReplayGainMode) = updateAudio { it.copy(replayGain = mode) }
+
+    fun setPreamp(db: Float) = updateAudio { it.copy(preampDb = db) }
+
+    fun setPreventClipping(enabled: Boolean) = updateAudio { it.copy(preventClipping = enabled) }
+
+    fun setEqualizerEnabled(enabled: Boolean) = updateAudio { it.copy(equalizerEnabled = enabled) }
+
+    fun setEqualizerPreset(index: Int) = updateAudio { it.copy(equalizerPreset = index, equalizerBands = emptyList()) }
+
+    fun setEqualizerBand(index: Int, levelMb: Int) = updateAudio { current ->
+        val bands = current.equalizerBands.toMutableList()
+        while (bands.size <= index) bands += 0
+        bands[index] = levelMb
+        current.copy(equalizerBands = bands, equalizerPreset = -1)
+    }
+
+    fun setSkipSilence(enabled: Boolean) = updateAudio { it.copy(skipSilence = enabled) }
+
+    fun setSpeed(speed: Float) = updateAudio { it.copy(speed = speed) }
+
+    fun setPitch(pitch: Float) = updateAudio { it.copy(pitch = pitch) }
+
+    fun setMinDuration(duration: MinTrackDuration) = updateScan { it.copy(minDuration = duration) }
+
+    fun addIncludeFolder(folder: String) = updateScan { current ->
+        current.copy(includeFolders = current.includeFolders + normalizeFolder(folder))
+    }
+
+    fun removeIncludeFolder(folder: String) = updateScan { current ->
+        current.copy(includeFolders = current.includeFolders - normalizeFolder(folder))
+    }
+
+    fun addExcludeFolder(folder: String) = updateScan { current ->
+        current.copy(excludeFolders = current.excludeFolders + normalizeFolder(folder))
+    }
+
+    fun removeExcludeFolder(folder: String) = updateScan { current ->
+        current.copy(excludeFolders = current.excludeFolders - normalizeFolder(folder))
+    }
+
+    fun setPauseOnBecomingNoisy(enabled: Boolean) {
+        viewModelScope.launch { settings.setPauseOnBecomingNoisy(enabled) }
+    }
+
+    fun clearSearchHistory() {
+        viewModelScope.launch { settings.clearSearchHistory() }
+    }
+
+    fun clearPlayHistory() {
+        viewModelScope.launch { playStats?.clearHistory() }
+    }
+
+    private fun updateAudio(block: (AudioSettings) -> AudioSettings) {
+        viewModelScope.launch {
+            audioGate.withLock {
+                settings.setAudioSettings(block(settings.audioSettings.first()))
+            }
+        }
+    }
+
+    private fun updateScan(block: (LibraryScanFilter) -> LibraryScanFilter) {
+        viewModelScope.launch {
+            scanGate.withLock {
+                settings.setLibraryScan(block(settings.libraryScan.first()))
+                scanner?.scan(SyncReason.UserRefresh)
+            }
+        }
     }
 }
 

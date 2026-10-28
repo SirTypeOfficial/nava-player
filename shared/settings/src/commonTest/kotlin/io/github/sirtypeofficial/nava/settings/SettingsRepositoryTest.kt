@@ -109,6 +109,63 @@ class SettingsRepositoryTest {
         repository.setTelegramHadSession(false)
         assertEquals(false, repository.telegramHadSession.first())
     }
+
+    @Test
+    fun audioLibraryAndHistoryRoundTrip() = runTest {
+        val repository = DataStoreSettingsRepository(InMemoryPreferencesStore())
+        assertEquals(AudioSettings(), repository.audioSettings.first())
+        assertEquals(LibraryScanFilter(), repository.libraryScan.first())
+        assertEquals(true, repository.pauseOnBecomingNoisy.first())
+        assertEquals(emptyList(), repository.searchHistory.first())
+
+        repository.setAudioSettings(
+            AudioSettings(
+                replayGain = ReplayGainMode.Album,
+                preampDb = 8f,
+                preventClipping = false,
+                equalizerEnabled = true,
+                equalizerPreset = 2,
+                equalizerBands = listOf(-100, 400),
+                skipSilence = true,
+                speed = 0.25f,
+                pitch = 3f,
+            ),
+        )
+        repository.setLibraryScan(
+            LibraryScanFilter(
+                minDuration = MinTrackDuration.Off,
+                includeFolders = setOf("/Music/"),
+                excludeFolders = setOf("Podcasts"),
+            ),
+        )
+        repository.setPauseOnBecomingNoisy(false)
+        repository.rememberSearch(" Night ")
+        repository.rememberSearch("Day")
+        repository.rememberSearch("night")
+
+        val audio = repository.audioSettings.first()
+        assertEquals(ReplayGainMode.Album, audio.replayGain)
+        assertEquals(6f, audio.preampDb)
+        assertEquals(false, audio.preventClipping)
+        assertEquals(true, audio.equalizerEnabled)
+        assertEquals(2, audio.equalizerPreset)
+        assertEquals(listOf(-100, 400), audio.equalizerBands)
+        assertEquals(true, audio.skipSilence)
+        assertEquals(0.5f, audio.speed)
+        assertEquals(2f, audio.pitch)
+        assertEquals(
+            LibraryScanFilter(
+                minDuration = MinTrackDuration.Off,
+                includeFolders = setOf("Music"),
+                excludeFolders = setOf("Podcasts"),
+            ),
+            repository.libraryScan.first(),
+        )
+        assertEquals(false, repository.pauseOnBecomingNoisy.first())
+        assertEquals(listOf("night", "Day"), repository.searchHistory.first())
+        repository.clearSearchHistory()
+        assertEquals(emptyList(), repository.searchHistory.first())
+    }
 }
 
 private class InMemoryPreferencesStore : DataStore<Preferences> {

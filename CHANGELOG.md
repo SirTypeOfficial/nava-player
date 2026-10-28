@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Settings for audio (ReplayGain mode, preamp, clipping prevention, equalizer, skip silence, speed, and pitch), library folders and minimum track length, pause when headphones unplug, clear search history, and clear play history. About shows the version, the GPL-3.0-or-later licence, a credit, the source repository, and an open-source notice. English and Persian.
+- Drag-to-reorder scrolls a long list when the dragged row nears the top or bottom edge.
 - Now Playing artwork gradient from the album's vibrant, dominant, or muted colour, with a play/pause scale, an animated play button, elapsed and remaining time, and haptic feedback on previous, play/pause, next, and favorite. Those animations are skipped when the system animator scale is off.
 - Mini player tinted from the same colour, with a progress line. Swipe sideways to skip (the direction follows layout direction), and swipe up or tap to open Now Playing. The artwork is a shared element. Predictive back closes Now Playing.
 - Queue drag to reorder, swipe to remove, and the song menu (play next, add to playlist, favorite, remove). Move up and down stay in the menu and as accessibility actions.
@@ -19,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Closing the player cancels the Telegram download for the file that was playing. Other queued files are not reprioritized.
 
 ### Fixed
+- The Room database is no longer opened on the main thread during startup. StrictMode stays on in debug builds.
 - A failed library scan shows an error with retry when that tab has nothing to list.
 - Telegram playback waits on TDLib's downloaded prefix, not the on-disk file length, and a seek outside that prefix starts a new download. A timeout or a failed download is reported to the player instead of hanging, and closing playback cancels the wait.
 - The Telegram chat list loads the main and archive lists past the first 100 chats, drops duplicate ids, and can be filtered by title. A failed load shows an error with retry (English and Persian).

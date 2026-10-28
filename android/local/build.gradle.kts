@@ -18,6 +18,7 @@ dependencies {
     implementation(projects.shared.dedup)
     implementation(projects.shared.database)
     implementation(projects.shared.model)
+    implementation(projects.shared.settings)
     implementation(libs.coroutines.core)
     implementation(libs.koin.core)
     testImplementation(libs.junit)

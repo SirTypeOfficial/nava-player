@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Nava contributors
+
+package io.github.sirtypeofficial.nava.player.platform
+
+import io.github.sirtypeofficial.nava.settings.AudioSettings
+import io.github.sirtypeofficial.nava.settings.ReplayGainMode
+import io.github.sirtypeofficial.nava.settings.ReplayGainTags
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AudioEffectBindingTest {
+    @Test
+    fun sessionIdIsForwardedAndAMissingEffectDisables() {
+        val fake = FakeEffect()
+        val binding = AudioEffectBinding(fake)
+        assertTrue(binding.bind(7, true))
+        assertEquals(7, fake.session)
+        assertEquals(7, binding.boundSession)
+        assertTrue(binding.supported)
+
+        fake.ok = false
+        assertFalse(binding.bind(8, true))
+        assertFalse(binding.supported)
+        assertEquals(0, binding.boundSession)
+    }
+
+    @Test
+    fun playbackMappingAppliesGainSilenceAndSpeed() {
+        val sink = FakeSink(sessionId = 4)
+        val fake = FakeEffect()
+        val binding = AudioEffectBinding(fake)
+        applyPlaybackAudio(
+            sink = sink,
+            settings = AudioSettings(
+                replayGain = ReplayGainMode.Track,
+                preampDb = 0f,
+                preventClipping = true,
+                equalizerEnabled = true,
+                skipSilence = true,
+                speed = 1.5f,
+                pitch = 0.5f,
+            ),
+            tags = ReplayGainTags(trackGainDb = -6f, trackPeak = 1f),
+            binding = binding,
+        )
+        assertTrue(sink.skipSilence)
+        assertEquals(1.5f, sink.speed, 0.001f)
+        assertEquals(0.5f, sink.pitch, 0.001f)
+        assertEquals(0.501f, sink.volume, 0.01f)
+        assertEquals(4, fake.session)
+    }
+}
+
+private class FakeEffect : SessionEffect {
+    var session: Int = 0
+    var ok: Boolean = true
+    var released: Boolean = false
+
+    override fun attach(sessionId: Int): Boolean {
+        session = sessionId
+        released = false
+        return ok
+    }
+
+    override fun release() {
+        released = true
+        session = 0
+    }
+}
+
+private class FakeSink(override val sessionId: Int) : PlaybackAudioSink {
+    override var skipSilence: Boolean = false
+    override var speed: Float = 1f
+    override var pitch: Float = 1f
+    override var volume: Float = 1f
+}

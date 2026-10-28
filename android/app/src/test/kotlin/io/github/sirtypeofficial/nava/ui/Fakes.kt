@@ -34,8 +34,12 @@ import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
+import io.github.sirtypeofficial.nava.settings.AudioSettings
+import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.SongSort
+import io.github.sirtypeofficial.nava.settings.normalized
+import io.github.sirtypeofficial.nava.settings.rememberSearchQuery
 import io.github.sirtypeofficial.nava.library.FavoriteSource
 import io.github.sirtypeofficial.nava.library.FavoritesRepository
 import io.github.sirtypeofficial.nava.player.PlayerController
@@ -149,6 +153,34 @@ internal class FakeSettings(initial: Boolean = false) : SettingsRepository {
     override val telegramHadSession: Flow<Boolean> = telegramSession
     override suspend fun setTelegramHadSession(had: Boolean) {
         telegramSession.value = had
+    }
+
+    private val audio = MutableStateFlow(AudioSettings())
+    override val audioSettings: Flow<AudioSettings> = audio
+    override suspend fun setAudioSettings(value: AudioSettings) {
+        audio.value = value.normalized()
+    }
+
+    private val scan = MutableStateFlow(LibraryScanFilter())
+    override val libraryScan: Flow<LibraryScanFilter> = scan
+    override suspend fun setLibraryScan(value: LibraryScanFilter) {
+        scan.value = value.normalized()
+    }
+
+    private val noisy = MutableStateFlow(true)
+    override val pauseOnBecomingNoisy: Flow<Boolean> = noisy
+    override suspend fun setPauseOnBecomingNoisy(enabled: Boolean) {
+        noisy.value = enabled
+    }
+
+    private val searches = MutableStateFlow<List<String>>(emptyList())
+    override val searchHistory: Flow<List<String>> = searches
+    override suspend fun rememberSearch(query: String) {
+        searches.value = rememberSearchQuery(searches.value, query)
+    }
+
+    override suspend fun clearSearchHistory() {
+        searches.value = emptyList()
     }
 }
 

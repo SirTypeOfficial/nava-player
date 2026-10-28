@@ -12,8 +12,10 @@ fun dispatchersModule(dispatchers: NavaDispatchers = DefaultNavaDispatchers()): 
     single { dispatchers }
 }
 
-fun databaseModule(database: NavaDatabase): Module = module {
-    single { database }
+fun databaseModule(database: NavaDatabase): Module = databaseModule { database }
+
+fun databaseModule(open: () -> NavaDatabase): Module = module {
+    single { open() }
     single<LibraryDao> { get<NavaDatabase>().libraryDao() }
     single<PlaylistDao> { get<NavaDatabase>().playlistDao() }
 }

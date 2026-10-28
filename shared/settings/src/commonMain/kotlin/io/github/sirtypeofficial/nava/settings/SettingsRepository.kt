@@ -53,6 +53,19 @@ interface SettingsRepository {
 
     val telegramHadSession: Flow<Boolean>
     suspend fun setTelegramHadSession(had: Boolean)
+
+    val audioSettings: Flow<AudioSettings>
+    suspend fun setAudioSettings(value: AudioSettings)
+
+    val libraryScan: Flow<LibraryScanFilter>
+    suspend fun setLibraryScan(value: LibraryScanFilter)
+
+    val pauseOnBecomingNoisy: Flow<Boolean>
+    suspend fun setPauseOnBecomingNoisy(enabled: Boolean)
+
+    val searchHistory: Flow<List<String>>
+    suspend fun rememberSearch(query: String)
+    suspend fun clearSearchHistory()
 }
 
 enum class SongSortField { Title, Artist, Album, DateAdded, Duration, FileName }
@@ -194,6 +207,55 @@ class DataStoreSettingsRepository(
         store.edit { prefs -> prefs[TELEGRAM_HAD_SESSION] = had }
     }
 
+    override val audioSettings: Flow<AudioSettings> = store.data.map { prefs -> prefs.toAudioSettings() }
+
+    override suspend fun setAudioSettings(value: AudioSettings) {
+        val stored = value.normalized()
+        store.edit { prefs ->
+            prefs[RG_MODE] = stored.replayGain.storageKey()
+            prefs[RG_PREAMP] = preampToStored(stored.preampDb)
+            prefs[RG_CLIP] = stored.preventClipping
+            prefs[EQ_ENABLED] = stored.equalizerEnabled
+            prefs[EQ_PRESET] = stored.equalizerPreset
+            prefs[EQ_BANDS] = encodeBands(stored.equalizerBands)
+            prefs[SKIP_SILENCE] = stored.skipSilence
+            prefs[SPEED] = rateToStored(stored.speed)
+            prefs[PITCH] = rateToStored(stored.pitch)
+        }
+    }
+
+    override val libraryScan: Flow<LibraryScanFilter> = store.data.map { prefs -> prefs.toLibraryScan() }
+
+    override suspend fun setLibraryScan(value: LibraryScanFilter) {
+        val stored = value.normalized()
+        store.edit { prefs ->
+            prefs[MIN_DURATION] = stored.minDuration.storageKey()
+            prefs[INCLUDE_FOLDERS] = stored.includeFolders
+            prefs[EXCLUDE_FOLDERS] = stored.excludeFolders
+        }
+    }
+
+    override val pauseOnBecomingNoisy: Flow<Boolean> =
+        store.data.map { prefs -> prefs[PAUSE_NOISY] ?: true }
+
+    override suspend fun setPauseOnBecomingNoisy(enabled: Boolean) {
+        store.edit { prefs -> prefs[PAUSE_NOISY] = enabled }
+    }
+
+    override val searchHistory: Flow<List<String>> =
+        store.data.map { prefs -> decodeSearchHistory(prefs[SEARCH_HISTORY]) }
+
+    override suspend fun rememberSearch(query: String) {
+        store.edit { prefs ->
+            val next = rememberSearchQuery(decodeSearchHistory(prefs[SEARCH_HISTORY]), query)
+            prefs[SEARCH_HISTORY] = encodeSearchHistory(next)
+        }
+    }
+
+    override suspend fun clearSearchHistory() {
+        store.edit { prefs -> prefs.remove(SEARCH_HISTORY) }
+    }
+
     private companion object {
         const val SOURCE_PRESET = "preset"
         const val SOURCE_DYNAMIC = "dynamic"
@@ -215,6 +277,20 @@ private val SONG_SORT_DESC = booleanPreferencesKey("song_sort_desc")
 private val TELEGRAM_CHATS = stringSetPreferencesKey("telegram_music_chats")
 private val TELEGRAM_CURSORS = stringPreferencesKey("telegram_sync_cursors")
 private val TELEGRAM_HAD_SESSION = booleanPreferencesKey("telegram_had_session")
+private val RG_MODE = stringPreferencesKey("replay_gain_mode")
+private val RG_PREAMP = intPreferencesKey("replay_gain_preamp_centi")
+private val RG_CLIP = booleanPreferencesKey("replay_gain_prevent_clip")
+private val EQ_ENABLED = booleanPreferencesKey("equalizer_enabled")
+private val EQ_PRESET = intPreferencesKey("equalizer_preset")
+private val EQ_BANDS = stringPreferencesKey("equalizer_bands")
+private val SKIP_SILENCE = booleanPreferencesKey("skip_silence")
+private val SPEED = intPreferencesKey("playback_speed_milli")
+private val PITCH = intPreferencesKey("playback_pitch_milli")
+private val MIN_DURATION = stringPreferencesKey("min_track_duration")
+private val INCLUDE_FOLDERS = stringSetPreferencesKey("library_include_folders")
+private val EXCLUDE_FOLDERS = stringSetPreferencesKey("library_exclude_folders")
+private val PAUSE_NOISY = booleanPreferencesKey("pause_on_becoming_noisy")
+private val SEARCH_HISTORY = stringPreferencesKey("search_history")
 
 private fun encodeCursors(cursors: Map<Long, Long>): String =
     cursors.entries.sortedBy { it.key }.joinToString(",") { "${it.key}=${it.value}" }
@@ -243,6 +319,24 @@ private fun themeModeOf(value: String?): ThemeMode = when (value) {
     "dark" -> ThemeMode.Dark
     else -> ThemeMode.System
 }
+
+private fun Preferences.toAudioSettings(): AudioSettings = AudioSettings(
+    replayGain = replayGainModeOf(this[RG_MODE]),
+    preampDb = (this[RG_PREAMP] ?: 0) / 100f,
+    preventClipping = this[RG_CLIP] ?: true,
+    equalizerEnabled = this[EQ_ENABLED] ?: false,
+    equalizerPreset = this[EQ_PRESET] ?: 0,
+    equalizerBands = decodeBands(this[EQ_BANDS]),
+    skipSilence = this[SKIP_SILENCE] ?: false,
+    speed = (this[SPEED] ?: 1_000) / 1_000f,
+    pitch = (this[PITCH] ?: 1_000) / 1_000f,
+)
+
+private fun Preferences.toLibraryScan(): LibraryScanFilter = LibraryScanFilter(
+    minDuration = minTrackDurationOf(this[MIN_DURATION]),
+    includeFolders = this[INCLUDE_FOLDERS].orEmpty(),
+    excludeFolders = this[EXCLUDE_FOLDERS].orEmpty(),
+)
 
 private fun Preferences.toThemeSource(): ThemeSource {
     val preset = this[THEME_PRESET] ?: ThemePreset.Ink.id

@@ -14,23 +14,33 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.sirtypeofficial.nava.database.NavaDatabase
 import io.github.sirtypeofficial.nava.designsystem.NavaTheme
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSettings
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
+import io.github.sirtypeofficial.nava.model.NavaDispatchers
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.ui.NavaApp
+import kotlinx.coroutines.withContext
 import org.koin.core.context.GlobalContext
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val settingsRepository = GlobalContext.get().get<SettingsRepository>()
+        val koin = GlobalContext.get()
+        val settingsRepository = koin.get<SettingsRepository>()
+        val io = koin.get<NavaDispatchers>().io
         setContent {
+            val databaseReady by produceState(false) {
+                withContext(io) { koin.get<NavaDatabase>() }
+                value = true
+            }
             val mode by settingsRepository.themeMode.collectAsStateWithLifecycle(ThemeMode.System)
             val amoled by settingsRepository.amoled.collectAsStateWithLifecycle(false)
             val source by settingsRepository.themeSource.collectAsStateWithLifecycle(
@@ -45,7 +55,7 @@ class MainActivity : ComponentActivity() {
                 settings = ThemeSettings(mode = mode, amoled = amoled, source = source),
                 dynamicScheme = dynamicSchemeOrNull(source, dark),
             ) {
-                NavaApp()
+                if (databaseReady) NavaApp()
             }
         }
     }
