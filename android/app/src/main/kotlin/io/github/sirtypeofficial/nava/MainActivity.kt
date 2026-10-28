@@ -3,6 +3,7 @@
 
 package io.github.sirtypeofficial.nava
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -14,7 +15,9 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.sirtypeofficial.nava.database.NavaDatabase
@@ -24,14 +27,18 @@ import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSettings
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
+import io.github.sirtypeofficial.nava.player.platform.EXTRA_OPEN_NOW_PLAYING
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.ui.NavaApp
 import kotlinx.coroutines.withContext
 import org.koin.core.context.GlobalContext
 
 class MainActivity : ComponentActivity() {
+    private var openNowPlayingRequest by mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) noteOpenNowPlaying(intent)
         enableEdgeToEdge()
         val koin = GlobalContext.get()
         val settingsRepository = koin.get<SettingsRepository>()
@@ -55,9 +62,21 @@ class MainActivity : ComponentActivity() {
                 settings = ThemeSettings(mode = mode, amoled = amoled, source = source),
                 dynamicScheme = dynamicSchemeOrNull(source, dark),
             ) {
-                if (databaseReady) NavaApp()
+                if (databaseReady) NavaApp(openNowPlayingRequest = openNowPlayingRequest)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        noteOpenNowPlaying(intent)
+    }
+
+    private fun noteOpenNowPlaying(intent: Intent) {
+        if (!intent.getBooleanExtra(EXTRA_OPEN_NOW_PLAYING, false)) return
+        intent.removeExtra(EXTRA_OPEN_NOW_PLAYING)
+        openNowPlayingRequest++
     }
 }
 
