@@ -15,11 +15,11 @@ Feature specs for work that is not finished live in `docs/features/`. There is n
 | 0.3.0 | Themes | Done |
 | 0.3.x | Startup, scan, Crashlytics, releasing | Done (shipped in 0.4.0) |
 | 0.4.0 | Telegram (official TDLib, Java/JNI) | Done |
-| 0.5.0 | Queue and playback | In progress |
-| 0.6.0 | Playlists | Next |
-| 0.7.0 | Premium UI | Later |
-| 0.8.0 | Settings surface | Later |
-| 0.9.0 | Hardening / RC | Later |
+| 0.5.0 | Queue and playback | Done |
+| 0.6.0 | Playlists | Done (shipped in 0.4.0) |
+| 0.7.0 | Premium UI | In progress |
+| 0.8.0 | Settings surface | In progress |
+| 0.9.0 | Hardening / RC | Next |
 | 1.0.0 | Sellable | Later |
 
 ## 0.1.0 — Foundation — Done
@@ -76,7 +76,9 @@ Official TDLib **1.8.69** through the Java/JNI API (`org.drinkless.tdlib.TdApi`,
 
 The `td_json` plus generated-Kotlin path stays in ADR-0002 as history and as the recorded option for a later iOS client. It is not the Android 0.4 implementation. `docs/PLAN.md` section 2 has the decision note.
 
-## 0.5.0 — Queue and playback — In progress
+## 0.5.0 — Queue and playback — Done
+
+Released 2026-10-28.
 
 The 0.1.0 queue (play, shuffle, repeat, move, remove, jump) is Done. Queue context, the playlists data layer and the playlists UI shipped in the 0.4.0 tag. Spec: `docs/features/queue-context.md`.
 
@@ -91,8 +93,13 @@ The 0.1.0 queue (play, shuffle, repeat, move, remove, jump) is Done. Queue conte
 - Now Playing home-screen widget (Glance 1.2.0): title, artist, artwork, previous, play/pause, and next. A tap opens Now Playing. Starts at 2×1 and resizes horizontally or vertically. Spec: `docs/features/widget.md`.
 - Done: offline lyrics on Now Playing. A sidecar `.lrc` or `.LRC` file with the same name, or embedded ID3 USLT/SYLT, Vorbis `LYRICS` / `UNSYNCEDLYRICS`, and MP4 `©lyr`, read when the listener opens lyrics. Telegram tracks and online lookup are later. Spec: `docs/features/lyrics.md`.
 - Android Auto browse tree: Home (recently played, most played, recently added), playlists, albums, artists, paged songs, favorites, and voice search. Spec: `docs/features/android-auto.md`.
+- Done: Home (greeting, shelves, empty scan and Telegram) and Paging 3 for library songs, albums, artists, and search songs.
 
-## 0.6.0 — Playlists — Next
+The home-screen widget and the baseline profile seed are on master in `[Unreleased]`. They are not part of the 0.5.0 tag.
+
+## 0.6.0 — Playlists — Done
+
+Shipped in the 0.4.0 tag.
 
 Specs: `docs/features/playlists.md`, `docs/features/smart-playlists.md`.
 
@@ -102,32 +109,27 @@ Specs: `docs/features/playlists.md`, `docs/features/smart-playlists.md`.
 - Play count, last played, and history.
 - Smart playlists: Recently played, Most played, Recently added, Favorites, Never played.
 
-## 0.7.0 — Premium UI — Later
+## 0.7.0 — Premium UI — In progress
 
 Spec: `docs/features/now-playing-ui.md`. Home shelves: `docs/features/home.md`.
 
-- Dark-first layout and bold type.
-- Immersive Now Playing with an artwork gradient.
-- Shared-element transitions. Swipe the mini player up into Now Playing.
-- Home (p12, on `feat/home-screen`): first bottom-bar destination. Greeting, Jump back in, Recently played, Most played (30 days, then all-time), Recently added, Favorites, Your playlists, and on-device daily mixes. Empty library offers a scan and Telegram. Search songs use Paging 3 with no 100-row cap.
-- Empty, loading, and error states.
-- Spacing tokens, Material 3 motion, predictive back, haptics, edge-to-edge.
-- Paging 3 for library songs, albums, and artists (done in p10). A seed baseline profile and `:android:baselineprofile` shipped in p13 (`docs/performance/baseline-profile.md`). A device-generated profile is still open.
+- Done in 0.5.0: immersive Now Playing, shared artwork, swipe or tap from the mini player, Home shelves, empty/loading/error states, paging, predictive back, and transport haptics.
+- Still open: dark-first layout and bold type.
+- On master in `[Unreleased]`: the baseline profile seed (`docs/performance/baseline-profile.md`) and the Now Playing widget. A device-generated profile is still open.
 
-## 0.8.0 — Settings surface — Later
+## 0.8.0 — Settings surface — In progress
 
 Spec: `docs/features/settings.md`.
 
-- Audio: loudness normalization when a file has no ReplayGain tag is still open. Tag ReplayGain, crossfade, the equalizer, skip silence, and speed are already in Settings.
-- Library: folder include and exclude, minimum duration.
-- Playback, appearance, and privacy.
+- Audio: loudness normalization when a file has no ReplayGain tag is still open. Tag ReplayGain, crossfade, the equalizer, skip silence, and speed shipped in 0.5.0.
+- Library folder include and exclude, and minimum duration, shipped in 0.5.0. Playback, appearance, privacy, and About shipped with that release. The privacy policy screen is on master in `[Unreleased]`.
 
 Appearance (0.3.0) and the `gms` crash-report switch (0.3.x) are already shipped. 0.8 groups them with the controls above.
 
-## 0.9.0 — Hardening / RC — Later
+## 0.9.0 — Hardening / RC — Next
 
-- Accessibility: TalkBack, contrast, font scale.
-- RTL and Persian QA.
+- Accessibility: TalkBack labels were reviewed in code (`docs/accessibility.md`). A device TalkBack pass and font scale are still open. Contrast for built-in themes is `ContrastTest`.
+- RTL and Persian string keys are checked by `StringParityTest`. A device pass is still open.
 - Performance budgets (the 1.0 numbers below). Cold-start measurement: `docs/performance/baseline-profile.md`.
 - Crash-free rate on opt-in `gms` data.
 - F-Droid reproducibility for `foss`.
@@ -141,13 +143,13 @@ All of the following are true on a release candidate. Each one is checked by a t
 - A 10k-track library finishes its first scan in under 60 s and an incremental scan in under 3 s on that same class of device.
 - Main paths (launch, permission grant, scan, play, pause, seek, queue change, settings) report no ANR and no StrictMode violation in a debuggable build.
 - Crash-free sessions are at least 99.5% on `gms`, measured from opt-in Crashlytics data only. `foss` is not part of that figure.
-- Every user-visible string exists in English and Persian.
-- Every control has a TalkBack label.
-- Every theme meets WCAG AA contrast for text and icons on their surfaces.
-- The repository contains no secrets, keystores, `local.properties`, or `.so` files.
+- Every user-visible string exists in English and Persian. Checked by `StringParityTest` (`values` and `values-fa`, including plurals and string arrays, ignoring `translatable="false"`).
+- Every control has a TalkBack label. Checked by the code audit in `docs/accessibility.md`. A device pass is still open.
+- Every theme meets WCAG AA contrast for text and icons on their surfaces. Checked by `ContrastTest` for light, dark, AMOLED, each preset, and the default accent. Dynamic color and artwork tints are outside that test.
+- The repository contains no secrets, keystores, `local.properties`, or `.so` files. Checked by `RepositoryHygieneTest`.
 - The `foss` build is Google-free (no Firebase, no Play Services).
 - A signed Android App Bundle is produced for Play App Signing. The upload key stays outside the repository (`docs/RELEASING.md`).
-- A privacy policy is published and linked from the store listing and from Settings.
+- A privacy policy is published and linked from the store listing and from Settings. `docs/PRIVACY.md` is shown from Settings > About, and the web row uses one URL constant. The store listing link is still open.
 - Store listing assets exist (icon, feature graphic, phone screenshots in English and Persian).
 
 ## Credit

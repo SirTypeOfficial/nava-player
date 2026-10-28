@@ -214,3 +214,11 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: not run on a device or the Desktop Head Unit. SAF copies have no playback URI. Auto most-played is all-time (limit 100); the phone Home shelf prefers 30 days and shows 12. The browser allowlist is package name plus system and bluetooth uid, not a signature check. `:android:player:lintDebug` reports existing `UnsafeOptInUsageError` and `WrongConstant` findings (Kotlin `@OptIn` on Media3 Java markers); it is not part of the gate yet. `RepositoryBrowseLoader` has no Room test.
 - Operator: `.\gradlew.bat :android:player:testDebugUnitTest --tests io.github.sirtypeofficial.nava.player.platform.BrowseMediaIdTest --tests io.github.sirtypeofficial.nava.player.platform.BrowseTreeTest --tests io.github.sirtypeofficial.nava.player.platform.BrowseActionsTest --tests io.github.sirtypeofficial.nava.player.platform.BrowseAccessTest :android:app:assembleFossDebug :android:app:assembleGmsDebug --console=plain`
 
+### 2026-10-28 — p18 release readiness checks
+- Status: verified. Full suite green (264 tests, 0 failures); assembleFossDebug and assembleGmsDebug pass; lintFossDebug has 0 errors.
+- Tests added and passing: StringParityTest, ContrastTest, RepositoryHygieneTest, PrivacyPolicyTest.
+- Contrast: dark accent primary is mixed 45% toward white so onPrimary text clears WCAG AA. Other built-in pairs were already above the limits.
+- Privacy: docs/PRIVACY.md, Settings > About dialog, and one policy URL constant. TalkBack notes are in docs/accessibility.md.
+- Open: device TalkBack, font scale, dynamic color and artwork contrast, store listing. RepositoryHygieneTest checks git-tracked files (falls back to a tree walk without git) for local.properties, keystores, google-services.json, .so files, TdApi.java and a hardcoded api_hash.
+- Next: Sleep timer persistence and playlist detail paging (p17).
+

@@ -40,6 +40,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
@@ -189,10 +190,14 @@ internal fun SleepTimerSheet(
                     )
                 }
                 val fadeLabel = stringResource(R.string.sleep_fade)
+                val fadeState = stringResource(if (fadeOn) R.string.state_on else R.string.state_off)
                 Switch(
                     checked = fadeOn,
                     onCheckedChange = actions.setFade,
-                    modifier = Modifier.semantics { contentDescription = fadeLabel },
+                    modifier = Modifier.semantics {
+                        contentDescription = fadeLabel
+                        stateDescription = fadeState
+                    },
                 )
             }
         }

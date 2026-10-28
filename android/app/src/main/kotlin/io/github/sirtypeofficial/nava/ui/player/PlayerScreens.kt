@@ -88,10 +88,12 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -142,6 +144,7 @@ fun MiniPlayer(
             modifier = Modifier
                 .fillMaxWidth()
                 .semantics {
+                    role = Role.Button
                     testTag = "nava-mini-player"
                     testTagsAsResourceId = true
                     onClick(label = openLabel) {
@@ -475,6 +478,8 @@ private fun SeekRow(state: NowPlayingUiState, onSeek: (Long) -> Unit) {
     val elapsedMs = value.toLong()
     val remainingMs = (duration - elapsedMs).coerceAtLeast(0L)
     val seekLabel = stringResource(R.string.cd_seek)
+    val elapsedLabel = stringResource(R.string.cd_elapsed, formatClock(elapsedMs))
+    val remainingLabel = stringResource(R.string.cd_remaining, formatClock(remainingMs))
     Column {
         Slider(
             value = value,
@@ -485,10 +490,11 @@ private fun SeekRow(state: NowPlayingUiState, onSeek: (Long) -> Unit) {
             },
             valueRange = 0f..rangeEnd,
             enabled = duration > 0L,
-            modifier = Modifier.semantics { contentDescription = seekLabel },
+            modifier = Modifier.semantics {
+                contentDescription = seekLabel
+                stateDescription = elapsedLabel
+            },
         )
-        val elapsedLabel = stringResource(R.string.cd_elapsed, formatClock(elapsedMs))
-        val remainingLabel = stringResource(R.string.cd_remaining, formatClock(remainingMs))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
                 text = formatClock(elapsedMs),
@@ -587,10 +593,13 @@ private fun RepeatRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val shuffleState = stringResource(if (state.shuffle) R.string.state_on else R.string.state_off)
         IconToggleButton(
             checked = state.shuffle,
             onCheckedChange = onShuffle,
-            modifier = Modifier.size(NavaSpacing.touch),
+            modifier = Modifier
+                .size(NavaSpacing.touch)
+                .semantics { stateDescription = shuffleState },
         ) {
             Icon(Icons.Filled.Shuffle, contentDescription = stringResource(R.string.action_shuffle))
         }

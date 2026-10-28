@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextDirection
@@ -40,7 +41,7 @@ import io.github.sirtypeofficial.nava.ui.format.formatClock
 import io.github.sirtypeofficial.nava.ui.format.isolate
 
 @Composable
-fun ArtworkPlaceholder(modifier: Modifier = Modifier) {
+fun ArtworkPlaceholder(modifier: Modifier = Modifier, contentDescription: String? = null) {
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(NavaRadius.medium))
@@ -49,7 +50,7 @@ fun ArtworkPlaceholder(modifier: Modifier = Modifier) {
     ) {
         Icon(
             imageVector = Icons.Filled.MusicNote,
-            contentDescription = null,
+            contentDescription = contentDescription,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -64,7 +65,7 @@ fun AlbumArt(
     contentDescription: String? = null,
 ) {
     if (albumId == null || albumId == 0L) {
-        ArtworkPlaceholder(modifier)
+        ArtworkPlaceholder(modifier, contentDescription)
         return
     }
     SubcomposeAsyncImage(
@@ -77,7 +78,7 @@ fun AlbumArt(
         if (state is AsyncImagePainter.State.Success) {
             SubcomposeAsyncImageContent()
         } else {
-            ArtworkPlaceholder(Modifier.fillMaxSize())
+            ArtworkPlaceholder(Modifier.fillMaxSize(), contentDescription)
         }
     }
 }
@@ -102,7 +103,7 @@ fun TrackRow(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .clickable(onClick = onClick)
+                .clickable(role = Role.Button, onClick = onClick)
                 .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(NavaSpacing.md),

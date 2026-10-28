@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sirtypeofficial.nava.R
@@ -115,6 +116,7 @@ fun TelegramSourcesList(
         if (!state.loading && !state.error) shown.forEach { row ->
             val title = row.title.ifBlank { stringResource(R.string.telegram_chat_untitled) }
             val toggle = stringResource(R.string.telegram_source_toggle, title)
+            val toggleState = stringResource(if (row.selected) R.string.state_on else R.string.state_off)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -128,7 +130,10 @@ fun TelegramSourcesList(
                 Switch(
                     checked = row.selected,
                     onCheckedChange = { onToggle(row.id, it) },
-                    modifier = Modifier.semantics { contentDescription = toggle },
+                    modifier = Modifier.semantics {
+                        contentDescription = toggle
+                        stateDescription = toggleState
+                    },
                 )
             }
         }

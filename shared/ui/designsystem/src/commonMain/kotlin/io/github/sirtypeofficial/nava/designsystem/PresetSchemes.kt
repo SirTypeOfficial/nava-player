@@ -213,7 +213,8 @@ private fun accentScheme(argb: Int, dark: Boolean): ColorScheme {
     val accent = Color(argb.toLong() and 0xFFFFFFFF)
     val seed = if (dark) {
         Seed(
-            primary = mix(accent, Color.White, 0.35f),
+            // 0.45 keeps onPrimary text at WCAG AA for the default accent.
+            primary = mix(accent, Color.White, 0.45f),
             onPrimary = onSurfaceLight,
             primaryContainer = mix(accent, Color.Black, 0.45f),
             onPrimaryContainer = mix(accent, Color.White, 0.8f),
@@ -255,6 +256,24 @@ private fun ColorScheme.amoledBlack(): ColorScheme = copy(
     surfaceContainerHigh = Color.Black,
     surfaceContainerHighest = Color.Black,
 )
+
+fun builtInSchemes(): List<Pair<String, ColorScheme>> {
+    val presets = ThemePreset.entries.flatMap { preset ->
+        val source = ThemeSource.Preset(preset.id)
+        listOf(
+            "${preset.id}-light" to buildColorScheme(source, dark = false, amoled = false),
+            "${preset.id}-dark" to buildColorScheme(source, dark = true, amoled = false),
+            "${preset.id}-amoled" to buildColorScheme(source, dark = true, amoled = true),
+        )
+    }
+    val accent = ThemeSource.Accent(ThemeAccentSwatches.first())
+    val accents = listOf(
+        "accent-light" to buildColorScheme(accent, dark = false, amoled = false),
+        "accent-dark" to buildColorScheme(accent, dark = true, amoled = false),
+        "accent-amoled" to buildColorScheme(accent, dark = true, amoled = true),
+    )
+    return presets + accents
+}
 
 internal fun mix(from: Color, to: Color, amount: Float): Color = Color(
     red = from.red + (to.red - from.red) * amount,
