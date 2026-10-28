@@ -5,6 +5,8 @@
 
 package io.github.sirtypeofficial.nava.ui.settings
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
@@ -58,6 +61,7 @@ import io.github.sirtypeofficial.nava.player.platform.EqualizerStatus
 import io.github.sirtypeofficial.nava.player.platform.EqualizerSupport
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.resolvedEqualizerCatalog
+import io.github.sirtypeofficial.nava.local.TelegramDownloadLocations
 import io.github.sirtypeofficial.nava.settings.relativeFolderFromDocumentId
 import io.github.sirtypeofficial.nava.ui.access.MusicSourceScanner
 import kotlinx.coroutines.flow.combine
@@ -193,6 +197,16 @@ fun SettingsScreen(
         val folder = uri?.let { relativeFolderFromDocumentId(DocumentsContract.getTreeDocumentId(it)) }
         if (folder != null) onAddExclude(folder)
     }
+    val context = LocalContext.current
+    val telegramTree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        }
+        val folder = uri?.let { relativeFolderFromDocumentId(DocumentsContract.getTreeDocumentId(it)) }
+        if (folder != null) onAddInclude(folder)
+    }
     val darkPossible = state.themeMode == ThemeMode.Dark ||
         (state.themeMode == ThemeMode.System && isSystemInDarkTheme())
     Column(modifier = Modifier.fillMaxSize()) {
@@ -233,6 +247,25 @@ fun SettingsScreen(
                 onCrossfade = onCrossfade,
             )
             SectionTitle(stringResource(R.string.settings_library))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = NavaSpacing.touch)
+                    .clickable(role = Role.Button) {
+                        telegramTree.launch(telegramDownloadsInitialUri())
+                    }
+                    .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_find_telegram_downloads),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Text(
+                    text = stringResource(R.string.settings_find_telegram_downloads_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             SettingSwitch(
                 title = stringResource(R.string.settings_hide_duplicates),
                 body = stringResource(R.string.settings_hide_duplicates_body),
@@ -490,6 +523,11 @@ private fun ThemeMode.label(): Int = when (this) {
     ThemeMode.Light -> R.string.settings_theme_light
     ThemeMode.Dark -> R.string.settings_theme_dark
 }
+
+internal fun telegramDownloadsInitialUri(): Uri = DocumentsContract.buildDocumentUri(
+    "com.android.externalstorage.documents",
+    TelegramDownloadLocations.OFFICIAL_TREE_DOCUMENT_ID,
+)
 
 private fun ThemePreset.label(): Int = when (this) {
     ThemePreset.Ink -> R.string.theme_preset_ink

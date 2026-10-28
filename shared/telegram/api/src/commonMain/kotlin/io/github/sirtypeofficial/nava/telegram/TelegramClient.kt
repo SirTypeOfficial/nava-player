@@ -25,5 +25,8 @@ interface TelegramClient {
 
     suspend fun downloadedPrefixSize(fileId: Int, offset: Long): Long
 
+    /** Path when TDLib already has the whole file. Empty means a download is still required. */
+    suspend fun completedLocalPath(fileId: Int): String? = null
+
     fun downloadFile(fileId: Int, priority: Int, offset: Long, limit: Long): Flow<DownloadProgress>
 }

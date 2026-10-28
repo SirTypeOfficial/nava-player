@@ -16,7 +16,7 @@ class NavaDatabaseTest {
         val db = openInMemoryNavaDatabase(Dispatchers.IO)
         try {
             val dao = db.libraryDao()
-            assertEquals("v4", dao.meta(LibraryMetaKeys.SCHEMA_NOTE))
+            assertEquals("v5", dao.meta(LibraryMetaKeys.SCHEMA_NOTE))
             dao.upsertCopy(copy("tg:demo:1:2", "telegram"))
             dao.upsertTelegram(
                 TelegramAudioEntity(
@@ -73,12 +73,60 @@ class NavaDatabaseTest {
             assertEquals("Ada", kept?.artistDisplay)
             assertEquals(null, kept?.replayGainTrackDb)
             assertEquals(false, kept?.replayGainSeen)
-            // Opening validated the migrated v4 schema against the entities; the new tables are readable and empty.
+            // Opening validated the migrated v5 schema against the entities; the new tables are readable and empty.
             // Writes are covered by the in-memory repository tests (file-backed writes are not supported by the host context).
             assertEquals(null, db.playlistDao().playlist("p1"))
         } finally {
             db.close()
             deleteDatabaseFile(path)
+        }
+    }
+
+    @Test
+    fun localCopyLinkRoundTripsAndSizeQueryUsesTheIndexedColumn() = runTest {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val dao = db.libraryDao()
+            dao.upsertCopy(copy("ms:external:5", "telegram_downloaded").copy(sizeBytes = 42))
+            dao.upsertLocalAudio(
+                LocalAudioEntity(
+                    copyId = "ms:external:5",
+                    locatorKind = "mediaStore",
+                    mediaStoreId = 5,
+                    volumeName = "external",
+                    documentUri = null,
+                    displayPath = "/storage/emulated/0/Android/media/org.telegram.messenger/Telegram/Telegram Audio/a.mp3",
+                    sizeBytes = 42,
+                    mtimeMs = 20,
+                    relativeFolder = "Android/media/org.telegram.messenger/Telegram/Telegram Audio",
+                    safRootId = null,
+                ),
+            )
+            dao.upsertCopy(copy("tg:demo:1:2", "telegram").copy(sizeBytes = 42))
+            dao.upsertTelegram(
+                TelegramAudioEntity(
+                    copyId = "tg:demo:1:2",
+                    accountId = "demo",
+                    chatId = 1,
+                    messageId = 2,
+                    remoteUniqueId = "remote",
+                    remoteFileId = "9",
+                    mime = "audio/mpeg",
+                    fileName = "a.mp3",
+                    caption = null,
+                    messageEpochSec = 10,
+                    downloaded = false,
+                    localPath = null,
+                    localCopyId = "ms:external:5",
+                ),
+            )
+            assertEquals("ms:external:5", dao.telegramAudio("tg:demo:1:2")?.localCopyId)
+            val found = dao.localCopiesBySize(42)
+            assertEquals(listOf("ms:external:5"), found.map { it.id })
+            assertEquals(emptyList(), dao.localCopiesBySize(7).map { it.id })
+            assertEquals("ms:external:5", dao.telegramLocalLinks().single().localCopyId)
+        } finally {
+            db.close()
         }
     }
 

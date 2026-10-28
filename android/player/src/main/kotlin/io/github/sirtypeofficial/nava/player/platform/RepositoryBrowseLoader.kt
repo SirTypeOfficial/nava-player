@@ -66,9 +66,11 @@ internal class RepositoryBrowseLoader(
     override suspend fun urisFor(copyIds: List<String>): Map<String, String> {
         if (copyIds.isEmpty()) return emptyMap()
         val telegram = library.telegramFileIds()
+        val links = library.telegramLocalLinks()
         telegramIndex.rememberAll(telegram)
+        telegramIndex.rememberLinks(links)
         return copyIds.distinct().mapNotNull { id ->
-            val uri = playbackUri(CopyId(id), telegram[id]) ?: return@mapNotNull null
+            val uri = playbackUri(CopyId(id), telegram[id], links[id]) ?: return@mapNotNull null
             id to uri
         }.toMap()
     }

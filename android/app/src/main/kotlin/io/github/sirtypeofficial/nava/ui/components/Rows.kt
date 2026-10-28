@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -35,7 +36,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImagePainter
 import coil3.compose.SubcomposeAsyncImage
 import coil3.compose.SubcomposeAsyncImageContent
+import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaRadius
+import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.ui.format.formatClock
 import io.github.sirtypeofficial.nava.ui.format.isolate
@@ -57,6 +60,13 @@ fun ArtworkPlaceholder(modifier: Modifier = Modifier, contentDescription: String
 }
 
 private val albumArtBase: Uri = Uri.parse("content://media/external/audio/albumart")
+
+@Composable
+fun trackSourceLabel(kind: SourceKind): String? = when (kind) {
+    SourceKind.Telegram -> stringResource(R.string.source_telegram)
+    SourceKind.TelegramDownloaded -> stringResource(R.string.source_telegram_downloaded)
+    else -> null
+}
 
 @Composable
 fun AlbumArt(
@@ -93,6 +103,7 @@ fun TrackRow(
     trackNumber: Int? = null,
     trailing: @Composable (() -> Unit)? = null,
     albumId: Long? = null,
+    sourceLabel: String? = null,
 ) {
     Row(
         modifier = modifier
@@ -130,6 +141,15 @@ fun TrackRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (!sourceLabel.isNullOrBlank()) {
+                Text(
+                    text = sourceLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         if (durationMs != null) {
             Text(

@@ -51,6 +51,7 @@ import io.github.sirtypeofficial.nava.ui.components.AlbumArt
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
 import io.github.sirtypeofficial.nava.ui.playlist.LibrarySongMenu
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
+import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.components.songActionReporter
 import io.github.sirtypeofficial.nava.ui.format.isolate
@@ -182,6 +183,7 @@ private fun AlbumBody(
                         durationMs = row.copy.durationMs,
                         trackNumber = index + 1,
                         albumId = row.mediaStoreAlbumId,
+                        sourceLabel = trackSourceLabel(row.copy.source),
                         onClick = { onPlayFrom(index) },
                         trailing = {
                             LibrarySongMenu(
@@ -334,6 +336,7 @@ private fun ArtistBody(
                         artist = row.copy.artists.joinToString().ifBlank { stringResource(R.string.unknown_artist) },
                         durationMs = row.copy.durationMs,
                         albumId = row.mediaStoreAlbumId,
+                        sourceLabel = trackSourceLabel(row.copy.source),
                         onClick = { onPlayFrom(index) },
                         trailing = {
                             LibrarySongMenu(

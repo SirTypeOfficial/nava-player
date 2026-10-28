@@ -108,12 +108,68 @@ class TelegramLibrarySyncTest {
             store.setSelectedChatIds(setOf(3L))
             TelegramLibrarySync(PagingClient(items.toMutableList()), library, store, nowMs = { 30L }, pageSize = 10).sync()
             val all = library.songs(LibraryQuery(), null, 20).items
-            assertEquals(3, all.size)
-            val preferred = all.single { it.isPreferred }
+            assertEquals(1, all.size)
+            val preferred = all.single()
             assertEquals(SourceKind.MediaStore, preferred.copy.source)
+            assertTrue(preferred.isPreferred)
             assertEquals(3, preferred.clusterSize)
             val hidden = library.songs(LibraryQuery(hideDuplicates = true), null, 20).items
             assertEquals(listOf(preferred.copy.id), hidden.map { it.copy.id })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun linkedTelegramDownloadSchedulesNoDownloadAndShowsOneRow() = runTest {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val library = LibraryRepositoryImpl(db.libraryDao())
+            val folder = "Android/media/org.telegram.messenger/Telegram/Telegram Audio"
+            library.replaceMediaStoreScan(
+                listOf(
+                    LocalCopyDraft(
+                        volumeName = "external",
+                        mediaStoreId = 4,
+                        title = "Night",
+                        artist = "Ada",
+                        album = null,
+                        durationMs = 180_000,
+                        bitrateBps = null,
+                        codec = AudioCodec.Mp3,
+                        lossless = false,
+                        sizeBytes = 5_000,
+                        displayPath = "/storage/emulated/0/$folder/Night.mp3",
+                        mtimeEpochMs = 5,
+                        relativeFolder = folder,
+                    ),
+                ),
+                "gen",
+                10L,
+            )
+            val scheduled = mutableListOf<Int>()
+            val store = MemoryImportStore()
+            store.setSelectedChatIds(setOf(3L))
+            val items = mutableListOf(
+                audio(3, 10, title = "Night", fileId = 70, size = 5_000),
+                audio(3, 11, title = "Other", fileId = 71, size = 9_000),
+            )
+            TelegramLibrarySync(
+                PagingClient(items),
+                library,
+                store,
+                nowMs = { 30L },
+                pageSize = 10,
+                downloads = TelegramDownloadScheduler { scheduled += it.fileId },
+            ).sync()
+            assertEquals(listOf(71), scheduled)
+            val linked = library.linkedLocalCopy(CopyIds.telegram(AccountIds.device, 3, 10))
+            assertEquals(CopyIds.mediaStore("external", 4).value, linked)
+            val visible = library.songs(LibraryQuery(hideDuplicates = true), null, 20).items
+            val downloaded = visible.single { it.copy.source == SourceKind.TelegramDownloaded }
+            assertEquals("Night", downloaded.copy.title)
+            assertTrue(downloaded.isPreferred)
+            assertEquals(1, visible.count { it.copy.source == SourceKind.Telegram })
         } finally {
             db.close()
         }

@@ -89,6 +89,7 @@ import io.github.sirtypeofficial.nava.ui.access.playbackPermissions
 import io.github.sirtypeofficial.nava.ui.components.AlbumArt
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
+import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
 import io.github.sirtypeofficial.nava.ui.playlist.LibrarySongMenu
 import io.github.sirtypeofficial.nava.ui.playlist.PlaylistsPane
 import io.github.sirtypeofficial.nava.ui.playlist.SmartList
@@ -371,6 +372,7 @@ private fun SongPagingList(
                     artist = row.copy.artists.joinToString().ifBlank { unknownArtist },
                     durationMs = row.copy.durationMs,
                     albumId = row.mediaStoreAlbumId,
+                    sourceLabel = trackSourceLabel(row.copy.source),
                     onClick = { onPlay(row.copy.id.value) },
                     trailing = {
                         LibrarySongMenu(

@@ -163,6 +163,13 @@ class TdlibTelegramClient(
             TdApi.FileDownloadedPrefixSize::class.java,
         ).size
 
+    override suspend fun completedLocalPath(fileId: Int): String? {
+        val file = send(TdApi.GetFile(fileId), TdApi.File::class.java)
+        val local = file.local ?: return null
+        if (!local.isDownloadingCompleted) return null
+        return local.path?.takeIf { it.isNotBlank() }
+    }
+
     override fun downloadFile(fileId: Int, priority: Int, offset: Long, limit: Long): Flow<DownloadProgress> =
         kotlinx.coroutines.flow.callbackFlow {
             val updates = launch {

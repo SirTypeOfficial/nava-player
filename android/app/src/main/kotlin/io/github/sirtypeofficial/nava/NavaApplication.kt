@@ -100,7 +100,10 @@ class NavaApplication : Application(), SingletonImageLoader.Factory {
             val credentials = koin.get<TelegramCredentialStore>()
             PauseOnNoisy.enabled.set(settings.pauseOnBecomingNoisy.first())
             (koin.get<MusicSource>() as MediaStoreMusicSource).start()
-            koin.get<TelegramPlaybackIndex>().rememberAll(koin.get<LibraryRepository>().telegramFileIds())
+            val playback = koin.get<TelegramPlaybackIndex>()
+            val library = koin.get<LibraryRepository>()
+            playback.rememberAll(library.telegramFileIds())
+            playback.rememberLinks(library.telegramLocalLinks())
             TelegramLogoutCleanup(
                 auth = koin.get<TelegramClient>().authState,
                 library = koin.get(),

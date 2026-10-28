@@ -14,6 +14,7 @@ import io.github.sirtypeofficial.nava.library.LibraryRepositoryImpl
 import io.github.sirtypeofficial.nava.library.LocalCopyDraft
 import io.github.sirtypeofficial.nava.library.MediaStoreCopy
 import io.github.sirtypeofficial.nava.model.AudioCodec
+import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.local.SyncReason
 import io.github.sirtypeofficial.nava.model.CrashReporter
 import io.github.sirtypeofficial.nava.model.ErrorArea
@@ -64,6 +65,35 @@ class MediaStoreMusicSourceTest {
             assertEquals(2, repository.observeSongs().first().size)
             assertEquals(0, second.removed)
             assertNotNull(repository.readMeta(LibraryMetaKeys.MEDIASTORE_GENERATION))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun telegramFolderAudioIsIncludedWhenIsMusicIsZero() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        insert(
+            context,
+            "Saved",
+            60_000,
+            isMusic = 0,
+            relativePath = "Android/media/org.telegram.messenger/Telegram/Telegram Audio/",
+        )
+        insert(context, "Clip", 60_000, isMusic = 0, relativePath = "Music/")
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val repository = LibraryRepositoryImpl(db.libraryDao())
+            val source = MediaStoreMusicSource(
+                context = context,
+                repository = repository,
+                scope = CoroutineScope(Dispatchers.IO),
+                now = { 42L },
+            )
+            source.sync(SyncReason.ColdStart)
+            val songs = repository.observeSongs().first()
+            assertEquals(listOf("Saved"), songs.map { it.copy.title })
+            assertEquals(SourceKind.TelegramDownloaded, songs.single().copy.source)
         } finally {
             db.close()
         }
@@ -246,17 +276,23 @@ private fun source(
     },
 )
 
-private fun insert(context: android.content.Context, title: String, durationMs: Long): Uri {
+private fun insert(
+    context: android.content.Context,
+    title: String,
+    durationMs: Long,
+    isMusic: Int = 1,
+    relativePath: String = "Music/",
+): Uri {
     val values = ContentValues().apply {
         put(MediaStore.Audio.Media.DISPLAY_NAME, "$title.mp3")
         put(MediaStore.Audio.Media.TITLE, title)
         put(MediaStore.Audio.Media.ARTIST, "Ada")
         put(MediaStore.Audio.Media.ALBUM, "Ones")
         put(MediaStore.Audio.Media.DURATION, durationMs)
-        put(MediaStore.Audio.Media.IS_MUSIC, 1)
+        put(MediaStore.Audio.Media.IS_MUSIC, isMusic)
         put(MediaStore.Audio.Media.MIME_TYPE, "audio/mpeg")
         put(MediaStore.Audio.Media.SIZE, 1_000L)
-        put(MediaStore.Audio.Media.RELATIVE_PATH, "Music/")
+        put(MediaStore.Audio.Media.RELATIVE_PATH, relativePath)
         put(MediaStore.Audio.Media.DATE_MODIFIED, 10L)
     }
     return context.contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)

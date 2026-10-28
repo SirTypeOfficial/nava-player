@@ -340,13 +340,17 @@ internal class FakeLibraryRepository(
     override suspend fun removeAllTelegram() = Unit
     override suspend fun rebuildDuplicatesNow(nowEpochMs: Long) = Unit
     override suspend fun telegramFileIds(): Map<String, Int> = emptyMap()
+    override suspend fun linkedLocalCopy(copyId: CopyId): String? = null
+    override suspend fun telegramLocalLinks(): Map<String, String> = emptyMap()
 }
 
 private fun List<LibraryRow>.matching(query: LibraryQuery): List<LibraryRow> = filter { row ->
     val sourceOk = when (query.filter) {
         SourceFilter.All -> true
-        SourceFilter.Telegram -> row.copy.source == SourceKind.Telegram
-        SourceFilter.OnDevice -> row.copy.source == SourceKind.MediaStore || row.copy.source == SourceKind.Saf
+        SourceFilter.Telegram -> row.copy.source == SourceKind.Telegram ||
+            row.copy.source == SourceKind.TelegramDownloaded
+        SourceFilter.OnDevice -> row.copy.source == SourceKind.MediaStore || row.copy.source == SourceKind.Saf ||
+            row.copy.source == SourceKind.TelegramDownloaded
         SourceFilter.Downloaded -> row.copy.source != SourceKind.Telegram
     }
     sourceOk && (!query.hideDuplicates || row.isPreferred)

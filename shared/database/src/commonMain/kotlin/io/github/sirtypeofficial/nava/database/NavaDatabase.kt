@@ -42,7 +42,7 @@ object LibraryMetaKeys {
         PlaybackStateEntity::class,
         LibraryMetaEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 @ConstructedBy(NavaDatabaseConstructor::class)
@@ -60,7 +60,7 @@ internal object LibraryMetaSeed : RoomDatabase.Callback() {
     override fun onCreate(connection: SQLiteConnection) {
         exec(
             connection,
-            "INSERT INTO library_meta (key, value) VALUES ('${LibraryMetaKeys.SCHEMA_NOTE}', 'v4')",
+            "INSERT INTO library_meta (key, value) VALUES ('${LibraryMetaKeys.SCHEMA_NOTE}', 'v5')",
         )
     }
 
@@ -176,6 +176,23 @@ object Migration3To4 : Migration(3, 4) {
         exec(connection, "ALTER TABLE track_copy ADD COLUMN replay_gain_album_db REAL")
         exec(connection, "ALTER TABLE track_copy ADD COLUMN replay_gain_album_peak REAL")
         exec(connection, "ALTER TABLE track_copy ADD COLUMN replay_gain_seen INTEGER NOT NULL DEFAULT 0")
+    }
+
+    private fun exec(connection: SQLiteConnection, sql: String) {
+        connection.prepare(sql).use { statement ->
+            while (statement.step()) Unit
+        }
+    }
+}
+
+/** Links a Telegram audio row to a local file of the same bytes. Size lookup uses local_audio.size_bytes. */
+object Migration4To5 : Migration(4, 5) {
+    override fun migrate(connection: SQLiteConnection) {
+        exec(connection, "ALTER TABLE telegram_audio ADD COLUMN local_copy_id TEXT")
+        exec(
+            connection,
+            "CREATE INDEX IF NOT EXISTS `index_telegram_audio_local_copy_id` ON `telegram_audio` (`local_copy_id`)",
+        )
     }
 
     private fun exec(connection: SQLiteConnection, sql: String) {

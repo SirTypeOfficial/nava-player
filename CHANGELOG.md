@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Build-time Telegram keys: `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` from `~/.nava-keys/telegram.properties` (outside the repository) go into `BuildConfig` for debug and release. With them, sign-in starts at the phone number; the credential screen stays as an advanced override. Without the file the build works and asks at runtime.
+- Music Telegram already saved on the device is reused. Nava does not download that track again. The library row is labeled Telegram (downloaded), in English and Persian. Spec: `docs/specs/telegram-downloads-reuse.md`.
 - Store listing text in English and Persian under `fastlane/metadata/android/` (title, short and full description, and a changelog for versionCode 5). Icon, feature graphic, and phone screenshots are still missing. See `docs/release/store-listing.md`.
 - Draft F-Droid recipe in `docs/release/fdroid.md` (not submitted). `verifyFossGoogleFree` fails the foss release runtime classpath if it resolves Firebase, Play services, Play, or ML Kit. `check` depends on that task.
 - ReplayGain can normalize tracks that have no ReplayGain tag. The first play measures integrated loudness; a later play applies it toward −18 LUFS. The switch is on by default and stays disabled while ReplayGain is off. English and Persian.

@@ -83,7 +83,7 @@ fun playerModule(context: Context): Module = module {
             queue = get(),
             client = get(),
             sleep = get(),
-            uriOf = { copyId -> playbackUri(copyId, index.fileId(copyId)) },
+            uriOf = { copyId -> playbackUri(copyId, index.fileId(copyId), index.linkedPath(copyId)) },
         )
     }
     single<PlayerController> { get<AndroidPlayerController>() }

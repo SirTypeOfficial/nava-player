@@ -39,6 +39,7 @@ data class DedupCopy(
     val priorityRank: Int = 0,
     val timeEpochMs: Long = 0,
     val clusterId: String? = null,
+    val linkedCopyId: String? = null,
 )
 
 data class DedupEdge(val lo: String, val hi: String, val level: EdgeLevel)
@@ -151,6 +152,10 @@ private fun linkEdges(copies: List<DedupCopy>, toleranceMs: Long, forbidden: Set
         if (pair in forbidden) return
         val existing = best[pair]
         if (existing == null || strength(level) > strength(existing)) best[pair] = level
+    }
+    copies.forEach { copy ->
+        val link = copy.linkedCopyId?.takeIf { it.isNotBlank() } ?: return@forEach
+        if (copies.any { it.id == link }) add(copy.id, link, EdgeLevel.L1)
     }
     copies.filter { it.remoteUniqueId.isNotEmpty() }
         .groupBy { it.remoteUniqueId }

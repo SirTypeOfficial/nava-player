@@ -51,6 +51,7 @@ fun TelegramSourcesRoute() {
             syncTracks = {
                 sync.sync()
                 index.rememberAll(library.telegramFileIds())
+                index.rememberLinks(library.telegramLocalLinks())
             },
         )
     }
