@@ -4,9 +4,12 @@ globs: ["**/telegram/**", "**/tdlib/**", "**/*Telegram*.kt", "**/*Td*.kt"]
 alwaysApply: false
 ---
 # Telegram / TDLib
-- Official TDLib from tdlib/td only. The version and commit are `docs/TDLIB_VERSION.md`. Build it in CI. Never commit binaries or a real `api_hash`.
-- Packaging is ADR-0002: `td_json` and generated Kotlin in `commonMain`, behind `TelegramClient`. Java `TdApi` is an `androidMain` fallback only after that ADR records the fallback as in use. Skills that mention `libtdjni` or `TdApi.java` follow this ADR and the path map in `docs/SKILLS.md`.
-- Credentials: the product path is in-app entry stored in `SecureStore`. `local.properties` may prefill debug `BuildConfig` only. Release builds ignore BuildConfig. Never hardcode, log, print, or commit them. See `docs/architecture/security.md`.
+Standing rules: `AGENTS.md` sections 2, 4, and 5. This file is the scoped detail.
+
+- Official TDLib from tdlib/td only. The version and commit are `docs/TDLIB_VERSION.md`. No MTProto reimplementation and no third-party Telegram SDKs. Build it in CI. Never commit binaries, generated `TdApi.java`, or a real `api_hash`. Respect TDLib's cache: do not delete or rewrite it as part of a feature change.
+- Packaging is ADR-0002: `td_json` and generated Kotlin in `commonMain`, behind `TelegramClient`. Java `TdApi` is an `androidMain` fallback only after that ADR records the fallback as in use. Skills that mention `libtdjni` or `TdApi.java` follow this ADR and the path map in `docs/SKILLS.md`. The shipped Android client uses the Java/JNI library recorded in `docs/features/telegram.md`.
+- Credentials: build keys come only from `~/.nava-keys/telegram.properties` into `BuildConfig` for debug and release. The runtime credential screen is an advanced override. Never hardcode, log, print, or commit them. Release builds do not read `local.properties` or the environment for these keys. See `docs/architecture/security.md`.
+- Music already downloaded by official Telegram apps and forks is detected, matched, linked, and played locally. Never download that file again. Skill `telegram-downloads-reuse`. Spec: `docs/specs/telegram-downloads-reuse.md`.
 - TDLib types do not leak above `:shared:telegram:tdjson`. Map them to domain models there.
 - An action other Telegram users can see (send, forward, join, a bot query that posts) runs only after an explicit tap. MVP sends nothing. Handle `FLOOD_WAIT` with backoff.
-- Read skill `tdlib-android-integration` before changing this area.
+- Read skills `tdlib-android-integration` and `telegram-downloads-reuse` before changing this area.

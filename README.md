@@ -2,9 +2,18 @@
 
 Nava is a professional Android music player. It plays audio from the user's own Telegram account, through official TDLib and the user's own `api_id` and `api_hash`, and audio that is already on the phone. Both show up in one library, with source badges, duplicate hiding, and several themes.
 
-The application id is `io.github.sirtypeofficial.nava`. The name is temporary. There is no app code in the repository yet. The docs are the contract a coding session implements.
+The application id is `io.github.sirtypeofficial.nava`. The name is temporary. A coding session follows the standing rules in [AGENTS.md](AGENTS.md) and the docs under `docs/`.
 
-Nava is not GramMusic and is not affiliated with Telegram.
+Nava is a separate program. It is not affiliated with Telegram.
+
+## Principles
+
+Standing rules for agents and releases are in [AGENTS.md](AGENTS.md).
+
+- Official TDLib only, at the pin in `docs/TDLIB_VERSION.md`. Music already downloaded by Telegram on the device is detected, linked, and played locally. It is not downloaded again (`docs/specs/telegram-downloads-reuse.md`).
+- `foss` has no Google, Firebase, Play, or ML Kit. `gms` adds Firebase Crashlytics only after explicit opt-in, and that switch is off by default.
+- GPL-3.0-or-later. Inspired by grammusic-ios by @Haskeptic. That project's name, logo, and brand are not used.
+- Release signing keys and Telegram build keys live only in `~/.nava-keys/` outside this repository. Every update uses the same upload key.
 
 ## Start here
 
@@ -16,7 +25,7 @@ Nava is not GramMusic and is not affiliated with Telegram.
 | [docs/SKILLS.md](docs/SKILLS.md) | Cursor skills, vendored upstream copies, and the path map from those skills onto this repo. |
 | [docs/PROGRESS.md](docs/PROGRESS.md) | Empty handoff log. One short block per finished ticket. |
 | [docs/TDLIB_VERSION.md](docs/TDLIB_VERSION.md) | Pinned TDLib version (1.8.69) and how to fill in the commit. |
-| [AGENTS.md](AGENTS.md) | Short entry point for a coding session. |
+| [AGENTS.md](AGENTS.md) | Standing rules and the session entry point. |
 | [docs/adr/README.md](docs/adr/README.md) | Decisions that were open in the plan, with the default that coding should follow. |
 
 ## Architecture
@@ -70,6 +79,6 @@ Nava is not GramMusic and is not affiliated with Telegram.
 
 Nava is free software under the GNU General Public License, version 3 or any later version. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
-Portions of the design and algorithms are derived from [GramMusic for iOS](https://github.com/TheMalenia/grammusic-ios), Copyright (C) 2026 GramMusic contributors, GPL-2.0-or-later. Only commit `8eb5080` and later of that repository were consulted. The GramMusic name, logo, and branding are not used.
+Inspired by [grammusic-ios](https://github.com/TheMalenia/grammusic-ios) by @Haskeptic. Nava is a separate program. Portions of the design and algorithms are derived from that repository, GPL-2.0-or-later. Only commit `8eb5080` and later were consulted. That project's name, logo, and brand are not used.
 
 TDLib is copyright Telegram and licensed under the Boost Software License 1.0. It is built with OpenSSL 3.x (Apache-2.0). Vazirmatn and Source Sans 3, when added, stay under the SIL Open Font License 1.1.

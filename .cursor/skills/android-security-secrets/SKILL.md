@@ -1,6 +1,6 @@
 ---
 name: android-security-secrets
-description: Security for Nava - secret handling (api_id/api_hash, keystore), local.properties and CI secrets, TDLib DB encryption via Android Keystore, exported components, permissions, FileProvider, network security, logging hygiene, and license/branding compliance. Use when touching credentials, manifest, permissions, file sharing, logging, signing, or before any commit/PR.
+description: Security for Nava - secret handling (api_id/api_hash, upload keystore, telegram.properties), ~/.nava-keys outside the repo, TDLib DB encryption via Android Keystore, exported components, permissions, FileProvider, network security, logging hygiene, and license/branding compliance. Use when touching credentials, manifest, permissions, file sharing, logging, signing, or before any commit/PR.
 metadata:
   author: Nava contributors
   license: GPL-3.0-or-later
@@ -10,11 +10,14 @@ metadata:
 # Security and secrets
 
 ## Secrets (never print, never commit)
-- Sources of truth: `local.properties` (git-ignored) on the dev PC, GitHub Actions secrets in CI. Keys: `telegram.apiId`, `telegram.apiHash`, `signing.*`.
-- Gradle: read once at configuration → `buildConfigField("int","TG_API_ID", ...)` / `buildConfigField("String","TG_API_HASH", ...)`. Fail the build with a clear message if missing (no defaults, no sample keys).
-- `.gitignore` must contain: `local.properties`, `*.jks`, `*.keystore`, `keystore.properties`, `google-services.json` (if ever used), `/secrets/`.
-- Agents: never `cat`/`type` `local.properties` or echo env secrets; to check presence use `findstr /c:"telegram.apiId" local.properties >nul && echo present`. Never paste secrets into chat, PRs, issues, logs or commit messages. If a secret leaks, stop and tell the owner (rotation needed).
-- Pre-commit: run `gitleaks protect --staged` (if installed) or `git diff --cached | findstr /i "api_hash apiHash BEGIN PRIVATE"`.
+Standing rule: `AGENTS.md` section 2.
+
+- All key files live only in `~/.nava-keys/` outside the repo: `nava-release.jks`, `keystore.properties`, `telegram.properties`, `google-services.json`. Never commit or print them. Also never commit `local.properties`, TDLib `.so` files, or generated `TdApi.java`.
+- Signing: Gradle reads `keystore.properties` from `-Pnava.signingProperties`, else `NAVA_SIGNING_PROPERTIES`, else `~/.nava-keys/keystore.properties` (`docs/RELEASING.md`). Every update is signed with that same upload key. Losing the key blocks updates. Skill `release-build`.
+- Telegram build keys: `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` only from `~/.nava-keys/telegram.properties` into `BuildConfig` (debug and release). Path override: `-Pnava.telegramProperties` or `NAVA_TELEGRAM_PROPERTIES`. The runtime credential screen is an advanced override. Without the file the build still succeeds and asks at runtime. Release builds do not read `local.properties` or the process environment for these keys. Never hardcode them. Values the user saves on the credential screen win over BuildConfig (`docs/architecture/security.md`).
+- `.gitignore` must contain: `local.properties`, `*.jks`, `*.keystore`, `keystore.properties`, `google-services.json`, `telegram.properties`, `/secrets/`.
+- Agents: never `Get-Content`, `type`, or `cat` those files, and never echo env secrets. Check presence with `Test-Path` only. Never paste secrets into chat, PRs, issues, logs, or commit messages. If a secret leaks, stop and tell the owner.
+- Pre-commit: run `gitleaks protect --staged` when it is installed. Otherwise scan the staged diff for `api_hash`, `BEGIN PRIVATE`, and keystore filenames without printing file contents.
 
 ## On-device data
 - TDLib `databaseEncryptionKey`: 32 random bytes, encrypted with an AES-GCM key from Android Keystore (`KeyGenParameterSpec`, `PURPOSE_ENCRYPT|DECRYPT`), ciphertext stored in app-private file. Lost key = re-login (acceptable).
@@ -33,5 +36,5 @@ metadata:
 - Firebase/analytics only if the owner approves; opt-in, no PII.
 
 ## Licensing and branding (compliance is part of security review)
-- Project license GPL-3.0-or-later; keep `LICENSE`, `NOTICE`/credits to GramMusic contributors for any ported logic; in-app open-source licenses screen (TDLib BSL-1.0, Media3 Apache-2.0, Vazirmatn OFL-1.1, etc.).
-- Never use the GramMusic name, logo, icons or store screenshots; never the Telegram logo or "Telegram" as product name.
+- Project license GPL-3.0-or-later. SPDX header on every source file. Credit grammusic-ios and @Haskeptic in the README and About. In-app open-source licenses screen lists TDLib (BSL-1.0), Media3 (Apache-2.0), Vazirmatn (OFL-1.1).
+- Never use the GramMusic name, logo, or brand. Never use the Telegram logo or "Telegram" as the product name.

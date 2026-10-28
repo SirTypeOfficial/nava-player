@@ -4,13 +4,15 @@ globs: ["**/*.kt", "**/*.kts"]
 alwaysApply: false
 ---
 # Kotlin conventions
+Standing rules: `AGENTS.md`. This file is the scoped detail for Kotlin and Gradle scripts.
+
 - Official Kotlin style, 4 spaces. Public functions have explicit return types. `internal` by default in shared modules.
-- SPDX header on every Kotlin and `.kts` file: `GPL-3.0-or-later` and `Copyright (C) 2026 Nava contributors`. GramMusic ports add the third line from `docs/HANDBOOK.md`.
+- SPDX header on every Kotlin and `.kts` file: `GPL-3.0-or-later` and `Copyright (C) 2026 Nava contributors`. Credit grammusic-ios and @Haskeptic where a port needs a credit line. Do not use the GramMusic name, logo, or brand in source or UI.
 - Package root `io.github.sirtypeofficial.nava`.
 - No hardcoded user-facing strings, colors, or dimensions. Strings live in the catalog (`docs/ui/localization-rtl.md`). Colors and type come from `NavaTheme` tokens (`docs/ui/design-system.md`). Use start/end, never left/right.
 - Coroutines: injected dispatchers, structured concurrency, no `GlobalScope`, no `runBlocking` outside tests, no raw `Thread`.
 - Immutable `UiState` data classes. `StateFlow` out of ViewModels. One-off events as a sealed interface, not a replaying `SharedFlow`.
-- `commonMain` never imports `android.*`, `androidx.media3.*`, `org.drinkless.tdlib.*`, OkHttp, Hilt, or `java.awt`.
+- `commonMain` never imports `android.*`, `androidx.media3.*`, `org.drinkless.tdlib.*`, OkHttp, Hilt, or `java.awt`. Shared APIs take no Android types. Platform code stays behind interfaces (future iOS).
 - New logic ships with tests in the same PR (skill `android-testing`). Pure functions take a clock and `Random`. They do not call `System.currentTimeMillis()`.
 - Versions only via `gradle/libs.versions.toml`. Module build scripts use convention plugins.
-- Commits: Conventional Commits, `Signed-off-by`, one ticket per PR.
+- Git: Conventional Commits with a body, one feature per branch, one PR per milestone. See `AGENTS.md` section 8. Do not force-push.

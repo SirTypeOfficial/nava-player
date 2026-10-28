@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Now Playing can show lyrics from a sidecar `.lrc` file (same name, `.lrc` or `.LRC`) or from the audio file (ID3 USLT/SYLT, Vorbis `LYRICS` and `UNSYNCEDLYRICS`, MP4 lyrics). Synced lines follow playback and a tap seeks. Plain lyrics scroll. English and Persian. Telegram tracks and online lookup are not included.
 
 ### Changed
+- Agent rules, skills and release docs consolidated.
 - Dark accent colors are mixed a little further toward white so text on the accent meets WCAG AA (4.5:1). Light accents are unchanged.
 - Playlist detail loads tracks with Paging 3, ordered by position. Play, shuffle, and play from a row still use the whole playlist. Reorder loads every row only while editing. Smart playlists page in the list as well. English and Persian.
 

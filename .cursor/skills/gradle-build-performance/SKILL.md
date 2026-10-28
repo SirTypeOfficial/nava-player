@@ -10,10 +10,10 @@ metadata:
 # Gradle build performance
 
 ## Machine layout (owner's PC, Windows 11)
-Before changing anything, check current values (`echo %GRADLE_USER_HOME%`, `where java`, `sdkmanager --version`); tools may already be installed but off PATH.
-- `GRADLE_USER_HOME=D:\dev\.gradle` (user env var). Never let it default to `C:\Users\<u>\.gradle`.
-- `ANDROID_HOME=D:\dev\Android\Sdk`, `ANDROID_AVD_HOME=D:\dev\Android\avd`, `ANDROID_USER_HOME=D:\dev\.android`.
-- Project checkout on D (e.g. `D:\dev\nava-player`). Kotlin daemon & Gradle temp follow GRADLE_USER_HOME.
+Before changing anything, check current values (`Write-Output $env:GRADLE_USER_HOME`, `Get-Command java`, `sdkmanager --version`). Tools may already be installed but off PATH. Standing rule: `AGENTS.md` section 7. Do not delete SDKs, Docker or WSL data, other projects, or old worktrees.
+- `GRADLE_USER_HOME=D:\Dev\.gradle`. Never let it default to `C:\Users\<you>\.gradle`.
+- `ANDROID_HOME=D:\Dev\Android\Sdk` (platforms 34–36, build-tools 36.0.0). AVDs and Android user data stay on D, not on C.
+- Worktrees live on D under `D:\Dev\...`. Kotlin daemon and Gradle temp follow `GRADLE_USER_HOME`. PowerShell 5 uses `;`, not `&&`.
 - JDK 21 (Android Studio's bundled JBR is fine): set `org.gradle.java.home` only if needed; prefer Gradle toolchains + foojay resolver.
 
 ## gradle.properties (project)
@@ -39,13 +39,13 @@ kotlin.code.style=official
 
 ## Keep config-cache compatible
 - No `project.` access inside task actions; use `providers.gradleProperty`, `layout.buildDirectory`.
-- Read secrets with `providers.fileContents(layout.projectDirectory.file("local.properties"))` or a small `Properties` load at configuration time, never inside tasks.
+- Signing and Telegram keys are files under `~/.nava-keys/` (skill `android-security-secrets`), not `local.properties`. Load any properties at configuration time with `providers.fileContents`, never inside task actions. `local.properties` holds the local SDK dir and is never committed or printed.
 
 ## Daily commands (cheap first)
 - `./gradlew :module:assembleDebug` rather than root `build`.
 - `--offline` when dependencies are cached; `--quiet` to keep agent context small.
 - Diagnose slowness: `./gradlew assembleDebug --scan` is external (needs approval to publish) → prefer `--profile` (local HTML in build/reports/profile).
-- Disk check before big builds: free space on C and D; clean with `./gradlew clean` + delete `D:\dev\.gradle\caches\build-cache-*` older than 30 days if D is low.
+- Disk check before big builds: free space on C and D. C is tight. Caches live in `D:\Dev\.gradle`. Do not delete SDKs, Docker or WSL data, other projects, or old worktrees. Ask the owner before pruning caches.
 
 ## Dependency updates
 Use `gradle/libs.versions.toml` + Renovate/Dependabot PRs; only stable versions unless a feature truly needs alpha (document why).

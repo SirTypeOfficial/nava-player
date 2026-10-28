@@ -4,7 +4,7 @@ This document covers signing, building, and versioning. It contains no secrets.
 
 ## Signing
 
-Nava uses **Play App Signing**. The key in this repo's release config is the **upload key**. Google holds the app signing key that devices see. If the upload key is lost or leaked, it can be reset through Play Console support. The app signing key never leaves Google.
+Nava uses **Play App Signing**. The key in this repo's release config is the **upload key**. Google holds the app signing key that devices see. The app signing key never leaves Google. Every update is signed with this same upload key. Losing it blocks updates. Do not rotate it as part of a normal release. Skill `release-build`. There is no public GitHub Release; ship an annotated tag only.
 
 | Item | Value |
 |---|---|

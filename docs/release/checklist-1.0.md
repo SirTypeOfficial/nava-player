@@ -2,7 +2,7 @@
 
 Status of every 1.0.0 gate in `docs/ROADMAP.md`. A release candidate is tagged only when every row is **Done**. Update this file in the same PR that changes a row.
 
-Last updated: 2026-10-28 (master after PR #30).
+Last updated: 2026-10-28 (rules and release docs).
 
 ## Automated (run on every PR)
 
@@ -35,6 +35,9 @@ Operator gate, from the repository root:
 | Privacy policy published and linked from the store listing | `docs/PRIVACY.md` is shown in Settings > About; publish the URL and add it to the Play listing | Open: store listing |
 | Store listing assets | Icon 512, feature graphic 1024x500, phone screenshots in English and Persian (`docs/release/store-listing.md`) | Open: assets |
 | F-Droid | Draft recipe in `docs/release/fdroid.md`; TDLib must build from source | Open: not submitted |
+| Music already downloaded by Telegram is linked and played locally, once | Device that already has downloads from official Telegram or a listed fork (Web build, Plus, Telegram X, Nekogram). One library entry. Spec: `docs/specs/telegram-downloads-reuse.md` | Open: needs a device |
+| Release build contains the build-time Telegram keys | Release assembled with `~/.nava-keys/telegram.properties` present. Values are not printed. The credential step is skipped; the screen stays an advanced override | Open: owner build |
+| Signed with the upload key | `apksigner verify --print-certs` on the release APK or AAB matches the certificate of `~/.nava-keys/nava-release.jks`. The same key signs every update. Losing it blocks updates | Open: when the owner cuts a release |
 
 ## Not 1.0 gates, still open
 

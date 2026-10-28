@@ -2,7 +2,7 @@
 
 Researched 2026-10-27. Format: open Agent Skills standard (`SKILL.md` + YAML `name`/`description`), auto-discovered by Cursor from `.cursor/skills/**` (also `.agents/skills`, `.claude/skills`). Only each skill's name+description (~100 tokens) is always in context; the body loads when relevant and `references/` files only when opened (progressive disclosure). Rules in `.cursor/rules/*.mdc`: `alwaysApply: true` = sent every request (keep tiny), `globs`/`description` = attached only when relevant.
 
-When a skill and `docs/architecture/` disagree, the architecture docs and ADRs win. The two mismatches that matter:
+When a skill and `AGENTS.md` standing rules disagree, `AGENTS.md` wins. When a skill and `docs/architecture/` disagree on module layout, the architecture docs and ADRs win. Mismatches that matter:
 
 | Skill wording | Use this instead |
 |---|---|
@@ -13,9 +13,9 @@ When a skill and `docs/architecture/` disagree, the architecture docs and ADRs w
 | `shared/source-telegram` | `:shared:telegram:api`, `:shared:telegram:tdjson`, `:shared:telegram:mock` |
 | `shared/source-local` | `:shared:local` plus `:android:local` |
 | `shared/core` | `NavaDispatchers` and `NavaError` (`docs/architecture/threading.md`, `errors.md`) |
-| `libtdjni.so`, `TdApi.java` | ADR-0002: `libtdjson.so` and generated Kotlin. Java `TdApi` is the recorded fallback only. Pin: `docs/TDLIB_VERSION.md`. |
-| Credentials only via `BuildConfig` | `docs/architecture/security.md`: `SecureStore` is the product path. `BuildConfig` is a debug prefill. |
-| `D:\dev\...` | `docs/IMPLEMENTATION_GUIDE.md`: `D:\Android\Sdk`, `D:\Android\.gradle`, `D:\Dev\nava-player`. |
+| `td_json` as the Android client | Android uses Java/JNI (`libtdjni.so`, `TdApi.java`) as in `docs/ROADMAP.md` 0.4.0 and `docs/features/telegram.md`. ADR-0002 keeps `td_json` as history and as the later iOS option. Never commit the `.so` or generated `TdApi.java`. Pin: `docs/TDLIB_VERSION.md`. |
+| Credentials only via `local.properties` or debug `BuildConfig` | `AGENTS.md` section 2 and `docs/architecture/security.md`: build keys come only from `~/.nava-keys/telegram.properties` into `BuildConfig` for debug and release. The credential screen is an advanced override. |
+| `D:\dev\...` or `D:\Android\Sdk` | `AGENTS.md` section 7: SDK, Gradle caches, and worktrees on `D:\Dev\...`. This PC: `D:\Dev\Android\Sdk`, `D:\Dev\.gradle`. |
 | `docs/ARCHITECTURE.md` | `docs/architecture/overview.md` and the rest of that folder. There is no single `ARCHITECTURE.md`. |
 
 ## kotlin-footguns: "Verifying it" paths are SimpMusic
@@ -34,7 +34,7 @@ Map them before running a command:
 | `org.simpmusic.lyrics` | `io.github.sirtypeofficial.nava.metadata` |
 | Playback service / player classes | `:android:player` (`NavaPlaybackService`, `PlayerController`) |
 | Data, Room, Koin modules | `:shared:database`, `:shared:settings`, Koin modules in `docs/architecture/di.md` |
-| `~/.gradle` on the owner PC | `D:\Android\.gradle` (`GRADLE_USER_HOME`) |
+| `~/.gradle` on the owner PC | `D:\Dev\.gradle` (`GRADLE_USER_HOME`) |
 
 If the Nava file does not exist yet, the check is "not implemented", not a failure of the trap. Do not create a SimpMusic-shaped path to make the grep succeed.
 
@@ -45,7 +45,9 @@ If the Nava file does not exist yet, the check is "not implemented", not a failu
 | `kotlin-multiplatform-architecture` | Module map, layers, expect/actual vs DI, Koin, state holders, AGP 9 KMP plugin | mmiani/kotlin-kmp-claude-agent-skills (Apache-2.0), Kotlin/kotlin-agent-skills (Apache-2.0), kotlin-footguns (GPL-3.0) |
 | `jetpack-compose-material3` | Theme engine (dynamic/dark/AMOLED/presets), tokens, RTL, a11y, previews | android/skills (Apache-2.0), chrisbanes/skills (Apache-2.0), skydashnet/material-design-3-ui-skill (MIT) |
 | `media3-playback-service` | MediaLibraryService, session, notification, queue/shuffle/restore, TDLib streaming DataSource | androidx/media (Apache-2.0), android/skills media3-cast-integration (Apache-2.0), kotlin-footguns (GPL-3.0) |
-| `tdlib-android-integration` | Official TDLib build/CI, client lifecycle, auth, audio search, downloads, inline bots, API terms, secrets | tdlib/td (BSL-1.0) docs/examples |
+| `tdlib-android-integration` | Official TDLib build/CI, client lifecycle, auth, audio search, downloads, build-time keys, inline bots, API terms | tdlib/td (BSL-1.0) docs/examples |
+| `telegram-downloads-reuse` | Detect music already downloaded by Telegram apps and forks, match, link, play locally, do not download again | `AGENTS.md` section 5, `docs/specs/telegram-downloads-reuse.md` |
+| `release-build` | Signed release APK/AAB from master: version bump, merge gate, `~/.nava-keys`, arm64, native lib, SHA-256, annotated tag | `docs/RELEASING.md` |
 | `room-kmp-and-datastore` | Room KMP + bundled SQLite, schema, FTS, migrations, duplicate-detection storage, DataStore | Android docs, mmiani kotlin-data-kmp-data-layer (Apache-2.0) |
 | `android-testing` | commonTest/Turbine/Robolectric/Roborazzi/Media3 test utils; verify UI by tests | android/skills testing-setup (Apache-2.0), skydoves/android-testing-skills (Apache-2.0), chrisbanes/skills (Apache-2.0) |
 | `gradle-build-performance` | Version catalog, build-logic, config/build cache, GRADLE_USER_HOME & SDK on D: | new-silvermoon/awesome-android-agent-skills (Apache-2.0), Kotlin agp9 skill (Apache-2.0) |
@@ -70,12 +72,12 @@ If the Nava file does not exist yet, the check is "not implemented", not a failu
 Official skills can also be installed/updated on the PC with Android CLI: `android skills add <id> --project=.` / `android skills update --all` (check first whether Android CLI is already installed).
 
 ## Rules & config files
-- `.cursor/rules/00-nava-core.mdc` (always on, ~300 tokens): models (grok-4.7, fast off, no Max), no other models in Cursor/X, no exploration/browser/computer-use subagents, small tasks, secrets, GPL/branding, official TDLib, owner approval for publishing.
+- `.cursor/rules/00-nava-core.mdc` (always on): short copy of `AGENTS.md` standing rules. Model is grok-4.7-high only (`agent --model grok-4.7-high --trust --force`). No `-fast`, Auto, Claude, GPT, cloud or background agents, or computerUse/browser/explore subagents.
 - `10-dev-environment-windows.mdc` (on demand): D: drive layout, check-before-install, disk checks.
 - `20-kotlin-android.mdc` (`**/*.kt`, `**/*.kts`): code conventions.
 - `30-telegram-tdlib.mdc` (Telegram paths): TDLib rules.
 - `.cursorignore`: build outputs, caches, secrets, binaries, media/fonts/images. `.cursorindexingignore`: snapshots, schemas, huge generated `TdApi.java` (grep-able, not indexed).
-- `AGENTS.md`: 6-line pointer for non-Cursor agents.
+- `AGENTS.md`: standing rules (single source of truth) plus a short pointer for non-Cursor agents.
 
 ## Cost-saving findings (what actually moves the bill)
 1. Always-on context is paid every request: keep `alwaysApply` rules tiny; put detail in skills (Cursor docs: rules = always cost, skills = cost only when invoked).
@@ -84,7 +86,7 @@ Official skills can also be installed/updated on the PC with Android CLI: `andro
 4. Locate-then-read line ranges; never re-read; ignore build/generated files (bm629 token-optimization, ai-cost-cutter context-diet).
 5. Terse output: caveman measured 8.5% fewer output tokens with no quality change in a JetBrains A/B (86 tasks); its bigger win is shrinking tool output (logs/test output) - we apply this via `--quiet` + grep/tail rules.
 6. Verify-then-stop and surgical patches (caveman `verify-and-stop`, `surgical-patch`, `lean-build`) prevent costly scope creep.
-7. Model routing to cheaper models is a common tactic (caveman Auto, ai-cost-cutter route-cheap-escalate-hard) but is NOT used here: the owner fixed the model to grok-4.7.
+7. Model routing to cheaper models is a common tactic (caveman Auto, ai-cost-cutter route-cheap-escalate-hard) but is NOT used here: the owner fixed the model to grok-4.7-high.
 
 ## Researched but not included
 

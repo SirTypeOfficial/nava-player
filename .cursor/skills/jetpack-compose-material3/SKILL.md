@@ -10,6 +10,7 @@ metadata:
 # Compose + Material 3 for Nava
 
 ## Theme engine (single source of truth)
+- Direction is the dark-first bold design system in ROADMAP 0.7.0, implemented by this theme engine. Light, system, AMOLED, presets, and dynamic color stay available. New layout work follows the dark-first system. English and Persian string parity, and RTL, are first-class (`AGENTS.md` section 11).
 - `NavaTheme(themeSpec: ThemeSpec, content)` in `shared/ui/theme`. `ThemeSpec` = `mode` (System/Light/Dark), `amoled: Boolean`, `palette` (Dynamic | Preset(id) | Custom(seed: Color)), `contrast`, `fontScaleOverride?`.
 - Android 12+: `dynamicLightColorScheme/dynamicDarkColorScheme(context)`; otherwise generate from seed (material-kolor or MaterialKolor `rememberDynamicColorScheme(seed, isDark)`). AMOLED = dark scheme with `background/surface = Color.Black` and surfaceContainer* tokens darkened.
 - Optional "album-art theming": derive seed from current artwork (androidx.palette on Android) and animate scheme changes with `animateColorAsState` per token (cap at 300 ms).

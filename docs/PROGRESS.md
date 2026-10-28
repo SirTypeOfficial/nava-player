@@ -257,3 +257,8 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Files: `android/app/build.gradle.kts` (`telegramBuildProperties()`), `CredentialPrefill` (build keys, `hasBuildKeys`), `TelegramLoginViewModel`/`TelegramLoginScreen` (auto-submit once, override note), en/fa strings, security/telegram/RELEASING docs.
 - Rule: keys live only in `~/.nava-keys/telegram.properties`; release never reads env or local.properties; values never printed or committed.
 - Tests: `CredentialPrefillTest` (+1), `TelegramLoginViewModelTest` (+3).
+
+### 2026-10-28 — p25 rules, skills, docs
+- Status: done (docs only, branch docs/rules-skills-consolidation). No Gradle. No Kotlin, Gradle, or resource edits.
+- Files: `AGENTS.md` (standing rules); `.cursor/rules/00-nava-core.mdc` plus scoped rules; non-vendor skills including `telegram-downloads-reuse` and `release-build`; `docs/SKILLS.md`; `docs/ROADMAP.md`; `docs/release/checklist-1.0.md`; `docs/RELEASING.md`; `README.md`; `CHANGELOG.md`.
+- Open: `docs/specs/telegram-downloads-reuse.md` is linked and not written in this change. Downloads-reuse is not implemented. 0.6.0 test APK from master is planned, not built here.

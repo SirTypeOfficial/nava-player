@@ -9,7 +9,7 @@ metadata:
 
 # KMP architecture for Nava
 
-Goal: ~80% of logic in `commonMain` so an iOS app later only adds UI glue + platform actuals.
+Goal: keep logic in `commonMain` so a later iOS app adds UI and platform implementations only. Standing rule (`AGENTS.md` section 10): platform code stays behind interfaces, and shared APIs take no Android types. Names in the diagram (`app-android`, `shared/domain`, …) are aliases. `docs/architecture/overview.md` and `docs/SKILLS.md` win.
 
 ## Module map (keep dependency arrows pointing down)
 
@@ -26,7 +26,7 @@ build-logic/            (convention plugins: nava.kmp.library, nava.android.app,
 ```
 
 Rules:
-- `domain` has zero Android/iOS/TDLib imports. It defines `TrackSource` (Telegram, Local), `Track`, `Album`, `Artist`, `Playlist`, `DuplicateGroup` and repository interfaces.
+- Domain modules have zero Android, iOS, or TDLib imports. They define `TrackSource` (Telegram, Local), `Track`, `Album`, `Artist`, `Playlist`, `DuplicateGroup`, and repository interfaces. No `android.*` types in shared APIs.
 - Platform APIs enter only through interfaces in `domain`/`core` implemented in `androidMain`/`iosMain`, or via `expect`/`actual` for tiny primitives (file paths, clock, hashing). Prefer interface + DI over `expect class`.
 - Playback engine (Media3) is Android-only: expose a `PlayerController` interface in `shared/domain`; implement in `app-android`. iOS will implement with AVPlayer.
 - Never let TDLib `TdApi.*` types leak above `source-telegram`. Map to domain models at the boundary.
