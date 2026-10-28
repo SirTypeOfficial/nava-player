@@ -5,9 +5,13 @@
 
 package io.github.sirtypeofficial.nava.ui.settings
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,58 +29,88 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import android.provider.DocumentsContract
 import io.github.sirtypeofficial.nava.BuildConfig
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
-import io.github.sirtypeofficial.nava.library.PlayStatsRepository
-import io.github.sirtypeofficial.nava.model.CrashReporter
-import io.github.sirtypeofficial.nava.player.platform.EqualizerStatus
-import io.github.sirtypeofficial.nava.player.platform.EqualizerSupport
-import io.github.sirtypeofficial.nava.settings.SettingsRepository
-import io.github.sirtypeofficial.nava.settings.resolvedEqualizerCatalog
-import io.github.sirtypeofficial.nava.local.TelegramDownloadLocations
-import io.github.sirtypeofficial.nava.settings.relativeFolderFromDocumentId
-import io.github.sirtypeofficial.nava.ui.access.MusicSourceScanner
-import kotlinx.coroutines.flow.combine
 import io.github.sirtypeofficial.nava.designsystem.ThemeAccentSwatches
-import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import io.github.sirtypeofficial.nava.designsystem.buildColorScheme
+import io.github.sirtypeofficial.nava.library.PlayStatsRepository
+import io.github.sirtypeofficial.nava.local.TelegramDownloadLocations
+import io.github.sirtypeofficial.nava.model.CrashReporter
+import io.github.sirtypeofficial.nava.player.NextUpRule
+import io.github.sirtypeofficial.nava.player.platform.EqualizerStatus
+import io.github.sirtypeofficial.nava.player.platform.EqualizerSupport
+import io.github.sirtypeofficial.nava.settings.SettingsRepository
+import io.github.sirtypeofficial.nava.settings.relativeFolderFromDocumentId
+import io.github.sirtypeofficial.nava.settings.resolvedEqualizerCatalog
 import io.github.sirtypeofficial.nava.telegram.AuthState
 import io.github.sirtypeofficial.nava.telegram.TelegramClient
+import io.github.sirtypeofficial.nava.ui.access.MusicSourceScanner
+import kotlinx.coroutines.flow.combine
 import org.koin.core.context.GlobalContext
 
+enum class SettingsDestination {
+    Playback,
+    Library,
+    Folders,
+    Appearance,
+    Privacy,
+    About,
+    ;
+
+    val route: String
+        get() = when (this) {
+            Playback -> "settings/playback"
+            Library -> "settings/library"
+            Folders -> "settings/folders"
+            Appearance -> "settings/appearance"
+            Privacy -> "settings/privacy"
+            About -> "settings/about"
+        }
+}
+
 @Composable
-fun SettingsRoute(onTelegram: () -> Unit = {}) {
+fun settingsViewModel(owner: ViewModelStoreOwner): SettingsViewModel {
     val koin = remember { GlobalContext.get() }
     val status = remember { koin.get<EqualizerStatus>() }
     val storedCatalog = remember { koin.get<SettingsRepository>().equalizerCatalog }
@@ -111,7 +145,7 @@ fun SettingsRoute(onTelegram: () -> Unit = {}) {
             }
         }
     }
-    val viewModel = viewModel {
+    return viewModel(viewModelStoreOwner = owner) {
         SettingsViewModel(
             settings = koin.get(),
             repository = koin.get(),
@@ -122,93 +156,16 @@ fun SettingsRoute(onTelegram: () -> Unit = {}) {
             equalizer = equalizer,
         )
     }
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    SettingsScreen(
-        state = state,
-        onHideDuplicates = viewModel::setHideDuplicates,
-        onThemeMode = viewModel::setThemeMode,
-        onAmoled = viewModel::setAmoled,
-        onThemeSource = viewModel::setThemeSource,
-        onArtworkColors = viewModel::setArtworkColors,
-        onCrashReports = viewModel::setCrashReportsEnabled,
-        onNextUp = viewModel::setNextUpRule,
-        onTelegram = onTelegram,
-        onReplayGain = viewModel::setReplayGain,
-        onNormalizeUntagged = viewModel::setNormalizeUntagged,
-        onPreamp = viewModel::setPreamp,
-        onPreventClipping = viewModel::setPreventClipping,
-        onEqualizerEnabled = viewModel::setEqualizerEnabled,
-        onEqualizerPreset = viewModel::setEqualizerPreset,
-        onEqualizerBand = viewModel::setEqualizerBand,
-        onSkipSilence = viewModel::setSkipSilence,
-        onSpeed = viewModel::setSpeed,
-        onPitch = viewModel::setPitch,
-        onCrossfade = viewModel::setCrossfadeSeconds,
-        onMinDuration = viewModel::setMinDuration,
-        onAddInclude = viewModel::addIncludeFolder,
-        onRemoveInclude = viewModel::removeIncludeFolder,
-        onAddExclude = viewModel::addExcludeFolder,
-        onRemoveExclude = viewModel::removeExcludeFolder,
-        onPauseOnNoisy = viewModel::setPauseOnBecomingNoisy,
-        onClearSearch = viewModel::clearSearchHistory,
-        onClearPlays = viewModel::clearPlayHistory,
-        versionName = BuildConfig.VERSION_NAME,
-    )
 }
 
 @Composable
-fun SettingsScreen(
-    state: SettingsUiState,
-    onHideDuplicates: (Boolean) -> Unit,
-    onThemeMode: (ThemeMode) -> Unit,
-    onAmoled: (Boolean) -> Unit,
-    onThemeSource: (ThemeSource) -> Unit,
-    onArtworkColors: (Boolean) -> Unit,
-    onCrashReports: (Boolean) -> Unit,
-    onNextUp: (NextUpRule) -> Unit,
-    onTelegram: () -> Unit = {},
-    onReplayGain: (io.github.sirtypeofficial.nava.settings.ReplayGainMode) -> Unit,
-    onNormalizeUntagged: (Boolean) -> Unit,
-    onPreamp: (Float) -> Unit,
-    onPreventClipping: (Boolean) -> Unit,
-    onEqualizerEnabled: (Boolean) -> Unit,
-    onEqualizerPreset: (Int) -> Unit,
-    onEqualizerBand: (Int, Int) -> Unit,
-    onSkipSilence: (Boolean) -> Unit,
-    onSpeed: (Float) -> Unit,
-    onPitch: (Float) -> Unit,
-    onCrossfade: (Int) -> Unit,
-    onMinDuration: (io.github.sirtypeofficial.nava.settings.MinTrackDuration) -> Unit,
-    onAddInclude: (String) -> Unit,
-    onRemoveInclude: (String) -> Unit,
-    onAddExclude: (String) -> Unit,
-    onRemoveExclude: (String) -> Unit,
-    onPauseOnNoisy: (Boolean) -> Unit,
-    onClearSearch: () -> Unit,
-    onClearPlays: () -> Unit,
-    versionName: String,
-    dynamicColorAvailable: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+fun SettingsRootRoute(
+    viewModel: SettingsViewModel,
+    onOpen: (SettingsDestination) -> Unit,
+    onTelegram: () -> Unit,
 ) {
-    val includeTree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        val folder = uri?.let { relativeFolderFromDocumentId(DocumentsContract.getTreeDocumentId(it)) }
-        if (folder != null) onAddInclude(folder)
-    }
-    val excludeTree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        val folder = uri?.let { relativeFolderFromDocumentId(DocumentsContract.getTreeDocumentId(it)) }
-        if (folder != null) onAddExclude(folder)
-    }
-    val context = LocalContext.current
-    val telegramTree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) {
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-        }
-        val folder = uri?.let { relativeFolderFromDocumentId(DocumentsContract.getTreeDocumentId(it)) }
-        if (folder != null) onAddInclude(folder)
-    }
-    val darkPossible = state.themeMode == ThemeMode.Dark ||
-        (state.themeMode == ThemeMode.System && isSystemInDarkTheme())
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val version = BuildConfig.VERSION_NAME
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(title = { Text(stringResource(R.string.nav_settings)) })
         Column(
@@ -216,243 +173,385 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = NavaSpacing.lg),
         ) {
-            SectionTitle(stringResource(R.string.settings_telegram))
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = NavaSpacing.touch)
-                    .clickable(role = Role.Button, onClick = onTelegram)
-                    .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
-            ) {
-                Text(text = stringResource(R.string.settings_telegram), style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    text = telegramStatus(state.telegram),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            AudioSettingsSection(
-                audio = state.audio,
-                equalizer = state.equalizer,
-                onReplayGain = onReplayGain,
-                onNormalizeUntagged = onNormalizeUntagged,
-                onPreamp = onPreamp,
-                onPreventClipping = onPreventClipping,
-                onEqualizerEnabled = onEqualizerEnabled,
-                onEqualizerPreset = onEqualizerPreset,
-                onEqualizerBand = onEqualizerBand,
-                onSkipSilence = onSkipSilence,
-                onSpeed = onSpeed,
-                onPitch = onPitch,
-                onCrossfade = onCrossfade,
+            SettingsCategoryRow(
+                icon = Icons.Filled.PlayArrow,
+                title = stringResource(R.string.settings_playback),
+                summary = stringResource(state.nextUpRule.label()),
+                onClick = { onOpen(SettingsDestination.Playback) },
+                showDivider = true,
             )
-            SectionTitle(stringResource(R.string.settings_library))
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = NavaSpacing.touch)
-                    .clickable(role = Role.Button) {
-                        telegramTree.launch(telegramDownloadsInitialUri())
-                    }
-                    .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
-            ) {
-                Text(
-                    text = stringResource(R.string.settings_find_telegram_downloads),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                Text(
-                    text = stringResource(R.string.settings_find_telegram_downloads_body),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            SettingSwitch(
-                title = stringResource(R.string.settings_hide_duplicates),
-                body = stringResource(R.string.settings_hide_duplicates_body),
-                checked = state.hideDuplicates,
-                onCheckedChange = onHideDuplicates,
+            SettingsCategoryRow(
+                icon = Icons.Filled.Folder,
+                title = stringResource(R.string.settings_library_and_folders),
+                summary = stringResource(R.string.settings_folders_summary, state.knownFolders.size),
+                onClick = { onOpen(SettingsDestination.Library) },
+                showDivider = true,
             )
-            if (state.duplicateGroups > 0) {
-                Text(
-                    text = stringResource(R.string.settings_duplicate_groups, state.duplicateGroups),
-                    modifier = Modifier.padding(horizontal = NavaSpacing.lg),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            LibraryScanSection(
-                scan = state.libraryScan,
-                knownFolders = state.knownFolders,
-                onMinDuration = onMinDuration,
-                onAddInclude = onAddInclude,
-                onRemoveInclude = onRemoveInclude,
-                onAddExclude = onAddExclude,
-                onRemoveExclude = onRemoveExclude,
-                onPickInclude = { includeTree.launch(null) },
-                onPickExclude = { excludeTree.launch(null) },
+            SettingsCategoryRow(
+                icon = Icons.Filled.Palette,
+                title = stringResource(R.string.settings_appearance),
+                summary = appearanceSummary(state),
+                onClick = { onOpen(SettingsDestination.Appearance) },
+                showDivider = true,
             )
-            SectionTitle(stringResource(R.string.settings_playback))
-            Text(
-                text = stringResource(R.string.settings_next_up),
-                modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            SettingsCategoryRow(
+                icon = Icons.Filled.Forum,
+                title = stringResource(R.string.settings_telegram),
+                summary = telegramStatus(state.telegram),
+                onClick = onTelegram,
+                showDivider = true,
             )
-            NextUpRule.entries.forEach { rule ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = NavaSpacing.touch)
-                        .clickable { onNextUp(rule) }
-                        .padding(horizontal = NavaSpacing.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(
-                        selected = state.nextUpRule == rule,
-                        onClick = { onNextUp(rule) },
-                    )
-                    Text(text = stringResource(rule.label()), style = MaterialTheme.typography.bodyLarge)
-                }
-            }
-            PlaybackExtraSection(
-                pauseOnNoisy = state.pauseOnBecomingNoisy,
-                onPauseOnNoisy = onPauseOnNoisy,
+            SettingsCategoryRow(
+                icon = Icons.Filled.Shield,
+                title = stringResource(R.string.settings_privacy),
+                summary = privacySummary(state),
+                onClick = { onOpen(SettingsDestination.Privacy) },
+                showDivider = true,
             )
-            SectionTitle(stringResource(R.string.settings_appearance))
-            Text(
-                text = stringResource(R.string.settings_theme_mode),
-                modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            SettingsCategoryRow(
+                icon = Icons.Filled.Info,
+                title = stringResource(R.string.settings_about),
+                summary = stringResource(R.string.settings_version, version),
+                onClick = { onOpen(SettingsDestination.About) },
+                showDivider = false,
             )
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = NavaSpacing.lg),
-            ) {
-                ThemeMode.entries.forEachIndexed { index, mode ->
-                    SegmentedButton(
-                        selected = state.themeMode == mode,
-                        onClick = { onThemeMode(mode) },
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = ThemeMode.entries.size),
-                        modifier = Modifier.heightIn(min = NavaSpacing.touch),
-                    ) {
-                        Text(stringResource(mode.label()))
-                    }
-                }
-            }
-            SettingSwitch(
-                title = stringResource(R.string.settings_amoled),
-                body = stringResource(R.string.settings_amoled_body),
-                checked = state.amoled,
-                onCheckedChange = onAmoled,
-                enabled = darkPossible,
-            )
-            if (dynamicColorAvailable) {
-                SettingSwitch(
-                    title = stringResource(R.string.settings_dynamic),
-                    body = stringResource(R.string.settings_dynamic_body),
-                    checked = state.themeSource is ThemeSource.Dynamic,
-                    onCheckedChange = { enabled ->
-                        onThemeSource(
-                            if (enabled) {
-                                ThemeSource.Dynamic
-                            } else {
-                                ThemeSource.Preset(state.rememberedPresetId)
-                            },
-                        )
-                    },
-                )
-            }
-            SectionTitle(stringResource(R.string.settings_presets))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = NavaSpacing.lg),
-            ) {
-                val selectedPreset = (state.themeSource as? ThemeSource.Preset)?.id
-                ThemePreset.entries.forEach { preset ->
-                    val swatch = buildColorScheme(
-                        ThemeSource.Preset(preset.id),
-                        dark = false,
-                        amoled = false,
-                    ).primary
-                    FilterChip(
-                        selected = selectedPreset == preset.id,
-                        onClick = { onThemeSource(ThemeSource.Preset(preset.id)) },
-                        label = { Text(stringResource(preset.label())) },
-                        leadingIcon = {
-                            Box(
-                                modifier = Modifier
-                                    .size(NavaSpacing.md)
-                                    .clip(CircleShape)
-                                    .background(swatch),
-                            )
-                        },
-                        modifier = Modifier
-                            .padding(end = NavaSpacing.sm)
-                            .heightIn(min = NavaSpacing.touch),
-                    )
-                }
-            }
-            SectionTitle(stringResource(R.string.settings_accent))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = NavaSpacing.lg),
-            ) {
-                val selectedAccent = (state.themeSource as? ThemeSource.Accent)?.argb
-                ThemeAccentSwatches.forEachIndexed { index, argb ->
-                    val swatch = buildColorScheme(ThemeSource.Accent(argb), dark = false, amoled = false).primary
-                    val description = stringResource(R.string.settings_accent_swatch, index + 1)
-                    val selected = selectedAccent == argb
-                    Box(
-                        modifier = Modifier
-                            .padding(end = NavaSpacing.sm)
-                            .size(NavaSpacing.touch)
-                            .selectable(
-                                selected = selected,
-                                onClick = { onThemeSource(ThemeSource.Accent(argb)) },
-                                role = Role.RadioButton,
-                            )
-                            .semantics { contentDescription = description }
-                            .padding(NavaSpacing.xs)
-                            .border(
-                                width = if (selected) 2.dp else 1.dp,
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.outline
-                                },
-                                shape = CircleShape,
-                            )
-                            .padding(NavaSpacing.xs)
-                            .clip(CircleShape)
-                            .background(swatch),
-                    )
-                }
-            }
-            SettingSwitch(
-                title = stringResource(R.string.settings_artwork_colors),
-                body = stringResource(R.string.settings_artwork_colors_body),
-                checked = state.artworkColors,
-                onCheckedChange = onArtworkColors,
-            )
-            SectionTitle(stringResource(R.string.settings_privacy))
-            if (state.crashReportsAvailable) {
-                SettingSwitch(
-                    title = stringResource(R.string.settings_crash_reports),
-                    body = stringResource(R.string.settings_crash_reports_body),
-                    checked = state.crashReportsEnabled,
-                    onCheckedChange = onCrashReports,
-                )
-            }
-            PrivacyExtraSection(onClearSearch = onClearSearch, onClearPlays = onClearPlays)
-            AboutSection(versionName = versionName)
         }
     }
+}
+
+@Composable
+fun SettingsDestinationRoute(
+    destination: SettingsDestination,
+    onBack: () -> Unit,
+    onOpenFolders: () -> Unit,
+    viewModel: SettingsViewModel,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    when (destination) {
+        SettingsDestination.Playback -> PlaybackSettingsPage(state, onBack, viewModel)
+        SettingsDestination.Library -> LibrarySettingsPage(state, onBack, onOpenFolders, viewModel)
+        SettingsDestination.Folders -> MusicFoldersRoute(state, onBack, viewModel)
+        SettingsDestination.Appearance -> AppearanceSettingsPage(state, onBack, viewModel)
+        SettingsDestination.Privacy -> PrivacySettingsPage(state, onBack, viewModel)
+        SettingsDestination.About -> AboutSettingsPage(onBack)
+    }
+}
+
+@Composable
+private fun PlaybackSettingsPage(state: SettingsUiState, onBack: () -> Unit, viewModel: SettingsViewModel) {
+    SettingsPage(title = stringResource(R.string.settings_playback), onBack = onBack) {
+        SectionTitle(stringResource(R.string.settings_next_up))
+        NextUpRule.entries.forEach { rule ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = NavaSpacing.touch)
+                    .clickable { viewModel.setNextUpRule(rule) }
+                    .padding(horizontal = NavaSpacing.lg),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(
+                    selected = state.nextUpRule == rule,
+                    onClick = { viewModel.setNextUpRule(rule) },
+                    colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colorScheme.primary),
+                )
+                Text(text = stringResource(rule.label()), style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+        PlaybackExtraSection(
+            pauseOnNoisy = state.pauseOnBecomingNoisy,
+            onPauseOnNoisy = viewModel::setPauseOnBecomingNoisy,
+        )
+        AudioSettingsSection(
+            audio = state.audio,
+            equalizer = state.equalizer,
+            onReplayGain = viewModel::setReplayGain,
+            onNormalizeUntagged = viewModel::setNormalizeUntagged,
+            onPreamp = viewModel::setPreamp,
+            onPreventClipping = viewModel::setPreventClipping,
+            onEqualizerEnabled = viewModel::setEqualizerEnabled,
+            onEqualizerPreset = viewModel::setEqualizerPreset,
+            onEqualizerBand = viewModel::setEqualizerBand,
+            onSkipSilence = viewModel::setSkipSilence,
+            onSpeed = viewModel::setSpeed,
+            onPitch = viewModel::setPitch,
+            onCrossfade = viewModel::setCrossfadeSeconds,
+        )
+    }
+}
+
+@Composable
+private fun LibrarySettingsPage(
+    state: SettingsUiState,
+    onBack: () -> Unit,
+    onOpenFolders: () -> Unit,
+    viewModel: SettingsViewModel,
+) {
+    SettingsPage(
+        title = stringResource(R.string.settings_library_and_folders),
+        onBack = onBack,
+        scanning = state.scanning,
+    ) {
+        SectionTitle(stringResource(R.string.settings_library))
+        SettingSwitch(
+            title = stringResource(R.string.settings_hide_duplicates),
+            body = stringResource(R.string.settings_hide_duplicates_body),
+            checked = state.hideDuplicates,
+            onCheckedChange = viewModel::setHideDuplicates,
+        )
+        if (state.duplicateGroups > 0) {
+            Text(
+                text = stringResource(R.string.settings_duplicate_groups, state.duplicateGroups),
+                modifier = Modifier.padding(horizontal = NavaSpacing.lg),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        MinDurationSetting(scan = state.libraryScan, onMinDuration = viewModel::setMinDuration)
+        SectionTitle(stringResource(R.string.settings_music_folders))
+        SettingsCategoryRow(
+            icon = Icons.Filled.Folder,
+            title = stringResource(R.string.settings_music_folders),
+            summary = stringResource(R.string.settings_folders_summary, state.knownFolders.size),
+            onClick = onOpenFolders,
+            showDivider = false,
+        )
+    }
+}
+
+@Composable
+private fun MusicFoldersRoute(state: SettingsUiState, onBack: () -> Unit, viewModel: SettingsViewModel) {
+    val context = LocalContext.current
+    val addFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        persistTree(context, uri)
+        val folder = uri?.let { relativeFolderFromDocumentId(DocumentsContract.getTreeDocumentId(it)) }
+        if (folder != null) viewModel.setFolderInclusion(folder, FolderInclusion.Included)
+    }
+    val telegramTree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        persistTree(context, uri)
+        val folder = uri?.let { relativeFolderFromDocumentId(DocumentsContract.getTreeDocumentId(it)) }
+        if (folder != null) viewModel.setFolderInclusion(folder, FolderInclusion.Included)
+    }
+    MusicFoldersScreen(
+        state = state,
+        onBack = onBack,
+        onGrantTelegram = { telegramTree.launch(telegramDownloadsInitialUri()) },
+        onAddFolder = { addFolder.launch(null) },
+        onCycle = { path, current -> viewModel.setFolderInclusion(path, cycleFolderInclusion(current)) },
+    )
+}
+
+@Composable
+private fun AppearanceSettingsPage(state: SettingsUiState, onBack: () -> Unit, viewModel: SettingsViewModel) {
+    val dynamicColorAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val darkPossible = state.themeMode == ThemeMode.Dark ||
+        (state.themeMode == ThemeMode.System && isSystemInDarkTheme())
+    SettingsPage(title = stringResource(R.string.settings_appearance), onBack = onBack) {
+        SectionTitle(stringResource(R.string.settings_theme_mode))
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = NavaSpacing.lg),
+        ) {
+            ThemeMode.entries.forEachIndexed { index, mode ->
+                SegmentedButton(
+                    selected = state.themeMode == mode,
+                    onClick = { viewModel.setThemeMode(mode) },
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = ThemeMode.entries.size),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = MaterialTheme.colorScheme.primary,
+                        activeContentColor = MaterialTheme.colorScheme.onPrimary,
+                        activeBorderColor = MaterialTheme.colorScheme.primary,
+                    ),
+                    modifier = Modifier.heightIn(min = NavaSpacing.touch),
+                ) {
+                    Text(stringResource(mode.label()))
+                }
+            }
+        }
+        SettingSwitch(
+            title = stringResource(R.string.settings_amoled),
+            body = stringResource(R.string.settings_amoled_body),
+            checked = state.amoled,
+            onCheckedChange = viewModel::setAmoled,
+            enabled = darkPossible,
+        )
+        SectionTitle(stringResource(R.string.settings_presets))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = NavaSpacing.lg),
+        ) {
+            val selectedPreset = (state.themeSource as? ThemeSource.Preset)?.id
+            ThemePreset.entries.forEach { preset ->
+                val swatch = buildColorScheme(
+                    ThemeSource.Preset(preset.id),
+                    dark = false,
+                    amoled = false,
+                ).primary
+                FilterChip(
+                    selected = selectedPreset == preset.id,
+                    onClick = { viewModel.setThemeSource(ThemeSource.Preset(preset.id)) },
+                    label = { Text(stringResource(preset.label())) },
+                    leadingIcon = {
+                        Box(
+                            modifier = Modifier
+                                .size(NavaSpacing.md)
+                                .clip(CircleShape)
+                                .background(swatch),
+                        )
+                    },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                    modifier = Modifier
+                        .padding(end = NavaSpacing.sm)
+                        .heightIn(min = NavaSpacing.touch),
+                )
+            }
+        }
+        SectionTitle(stringResource(R.string.settings_accent))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = NavaSpacing.lg),
+        ) {
+            val selectedAccent = (state.themeSource as? ThemeSource.Accent)?.argb
+            ThemeAccentSwatches.forEachIndexed { index, argb ->
+                val swatch = buildColorScheme(ThemeSource.Accent(argb), dark = false, amoled = false).primary
+                val description = stringResource(R.string.settings_accent_swatch, index + 1)
+                val selected = selectedAccent == argb
+                Box(
+                    modifier = Modifier
+                        .padding(end = NavaSpacing.sm)
+                        .size(NavaSpacing.touch)
+                        .selectable(
+                            selected = selected,
+                            onClick = { viewModel.setThemeSource(ThemeSource.Accent(argb)) },
+                            role = Role.RadioButton,
+                        )
+                        .semantics { contentDescription = description }
+                        .padding(NavaSpacing.xs)
+                        .border(
+                            width = if (selected) 2.dp else 1.dp,
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outline
+                            },
+                            shape = CircleShape,
+                        )
+                        .padding(NavaSpacing.xs)
+                        .clip(CircleShape)
+                        .background(swatch),
+                )
+            }
+        }
+        if (dynamicColorAvailable) {
+            SettingSwitch(
+                title = stringResource(R.string.settings_dynamic),
+                body = stringResource(R.string.settings_dynamic_body),
+                checked = state.themeSource is ThemeSource.Dynamic,
+                onCheckedChange = { enabled ->
+                    viewModel.setThemeSource(
+                        if (enabled) {
+                            ThemeSource.Dynamic
+                        } else {
+                            ThemeSource.Preset(state.rememberedPresetId)
+                        },
+                    )
+                },
+            )
+        }
+        SettingSwitch(
+            title = stringResource(R.string.settings_artwork_colors),
+            body = stringResource(R.string.settings_artwork_colors_body),
+            checked = state.artworkColors,
+            onCheckedChange = viewModel::setArtworkColors,
+        )
+    }
+}
+
+@Composable
+private fun PrivacySettingsPage(state: SettingsUiState, onBack: () -> Unit, viewModel: SettingsViewModel) {
+    SettingsPage(title = stringResource(R.string.settings_privacy), onBack = onBack) {
+        if (state.crashReportsAvailable) {
+            SettingSwitch(
+                title = stringResource(R.string.settings_crash_reports),
+                body = stringResource(R.string.settings_crash_reports_body),
+                checked = state.crashReportsEnabled,
+                onCheckedChange = viewModel::setCrashReportsEnabled,
+            )
+        }
+        PrivacyExtraSection(
+            onClearSearch = viewModel::clearSearchHistory,
+            onClearPlays = viewModel::clearPlayHistory,
+        )
+        PrivacyPolicyBlock()
+    }
+}
+
+@Composable
+private fun AboutSettingsPage(onBack: () -> Unit) {
+    SettingsPage(title = stringResource(R.string.settings_about), onBack = onBack) {
+        AboutSection(versionName = BuildConfig.VERSION_NAME)
+    }
+}
+
+@Composable
+private fun SettingsPage(
+    title: String,
+    onBack: () -> Unit,
+    scanning: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = {
+                Text(text = title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            },
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.action_back),
+                    )
+                }
+            },
+        )
+        if (scanning) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = NavaSpacing.lg),
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun appearanceSummary(state: SettingsUiState): String {
+    val mode = stringResource(state.themeMode.label())
+    val look = when (val source = state.themeSource) {
+        ThemeSource.Dynamic -> stringResource(R.string.settings_dynamic)
+        is ThemeSource.Preset -> stringResource(ThemePreset.fromId(source.id).label())
+        is ThemeSource.Accent -> stringResource(R.string.settings_accent)
+    }
+    return stringResource(R.string.settings_appearance_summary, mode, look)
+}
+
+@Composable
+private fun privacySummary(state: SettingsUiState): String = if (state.crashReportsAvailable) {
+    val value = stringResource(if (state.crashReportsEnabled) R.string.state_on else R.string.state_off)
+    stringResource(R.string.settings_crash_summary, value)
+} else {
+    stringResource(R.string.settings_privacy_summary)
 }
 
 @Composable
@@ -463,51 +562,6 @@ private fun telegramStatus(auth: AuthState): String = when (auth) {
     is AuthState.Error -> stringResource(R.string.err_auth_unknown)
     AuthState.NeedsCredentials, AuthState.Closed -> stringResource(R.string.settings_telegram_signed_out)
     AuthState.WaitPhone, is AuthState.WaitCode, is AuthState.WaitPassword -> stringResource(R.string.settings_telegram_sign_in)
-}
-
-@Composable
-internal fun SectionTitle(text: String) {
-    Text(
-        text = text,
-        modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
-        style = MaterialTheme.typography.titleMedium,
-    )
-}
-
-@Composable
-internal fun SettingSwitch(
-    title: String,
-    body: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    enabled: Boolean = true,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = NavaSpacing.touch)
-            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                text = body,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        val stateLabel = stringResource(if (checked) R.string.state_on else R.string.state_off)
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            enabled = enabled,
-            modifier = Modifier.semantics {
-                contentDescription = title
-                stateDescription = stateLabel
-            },
-        )
-    }
 }
 
 private fun NextUpRule.label(): Int = when (this) {
@@ -524,11 +578,6 @@ private fun ThemeMode.label(): Int = when (this) {
     ThemeMode.Dark -> R.string.settings_theme_dark
 }
 
-internal fun telegramDownloadsInitialUri(): Uri = DocumentsContract.buildDocumentUri(
-    "com.android.externalstorage.documents",
-    TelegramDownloadLocations.OFFICIAL_TREE_DOCUMENT_ID,
-)
-
 private fun ThemePreset.label(): Int = when (this) {
     ThemePreset.Nava -> R.string.theme_preset_nava
     ThemePreset.Ink -> R.string.theme_preset_ink
@@ -537,4 +586,16 @@ private fun ThemePreset.label(): Int = when (this) {
     ThemePreset.Sunset -> R.string.theme_preset_sunset
     ThemePreset.Rose -> R.string.theme_preset_rose
     ThemePreset.Lavender -> R.string.theme_preset_lavender
+}
+
+internal fun telegramDownloadsInitialUri(): Uri = DocumentsContract.buildDocumentUri(
+    "com.android.externalstorage.documents",
+    TelegramDownloadLocations.OFFICIAL_TREE_DOCUMENT_ID,
+)
+
+private fun persistTree(context: Context, uri: Uri?) {
+    if (uri == null) return
+    runCatching {
+        context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
 }

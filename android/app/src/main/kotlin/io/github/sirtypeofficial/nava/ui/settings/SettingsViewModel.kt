@@ -10,6 +10,7 @@ import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.library.PlayStatsRepository
+import io.github.sirtypeofficial.nava.local.ScanProgress
 import io.github.sirtypeofficial.nava.local.SyncReason
 import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.player.platform.EqualizerSupport
@@ -56,9 +57,10 @@ data class SettingsUiState(
     val telegram: AuthState = AuthState.Unavailable,
     val audio: AudioSettings = AudioSettings(),
     val libraryScan: LibraryScanFilter = LibraryScanFilter(),
-    val knownFolders: List<String> = emptyList(),
+    val knownFolders: List<KnownFolder> = emptyList(),
     val pauseOnBecomingNoisy: Boolean = true,
     val equalizer: EqualizerUi = EqualizerUi(),
+    val scanning: Boolean = false,
 )
 
 class SettingsViewModel(
@@ -104,18 +106,23 @@ class SettingsViewModel(
     }
 
     private val folders = repository.observeSongs().map { rows ->
-        rows.map { parentFolder(it.locatorSummary) }
-            .filter { it.isNotEmpty() }
-            .distinct()
-            .sorted()
+        rows.groupingBy { parentFolder(it.locatorSummary) }
+            .eachCount()
+            .filterKeys { it.isNotEmpty() }
+            .map { (path, count) -> KnownFolder(path, count) }
+            .sortedBy { it.path }
     }
+
+    private val scanningFlow: Flow<Boolean> =
+        scanner?.scanProgress?.map { it is ScanProgress.Scanning } ?: flowOf(false)
 
     private val extras = combine(
         settings.pauseOnBecomingNoisy,
         folders,
         equalizer,
-    ) { noisy, known, eq ->
-        Triple(noisy, known, eq)
+        scanningFlow,
+    ) { noisy, known, eq, scanning ->
+        Extras(noisy, known, eq, scanning)
     }
 
     val state: StateFlow<SettingsUiState> = combine(
@@ -127,9 +134,10 @@ class SettingsViewModel(
         ui.copy(
             audio = audio,
             libraryScan = scan,
-            pauseOnBecomingNoisy = extra.first,
-            knownFolders = extra.second,
-            equalizer = extra.third,
+            pauseOnBecomingNoisy = extra.pauseOnNoisy,
+            knownFolders = extra.knownFolders,
+            equalizer = extra.equalizer,
+            scanning = extra.scanning,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
@@ -190,6 +198,10 @@ class SettingsViewModel(
 
     fun setMinDuration(duration: MinTrackDuration) = updateScan { it.copy(minDuration = duration) }
 
+    fun setFolderInclusion(folder: String, inclusion: FolderInclusion) = updateScan { current ->
+        applyFolderInclusion(current, folder, inclusion)
+    }
+
     fun addIncludeFolder(folder: String) = updateScan { current ->
         current.copy(includeFolders = current.includeFolders + normalizeFolder(folder))
     }
@@ -235,6 +247,13 @@ class SettingsViewModel(
         }
     }
 }
+
+private data class Extras(
+    val pauseOnNoisy: Boolean,
+    val knownFolders: List<KnownFolder>,
+    val equalizer: EqualizerUi,
+    val scanning: Boolean,
+)
 
 private data class Appearance(
     val mode: ThemeMode,

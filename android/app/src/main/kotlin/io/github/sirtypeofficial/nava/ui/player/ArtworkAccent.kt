@@ -83,6 +83,14 @@ internal fun ArtworkColorTheme(
 }
 
 @Composable
+internal fun rememberMiniPlayerAccent(albumId: Long?): Color? {
+    val settings = remember { GlobalContext.get().get<SettingsRepository>() }
+    val enabled by settings.artworkColors.collectAsStateWithLifecycle(false)
+    val raw = rememberArtworkAccent(albumId)
+    return if (enabled) raw?.let { Color(it) } else null
+}
+
+@Composable
 internal fun rememberArtworkAccent(albumId: Long?): Int? {
     val context = LocalContext.current
     var accent by remember(albumId) {
