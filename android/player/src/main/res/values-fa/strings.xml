@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auto_root">Nava</string>
+    <string name="auto_home">خانه</string>
+    <string name="auto_recent">اخیراً پخش&#x200c;شده</string>
+    <string name="auto_most">پرپخش&#x200c;ها</string>
+    <string name="auto_added">تازه&#x200c;ها</string>
+    <string name="auto_playlists">فهرست&#x200c;ها</string>
+    <string name="auto_albums">آلبوم&#x200c;ها</string>
+    <string name="auto_artists">هنرمندها</string>
+    <string name="auto_songs">قطعه&#x200c;ها</string>
+    <string name="auto_favorites">علاقه&#x200c;مندی&#x200c;ها</string>
+</resources>
