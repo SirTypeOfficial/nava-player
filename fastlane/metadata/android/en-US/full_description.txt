@@ -1,0 +1,11 @@
+Nava plays the music already stored on your phone. The library works offline. Telegram channels and chats can be added as another source. That connection uses the official TDLib library and the api_id and api_hash you register yourself. You type them into the app. They are not part of the download.
+
+Songs, albums, and artists are one library. You can search, sort, and hide duplicate copies. You can create and reorder playlists, and import or export them as M3U. Smart lists cover recently played, most played, recently added, favorites, and never played.
+
+The queue can play a song next, add songs, reorder, and remove. The last queue is restored and stays paused until you play. With crossfade off, playback stays gapless. Crossfade can be off or from 1 to 12 seconds. ReplayGain reads track and album gain from local file tags. Settings include an equalizer, skip silence, and playback speed. A sleep timer can stop after a preset, after a custom number of minutes, or at the end of the current track, with an optional fade.
+
+Now Playing can show lyrics from a sidecar .lrc file of the same name, or from lyrics stored in the audio file. A home-screen widget shows the title, artist, artwork, and previous, play, and next. Android Auto can browse Home, playlists, albums, artists, songs, and favorites.
+
+Themes include light, dark, system, pure black, preset palettes, and an accent color. On Android 12 and later the app can use dynamic color. Now Playing can take colors from album art. The interface is in English and Persian.
+
+Nava is free software (GPL-3.0-or-later). The foss build has no ads and no tracking.

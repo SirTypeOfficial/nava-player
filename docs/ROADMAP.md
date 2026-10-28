@@ -132,7 +132,9 @@ Appearance (0.3.0) and the `gms` crash-report switch (0.3.x) are already shipped
 - RTL and Persian string keys are checked by `StringParityTest`. A device pass is still open.
 - Performance budgets (the 1.0 numbers below). Cold-start measurement: `docs/performance/baseline-profile.md`.
 - Crash-free rate on opt-in `gms` data.
-- F-Droid reproducibility for `foss`.
+- F-Droid reproducibility for `foss`. A draft recipe is in `docs/release/fdroid.md` (not submitted). It builds the `foss` flavor and builds TDLib from source, because `.so` files are not committed.
+- Store listing text exists in English and Persian (`fastlane/metadata/android/`). The 512 icon, the 1024x500 feature graphic, and phone screenshots in English and Persian are still missing (`docs/release/store-listing.md`).
+- The foss release runtime classpath is checked by `verifyFossGoogleFree` (no Firebase, Play services, Play, or ML Kit). `check` depends on that task.
 - Play pre-launch report for `gms`.
 
 ## 1.0.0 — Sellable — Later
@@ -147,10 +149,10 @@ All of the following are true on a release candidate. Each one is checked by a t
 - Every control has a TalkBack label. Checked by the code audit in `docs/accessibility.md`. A device pass is still open.
 - Every theme meets WCAG AA contrast for text and icons on their surfaces. Checked by `ContrastTest` for light, dark, AMOLED, each preset, and the default accent. Dynamic color and artwork tints are outside that test.
 - The repository contains no secrets, keystores, `local.properties`, or `.so` files. Checked by `RepositoryHygieneTest`.
-- The `foss` build is Google-free (no Firebase, no Play Services).
+- The `foss` build is Google-free (no Firebase, no Play Services, no Play, no ML Kit). `verifyFossGoogleFree` checks the foss release runtime classpath, and `check` depends on it.
 - A signed Android App Bundle is produced for Play App Signing. The upload key stays outside the repository (`docs/RELEASING.md`).
-- A privacy policy is published and linked from the store listing and from Settings. `docs/PRIVACY.md` is shown from Settings > About, and the web row uses one URL constant. The store listing link is still open.
-- Store listing assets exist (icon, feature graphic, phone screenshots in English and Persian).
+- A privacy policy is published and linked from the store listing and from Settings. `docs/PRIVACY.md` is shown from Settings > About, and the web row uses one URL constant (`PrivacyPolicy.URL`). The same URL is recorded in `docs/release/store-listing.md`. The listing is not published yet.
+- Store listing text exists in English and Persian. The 512 icon, the 1024x500 feature graphic, and phone screenshots in English and Persian are still missing.
 
 ## Credit
 

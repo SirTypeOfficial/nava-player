@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Store listing text in English and Persian under `fastlane/metadata/android/` (title, short and full description, and a changelog for versionCode 5). Icon, feature graphic, and phone screenshots are still missing. See `docs/release/store-listing.md`.
+- Draft F-Droid recipe in `docs/release/fdroid.md` (not submitted). `verifyFossGoogleFree` fails the foss release runtime classpath if it resolves Firebase, Play services, Play, or ML Kit. `check` depends on that task.
 - Android Auto can browse Home, playlists, albums, artists, songs, and favorites, and can search. Playing a song starts that album, playlist, or list. The `foss` build does not add Play services. See `docs/features/android-auto.md`.
 - TalkBack: button roles on custom rows, on/off state on switches and shuffle, state text on sliders, and a description on placeholder artwork. Checklist in `docs/accessibility.md`.
 - Release checks: English/Persian string parity, WCAG AA contrast for built-in themes, and a repository hygiene test for secrets, keystores and native libraries.

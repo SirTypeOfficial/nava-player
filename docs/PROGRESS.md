@@ -234,3 +234,10 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Player: Media3 `UnstableApi` uses are opted in per file with `@file:androidx.annotation.OptIn` (lint does not honour Kotlin `@OptIn` on Java markers). Sleep session commands return `SessionError` codes instead of deprecated `SessionResult.RESULT_ERROR_*`. The pre-API 33 widget refresh receiver keeps the no-flag overload with a scoped suppression; the broadcast is package-scoped.
 - Gate: the operator suite now also runs `:android:player:lintDebug` and `:android:telegram:lintDebug`.
 - Open: 30 lint warnings in app and 1 in player (not errors).
+### 2026-10-28 — p20 store metadata and foss guard
+- Status: verified. Full suite green (271 tests, 0 failures); both flavours assemble; app, player and telegram lint report 0 errors. `verifyFossGoogleFree` passes on foss and fails as expected when pointed at the gms classpath (firebase-bom). Operator fix: the classpath is looked up lazily (`provider { configurations.getByName(...) }`) because AGP creates variant configurations after the build script runs.
+- Files: `fastlane/metadata/android/en-US` and `fa-IR` (title, short, full, `changelogs/5.txt`); `docs/release/store-listing.md`; `docs/release/fdroid.md`; `android/app/build.gradle.kts` (`verifyFossGoogleFree`, `check` depends on it); `StoreMetadataTest.kt`; `CHANGELOG.md`; `docs/ROADMAP.md`
+- Tests added: `StoreMetadataTest` (same files in both locales, Unicode code-point limits, changelog for `versionCode` from `android/app/build.gradle.kts`, no GramMusic under `fastlane/`). Not run.
+- Open: icon 512, feature graphic 1024x500, phone screenshots in English and Persian. F-Droid recipe is a draft and is not submitted. `verifyFossGoogleFree` was not executed.
+- Operator: `.\gradlew.bat :android:app:testFossDebugUnitTest --tests io.github.sirtypeofficial.nava.StoreMetadataTest :android:app:verifyFossGoogleFree --console=plain`
+
