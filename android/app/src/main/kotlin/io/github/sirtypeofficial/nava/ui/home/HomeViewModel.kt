@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Nava contributors
+
+package io.github.sirtypeofficial.nava.ui.home
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.sirtypeofficial.nava.library.Greeting
+import io.github.sirtypeofficial.nava.library.HomeItem
+import io.github.sirtypeofficial.nava.library.HomeRepository
+import io.github.sirtypeofficial.nava.library.HomeShelf
+import io.github.sirtypeofficial.nava.library.LibrarySummary
+import io.github.sirtypeofficial.nava.library.UserPlaylist
+import io.github.sirtypeofficial.nava.local.SyncReason
+import io.github.sirtypeofficial.nava.model.CopyId
+import io.github.sirtypeofficial.nava.player.PlayRequest
+import io.github.sirtypeofficial.nava.player.PlayerController
+import io.github.sirtypeofficial.nava.player.QueueContext
+import io.github.sirtypeofficial.nava.ui.access.DevicePermissions
+import io.github.sirtypeofficial.nava.ui.access.LibraryScanner
+import java.util.TimeZone
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+data class HomeUiState(
+    val loading: Boolean = true,
+    val failed: Boolean = false,
+    val needsPermission: Boolean = false,
+    val greeting: Greeting = Greeting.Night,
+    val shelves: List<HomeShelf> = emptyList(),
+    val accentAlbumId: Long? = null,
+) {
+    val empty: Boolean get() = !loading && !failed && shelves.isEmpty()
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class HomeViewModel(
+    private val home: HomeRepository,
+    private val librarySignals: Flow<LibrarySummary>,
+    private val playlistSignals: Flow<List<UserPlaylist>>,
+    private val favoriteSignals: Flow<Set<String>>,
+    private val player: PlayerController,
+    private val scanner: LibraryScanner,
+    private val permissions: DevicePermissions,
+    private val ioDispatcher: CoroutineDispatcher,
+    private val clock: () -> Long = { System.currentTimeMillis() },
+    private val zoneOffsetMinutes: (Long) -> Int = { epoch -> TimeZone.getDefault().getOffset(epoch) / 60_000 },
+) : ViewModel() {
+    private val ticks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val mutable = MutableStateFlow(HomeUiState())
+    val state: StateFlow<HomeUiState> = mutable.asStateFlow()
+
+    init {
+        if (permissions.audioGranted()) {
+            viewModelScope.launch { scanner.scan(SyncReason.ColdStart) }
+        }
+        viewModelScope.launch {
+            combine(
+                librarySignals,
+                playlistSignals,
+                favoriteSignals,
+                ticks.onStart { emit(Unit) },
+            ) { _, _, _, _ -> }
+                .collectLatest { reload() }
+        }
+    }
+
+    fun refresh() {
+        ticks.tryEmit(Unit)
+    }
+
+    fun consumePermissionRequest() {
+        mutable.update { it.copy(needsPermission = false) }
+    }
+
+    fun onPermissionResult(granted: Boolean) {
+        mutable.update { it.copy(needsPermission = false) }
+        if (!granted) return
+        viewModelScope.launch {
+            scanner.scan(SyncReason.AfterPermission)
+            refresh()
+        }
+    }
+
+    fun scan() {
+        if (!permissions.audioGranted()) {
+            mutable.update { it.copy(needsPermission = true) }
+            return
+        }
+        viewModelScope.launch {
+            scanner.scan(SyncReason.UserRefresh)
+            refresh()
+        }
+    }
+
+    fun playTrack(shelfKey: String, copyId: String) {
+        val shelf = mutable.value.shelves.find { it.key == shelfKey } ?: return
+        val ids = shelf.items.mapNotNull { (it as? HomeItem.Track)?.copyId }
+        val index = ids.indexOf(copyId)
+        if (index < 0) return
+        play(ids, index)
+    }
+
+    fun playMix(mixKey: String) {
+        val mix = mutable.value.shelves
+            .asSequence()
+            .flatMap { it.items }
+            .filterIsInstance<HomeItem.Mix>()
+            .find { it.key == mixKey } ?: return
+        if (mix.copyIds.isEmpty()) return
+        play(mix.copyIds, 0)
+    }
+
+    fun playNext(copyId: String) {
+        player.playNext(CopyId(copyId))
+    }
+
+    fun addToQueue(copyId: String) {
+        player.addToQueue(CopyId(copyId))
+    }
+
+    private fun play(ids: List<String>, index: Int) {
+        player.play(
+            PlayRequest(
+                copyIds = ids.map(::CopyId),
+                startIndex = index,
+                contextLabel = "home",
+                shuffle = false,
+                context = QueueContext.Library("home"),
+            ),
+        )
+    }
+
+    private suspend fun reload() {
+        try {
+            val model = withContext(ioDispatcher) { home.load(zoneOffsetMinutes(clock())) }
+            mutable.update { current ->
+                current.copy(
+                    loading = false,
+                    failed = false,
+                    greeting = model.greeting,
+                    shelves = model.shelves,
+                    accentAlbumId = model.accentAlbumId,
+                )
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            mutable.update { it.copy(loading = false, failed = true) }
+        }
+    }
+}
