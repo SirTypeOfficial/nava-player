@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Home-screen Now Playing widget: title, artist, artwork, and previous, play/pause, and next. A tap opens Now Playing. English and Persian.
 - Release builds install a baseline profile on first launch (both flavours). A seed profile covers startup, Home, and Library. Generate the full profile on a device with the tasks in `docs/performance/baseline-profile.md`.
+- Now Playing can show lyrics from a sidecar `.lrc` file (same name, `.lrc` or `.LRC`) or from the audio file (ID3 USLT/SYLT, Vorbis `LYRICS` and `UNSYNCEDLYRICS`, MP4 lyrics). Synced lines follow playback and a tap seeks. Plain lyrics scroll. English and Persian. Telegram tracks and online lookup are not included.
 
 ## [0.5.0] - 2026-10-28
 

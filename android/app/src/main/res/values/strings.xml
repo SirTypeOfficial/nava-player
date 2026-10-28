@@ -305,6 +305,12 @@
     <string name="settings_none">None</string>
     <!-- context: sleep timer, stop playback after a chosen time -->
     <string name="action_sleep_timer">Sleep timer</string>
+    <string name="action_lyrics">Lyrics</string>
+    <string name="lyrics_title">Lyrics</string>
+    <string name="lyrics_close">Close lyrics</string>
+    <string name="lyrics_empty_title">No lyrics found</string>
+    <string name="lyrics_empty_hint">Put a .lrc file next to the song, with the same name.</string>
+    <string name="cd_lyrics_seek_line">Seek to this line</string>
     <string name="sleep_timer_title">Sleep timer</string>
     <string name="sleep_timer_close">Close sleep timer</string>
     <string name="sleep_preset_minutes">%1$d min</string>

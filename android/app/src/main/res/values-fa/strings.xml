@@ -295,6 +295,12 @@
     <string name="settings_choice_cd">%1$s، %2$s</string>
     <string name="settings_none">هیچ</string>
     <string name="action_sleep_timer">تایمر خواب</string>
+    <string name="action_lyrics">متن ترانه</string>
+    <string name="lyrics_title">متن ترانه</string>
+    <string name="lyrics_close">بستن متن ترانه</string>
+    <string name="lyrics_empty_title">متن ترانه پیدا نشد</string>
+    <string name="lyrics_empty_hint">یک فایل &#x200e;.lrc با همان نام را کنار آهنگ بگذارید.</string>
+    <string name="cd_lyrics_seek_line">رفتن به این سطر</string>
     <string name="sleep_timer_title">تایمر خواب</string>
     <string name="sleep_timer_close">بستن تایمر خواب</string>
     <string name="sleep_preset_minutes">%1$d دقیقه</string>

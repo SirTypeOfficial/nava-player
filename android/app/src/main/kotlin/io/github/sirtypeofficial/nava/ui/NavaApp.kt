@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,6 +48,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
+import io.github.sirtypeofficial.nava.local.platform.localLyricsReader
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
 import io.github.sirtypeofficial.nava.ui.home.HomeRoute
 import io.github.sirtypeofficial.nava.ui.library.AlbumRoute
@@ -85,6 +87,7 @@ private enum class MainTab(val route: String, val label: Int) {
 
 @Composable
 fun NavaApp(openNowPlayingRequest: Int = 0) {
+    val context = LocalContext.current
     val nav = rememberNavController()
     LaunchedEffect(openNowPlayingRequest) {
         if (openNowPlayingRequest > 0) {
@@ -100,6 +103,7 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
             sleep = koin.get(),
             settings = koin.get(),
             ioDispatcher = koin.get<NavaDispatchers>().io,
+            lyricsReader = localLyricsReader(context.contentResolver),
         )
     }
     val songActions = viewModel {
@@ -115,6 +119,7 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
     }
     val playlistSnackbar = rememberPlaylistSnackbar()
     val playerState by nowPlaying.state.collectAsStateWithLifecycle()
+    val lyricsState by nowPlaying.lyrics.collectAsStateWithLifecycle()
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
     val onNowPlaying = route == NOW
@@ -232,6 +237,9 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                         extend = nowPlaying::extendSleep,
                         cancel = nowPlaying::cancelSleep,
                     ),
+                    lyrics = lyricsState,
+                    onShowLyrics = nowPlaying::showLyrics,
+                    onHideLyrics = nowPlaying::hideLyrics,
                     sharedTransitionScope = sharedScope,
                     animatedVisibilityScope = this,
                 )
