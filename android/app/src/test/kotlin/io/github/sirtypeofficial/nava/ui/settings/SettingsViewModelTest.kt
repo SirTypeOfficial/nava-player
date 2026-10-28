@@ -6,8 +6,13 @@ package io.github.sirtypeofficial.nava.ui.settings
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
+import io.github.sirtypeofficial.nava.library.PlayStatsRepository
+import io.github.sirtypeofficial.nava.local.SyncReason
 import io.github.sirtypeofficial.nava.player.NextUpRule
+import io.github.sirtypeofficial.nava.settings.MinTrackDuration
+import io.github.sirtypeofficial.nava.settings.ReplayGainMode
 import io.github.sirtypeofficial.nava.ui.FakeLibraryRepository
+import io.github.sirtypeofficial.nava.ui.FakeScanner
 import io.github.sirtypeofficial.nava.ui.FakeSettings
 import io.github.sirtypeofficial.nava.ui.runVmTest
 import kotlinx.coroutines.launch
@@ -86,5 +91,46 @@ class SettingsViewModelTest {
         assertEquals(NextUpRule.FileNameOrder, viewModel.state.value.nextUpRule)
         collector.cancel()
         advanceUntilIdle()
+    }
+
+    @Test
+    fun `speed replay gain and library scan update state`() = runVmTest {
+        val settings = FakeSettings()
+        val scanner = FakeScanner()
+        val stats = RecordingPlayStats()
+        val viewModel = SettingsViewModel(
+            settings = settings,
+            repository = FakeLibraryRepository(),
+            scanner = scanner,
+            playStats = stats,
+        )
+        val collector = launch { viewModel.state.collect {} }
+        advanceUntilIdle()
+        assertEquals(ReplayGainMode.Off, viewModel.state.value.audio.replayGain)
+        assertEquals(1f, viewModel.state.value.audio.speed, 0.001f)
+        assertEquals(MinTrackDuration.Sec30, viewModel.state.value.libraryScan.minDuration)
+        assertEquals(false, viewModel.state.value.crashReportsAvailable)
+
+        viewModel.setReplayGain(ReplayGainMode.Track)
+        viewModel.setSpeed(1.5f)
+        viewModel.setMinDuration(MinTrackDuration.Sec10)
+        viewModel.clearPlayHistory()
+        advanceUntilIdle()
+
+        assertEquals(ReplayGainMode.Track, viewModel.state.value.audio.replayGain)
+        assertEquals(1.5f, viewModel.state.value.audio.speed, 0.001f)
+        assertEquals(MinTrackDuration.Sec10, viewModel.state.value.libraryScan.minDuration)
+        assertEquals(listOf(SyncReason.UserRefresh), scanner.reasons)
+        assertEquals(true, stats.cleared)
+        collector.cancel()
+        advanceUntilIdle()
+    }
+}
+
+private class RecordingPlayStats : PlayStatsRepository {
+    var cleared = false
+    override suspend fun recordPlay(clusterKey: String, at: Long) = Unit
+    override suspend fun clearHistory() {
+        cleared = true
     }
 }

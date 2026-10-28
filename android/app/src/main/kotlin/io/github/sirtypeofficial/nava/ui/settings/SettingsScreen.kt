@@ -45,9 +45,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.provider.DocumentsContract
+import io.github.sirtypeofficial.nava.BuildConfig
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
+import io.github.sirtypeofficial.nava.library.PlayStatsRepository
 import io.github.sirtypeofficial.nava.model.CrashReporter
+import io.github.sirtypeofficial.nava.player.platform.EqualizerStatus
+import io.github.sirtypeofficial.nava.settings.relativeFolderFromDocumentId
+import io.github.sirtypeofficial.nava.ui.access.MusicSourceScanner
+import kotlinx.coroutines.flow.combine
 import io.github.sirtypeofficial.nava.designsystem.ThemeAccentSwatches
 import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
@@ -61,12 +70,27 @@ import org.koin.core.context.GlobalContext
 @Composable
 fun SettingsRoute(onTelegram: () -> Unit = {}) {
     val koin = remember { GlobalContext.get() }
+    val status = remember { koin.get<EqualizerStatus>() }
+    val equalizer = remember(status) {
+        combine(
+            status.support,
+            status.presets,
+            status.bandCount,
+            status.levelMin,
+            status.levelMax,
+        ) { support, presets, bands, min, max ->
+            EqualizerUi(support, presets, bands, min, max)
+        }
+    }
     val viewModel = viewModel {
         SettingsViewModel(
             settings = koin.get(),
             repository = koin.get(),
             crashReportsAvailable = koin.get<CrashReporter>().isAvailable,
             telegramAuth = koin.get<TelegramClient>().authState,
+            scanner = MusicSourceScanner(koin.get()),
+            playStats = koin.get<PlayStatsRepository>(),
+            equalizer = equalizer,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -80,6 +104,24 @@ fun SettingsRoute(onTelegram: () -> Unit = {}) {
         onCrashReports = viewModel::setCrashReportsEnabled,
         onNextUp = viewModel::setNextUpRule,
         onTelegram = onTelegram,
+        onReplayGain = viewModel::setReplayGain,
+        onPreamp = viewModel::setPreamp,
+        onPreventClipping = viewModel::setPreventClipping,
+        onEqualizerEnabled = viewModel::setEqualizerEnabled,
+        onEqualizerPreset = viewModel::setEqualizerPreset,
+        onEqualizerBand = viewModel::setEqualizerBand,
+        onSkipSilence = viewModel::setSkipSilence,
+        onSpeed = viewModel::setSpeed,
+        onPitch = viewModel::setPitch,
+        onMinDuration = viewModel::setMinDuration,
+        onAddInclude = viewModel::addIncludeFolder,
+        onRemoveInclude = viewModel::removeIncludeFolder,
+        onAddExclude = viewModel::addExcludeFolder,
+        onRemoveExclude = viewModel::removeExcludeFolder,
+        onPauseOnNoisy = viewModel::setPauseOnBecomingNoisy,
+        onClearSearch = viewModel::clearSearchHistory,
+        onClearPlays = viewModel::clearPlayHistory,
+        versionName = BuildConfig.VERSION_NAME,
     )
 }
 
@@ -94,8 +136,34 @@ fun SettingsScreen(
     onCrashReports: (Boolean) -> Unit,
     onNextUp: (NextUpRule) -> Unit,
     onTelegram: () -> Unit = {},
+    onReplayGain: (io.github.sirtypeofficial.nava.settings.ReplayGainMode) -> Unit,
+    onPreamp: (Float) -> Unit,
+    onPreventClipping: (Boolean) -> Unit,
+    onEqualizerEnabled: (Boolean) -> Unit,
+    onEqualizerPreset: (Int) -> Unit,
+    onEqualizerBand: (Int, Int) -> Unit,
+    onSkipSilence: (Boolean) -> Unit,
+    onSpeed: (Float) -> Unit,
+    onPitch: (Float) -> Unit,
+    onMinDuration: (io.github.sirtypeofficial.nava.settings.MinTrackDuration) -> Unit,
+    onAddInclude: (String) -> Unit,
+    onRemoveInclude: (String) -> Unit,
+    onAddExclude: (String) -> Unit,
+    onRemoveExclude: (String) -> Unit,
+    onPauseOnNoisy: (Boolean) -> Unit,
+    onClearSearch: () -> Unit,
+    onClearPlays: () -> Unit,
+    versionName: String,
     dynamicColorAvailable: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
 ) {
+    val includeTree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        val folder = uri?.let { relativeFolderFromDocumentId(DocumentsContract.getTreeDocumentId(it)) }
+        if (folder != null) onAddInclude(folder)
+    }
+    val excludeTree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        val folder = uri?.let { relativeFolderFromDocumentId(DocumentsContract.getTreeDocumentId(it)) }
+        if (folder != null) onAddExclude(folder)
+    }
     val darkPossible = state.themeMode == ThemeMode.Dark ||
         (state.themeMode == ThemeMode.System && isSystemInDarkTheme())
     Column(modifier = Modifier.fillMaxSize()) {
@@ -120,6 +188,72 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            AudioSettingsSection(
+                audio = state.audio,
+                equalizer = state.equalizer,
+                onReplayGain = onReplayGain,
+                onPreamp = onPreamp,
+                onPreventClipping = onPreventClipping,
+                onEqualizerEnabled = onEqualizerEnabled,
+                onEqualizerPreset = onEqualizerPreset,
+                onEqualizerBand = onEqualizerBand,
+                onSkipSilence = onSkipSilence,
+                onSpeed = onSpeed,
+                onPitch = onPitch,
+            )
+            SectionTitle(stringResource(R.string.settings_library))
+            SettingSwitch(
+                title = stringResource(R.string.settings_hide_duplicates),
+                body = stringResource(R.string.settings_hide_duplicates_body),
+                checked = state.hideDuplicates,
+                onCheckedChange = onHideDuplicates,
+            )
+            if (state.duplicateGroups > 0) {
+                Text(
+                    text = stringResource(R.string.settings_duplicate_groups, state.duplicateGroups),
+                    modifier = Modifier.padding(horizontal = NavaSpacing.lg),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            LibraryScanSection(
+                scan = state.libraryScan,
+                knownFolders = state.knownFolders,
+                onMinDuration = onMinDuration,
+                onAddInclude = onAddInclude,
+                onRemoveInclude = onRemoveInclude,
+                onAddExclude = onAddExclude,
+                onRemoveExclude = onRemoveExclude,
+                onPickInclude = { includeTree.launch(null) },
+                onPickExclude = { excludeTree.launch(null) },
+            )
+            SectionTitle(stringResource(R.string.settings_playback))
+            Text(
+                text = stringResource(R.string.settings_next_up),
+                modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            NextUpRule.entries.forEach { rule ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = NavaSpacing.touch)
+                        .clickable { onNextUp(rule) }
+                        .padding(horizontal = NavaSpacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(
+                        selected = state.nextUpRule == rule,
+                        onClick = { onNextUp(rule) },
+                    )
+                    Text(text = stringResource(rule.label()), style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+            PlaybackExtraSection(
+                pauseOnNoisy = state.pauseOnBecomingNoisy,
+                onPauseOnNoisy = onPauseOnNoisy,
+            )
             SectionTitle(stringResource(R.string.settings_appearance))
             Text(
                 text = stringResource(R.string.settings_theme_mode),
@@ -242,46 +376,8 @@ fun SettingsScreen(
                 checked = state.artworkColors,
                 onCheckedChange = onArtworkColors,
             )
-            SectionTitle(stringResource(R.string.settings_playback))
-            Text(
-                text = stringResource(R.string.settings_next_up),
-                modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            NextUpRule.entries.forEach { rule ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = NavaSpacing.touch)
-                        .clickable { onNextUp(rule) }
-                        .padding(horizontal = NavaSpacing.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(
-                        selected = state.nextUpRule == rule,
-                        onClick = { onNextUp(rule) },
-                    )
-                    Text(text = stringResource(rule.label()), style = MaterialTheme.typography.bodyLarge)
-                }
-            }
-            SectionTitle(stringResource(R.string.settings_library))
-            SettingSwitch(
-                title = stringResource(R.string.settings_hide_duplicates),
-                body = stringResource(R.string.settings_hide_duplicates_body),
-                checked = state.hideDuplicates,
-                onCheckedChange = onHideDuplicates,
-            )
-            if (state.duplicateGroups > 0) {
-                Text(
-                    text = stringResource(R.string.settings_duplicate_groups, state.duplicateGroups),
-                    modifier = Modifier.padding(horizontal = NavaSpacing.lg),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            SectionTitle(stringResource(R.string.settings_privacy))
             if (state.crashReportsAvailable) {
-                SectionTitle(stringResource(R.string.settings_privacy))
                 SettingSwitch(
                     title = stringResource(R.string.settings_crash_reports),
                     body = stringResource(R.string.settings_crash_reports_body),
@@ -289,6 +385,8 @@ fun SettingsScreen(
                     onCheckedChange = onCrashReports,
                 )
             }
+            PrivacyExtraSection(onClearSearch = onClearSearch, onClearPlays = onClearPlays)
+            AboutSection(versionName = versionName)
         }
     }
 }
@@ -304,7 +402,7 @@ private fun telegramStatus(auth: AuthState): String = when (auth) {
 }
 
 @Composable
-private fun SectionTitle(text: String) {
+internal fun SectionTitle(text: String) {
     Text(
         text = text,
         modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
@@ -313,7 +411,7 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun SettingSwitch(
+internal fun SettingSwitch(
     title: String,
     body: String,
     checked: Boolean,

@@ -70,6 +70,7 @@ class SearchViewModel(
                     }
                     return@collectLatest
                 }
+                settings.rememberSearch(text)
                 val found = repository.search(text, settings.hideDuplicates.first())
                 _state.update {
                     it.copy(
