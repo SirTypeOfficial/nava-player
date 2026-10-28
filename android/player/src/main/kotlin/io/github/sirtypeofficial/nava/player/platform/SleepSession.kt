@@ -5,6 +5,7 @@ package io.github.sirtypeofficial.nava.player.platform
 
 import android.os.Bundle
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
@@ -25,24 +26,14 @@ import io.github.sirtypeofficial.nava.player.applySleepAction
 import io.github.sirtypeofficial.nava.player.sleepAction
 
 @OptIn(UnstableApi::class)
-internal class SleepSessionCallback(
+internal open class SleepSessionCallback(
     private val ownerPackage: String,
     private val sleep: SleepTimer,
-) : MediaSession.Callback {
+) : MediaLibrarySession.Callback {
     override fun onConnect(
         session: MediaSession,
         controller: MediaSession.ControllerInfo,
-    ): MediaSession.ConnectionResult {
-        val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
-            .add(SessionCommand(SLEEP_ACTION_START, Bundle.EMPTY))
-            .add(SessionCommand(SLEEP_ACTION_EXTEND, Bundle.EMPTY))
-            .add(SessionCommand(SLEEP_ACTION_CANCEL, Bundle.EMPTY))
-            .build()
-        return MediaSession.ConnectionResult.accept(
-            commands,
-            MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS,
-        )
-    }
+    ): MediaSession.ConnectionResult = libraryConnection(session, withSleep = true)
 
     override fun onCustomCommand(
         session: MediaSession,
@@ -65,6 +56,26 @@ internal class SleepSessionCallback(
         val code = if (ok) SessionResult.RESULT_SUCCESS else SessionResult.RESULT_ERROR_BAD_VALUE
         return Futures.immediateFuture(SessionResult(code))
     }
+}
+
+@OptIn(UnstableApi::class)
+internal fun libraryConnection(
+    session: MediaSession,
+    withSleep: Boolean,
+): MediaSession.ConnectionResult {
+    val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+        .apply {
+            if (withSleep) {
+                add(SessionCommand(SLEEP_ACTION_START, Bundle.EMPTY))
+                add(SessionCommand(SLEEP_ACTION_EXTEND, Bundle.EMPTY))
+                add(SessionCommand(SLEEP_ACTION_CANCEL, Bundle.EMPTY))
+            }
+        }
+        .build()
+    return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+        .setAvailableSessionCommands(commands)
+        .setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
+        .build()
 }
 
 internal fun SleepSessionSnapshot.toBundle(): Bundle = Bundle().apply {

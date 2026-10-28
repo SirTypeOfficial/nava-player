@@ -90,6 +90,7 @@ The 0.1.0 queue (play, shuffle, repeat, move, remove, jump) is Done. Queue conte
 - Done: sleep timer in the playback service. Presets 5/10/15/30/45/60/90, a custom minute count, or the end of the current track. Optional fade over the last 30 seconds. Extend by 5 minutes or cancel. Spec: `docs/features/sleep-timer.md`.
 - Now Playing home-screen widget (Glance 1.2.0): title, artist, artwork, previous, play/pause, and next. A tap opens Now Playing. Starts at 2×1 and resizes horizontally or vertically. Spec: `docs/features/widget.md`.
 - Done: offline lyrics on Now Playing. A sidecar `.lrc` or `.LRC` file with the same name, or embedded ID3 USLT/SYLT, Vorbis `LYRICS` / `UNSYNCEDLYRICS`, and MP4 `©lyr`, read when the listener opens lyrics. Telegram tracks and online lookup are later. Spec: `docs/features/lyrics.md`.
+- Android Auto browse tree: Home (recently played, most played, recently added), playlists, albums, artists, paged songs, favorites, and voice search. Spec: `docs/features/android-auto.md`.
 
 ## 0.6.0 — Playlists — Next
 

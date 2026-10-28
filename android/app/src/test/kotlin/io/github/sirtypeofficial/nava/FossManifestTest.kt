@@ -60,7 +60,8 @@ class FossManifestTest {
             .filter { it.isFile && it.name == "AndroidManifest.xml" && it.path.contains("fossDebug") }
             .toList()
         merged.forEach { file ->
-            val text = file.readText()
+            // Android Auto's car-app descriptor key is a plain manifest string, not Play services.
+            val text = file.readText().replace("com.google.android.gms.car.application", "")
             assertFalse(file.path, text.contains("firebase", ignoreCase = true))
             assertFalse(file.path, text.contains("com.google.android.gms"))
         }

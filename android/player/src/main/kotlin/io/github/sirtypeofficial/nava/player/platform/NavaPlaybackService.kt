@@ -17,8 +17,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
 import io.github.sirtypeofficial.nava.database.LibraryDao
 import io.github.sirtypeofficial.nava.database.ReplayGainRow
 import io.github.sirtypeofficial.nava.model.CrashReporter
@@ -45,8 +46,8 @@ import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 
 @OptIn(UnstableApi::class)
-class NavaPlaybackService : MediaSessionService() {
-    private var mediaSession: MediaSession? = null
+class NavaPlaybackService : MediaLibraryService() {
+    private var mediaSession: MediaLibrarySession? = null
     private var player: ExoPlayer? = null
     private var playCount: PlayCountBridge? = null
     private var equalizer: EqualizerEffect? = null
@@ -242,9 +243,16 @@ class NavaPlaybackService : MediaSessionService() {
                 controller.previous()
             }
         }
-        mediaSession = MediaSession.Builder(this, sessionPlayer)
-            .setCallback(SleepSessionCallback(packageName, sleepTimer))
-            .build()
+        mediaSession = MediaLibrarySession.Builder(
+            this,
+            sessionPlayer,
+            navaBrowseCallback(
+                context = this,
+                ownerPackage = packageName,
+                sleep = sleepTimer,
+                scope = playScope,
+            ),
+        ).build()
         playScope.launch {
             sleepTimer.state.collect {
                 publishSleepExtras()
@@ -271,7 +279,7 @@ class NavaPlaybackService : MediaSessionService() {
         return result
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaSession
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val current = player
