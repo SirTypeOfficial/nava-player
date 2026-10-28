@@ -1,0 +1,1 @@
+Music that Telegram already saved on your phone is found, linked to its Telegram message, and played from the file. Nava does not download it again. New dark-first look: bold type, artwork colors on the mini player, Now Playing and album pages, large Home cards, and loading placeholders. Builds can carry Telegram app keys, so sign-in starts at your phone number.

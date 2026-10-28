@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-10-28
+
 ### Added
 - Build-time Telegram keys: `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` from `~/.nava-keys/telegram.properties` (outside the repository) go into `BuildConfig` for debug and release. With them, sign-in starts at the phone number; the credential screen stays as an advanced override. Without the file the build works and asks at runtime.
 - Music Telegram already saved on the device is reused. Nava does not download that track again. The library row is labeled Telegram (downloaded), in English and Persian. Spec: `docs/specs/telegram-downloads-reuse.md`.
@@ -28,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Playlist detail loads tracks with Paging 3, ordered by position. Play, shuffle, and play from a row still use the whole playlist. Reorder loads every row only while editing. Smart playlists page in the list as well. English and Persian.
 
 ### Fixed
+- Release builds failed in `expand*ArtProfileWildcards`: the seed baseline profile used flags on class rules. Class rules are now plain, with a wildcard method rule per class.
 - Player and Telegram modules pass Android lint with no errors (Media3 opt-ins, session error codes).
 - An armed sleep timer survives process death. Time still left is restored, including the fade over the last 30 seconds. A timer that already expired is cleared and playback is not started. End of track comes back only for the same track.
 
