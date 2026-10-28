@@ -40,6 +40,14 @@ data class AudioSettings(
     val skipSilence: Boolean = false,
     val speed: Float = 1f,
     val pitch: Float = 1f,
+    val crossfadeSeconds: Int = 0,
+)
+
+data class EqualizerCatalog(
+    val presets: List<String> = emptyList(),
+    val bandCount: Int = 0,
+    val levelMin: Int = -1_500,
+    val levelMax: Int = 1_500,
 )
 
 data class LibraryScanFilter(
@@ -83,6 +91,7 @@ fun AudioSettings.normalized(): AudioSettings = copy(
     speed = clampRate(speed),
     pitch = clampRate(pitch),
     equalizerBands = equalizerBands.map { it.coerceIn(-1_500, 1_500) },
+    crossfadeSeconds = clampCrossfadeSeconds(crossfadeSeconds),
 )
 
 fun preampToStored(db: Float): Int = (clampPreamp(db) * 100f).roundToInt()
@@ -161,6 +170,18 @@ fun encodeBands(levels: List<Int>): String = levels.joinToString(",")
 
 fun decodeBands(raw: String?): List<Int> =
     raw?.split(',')?.mapNotNull { it.toIntOrNull() }.orEmpty()
+
+fun encodePresets(names: List<String>): String = names.joinToString("\u001f")
+
+fun decodePresets(raw: String?): List<String> =
+    raw?.split('\u001f')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+
+/** Live probe wins. A saved catalog is used only when the probe returned nothing. */
+fun resolvedEqualizerCatalog(cached: EqualizerCatalog, live: EqualizerCatalog?): EqualizerCatalog? {
+    if (live != null && (live.presets.isNotEmpty() || live.bandCount > 0)) return live
+    if (cached.presets.isNotEmpty() || cached.bandCount > 0) return cached
+    return null
+}
 
 private const val SEARCH_LIMIT = 20
 

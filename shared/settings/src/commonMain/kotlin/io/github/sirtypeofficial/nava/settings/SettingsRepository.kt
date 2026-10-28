@@ -63,6 +63,9 @@ interface SettingsRepository {
     val pauseOnBecomingNoisy: Flow<Boolean>
     suspend fun setPauseOnBecomingNoisy(enabled: Boolean)
 
+    val equalizerCatalog: Flow<EqualizerCatalog>
+    suspend fun setEqualizerCatalog(value: EqualizerCatalog)
+
     val searchHistory: Flow<List<String>>
     suspend fun rememberSearch(query: String)
     suspend fun clearSearchHistory()
@@ -221,6 +224,7 @@ class DataStoreSettingsRepository(
             prefs[SKIP_SILENCE] = stored.skipSilence
             prefs[SPEED] = rateToStored(stored.speed)
             prefs[PITCH] = rateToStored(stored.pitch)
+            prefs[CROSSFADE] = stored.crossfadeSeconds
         }
     }
 
@@ -240,6 +244,18 @@ class DataStoreSettingsRepository(
 
     override suspend fun setPauseOnBecomingNoisy(enabled: Boolean) {
         store.edit { prefs -> prefs[PAUSE_NOISY] = enabled }
+    }
+
+    override val equalizerCatalog: Flow<EqualizerCatalog> =
+        store.data.map { prefs -> prefs.toEqualizerCatalog() }
+
+    override suspend fun setEqualizerCatalog(value: EqualizerCatalog) {
+        store.edit { prefs ->
+            prefs[EQ_PRESET_NAMES] = encodePresets(value.presets)
+            prefs[EQ_BAND_COUNT] = value.bandCount
+            prefs[EQ_LEVEL_MIN] = value.levelMin
+            prefs[EQ_LEVEL_MAX] = value.levelMax
+        }
     }
 
     override val searchHistory: Flow<List<String>> =
@@ -291,6 +307,11 @@ private val INCLUDE_FOLDERS = stringSetPreferencesKey("library_include_folders")
 private val EXCLUDE_FOLDERS = stringSetPreferencesKey("library_exclude_folders")
 private val PAUSE_NOISY = booleanPreferencesKey("pause_on_becoming_noisy")
 private val SEARCH_HISTORY = stringPreferencesKey("search_history")
+private val CROSSFADE = intPreferencesKey("crossfade_seconds")
+private val EQ_PRESET_NAMES = stringPreferencesKey("equalizer_preset_names")
+private val EQ_BAND_COUNT = intPreferencesKey("equalizer_band_count")
+private val EQ_LEVEL_MIN = intPreferencesKey("equalizer_level_min")
+private val EQ_LEVEL_MAX = intPreferencesKey("equalizer_level_max")
 
 private fun encodeCursors(cursors: Map<Long, Long>): String =
     cursors.entries.sortedBy { it.key }.joinToString(",") { "${it.key}=${it.value}" }
@@ -330,6 +351,14 @@ private fun Preferences.toAudioSettings(): AudioSettings = AudioSettings(
     skipSilence = this[SKIP_SILENCE] ?: false,
     speed = (this[SPEED] ?: 1_000) / 1_000f,
     pitch = (this[PITCH] ?: 1_000) / 1_000f,
+    crossfadeSeconds = (this[CROSSFADE] ?: 0).coerceIn(0, 12),
+)
+
+private fun Preferences.toEqualizerCatalog(): EqualizerCatalog = EqualizerCatalog(
+    presets = decodePresets(this[EQ_PRESET_NAMES]),
+    bandCount = this[EQ_BAND_COUNT] ?: 0,
+    levelMin = this[EQ_LEVEL_MIN] ?: -1_500,
+    levelMax = this[EQ_LEVEL_MAX] ?: 1_500,
 )
 
 private fun Preferences.toLibraryScan(): LibraryScanFilter = LibraryScanFilter(

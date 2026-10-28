@@ -4,9 +4,12 @@
 package io.github.sirtypeofficial.nava.player.platform
 
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
@@ -16,6 +19,8 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import io.github.sirtypeofficial.nava.database.LibraryDao
+import io.github.sirtypeofficial.nava.database.ReplayGainRow
 import io.github.sirtypeofficial.nava.model.CrashReporter
 import io.github.sirtypeofficial.nava.model.ErrorArea
 import io.github.sirtypeofficial.nava.model.NoopCrashReporter
@@ -25,6 +30,7 @@ import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.settings.AudioSettings
 import io.github.sirtypeofficial.nava.settings.ReplayGainTags
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
+import io.github.sirtypeofficial.nava.settings.playbackVolume
 import io.github.sirtypeofficial.nava.telegram.TelegramClient
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
@@ -42,13 +48,19 @@ class NavaPlaybackService : MediaSessionService() {
     private var equalizer: EqualizerEffect? = null
     private var audioRunning = true
     private val latestAudio = AtomicReference(AudioSettings())
+    private val latestTags = AtomicReference(ReplayGainTags())
+    private val latestAlbum = AtomicReference<String?>(null)
+    private val latestNextAlbum = AtomicReference<String?>(null)
+    private val latestPreviousAlbum = AtomicReference<String?>(null)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var fadeTick: Runnable? = null
     private val playScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val controller: PlayerController by lazy { GlobalContext.get().get<PlayerController>() }
 
     override fun onCreate() {
         super.onCreate()
-        // Single ExoPlayer playlist via setMediaItems. Gapless is Media3's default.
-        // ConcatenatingMediaSource is not used. Crossfade is not implemented.
+        // One ExoPlayer playlist. Crossfade off leaves Media3 gapless as it is.
+        // Crossfade on ramps this player's volume. A second player is not used.
         val client = GlobalContext.getOrNull()?.getOrNull<TelegramClient>()
         val playerBuilder = ExoPlayer.Builder(this)
         if (client != null) {
@@ -71,21 +83,100 @@ class NavaPlaybackService : MediaSessionService() {
         equalizer = effect
         val binding = AudioEffectBinding(effect)
         val sink = ExoAudioSink(exoPlayer)
+        fun volumeNow(audio: AudioSettings): Float {
+            val duration = exoPlayer.duration
+            return playbackVolume(
+                settings = audio,
+                tags = latestTags.get(),
+                positionMs = exoPlayer.currentPosition.coerceAtLeast(0L),
+                durationMs = if (duration > 0L) duration else 0L,
+                currentAlbum = latestAlbum.get(),
+                nextAlbum = latestNextAlbum.get(),
+                hasPrevious = exoPlayer.currentMediaItemIndex > 0,
+                previousAlbum = latestPreviousAlbum.get(),
+            )
+        }
+        fun scheduleFade(audio: AudioSettings) {
+            val tick = fadeTick ?: return
+            mainHandler.removeCallbacks(tick)
+            if (audio.crossfadeSeconds > 0 && exoPlayer.isPlaying) {
+                mainHandler.postDelayed(tick, 100)
+            }
+        }
         fun push(audio: AudioSettings) {
             if (!audioRunning) return
             latestAudio.set(audio)
-            applyPlaybackAudio(sink, audio, ReplayGainTags(), binding)
+            applyPlaybackAudio(
+                sink = sink,
+                settings = audio,
+                tags = latestTags.get(),
+                binding = binding,
+                positionMs = exoPlayer.currentPosition.coerceAtLeast(0L),
+                durationMs = exoPlayer.duration.let { if (it > 0L) it else 0L },
+                currentAlbum = latestAlbum.get(),
+                nextAlbum = latestNextAlbum.get(),
+                hasPrevious = exoPlayer.currentMediaItemIndex > 0,
+                previousAlbum = latestPreviousAlbum.get(),
+            )
             effect.apply(audio)
+            scheduleFade(audio)
+        }
+        val tick = Runnable {
+            if (!audioRunning) return@Runnable
+            sink.volume = volumeNow(latestAudio.get())
+            scheduleFade(latestAudio.get())
+        }
+        fadeTick = tick
+        fun reloadGain() {
+            val id = exoPlayer.currentMediaItem?.mediaId
+            val nextIndex = exoPlayer.currentMediaItemIndex + 1
+            val nextId = if (nextIndex < exoPlayer.mediaItemCount) exoPlayer.getMediaItemAt(nextIndex).mediaId else null
+            val previousIndex = exoPlayer.currentMediaItemIndex - 1
+            val previousId = if (previousIndex >= 0 && previousIndex < exoPlayer.mediaItemCount) exoPlayer.getMediaItemAt(previousIndex).mediaId else null
+            playScope.launch {
+                val dao = GlobalContext.getOrNull()?.getOrNull<LibraryDao>()
+                val current = if (dao != null && id != null) dao.replayGain(id) else null
+                val next = if (dao != null && nextId != null) dao.replayGain(nextId) else null
+                val previous = if (dao != null && previousId != null) dao.replayGain(previousId) else null
+                latestTags.set(current.toReplayGainTags())
+                latestAlbum.set(current?.albumDisplay)
+                latestNextAlbum.set(next?.albumDisplay)
+                latestPreviousAlbum.set(previous?.albumDisplay)
+                push(latestAudio.get())
+            }
         }
         exoPlayer.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 push(latestAudio.get())
             }
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                reloadGain()
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                push(latestAudio.get())
+            }
+
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                push(latestAudio.get())
+            }
         })
         playScope.launch {
             val settings = GlobalContext.getOrNull()?.getOrNull<SettingsRepository>() ?: return@launch
-            settings.audioSettings.collect { push(it) }
+            launch { settings.audioSettings.collect { push(it) } }
+            launch {
+                settings.pauseOnBecomingNoisy.collect { enabled ->
+                    PauseOnNoisy.enabled.set(enabled)
+                    exoPlayer.setHandleAudioBecomingNoisy(enabled)
+                }
+            }
         }
+        reloadGain()
         player = exoPlayer
         val bridge = PlayCountBridge(
             player = exoPlayer,
@@ -120,6 +211,7 @@ class NavaPlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         audioRunning = false
+        fadeTick?.let { mainHandler.removeCallbacks(it) }
         equalizer?.release()
         equalizer = null
         playCount?.stop()
@@ -141,6 +233,13 @@ class NavaPlaybackService : MediaSessionService() {
         }
     }
 }
+
+private fun ReplayGainRow?.toReplayGainTags(): ReplayGainTags = ReplayGainTags(
+    trackGainDb = this?.trackGainDb,
+    trackPeak = this?.trackPeak,
+    albumGainDb = this?.albumGainDb,
+    albumPeak = this?.albumPeak,
+)
 
 @OptIn(UnstableApi::class)
 private class ExoAudioSink(

@@ -5,6 +5,7 @@ package io.github.sirtypeofficial.nava.player.platform
 
 import android.media.audiofx.Equalizer
 import io.github.sirtypeofficial.nava.settings.AudioSettings
+import io.github.sirtypeofficial.nava.settings.EqualizerCatalog
 
 class EqualizerEffect(
     private val status: EqualizerStatus,
@@ -76,5 +77,28 @@ class EqualizerEffect(
             // Already released or the device rejected the effect.
         }
         effect = null
+    }
+}
+
+/** Session 0 queries the output mix so presets can show before playback. Released immediately. */
+fun probeEqualizer(sessionId: Int = 0): EqualizerCatalog? {
+    return try {
+        val eq = Equalizer(0, sessionId)
+        try {
+            val names = (0 until eq.numberOfPresets.toInt()).map { eq.getPresetName(it.toShort()) }
+            val range = eq.bandLevelRange
+            EqualizerCatalog(
+                presets = names,
+                bandCount = eq.numberOfBands.toInt(),
+                levelMin = range[0].toInt(),
+                levelMax = range[1].toInt(),
+            )
+        } finally {
+            eq.release()
+        }
+    } catch (_: RuntimeException) {
+        null
+    } catch (_: LinkageError) {
+        null
     }
 }
