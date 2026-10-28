@@ -1,5 +1,7 @@
 # ALG-06 Sleep timer
 
+p11 ships a smaller machine than the sketch below. See `docs/features/sleep-timer.md`. Presets include 5/10/15/30/45/60/90 and a custom minute count. The optional fade is the last 30 seconds, not 10. End of queue is not implemented. The playback service owns the clock.
+
 - Module: `:shared:player:api`
 - commonMain: the state machine. The Android service performs the pause and the fade.
 - Phase: Phase 2. Not part of the Phase 1 `PlayerController`.

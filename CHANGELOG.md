@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Sleep timer on Now Playing: 5, 10, 15, 30, 45, 60, or 90 minutes, a custom length, or the end of the current track. Optional fade over the last 30 seconds, on top of ReplayGain and crossfade. Add 5 minutes or cancel from the countdown chip. The last duration and fade choice are remembered. English and Persian.
 - Library songs, albums, and artists load with Paging 3. Play all and shuffle on the songs tab use every song that matches the current filter and sort, not only the rows already on screen. English and Persian.
 - Crossfade in Settings > Audio: off, or 1–12 seconds (default off). Off keeps gapless playback. An equal-power volume ramp fades the end of a track into the next one. Tracks that share an album title are not faded. English and Persian.
 - ReplayGain tags from local files (`REPLAYGAIN_TRACK_GAIN`, `REPLAYGAIN_ALBUM_GAIN`, and peaks when present). Track or album mode, preamp, and clipping prevention set the player volume. No tag stays at unity. Unchanged files are not re-read; the first scan after this update reads tags once.

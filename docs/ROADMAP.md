@@ -87,6 +87,7 @@ The 0.1.0 queue (play, shuffle, repeat, move, remove, jump) is Done. Queue conte
 - Done: gapless playback (one Media3 playlist). Crossfade off leaves that playlist as it is.
 - Done: crossfade off, or 1–12 seconds (default off). Equal-power volume ramp on the one player. The same album title skips the fade.
 - Done: ReplayGain from local tags (`REPLAYGAIN_TRACK_GAIN`, `REPLAYGAIN_ALBUM_GAIN`, and peaks). Loudness normalization without a tag is still later.
+- Done: sleep timer in the playback service. Presets 5/10/15/30/45/60/90, a custom minute count, or the end of the current track. Optional fade over the last 30 seconds. Extend by 5 minutes or cancel. Spec: `docs/features/sleep-timer.md`.
 
 ## 0.6.0 — Playlists — Next
 
