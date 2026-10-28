@@ -5,19 +5,25 @@ package io.github.sirtypeofficial.nava.telegram
 
 object CredentialPrefill {
     /**
-     * Stored credentials win. Debug prefill is used only when [allowDebugPrefill] is true
-     * and the store is empty. Release builds pass `allowDebugPrefill = false`.
+     * Stored credentials (typed by the user on the advanced screen) always win. Otherwise the
+     * build-time keys are used when [allowBuildPrefill] is true and both values are real.
+     * Build-time keys come from a properties file outside the repository; a build without that
+     * file carries `0` and `""` and the user is asked at runtime.
      */
     fun select(
         stored: TelegramCredentials?,
-        debugApiId: Int,
-        debugApiHash: String,
-        allowDebugPrefill: Boolean,
+        buildApiId: Int,
+        buildApiHash: String,
+        allowBuildPrefill: Boolean,
     ): TelegramCredentials? {
         if (stored != null && stored.apiId != 0 && stored.apiHash.isNotEmpty()) return stored
-        if (allowDebugPrefill && debugApiId != 0 && debugApiHash.isNotEmpty()) {
-            return TelegramCredentials(debugApiId, debugApiHash)
+        if (allowBuildPrefill && buildApiId != 0 && buildApiHash.isNotEmpty()) {
+            return TelegramCredentials(buildApiId, buildApiHash)
         }
         return null
     }
+
+    /** True when this build carries usable keys, so the credential step can be skipped. */
+    fun hasBuildKeys(buildApiId: Int, buildApiHash: String): Boolean =
+        buildApiId != 0 && buildApiHash.isNotBlank()
 }

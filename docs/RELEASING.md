@@ -100,7 +100,7 @@ Expect `lib/arm64-v8a/libtdjni.so` (and `lib/x86_64/libtdjni.so` when that ABI w
 - F-Droid builds from source and signs with its own key unless reproducible builds are set up. To keep our signature, the `foss` build must be reproducible. That means a pinned toolchain, no timestamps in resources, and TDLib built from the pinned commit with `tools/build-tdlib-android.sh`.
 - The `foss` flavor must not pull in Google Play Services, Firebase, or other non-free dependencies. `FossManifestTest` checks the manifest.
 - TDLib native libraries are built from source (see `docs/TDLIB_VERSION.md`). F-Droid's recipe must call the same script rather than download prebuilt `.so` files.
-- Telegram `api_id` and `api_hash` are entered by the user at runtime. Builds never ship them.
+- Telegram `api_id` and `api_hash` come from `~/.nava-keys/telegram.properties` (`TELEGRAM_API_ID`, `TELEGRAM_API_HASH`; override the path with `-Pnava.telegramProperties=<path>` or `NAVA_TELEGRAM_PROPERTIES`). The file is outside the repository and is never committed or printed. Without it the build still succeeds and the user enters keys at runtime. F-Droid builds do not have the file.
 
 ## Checklist
 

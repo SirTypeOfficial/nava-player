@@ -124,7 +124,8 @@
     <string name="settings_telegram_sign_in">ورود</string>
     <string name="settings_telegram_signing_out">در حال خروج</string>
     <string name="telegram_credentials_title">API تلگرام</string>
-    <string name="telegram_credentials_body">در my.telegram.org یک برنامه بسازید و api_id و api_hash آن را وارد کنید. نوا این مقدارها را همراه برنامه نمی&#x200c;فرستد.</string>
+    <string name="telegram_credentials_body">در my.telegram.org یک برنامه بسازید و api_id و api_hash آن را وارد کنید.</string>
+    <string name="telegram_credentials_builtin">این نسخه کلیدهای خود نوا را دارد. فقط اگر می&#x200c;خواهید آن&#x200c;ها را جایگزین کنید، کلیدهای خودتان را وارد کنید.</string>
     <string name="telegram_credentials_link">باز کردن my.telegram.org</string>
     <string name="telegram_api_id">api_id</string>
     <string name="telegram_api_hash">api_hash</string>

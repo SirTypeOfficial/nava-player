@@ -132,7 +132,8 @@
     <string name="settings_telegram_sign_in">Sign in</string>
     <string name="settings_telegram_signing_out">Signing out</string>
     <string name="telegram_credentials_title">Telegram API</string>
-    <string name="telegram_credentials_body">Create an application on my.telegram.org and enter its api_id and api_hash. Nava does not ship these.</string>
+    <string name="telegram_credentials_body">Create an application on my.telegram.org and enter its api_id and api_hash.</string>
+    <string name="telegram_credentials_builtin">This build already includes Nava\'s own keys. Enter your own only if you want to override them.</string>
     <string name="telegram_credentials_link">Open my.telegram.org</string>
     <string name="telegram_api_id">api_id</string>
     <string name="telegram_api_hash">api_hash</string>

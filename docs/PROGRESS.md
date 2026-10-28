@@ -251,3 +251,9 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 ### 2026-10-28 — 1.0 checklist
 - Status: docs only. `docs/release/checklist-1.0.md` lists every 1.0 gate with its check and status. ROADMAP marks 0.8.0 done on master and 0.9.0 in progress.
 - Open: every remaining gate needs a device, the owner, or store assets (see the checklist).
+
+### 2026-10-28 — p23 build-time Telegram keys
+- Status: done (branch feat/build-time-telegram-keys)
+- Files: `android/app/build.gradle.kts` (`telegramBuildProperties()`), `CredentialPrefill` (build keys, `hasBuildKeys`), `TelegramLoginViewModel`/`TelegramLoginScreen` (auto-submit once, override note), en/fa strings, security/telegram/RELEASING docs.
+- Rule: keys live only in `~/.nava-keys/telegram.properties`; release never reads env or local.properties; values never printed or committed.
+- Tests: `CredentialPrefillTest` (+1), `TelegramLoginViewModelTest` (+3).

@@ -9,47 +9,54 @@ import kotlin.test.assertNull
 
 class CredentialPrefillTest {
     @Test
-    fun releaseIgnoresDebugValuesWhenTheStoreIsEmpty() {
+    fun disabledPrefillIgnoresBuildValues() {
         val selected = CredentialPrefill.select(
             stored = null,
-            debugApiId = 1,
-            debugApiHash = "debug-hash",
-            allowDebugPrefill = false,
+            buildApiId = 1,
+            buildApiHash = "debug-hash",
+            allowBuildPrefill = false,
         )
         assertNull(selected)
     }
 
     @Test
-    fun storedCredentialsWinOverDebugPrefill() {
+    fun storedCredentialsWinOverBuildKeys() {
         val stored = TelegramCredentials(apiId = 2, apiHash = "stored")
         val selected = CredentialPrefill.select(
             stored = stored,
-            debugApiId = 1,
-            debugApiHash = "debug-hash",
-            allowDebugPrefill = true,
+            buildApiId = 1,
+            buildApiHash = "debug-hash",
+            allowBuildPrefill = true,
         )
         assertEquals(stored, selected)
     }
 
     @Test
-    fun debugPrefillFillsAnEmptyStore() {
+    fun buildKeysFillAnEmptyStore() {
         val selected = CredentialPrefill.select(
             stored = null,
-            debugApiId = 1,
-            debugApiHash = "debug-hash",
-            allowDebugPrefill = true,
+            buildApiId = 1,
+            buildApiHash = "debug-hash",
+            allowBuildPrefill = true,
         )
         assertEquals(TelegramCredentials(1, "debug-hash"), selected)
     }
 
     @Test
-    fun placeholderDebugValuesStayEmpty() {
+    fun placeholderBuildValuesStayEmpty() {
         val selected = CredentialPrefill.select(
             stored = TelegramCredentials(0, ""),
-            debugApiId = 0,
-            debugApiHash = "",
-            allowDebugPrefill = true,
+            buildApiId = 0,
+            buildApiHash = "",
+            allowBuildPrefill = true,
         )
         assertNull(selected)
+    }
+
+    @Test
+    fun hasBuildKeysNeedsBothValues() {
+        assertEquals(true, CredentialPrefill.hasBuildKeys(12345, "abc"))
+        assertEquals(false, CredentialPrefill.hasBuildKeys(0, "abc"))
+        assertEquals(false, CredentialPrefill.hasBuildKeys(12345, " "))
     }
 }

@@ -51,10 +51,11 @@ fun TelegramRoute(onBack: () -> Unit) {
     val koin = remember { GlobalContext.get() }
     val prefill = CredentialPrefill.select(
         stored = null,
-        debugApiId = BuildConfig.TELEGRAM_API_ID,
-        debugApiHash = BuildConfig.TELEGRAM_API_HASH,
-        allowDebugPrefill = BuildConfig.DEBUG,
+        buildApiId = BuildConfig.TELEGRAM_API_ID,
+        buildApiHash = BuildConfig.TELEGRAM_API_HASH,
+        allowBuildPrefill = true,
     )
+    val builtIn = CredentialPrefill.hasBuildKeys(BuildConfig.TELEGRAM_API_ID, BuildConfig.TELEGRAM_API_HASH)
     val viewModel = viewModel {
         val store = koin.get<TelegramCredentialStore>()
         TelegramLoginViewModel(
@@ -62,6 +63,7 @@ fun TelegramRoute(onBack: () -> Unit) {
             initialApiId = prefill?.apiId?.toString().orEmpty(),
             initialApiHash = prefill?.apiHash.orEmpty(),
             hasStoredCredentials = { store.load() != null },
+            builtInCredentials = builtIn,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -176,6 +178,14 @@ private fun CredentialsBody(
         modifier = Modifier.padding(top = NavaSpacing.sm),
         style = MaterialTheme.typography.bodyLarge,
     )
+    if (state.builtInCredentials) {
+        Text(
+            text = stringResource(R.string.telegram_credentials_builtin),
+            modifier = Modifier.padding(top = NavaSpacing.sm),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     TextButton(onClick = { uriHandler.openUri("https://my.telegram.org") }) {
         Text(stringResource(R.string.telegram_credentials_link))
     }

@@ -29,7 +29,9 @@ android {
         }
     }
 
-    val prefill = debugCredentialPrefill()
+    val buildKeys = telegramBuildProperties()
+    val prefill = debugCredentialPrefill(buildKeys)
+    val releaseKeys = buildKeys ?: TelegramKeys(0, "")
     buildTypes {
         getByName("debug") {
             buildConfigField("int", "TELEGRAM_API_ID", prefill.apiId.toString())
@@ -44,8 +46,9 @@ android {
                 ndk { abiFilters += "arm64-v8a" }
             }
             signingConfigs.findByName("release")?.let { signingConfig = it }
-            buildConfigField("int", "TELEGRAM_API_ID", "0")
-            buildConfigField("String", "TELEGRAM_API_HASH", "\"\"")
+            // Release reads only the out-of-repo telegram.properties, never env or local.properties.
+            buildConfigField("int", "TELEGRAM_API_ID", releaseKeys.apiId.toString())
+            buildConfigField("String", "TELEGRAM_API_HASH", javaStringLiteral(releaseKeys.apiHash))
         }
     }
 }
@@ -155,13 +158,35 @@ tasks.named("check") {
     dependsOn("verifyFossGoogleFree")
 }
 
-private data class DebugPrefill(val apiId: Int, val apiHash: String)
+private data class TelegramKeys(val apiId: Int, val apiHash: String)
 
 /**
- * Same rules as [io.github.sirtypeofficial.nava.credentials.TelegramCredentialParser].
- * Environment values win when non-blank. Missing input becomes `0` and `""`.
+ * Build-time Telegram application keys from a properties file outside the repository:
+ * the `nava.telegramProperties` Gradle property, else `NAVA_TELEGRAM_PROPERTIES`, else
+ * `~/.nava-keys/telegram.properties`. Keys: `TELEGRAM_API_ID` and `TELEGRAM_API_HASH`.
+ * Returns null when the file is missing or incomplete; the app then asks at runtime.
+ * Values are never logged.
  */
-private fun debugCredentialPrefill(): DebugPrefill {
+private fun telegramBuildProperties(): TelegramKeys? {
+    val path = providers.gradleProperty("nava.telegramProperties")
+        .orElse(providers.environmentVariable("NAVA_TELEGRAM_PROPERTIES"))
+        .orElse(System.getProperty("user.home") + "/.nava-keys/telegram.properties")
+        .get()
+    val text = providers.fileContents(rootProject.layout.projectDirectory.file(path)).asText
+    if (!text.isPresent) return null
+    val props = Properties().apply { load(text.get().reader()) }
+    val id = props.getProperty("TELEGRAM_API_ID")?.trim()?.toIntOrNull() ?: 0
+    val hash = props.getProperty("TELEGRAM_API_HASH")?.trim().orEmpty()
+    return if (id != 0 && hash.isNotEmpty()) TelegramKeys(id, hash) else null
+}
+
+/**
+ * Debug values: environment variables win, then `local.properties`
+ * (`telegram.apiId` / `telegram.apiHash`), then the out-of-repo build keys.
+ * Same rules as [io.github.sirtypeofficial.nava.credentials.TelegramCredentialParser].
+ * Missing input becomes `0` and `""`.
+ */
+private fun debugCredentialPrefill(buildKeys: TelegramKeys?): TelegramKeys {
     val fileProvider = providers.fileContents(rootProject.layout.projectDirectory.file("local.properties")).asText
     val fileText = if (fileProvider.isPresent) fileProvider.get() else null
     val envId = providers.environmentVariable("TELEGRAM_API_ID").orElse("").get()
@@ -174,9 +199,10 @@ private fun debugCredentialPrefill(): DebugPrefill {
     val fileHash = props.getProperty("telegram.apiHash")?.trim().orEmpty()
     val idText = envId.trim().ifEmpty { fileId }
     val hashText = envHash.trim().ifEmpty { fileHash }
-    return DebugPrefill(apiId = idText.toIntOrNull() ?: 0, apiHash = hashText)
+    val id = idText.toIntOrNull() ?: 0
+    if (id != 0 && hashText.isNotEmpty()) return TelegramKeys(id, hashText)
+    return buildKeys ?: TelegramKeys(id, hashText)
 }
-
 private fun javaStringLiteral(value: String): String = buildString(value.length + 2) {
     append('"')
     value.forEach { ch ->
