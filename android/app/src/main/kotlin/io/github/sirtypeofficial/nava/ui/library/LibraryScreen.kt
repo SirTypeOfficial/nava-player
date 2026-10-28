@@ -17,16 +17,17 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.ArrowDownward
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.MusicOff
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -53,6 +55,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -64,12 +67,17 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.paging.LoadState
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.settings.SongSortField
 import io.github.sirtypeofficial.nava.model.Album
+import io.github.sirtypeofficial.nava.model.Artist
+import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.model.CrashReporter
 import io.github.sirtypeofficial.nava.model.NoopCrashReporter
 import io.github.sirtypeofficial.nava.ui.access.AndroidDevicePermissions
@@ -84,7 +92,6 @@ import io.github.sirtypeofficial.nava.ui.playlist.LibrarySongMenu
 import io.github.sirtypeofficial.nava.ui.playlist.PlaylistsPane
 import io.github.sirtypeofficial.nava.ui.playlist.SmartList
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
-import io.github.sirtypeofficial.nava.ui.components.songActionReporter
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import org.koin.core.context.GlobalContext
 
@@ -108,6 +115,9 @@ fun LibraryRoute(
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val songs = viewModel.songs.collectAsLazyPagingItems()
+    val albums = viewModel.albums.collectAsLazyPagingItems()
+    val artists = viewModel.artists.collectAsLazyPagingItems()
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
@@ -125,10 +135,14 @@ fun LibraryRoute(
     }
     LibraryScreen(
         state = state,
+        songs = songs,
+        albums = albums,
+        artists = artists,
         onTab = viewModel::selectTab,
-        onPlay = viewModel::playAt,
-        onPlayNext = viewModel::playNextAt,
-        onAddToQueue = viewModel::addToQueueAt,
+        onPlay = viewModel::play,
+        onPlayNext = viewModel::playNext,
+        onAddToQueue = viewModel::addToQueue,
+        onPlayAll = viewModel::playAll,
         onSort = viewModel::setSongSort,
         onAlbum = onAlbum,
         onArtist = onArtist,
@@ -162,10 +176,14 @@ fun LibraryRoute(
 @Composable
 fun LibraryScreen(
     state: LibraryUiState,
+    songs: LazyPagingItems<LibraryRow>,
+    albums: LazyPagingItems<Album>,
+    artists: LazyPagingItems<Artist>,
     onTab: (LibraryTab) -> Unit,
-    onPlay: (Int) -> Unit,
-    onPlayNext: (Int) -> Unit,
-    onAddToQueue: (Int) -> Unit,
+    onPlay: (String) -> Unit,
+    onPlayNext: (String) -> Unit,
+    onAddToQueue: (String) -> Unit,
+    onPlayAll: (Boolean) -> Unit,
     onSort: (SongSort) -> Unit,
     onAlbum: (String) -> Unit,
     onArtist: (String) -> Unit,
@@ -173,19 +191,47 @@ fun LibraryScreen(
     onGrant: () -> Unit,
     onRetry: () -> Unit,
 ) {
+    val playNextMessage = stringResource(R.string.snackbar_play_next)
+    val queuedMessage = stringResource(R.string.snackbar_added_to_queue)
     WithSnackbar(Modifier.fillMaxSize()) { report ->
-        val (playNext, addToQueue) = songActionReporter(report, onPlayNext, onAddToQueue)
-        LibraryColumn(state, onTab, onPlay, playNext, addToQueue, onSort, onAlbum, onArtist, onGrant, onRetry, report, playlistContent)
+        LibraryColumn(
+            state = state,
+            songs = songs,
+            albums = albums,
+            artists = artists,
+            onTab = onTab,
+            onPlay = onPlay,
+            onPlayNext = { id ->
+                onPlayNext(id)
+                report(playNextMessage)
+            },
+            onAddToQueue = { id ->
+                onAddToQueue(id)
+                report(queuedMessage)
+            },
+            onPlayAll = onPlayAll,
+            onSort = onSort,
+            onAlbum = onAlbum,
+            onArtist = onArtist,
+            onGrant = onGrant,
+            onRetry = onRetry,
+            report = report,
+            playlistContent = playlistContent,
+        )
     }
 }
 
 @Composable
 private fun LibraryColumn(
     state: LibraryUiState,
+    songs: LazyPagingItems<LibraryRow>,
+    albums: LazyPagingItems<Album>,
+    artists: LazyPagingItems<Artist>,
     onTab: (LibraryTab) -> Unit,
-    onPlay: (Int) -> Unit,
-    onPlayNext: (Int) -> Unit,
-    onAddToQueue: (Int) -> Unit,
+    onPlay: (String) -> Unit,
+    onPlayNext: (String) -> Unit,
+    onAddToQueue: (String) -> Unit,
+    onPlayAll: (Boolean) -> Unit,
     onSort: (SongSort) -> Unit,
     onAlbum: (String) -> Unit,
     onArtist: (String) -> Unit,
@@ -226,12 +272,15 @@ private fun LibraryColumn(
             )
         }
         Box(modifier = Modifier.weight(1f)) {
-            val tabEmpty = when (state.tab) {
-                LibraryTab.Songs -> state.songs.isEmpty()
-                LibraryTab.Albums -> state.albums.isEmpty()
-                LibraryTab.Artists -> state.artists.isEmpty()
-                LibraryTab.Playlists -> false
+            val page = when (state.tab) {
+                LibraryTab.Songs -> songs
+                LibraryTab.Albums -> albums
+                LibraryTab.Artists -> artists
+                LibraryTab.Playlists -> null
             }
+            val idleEmpty = page != null && page.itemCount == 0 && page.loadState.refresh is LoadState.NotLoading
+            val waiting = page != null && page.itemCount == 0 &&
+                (state.loading || page.loadState.refresh is LoadState.Loading)
             when {
                 state.tab == LibraryTab.Playlists -> playlistContent(report)
                 state.access == AccessState.NeedsPermission -> StatusMessage(
@@ -242,7 +291,7 @@ private fun LibraryColumn(
                     action = stringResource(R.string.permission_allow),
                     onAction = onGrant,
                 )
-                state.scanFailed && !state.scanning && tabEmpty -> StatusMessage(
+                state.scanFailed && !state.scanning && idleEmpty -> StatusMessage(
                     title = stringResource(R.string.state_library_error_title),
                     body = stringResource(R.string.state_library_error_body),
                     icon = Icons.Filled.Error,
@@ -250,20 +299,28 @@ private fun LibraryColumn(
                     action = stringResource(R.string.action_retry),
                     onAction = onRetry,
                 )
-                state.loading && !state.scanning -> StatusMessage(
+                page != null && page.itemCount == 0 && page.loadState.refresh is LoadState.Error -> StatusMessage(
+                    title = stringResource(R.string.state_page_error_title),
+                    body = stringResource(R.string.state_page_error_body),
+                    icon = Icons.Filled.Error,
+                    modifier = Modifier.fillMaxSize(),
+                    action = stringResource(R.string.action_retry),
+                    onAction = page::retry,
+                )
+                waiting && !state.scanning -> StatusMessage(
                     title = stringResource(R.string.state_loading_title),
                     body = stringResource(R.string.state_loading_body),
                     icon = Icons.Filled.MusicNote,
                     modifier = Modifier.fillMaxSize(),
                     loading = true,
                 )
-                state.tab == LibraryTab.Songs && state.songs.isEmpty() && !state.scanning -> StatusMessage(
+                state.tab == LibraryTab.Songs && idleEmpty && !state.scanning -> StatusMessage(
                     title = stringResource(R.string.empty_library_title),
                     body = stringResource(R.string.empty_library_body),
                     icon = Icons.Filled.MusicNote,
                     modifier = Modifier.fillMaxSize(),
                 )
-                state.tab == LibraryTab.Albums && state.albums.isEmpty() && !state.scanning -> StatusMessage(
+                state.tab == LibraryTab.Albums && idleEmpty && !state.scanning -> StatusMessage(
                     title = stringResource(R.string.empty_albums_title),
                     body = stringResource(R.string.empty_albums_body),
                     icon = Icons.Filled.Album,
@@ -271,7 +328,7 @@ private fun LibraryColumn(
                     action = stringResource(R.string.action_show_songs),
                     onAction = { onTab(LibraryTab.Songs) },
                 )
-                state.tab == LibraryTab.Artists && state.artists.isEmpty() && !state.scanning -> StatusMessage(
+                state.tab == LibraryTab.Artists && idleEmpty && !state.scanning -> StatusMessage(
                     title = stringResource(R.string.empty_artists_title),
                     body = stringResource(R.string.empty_artists_body),
                     icon = Icons.Filled.Person,
@@ -279,42 +336,100 @@ private fun LibraryColumn(
                     action = stringResource(R.string.action_show_songs),
                     onAction = { onTab(LibraryTab.Songs) },
                 )
-                state.tab == LibraryTab.Songs -> LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    itemsIndexed(state.songs, key = { _, row -> row.copy.id.value }, contentType = { _, _ -> "song" }) { index, row ->
-                        TrackRow(
-                            title = row.copy.title.ifBlank { stringResource(R.string.unknown_title) },
-                            artist = row.copy.artists.joinToString().ifBlank { stringResource(R.string.unknown_artist) },
-                            durationMs = row.copy.durationMs,
-                            albumId = row.mediaStoreAlbumId,
-                            onClick = { onPlay(index) },
-                            trailing = {
-                                LibrarySongMenu(
-                                    row = row,
-                                    onPlayNext = { onPlayNext(index) },
-                                    onAddToQueue = { onAddToQueue(index) },
-                                )
-                            },
-                        )
-                    }
-                }
-                state.tab == LibraryTab.Albums -> AlbumGrid(state.albums, onAlbum)
-                else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    items(state.artists, key = { it.id.value }, contentType = { "artist" }) { artist ->
-                        TrackRow(
-                            title = artist.name,
-                            artist = pluralStringResource(R.plurals.song_count, artist.trackCount, artist.trackCount),
-                            durationMs = null,
-                            onClick = { onArtist(artist.id.value) },
-                        )
-                    }
-                }
+                state.tab == LibraryTab.Songs -> SongPagingList(songs, onPlay, onPlayNext, onAddToQueue, onPlayAll)
+                state.tab == LibraryTab.Albums -> AlbumGrid(albums, onAlbum)
+                else -> ArtistPagingList(artists, onArtist)
             }
         }
     }
 }
 
 @Composable
-private fun AlbumGrid(albums: List<Album>, onAlbum: (String) -> Unit) {
+private fun SongPagingList(
+    songs: LazyPagingItems<LibraryRow>,
+    onPlay: (String) -> Unit,
+    onPlayNext: (String) -> Unit,
+    onAddToQueue: (String) -> Unit,
+    onPlayAll: (Boolean) -> Unit,
+) {
+    val unknownTitle = stringResource(R.string.unknown_title)
+    val unknownArtist = stringResource(R.string.unknown_artist)
+    Column(modifier = Modifier.fillMaxSize()) {
+        if (songs.itemCount > 0) {
+            SongPlayActions(onPlayAll)
+        }
+        LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            items(
+                count = songs.itemCount,
+                key = { index -> songs.peek(index)?.copy?.id?.value ?: "song-$index" },
+                contentType = { _ -> "song" },
+            ) { index ->
+                val row = songs[index] ?: return@items
+                TrackRow(
+                    title = row.copy.title.ifBlank { unknownTitle },
+                    artist = row.copy.artists.joinToString().ifBlank { unknownArtist },
+                    durationMs = row.copy.durationMs,
+                    albumId = row.mediaStoreAlbumId,
+                    onClick = { onPlay(row.copy.id.value) },
+                    trailing = {
+                        LibrarySongMenu(
+                            row = row,
+                            onPlayNext = { onPlayNext(row.copy.id.value) },
+                            onAddToQueue = { onAddToQueue(row.copy.id.value) },
+                        )
+                    },
+                )
+            }
+            item(key = "songs-append") {
+                PagingAppend(songs.loadState.append, songs::retry, Icons.Filled.MusicNote)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SongPlayActions(onPlayAll: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(NavaSpacing.md),
+    ) {
+        Button(
+            onClick = { onPlayAll(false) },
+            modifier = Modifier.weight(1f).heightIn(min = NavaSpacing.touch),
+        ) { Text(stringResource(R.string.action_play_all), maxLines = 1) }
+        Button(
+            onClick = { onPlayAll(true) },
+            modifier = Modifier.weight(1f).heightIn(min = NavaSpacing.touch),
+        ) { Text(stringResource(R.string.action_shuffle), maxLines = 1) }
+    }
+}
+
+@Composable
+private fun ArtistPagingList(artists: LazyPagingItems<Artist>, onArtist: (String) -> Unit) {
+    LazyColumn(modifier = Modifier.fillMaxSize()) {
+        items(
+            count = artists.itemCount,
+            key = { index -> artists.peek(index)?.id?.value ?: "artist-$index" },
+            contentType = { _ -> "artist" },
+        ) { index ->
+            val artist = artists[index] ?: return@items
+            TrackRow(
+                title = artist.name,
+                artist = pluralStringResource(R.plurals.song_count, artist.trackCount, artist.trackCount),
+                durationMs = null,
+                onClick = { onArtist(artist.id.value) },
+            )
+        }
+        item(key = "artists-append") {
+            PagingAppend(artists.loadState.append, artists::retry, Icons.Filled.Person)
+        }
+    }
+}
+
+@Composable
+private fun AlbumGrid(albums: LazyPagingItems<Album>, onAlbum: (String) -> Unit) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val columns = if (maxWidth >= 600.dp) 3 else 2
         LazyVerticalGrid(
@@ -324,7 +439,12 @@ private fun AlbumGrid(albums: List<Album>, onAlbum: (String) -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(NavaSpacing.md),
             verticalArrangement = Arrangement.spacedBy(NavaSpacing.lg),
         ) {
-            items(albums, key = { it.id.value }, contentType = { "album" }) { album ->
+            items(
+                count = albums.itemCount,
+                key = { index -> albums.peek(index)?.id?.value ?: "album-$index" },
+                contentType = { _ -> "album" },
+            ) { index ->
+                val album = albums[index] ?: return@items
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -350,7 +470,32 @@ private fun AlbumGrid(albums: List<Album>, onAlbum: (String) -> Unit) {
                     )
                 }
             }
+            item(key = "albums-append", span = { GridItemSpan(maxLineSpan) }) {
+                PagingAppend(albums.loadState.append, albums::retry, Icons.Filled.Album)
+            }
         }
+    }
+}
+
+@Composable
+private fun PagingAppend(append: LoadState, onRetry: () -> Unit, icon: ImageVector) {
+    when (append) {
+        is LoadState.Loading -> StatusMessage(
+            title = stringResource(R.string.state_loading_title),
+            body = stringResource(R.string.state_loading_body),
+            icon = icon,
+            modifier = Modifier.fillMaxWidth(),
+            loading = true,
+        )
+        is LoadState.Error -> StatusMessage(
+            title = stringResource(R.string.state_page_error_title),
+            body = stringResource(R.string.state_page_error_body),
+            icon = Icons.Filled.Error,
+            modifier = Modifier.fillMaxWidth(),
+            action = stringResource(R.string.action_retry),
+            onAction = onRetry,
+        )
+        is LoadState.NotLoading -> Unit
     }
 }
 

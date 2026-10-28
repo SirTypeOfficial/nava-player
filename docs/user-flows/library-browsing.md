@@ -48,7 +48,7 @@ Track menu actions in MVP: Play next, Add to queue, Favorite, Choose version (if
 - Hide duplicates on: the list shows preferred copies only. Badge `×N` when `clusterSize > 1`. Specified in UF-10.
 - A copy with empty artist displays the string `unknown_artist`.
 - Duration 0 displays `0:00` and still plays if the player later learns a duration.
-- Very long lists use paging, not a single `collect` of every row. The ViewModel requests the next page when the user is within 20 rows of the end.
+- Very long lists use Paging 3 (`LazyPagingItems`), not a single `collect` of every row. The next page is requested about 20 rows before the end. Placeholders are off. Play all and shuffle ask the repository for every matching id, not only the loaded page.
 - Stale page: if a sync completes, the list refreshes from page 0 and tries to keep the scroll anchor stable by `CopyId`. If that id vanished, stay at the top of the current page index.
 - Filter Downloaded with nothing downloaded: empty state UF-14, not an error.
 - Album with tracks from Telegram and MediaStore: one album, badges differ per row. That is the merge spec, not a bug.

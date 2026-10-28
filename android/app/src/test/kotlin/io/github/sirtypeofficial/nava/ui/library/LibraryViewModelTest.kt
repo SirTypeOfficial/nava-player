@@ -15,6 +15,7 @@ import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.settings.SongSortField
 import io.github.sirtypeofficial.nava.ui.sampleRow
+import androidx.paging.testing.asSnapshot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.advanceUntilIdle
 import org.junit.Assert.assertEquals
@@ -30,9 +31,10 @@ class LibraryViewModelTest {
         val scanner = FakeScanner()
         val viewModel = LibraryViewModel(FakeLibraryRepository(songs), player, FakePermissions(true), scanner, FakeSettings())
         advanceUntilIdle()
-        assertEquals(listOf("One", "Two"), viewModel.state.value.songs.map { it.copy.title })
+        assertEquals(listOf("One", "Two"), viewModel.songs.asSnapshot().map { it.copy.title })
         assertEquals(listOf(SyncReason.ColdStart), scanner.reasons)
-        viewModel.playAt(1)
+        viewModel.play("ms:2")
+        advanceUntilIdle()
         val request = player.plays.single()
         assertEquals(1, request.startIndex)
         assertEquals(listOf(CopyId("ms:1"), CopyId("ms:2")), request.copyIds)
@@ -74,18 +76,22 @@ class LibraryViewModelTest {
             ),
         )
         val settings = FakeSettings(false)
+        val player = FakePlayerController()
         val viewModel = LibraryViewModel(
             FakeLibraryRepository(songs),
-            FakePlayerController(),
+            player,
             FakePermissions(true),
             FakeScanner(),
             settings,
         )
         advanceUntilIdle()
-        assertEquals(listOf("A", "B"), viewModel.state.value.songs.map { it.copy.title })
+        assertEquals(listOf("A", "B"), viewModel.songs.asSnapshot().map { it.copy.title })
         settings.setHideDuplicates(true)
         advanceUntilIdle()
-        assertEquals(listOf("A"), viewModel.state.value.songs.map { it.copy.title })
+        assertEquals(listOf("A"), viewModel.songs.asSnapshot().map { it.copy.title })
+        viewModel.playAll(shuffle = false)
+        advanceUntilIdle()
+        assertEquals(listOf(CopyId("a")), player.plays.single().copyIds)
     }
 
     @Test
@@ -99,19 +105,36 @@ class LibraryViewModelTest {
         advanceUntilIdle()
         settings.setSongSort(SongSort(SongSortField.FileName, descending = false))
         advanceUntilIdle()
-        assertEquals(listOf("Two", "Ten"), viewModel.state.value.songs.map { it.copy.title })
+        assertEquals(listOf("Two", "Ten"), viewModel.songs.asSnapshot().map { it.copy.title })
         val albumA = sampleRow("ms:a", "A").let { row -> row.copy(copy = row.copy.copy(album = "Same")) }
         val albumB = sampleRow("ms:b", "B").let { row -> row.copy(copy = row.copy.copy(album = "Other")) }
         songs.value = listOf(albumB, albumA)
         settings.setNextUpRule(NextUpRule.SameAlbum.storageKey())
         advanceUntilIdle()
-        val index = viewModel.state.value.songs.indexOfFirst { it.copy.id.value == "ms:a" }
-        viewModel.playAt(index)
+        viewModel.play("ms:a")
+        advanceUntilIdle()
         assertEquals(listOf(CopyId("ms:a")), player.plays.single().copyIds)
-        viewModel.playNextAt(index)
-        viewModel.addToQueueAt(index)
+        viewModel.playNext("ms:a")
+        viewModel.addToQueue("ms:a")
+        advanceUntilIdle()
         assertEquals(CopyId("ms:a"), player.playedNext.single())
         assertEquals(CopyId("ms:a"), player.queued.single())
+    }
+
+    @Test
+    fun `play all and shuffle use every matching id`() = runVmTest {
+        val songs = MutableStateFlow(listOf(sampleRow("a", "A"), sampleRow("b", "B"), sampleRow("c", "C")))
+        val player = FakePlayerController()
+        val viewModel = LibraryViewModel(FakeLibraryRepository(songs), player, FakePermissions(true), FakeScanner(), FakeSettings())
+        advanceUntilIdle()
+        viewModel.playAll(shuffle = false)
+        advanceUntilIdle()
+        assertEquals(listOf(CopyId("a"), CopyId("b"), CopyId("c")), player.plays.single().copyIds)
+        assertFalse(player.plays.single().shuffle)
+        viewModel.playAll(shuffle = true)
+        advanceUntilIdle()
+        assertEquals(3, player.plays.last().copyIds.size)
+        assertTrue(player.plays.last().shuffle)
     }
 
     @Test

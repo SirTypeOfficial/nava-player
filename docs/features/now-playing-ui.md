@@ -14,7 +14,7 @@ The mini player uses that colour on its surface and a progress line. A horizonta
 
 The queue is one list: long-press the handle to drag, swipe a row to remove it, and open the song menu for play next, add to playlist, favorite, and remove. Move up and down stay in that menu and as accessibility actions. Playlist detail uses the same handle and persists with `PlaylistRepository.move`.
 
-Home, paging, and the baseline profile below are not part of p6a. Dragging does not auto-scroll a long list.
+Home and the baseline profile below are not part of p6a. Library songs, albums, and artists use Paging 3 (p10). Playlist detail stays one list so drag-to-reorder can see every row. Dragging does not auto-scroll a long list.
 
 ## Screens
 
@@ -30,7 +30,7 @@ Home, paging, and the baseline profile below are not part of p6a. Dragging does 
 3. Now Playing is edge-to-edge. The artwork fills the top. A gradient from the artwork color keeps the title and controls readable. Transport controls, seek, favorite, and queue stay on the bottom.
 4. Loading shows a placeholder, not a spinner that covers the last good title. Errors use the UF-14 pattern: what failed, and one retry action. Empty Home explains that scans and Telegram import fill the sections.
 5. Haptics fire on play/pause and on favorite. They follow the system haptic setting.
-6. Large lists (library, chat audio, playlist detail) use Paging 3. Scrolling does not load every row's artwork at once.
+6. Library songs, albums, and artists use Paging 3. Scrolling does not load every row's artwork at once. Chat audio and playlist detail are still open.
 7. A release build ships a baseline profile that covers Home, library scroll, and opening Now Playing.
 
 ## Edge cases

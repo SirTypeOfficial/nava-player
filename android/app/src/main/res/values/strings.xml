@@ -237,6 +237,8 @@
     <string name="state_loading_body">This takes a moment.</string>
     <string name="state_library_error_title">The library could not be read</string>
     <string name="state_library_error_body">Access or storage stopped the scan.</string>
+    <string name="state_page_error_title">This page could not be read</string>
+    <string name="state_page_error_body">The list stopped before the end. Try again.</string>
     <string name="album_missing_hint">It may have been removed from this phone.</string>
     <string name="artist_missing_hint">It may have been removed from this phone.</string>
     <string name="playlist_missing_hint">It may have been deleted.</string>

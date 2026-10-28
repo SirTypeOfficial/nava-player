@@ -6,7 +6,11 @@ package io.github.sirtypeofficial.nava.ui
 import io.github.sirtypeofficial.nava.library.AlbumDetails
 import io.github.sirtypeofficial.nava.library.ArtistDetails
 import io.github.sirtypeofficial.nava.library.LibraryQuery
+import androidx.paging.Pager
+import androidx.paging.PagingData
+import io.github.sirtypeofficial.nava.library.LibraryPaging
 import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.library.libraryListPagingSource
 import io.github.sirtypeofficial.nava.library.LibrarySearch
 import io.github.sirtypeofficial.nava.library.LibrarySummary
 import io.github.sirtypeofficial.nava.library.LocalCopyDraft
@@ -27,6 +31,7 @@ import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.model.Page
 import io.github.sirtypeofficial.nava.model.PageCursor
+import io.github.sirtypeofficial.nava.model.SourceFilter
 import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.model.TrackCopy
 import io.github.sirtypeofficial.nava.telegram.TelegramAudio
@@ -51,6 +56,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 
 internal fun sampleRow(id: String, title: String, artist: String = "Artist"): LibraryRow = LibraryRow(
@@ -261,10 +267,30 @@ internal class FakeLibraryRepository(
     override fun observeSongs(): Flow<List<LibraryRow>> = songsFlow
     override fun observeAlbums(): Flow<List<Album>> = MutableStateFlow(emptyList())
     override fun observeArtists(): Flow<List<Artist>> = MutableStateFlow(emptyList())
-    override suspend fun songs(query: LibraryQuery, cursor: PageCursor?, limit: Int): Page<LibraryRow> =
-        Page(songsFlow.value, null)
+    override suspend fun songs(query: LibraryQuery, cursor: PageCursor?, limit: Int): Page<LibraryRow> {
+        val visible = songsFlow.value.matching(query)
+        val offset = cursor?.value?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+        val slice = visible.drop(offset).take(limit)
+        val next = if (offset + slice.size < visible.size) PageCursor((offset + slice.size).toString()) else null
+        return Page(slice, next)
+    }
     override suspend fun albums(query: LibraryQuery, cursor: PageCursor?, limit: Int): Page<Album> = Page(emptyList(), null)
     override suspend fun artists(query: LibraryQuery, cursor: PageCursor?, limit: Int): Page<Artist> = Page(emptyList(), null)
+    override fun pagedSongs(
+        query: LibraryQuery,
+        ordered: (List<LibraryRow>) -> List<LibraryRow>,
+    ): Flow<PagingData<LibraryRow>> = songsFlow.flatMapLatest { rows ->
+        val snapshot = ordered(rows.matching(query))
+        Pager(config = LibraryPaging.config, pagingSourceFactory = { libraryListPagingSource(snapshot) }).flow
+    }
+    override fun pagedAlbums(query: LibraryQuery): Flow<PagingData<Album>> =
+        flowOf(PagingData.from(emptyList<Album>()))
+    override fun pagedArtists(query: LibraryQuery): Flow<PagingData<Artist>> =
+        flowOf(PagingData.from(emptyList<Artist>()))
+    override suspend fun songIds(
+        query: LibraryQuery,
+        ordered: (List<LibraryRow>) -> List<LibraryRow>,
+    ): List<CopyId> = ordered(songs(query, null, Int.MAX_VALUE).items).map { it.copy.id }
     var searchResult: LibrarySearch = LibrarySearch(emptyList(), emptyList(), emptyList())
     val searches = mutableListOf<Pair<String, Boolean>>()
     override suspend fun search(text: String, hideDuplicates: Boolean): LibrarySearch {
@@ -300,6 +326,16 @@ internal class FakeLibraryRepository(
     override suspend fun removeAllTelegram() = Unit
     override suspend fun rebuildDuplicatesNow(nowEpochMs: Long) = Unit
     override suspend fun telegramFileIds(): Map<String, Int> = emptyMap()
+}
+
+private fun List<LibraryRow>.matching(query: LibraryQuery): List<LibraryRow> = filter { row ->
+    val sourceOk = when (query.filter) {
+        SourceFilter.All -> true
+        SourceFilter.Telegram -> row.copy.source == SourceKind.Telegram
+        SourceFilter.OnDevice -> row.copy.source == SourceKind.MediaStore || row.copy.source == SourceKind.Saf
+        SourceFilter.Downloaded -> row.copy.source != SourceKind.Telegram
+    }
+    sourceOk && (!query.hideDuplicates || row.isPreferred)
 }
 
 internal class FakeFavoritesRepository : FavoritesRepository {

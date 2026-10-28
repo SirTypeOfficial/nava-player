@@ -69,10 +69,13 @@ dependencies {
     implementation(libs.androidx.palette)
     implementation(libs.coroutines.core)
     implementation(libs.coroutines.android)
+    implementation(libs.paging.common)
+    implementation(libs.paging.compose)
     "gmsImplementation"(platform(libs.firebase.bom))
     "gmsImplementation"(libs.firebase.crashlytics)
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
+    testImplementation(libs.paging.testing)
 }
 
 private data class DebugPrefill(val apiId: Int, val apiHash: String)
