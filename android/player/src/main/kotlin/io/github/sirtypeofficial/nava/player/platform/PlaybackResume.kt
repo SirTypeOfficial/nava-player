@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+const val PLAYBACK_RESUME_FILE_NAME = "playback-resume.txt"
+
 interface ResumeStore {
     fun read(): ResumeState?
     fun write(state: ResumeState?)

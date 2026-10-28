@@ -25,6 +25,7 @@ googleServices = "4.5.0"
 firebaseCrashlyticsGradle = "3.0.8"
 firebaseBom = "35.1.0"
 paging = "3.3.6"
+glance = "1.2.0"
 
 [libraries]
 android-gradle-plugin = { module = "com.android.tools.build:gradle", version.ref = "agp" }
@@ -64,6 +65,8 @@ firebase-crashlytics = { module = "com.google.firebase:firebase-crashlytics" }
 paging-common = { module = "androidx.paging:paging-common", version.ref = "paging" }
 paging-compose = { module = "androidx.paging:paging-compose", version.ref = "paging" }
 paging-testing = { module = "androidx.paging:paging-testing", version.ref = "paging" }
+glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
+glance-material3 = { module = "androidx.glance:glance-material3", version.ref = "glance" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

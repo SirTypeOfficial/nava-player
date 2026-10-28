@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Home-screen Now Playing widget: title, artist, artwork, and previous, play/pause, and next. A tap opens Now Playing. English and Persian.
 - Sleep timer on Now Playing: 5, 10, 15, 30, 45, 60, or 90 minutes, a custom length, or the end of the current track. Optional fade over the last 30 seconds, on top of ReplayGain and crossfade. Add 5 minutes or cancel from the countdown chip. The last duration and fade choice are remembered. English and Persian.
 - Home is the first tab. It greets by time of day and shows Jump back in, Recently played, Most played (last 30 days, then all-time), Recently added, Favorites, Your playlists, and daily mixes built on the device from top artists. Empty shelves stay hidden. A new library offers a scan and Telegram. English and Persian.
 - Library songs, albums, and artists load with Paging 3. Play all and shuffle on the songs tab use every song that matches the current filter and sort, not only the rows already on screen. English and Persian.

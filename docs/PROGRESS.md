@@ -184,3 +184,11 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: genre is not a Room column, so mixes add same-album tracks only until a genre exists on the snapshot. Home artwork keys are stable; they are not shared-element transitions yet. Baseline profile is still later. Not run on a device.
 - Operator: `.\gradlew.bat :shared:library:testAndroidHostTest --tests io.github.sirtypeofficial.nava.library.HomeShelvesTest --tests io.github.sirtypeofficial.nava.library.HomeRepositoryTest --tests io.github.sirtypeofficial.nava.library.SearchRepositoryTest --tests io.github.sirtypeofficial.nava.library.KoinGraphTest :android:app:testFossDebugUnitTest --tests io.github.sirtypeofficial.nava.ui.home.HomeViewModelTest --tests io.github.sirtypeofficial.nava.ui.search.SearchViewModelTest :android:app:assembleFossDebug --console=plain`
 
+### 2026-10-28 — p14 Now Playing home-screen widget
+- Status: implemented on `feat/widget`. Gradle was not run (task forbade it); operator builds.
+- Versions: Glance 1.2.0 (`glance-appwidget`, `glance-material3`) on both flavors. AndroidX only, so `foss` does not pull Play services. Resolution was not checked in this session.
+- Files: version catalog and app dependencies; receiver, widget info, preview and loading layouts, transport and note icons; en + fa strings; `widgetModule` in `NavaApplication`; `MainActivity` and `NavaApp` open Now Playing from `EXTRA_OPEN_NOW_PLAYING`. Glance uses Compose `DpSize`, `RowScope.defaultWeight`, and `updateAppWidgetState` with `PreferencesGlanceStateDefinition`. `docs/features/widget.md`.
+- Tests: `WidgetStateTest` was already in the worktree. Not executed. No new test.
+- Open: not run on a device. An armed widget tap before the database is ready waits until the first screen, then opens Now Playing.
+- Operator: `.\gradlew.bat :android:player:testDebugUnitTest --tests io.github.sirtypeofficial.nava.player.platform.WidgetStateTest :android:app:assembleFossDebug --console=plain`
+

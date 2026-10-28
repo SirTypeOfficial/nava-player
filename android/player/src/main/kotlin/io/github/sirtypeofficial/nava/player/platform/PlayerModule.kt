@@ -58,7 +58,7 @@ fun playerModule(context: Context): Module = module {
     single(createdAtStart = true) {
         PlaybackResume(
             controller = get(),
-            store = FileResumeStore(File(context.noBackupFilesDir, "playback-resume.txt")),
+            store = FileResumeStore(File(context.noBackupFilesDir, PLAYBACK_RESUME_FILE_NAME)),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
         ).also { it.start() }
     }

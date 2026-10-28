@@ -71,6 +71,8 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.paging.common)
     implementation(libs.paging.compose)
+    implementation(libs.glance.appwidget)
+    implementation(libs.glance.material3)
     "gmsImplementation"(platform(libs.firebase.bom))
     "gmsImplementation"(libs.firebase.crashlytics)
     testImplementation(libs.junit)

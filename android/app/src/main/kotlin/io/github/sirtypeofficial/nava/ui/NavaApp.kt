@@ -29,6 +29,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -83,8 +84,13 @@ private enum class MainTab(val route: String, val label: Int) {
 }
 
 @Composable
-fun NavaApp() {
+fun NavaApp(openNowPlayingRequest: Int = 0) {
     val nav = rememberNavController()
+    LaunchedEffect(openNowPlayingRequest) {
+        if (openNowPlayingRequest > 0) {
+            nav.navigate(NOW) { launchSingleTop = true }
+        }
+    }
     val koin = remember { GlobalContext.get() }
     val nowPlaying = viewModel {
         NowPlayingViewModel(
