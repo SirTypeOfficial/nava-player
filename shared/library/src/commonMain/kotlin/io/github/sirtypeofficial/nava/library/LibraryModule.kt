@@ -13,4 +13,11 @@ fun libraryModule(): Module = module {
     single<FavoritesRepository> { FavoritesRepositoryImpl(get()) { System.currentTimeMillis() } }
     single<PlayStatsRepository> { PlayStatsRepositoryImpl(get()) }
     single { SmartPlaylists(get()) { System.currentTimeMillis() } }
+    single<HomeRepository> {
+        HomeRepositoryImpl(
+            library = get(),
+            playlists = get(),
+            clock = { System.currentTimeMillis() },
+        )
+    }
 }

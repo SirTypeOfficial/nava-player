@@ -32,6 +32,7 @@ class KoinGraphTest {
             assertNotNull(app.koin.get<FavoritesRepository>())
             assertNotNull(app.koin.get<PlayStatsRepository>())
             assertNotNull(app.koin.get<SmartPlaylists>())
+            assertNotNull(app.koin.get<HomeRepository>())
             app.close()
             koinApplication(createEagerInstances = false) {
                 modules(graph)
