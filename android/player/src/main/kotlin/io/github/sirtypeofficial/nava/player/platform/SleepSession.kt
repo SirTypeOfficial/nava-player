@@ -52,6 +52,7 @@ internal open class SleepSessionCallback(
             minutes = args.getInt(SLEEP_EXTRA_MINUTES),
             endOfTrack = args.getBoolean(SLEEP_EXTRA_END),
             fade = args.getBoolean(SLEEP_EXTRA_FADE),
+            mediaId = session.player.currentMediaItem?.mediaId,
         )
         val code = if (ok) SessionResult.RESULT_SUCCESS else SessionResult.RESULT_ERROR_BAD_VALUE
         return Futures.immediateFuture(SessionResult(code))

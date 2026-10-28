@@ -225,6 +225,7 @@
     <string name="cd_remaining">زمان مانده %1$s</string>
     <string name="cd_progress">پیشرفت پخش</string>
     <string name="action_reorder">جابه&#x200c;جایی</string>
+    <string name="action_done">تمام</string>
     <string name="state_loading_title">در حال بارگذاری</string>
     <string name="state_loading_body">چند لحظه طول می&#x200c;کشد.</string>
     <string name="state_library_error_title">کتابخانه خوانده نشد</string>

@@ -9,14 +9,18 @@ import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueManager
 import io.github.sirtypeofficial.nava.player.ResumeState
 import io.github.sirtypeofficial.nava.player.SleepTimer
+import io.github.sirtypeofficial.nava.player.SleepTimerStore
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.resolvedEqualizerCatalog
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -42,7 +46,28 @@ fun playerModule(context: Context): Module = module {
         }
         scope
     }
-    single { SleepTimer(clock = { System.currentTimeMillis() }) }
+    single<SleepTimerStore> {
+        val appContext = context.applicationContext
+        FileSleepTimerStore(File(appContext.noBackupFilesDir, SLEEP_TIMER_FILE_NAME))
+    }
+    single {
+        val store = get<SleepTimerStore>()
+        val gate = Mutex()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        SleepTimer(
+            clock = { System.currentTimeMillis() },
+            persist = { armed ->
+                scope.launch {
+                    try {
+                        gate.withLock { store.write(armed) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                    }
+                }
+            },
+        )
+    }
     single { DefaultQueueManager() }
     single<QueueManager> { get<DefaultQueueManager>() }
     single<PlayerClient> { MediaControllerPlayerClient(context) }
@@ -71,6 +96,8 @@ fun playerModule(context: Context): Module = module {
         PlaybackResume(
             controller = get(),
             store = store,
+            sleep = get(),
+            sleepStore = get(),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
         ).also { it.start() }
     }

@@ -3,6 +3,7 @@
 
 package io.github.sirtypeofficial.nava.library
 
+import androidx.paging.testing.asSnapshot
 import io.github.sirtypeofficial.nava.database.DuplicateClusterEntity
 import io.github.sirtypeofficial.nava.database.NavaDatabase
 import io.github.sirtypeofficial.nava.database.TrackCopyEntity
@@ -91,6 +92,24 @@ class PlaylistRepositoryTest {
             val entries = repository.observe(id).first()?.entries.orEmpty()
             assertEquals(listOf("b", "c", "a"), entries.map { it.copyId.value })
             assertEquals(listOf(0, 1, 2), entries.map { it.position })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun pagesTracksInPositionOrder() = runTest {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val dao = db.libraryDao()
+            listOf("a", "b", "c").forEach { dao.upsertCopy(track(it)) }
+            val repository = playlists(db)
+            val id = repository.create("Order")
+            repository.addCopies(id, listOf(CopyId("c"), CopyId("a"), CopyId("b")))
+            val page = repository.pagedTracks(id).asSnapshot()
+            assertEquals(listOf("c", "a", "b"), page.map { it.copyId.value })
+            assertEquals(listOf(0, 1, 2), page.map { it.position })
+            assertEquals(listOf("c", "a", "b"), repository.trackIds(id).map { it.value })
         } finally {
             db.close()
         }

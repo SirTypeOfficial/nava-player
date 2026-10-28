@@ -3,6 +3,9 @@
 
 package io.github.sirtypeofficial.nava.library
 
+import androidx.paging.Pager
+import androidx.paging.PagingData
+import androidx.paging.map
 import io.github.sirtypeofficial.nava.database.PlaylistDao
 import io.github.sirtypeofficial.nava.database.PlaylistEntity
 import io.github.sirtypeofficial.nava.database.PlaylistEntryEntity
@@ -58,6 +61,10 @@ interface PlaylistRepository {
     suspend fun move(id: PlaylistId, from: Int, to: Int)
     fun observeAll(): Flow<List<UserPlaylist>>
     fun observe(id: PlaylistId): Flow<PlaylistDetail?>
+    fun observeMeta(id: PlaylistId): Flow<UserPlaylist?>
+    fun pagedTracks(id: PlaylistId): Flow<PagingData<PlaylistTrack>>
+    suspend fun tracks(id: PlaylistId): List<PlaylistTrack>
+    suspend fun trackIds(id: PlaylistId): List<CopyId>
     suspend fun importM3u(name: String, text: String): M3uImportResult
     suspend fun exportM3u(id: PlaylistId): String
 }
@@ -124,6 +131,31 @@ class PlaylistRepositoryImpl(
 
     override fun observeAll(): Flow<List<UserPlaylist>> =
         dao.observePlaylists().map { rows -> rows.map { it.toPlaylist() } }
+
+    override fun observeMeta(id: PlaylistId): Flow<UserPlaylist?> =
+        dao.observePlaylist(id.value).map { playlist ->
+            playlist?.let {
+                UserPlaylist(
+                    id = PlaylistId(it.id),
+                    name = it.name,
+                    createdAtMs = it.createdAtMs,
+                    updatedAtMs = it.updatedAtMs,
+                    entryCount = 0,
+                )
+            }
+        }
+
+    override fun pagedTracks(id: PlaylistId): Flow<PagingData<PlaylistTrack>> =
+        Pager(
+            config = LibraryPaging.config,
+            pagingSourceFactory = { dao.entriesPaging(id.value) },
+        ).flow.map { page -> page.map { row: PlaylistEntryRow -> row.toTrack() } }
+
+    override suspend fun tracks(id: PlaylistId): List<PlaylistTrack> =
+        dao.entryRows(id.value).map { it.toTrack() }
+
+    override suspend fun trackIds(id: PlaylistId): List<CopyId> =
+        dao.entryCopyIds(id.value).map(::CopyId)
 
     override fun observe(id: PlaylistId): Flow<PlaylistDetail?> =
         dao.observePlaylist(id.value).flatMapLatest { playlist ->

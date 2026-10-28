@@ -160,7 +160,7 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Versions: androidx.paging 3.3.6 (`paging-common`, `paging-compose`, `paging-testing`). `room-paging` was not added: source filter, duplicate hiding, and sort stay on the existing in-memory cursor, which Room's `PagingSource` cannot express.
 - Files: version catalog; `:shared:library` `LibraryCursorPagingSource`, `pagedSongs` / `pagedAlbums` / `pagedArtists`, `songIds`; `:android:app` library tabs use `LazyPagingItems` (placeholders off, prefetch 20) with `StatusMessage` for load and append; play all and shuffle call `songIds`. Search and playlist detail are unchanged.
 - Tests added, not executed: `LibraryPagingTest` (refresh, append, end, invalidation, error, filter, order, ids, refresh after scan). `LibraryViewModelTest` adapted to paging snapshots, play by id, and play all / shuffle.
-- Open: a refresh still snapshots the filtered query in memory (no SQL `LIMIT`). Search stays capped at 100. Playlist detail and chat audio are not paged. Not run on a device.
+- Open: a refresh still snapshots the filtered query in memory (no SQL `LIMIT`). Search stays capped at 100. Chat audio is not paged. Not run on a device.
 - Operator: `.\gradlew.bat :shared:library:testAndroidHostTest --tests io.github.sirtypeofficial.nava.library.LibraryPagingTest :android:app:testFossDebugUnitTest --tests io.github.sirtypeofficial.nava.ui.library.LibraryViewModelTest :android:app:assembleFossDebug --console=plain`
 
 ### 2026-10-28 — p9 crossfade and ReplayGain tags
@@ -174,7 +174,7 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Status: implemented on `feat/sleep-timer` and verified by the operator: full Gradle suite green (218 tests), both flavours assemble, stub-mode compile passes. Operator fix: SleepTimerTest expected Hold 1 ms before a fading deadline; it now checks Hold outside the window and Fade inside it.
 - Files: `:shared:player:api` `SleepTimer` (clock, fade, commands, session snapshot); `:shared:settings` last minutes, end-of-track, and fade; `:android:player` service tick, volume compose, session commands and extras; `:android:app` Now Playing sheet and countdown chip. en + fa.
 - Tests added, not executed: `SleepTimerTest`, `SettingsRepositoryTest.sleepTimerPreferenceRoundTrip`, `NowPlayingViewModelTest.sleep timer starts extends and cancels`, `PlayerControllerTest.endOfTrackSleepPausesInsteadOfRepeating`, `AudioEffectBindingTest` sleep fade multiplies ReplayGain.
-- Open: not run on a device. An armed timer does not survive process death. End of queue from ALG-06 is not in this ticket. A repeat-one track that reaches the natural end in the same moment the service already consumed the timer can still loop.
+- Open: not run on a device. End of queue from ALG-06 is not in this ticket. A repeat-one track that reaches the natural end in the same moment the service already consumed the timer can still loop.
 - Operator: `.\gradlew.bat :shared:player:api:testAndroidHostTest --tests io.github.sirtypeofficial.nava.player.SleepTimerTest :shared:settings:testAndroidHostTest --tests io.github.sirtypeofficial.nava.settings.SettingsRepositoryTest.sleepTimerPreferenceRoundTrip :android:player:testDebugUnitTest --tests io.github.sirtypeofficial.nava.player.platform.PlayerControllerTest --tests io.github.sirtypeofficial.nava.player.platform.AudioEffectBindingTest :android:app:testFossDebugUnitTest --tests io.github.sirtypeofficial.nava.ui.player.NowPlayingViewModelTest :android:app:assembleFossDebug --console=plain`
 
 ### 2026-10-28 — p12 Home screen and search paging
@@ -221,4 +221,11 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Privacy: docs/PRIVACY.md, Settings > About dialog, and one policy URL constant. TalkBack notes are in docs/accessibility.md.
 - Open: device TalkBack, font scale, dynamic color and artwork contrast, store listing. RepositoryHygieneTest checks git-tracked files (falls back to a tree walk without git) for local.properties, keystores, google-services.json, .so files, TdApi.java and a hardcoded api_hash.
 - Next: Sleep timer persistence and playlist detail paging (p17).
+
+### 2026-10-28 — p17 sleep timer persistence and playlist paging
+- Status: verified. Full suite green (269 tests, 0 failures); both flavours assemble; lintFossDebug has 0 errors. Adds `androidx.room:room-paging` 2.8.5. Operator fixes: `PagingData.map` import in the repository and view model; playlist view model tests drain the scheduler after cancelling the scope so cached paging jobs do not touch `Dispatchers.Main` after reset.
+- Sleep: `noBackupFilesDir/sleep-timer.txt` stores the armed deadline, mode, fade, and end-of-track media id. A future duration timer is re-armed (fade still the last 30 s). An expired deadline is cleared and playback is not started. End of track is restored only when the current item matches. Cleared on cancel, fire, and stop.
+- Playlists: Room `PagingSource` ordered by position. Play, shuffle, and play-from-row query every id. Drag reorder loads the full list only while Reorder is on. Smart lists page in memory because the row is a preferred copy chosen in Kotlin, not one SQL query.
+- Tests added and passing: `SleepTimerTest` persist and restore, `NavaDatabaseTest.playlistEntriesPageInPositionOrder`, `PlaylistRepositoryTest.pagesTracksInPositionOrder`, `PlaylistDetailViewModelTest` play-all uses every id.
+- Open: not run on a device. Smart lists still build the full row set before paging. Chat audio is still not paged.
 

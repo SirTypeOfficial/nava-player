@@ -242,6 +242,11 @@ class NavaPlaybackService : MediaLibraryService() {
             override fun seekToPrevious() {
                 controller.previous()
             }
+
+            override fun stop() {
+                sleepTimer.onStop()
+                super.stop()
+            }
         }
         mediaSession = MediaLibrarySession.Builder(
             this,

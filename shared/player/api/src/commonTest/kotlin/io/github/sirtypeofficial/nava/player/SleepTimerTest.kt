@@ -141,4 +141,57 @@ class SleepTimerTest {
         assertTrue(timer.startMinutes(30, fade = false))
         assertEquals(1_000L, timer.tickDelayMs(0L, 0L, 0L))
     }
+
+    @Test
+    fun persistOnArmExtendCancelFireAndStop() {
+        var now = 0L
+        val saved = mutableListOf<ArmedSleep?>()
+        val timer = SleepTimer(clock = { now }, persist = { saved += it })
+        assertTrue(timer.startMinutes(5, fade = true))
+        val armed = saved.last()
+        assertEquals(ArmedSleep(SleepTimerMode.Timed, 5 * 60_000L, true, null), armed)
+        assertEquals(armed, SleepTimerCodec.decode(SleepTimerCodec.encode(armed!!)))
+        timer.extend()
+        assertEquals(5 * 60_000L + SLEEP_EXTEND_MS, saved.last()?.deadlineEpochMs)
+        timer.cancel()
+        assertNull(saved.last())
+        assertTrue(timer.startMinutes(1, fade = false))
+        now = saved.last()?.deadlineEpochMs ?: error("deadline")
+        assertTrue(timer.onTick() is SleepTick.Fire)
+        assertNull(saved.last())
+        assertEquals(SleepTimerMode.Off, timer.state.value.mode)
+        timer.startEndOfTrack(fade = false, mediaId = "track")
+        assertEquals("track", saved.last()?.mediaId)
+        assertTrue(timer.onTrackEnded() is SleepTick.Fire)
+        assertNull(saved.last())
+        timer.startEndOfTrack(fade = true, mediaId = "track")
+        timer.onStop()
+        assertNull(saved.last())
+        assertEquals(SleepTimerMode.Off, timer.state.value.mode)
+    }
+
+    @Test
+    fun restoreKeepsRemainingTimeAndDropsExpiredOrMismatched() {
+        val deadline = 100_000L
+        val timed = ArmedSleep(SleepTimerMode.Timed, deadline, fade = true, mediaId = null)
+        val future = planSleepRestore(timed, now = deadline - 10_000L, currentMediaId = "other")
+        assertTrue(future.startPlayback)
+        assertEquals(deadline, future.armed?.deadlineEpochMs)
+        var now = deadline - 10_000L
+        val timer = SleepTimer(clock = { now })
+        timer.restore(future.armed!!)
+        assertEquals(deadline, timer.state.value.deadlineEpochMs)
+        assertEquals(sleepFadeGain(10_000L, fade = true), timer.fadeGain())
+        val expired = planSleepRestore(timed, now = deadline, currentMediaId = null)
+        assertFalse(expired.startPlayback)
+        assertNull(expired.armed)
+        val end = ArmedSleep(SleepTimerMode.EndOfTrack, null, fade = false, mediaId = "track-a")
+        val mismatch = planSleepRestore(end, now = 0L, currentMediaId = "track-b")
+        assertTrue(mismatch.startPlayback)
+        assertNull(mismatch.armed)
+        val match = planSleepRestore(end, now = 0L, currentMediaId = "track-a")
+        assertEquals("track-a", match.armed?.mediaId)
+        assertTrue(match.startPlayback)
+        assertEquals(end, SleepTimerCodec.decode(SleepTimerCodec.encode(end)))
+    }
 }

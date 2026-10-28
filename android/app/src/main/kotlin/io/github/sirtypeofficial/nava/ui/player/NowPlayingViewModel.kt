@@ -198,7 +198,8 @@ class NowPlayingViewModel(
 
     fun startSleepEndOfTrack() {
         val fade = _state.value.sleepPreference.fade
-        sleep.startEndOfTrack(fade)
+        val mediaId = _state.value.queue.getOrNull(_state.value.currentIndex)?.copyId
+        sleep.startEndOfTrack(fade, mediaId)
         rememberSleep(_state.value.sleepPreference.copy(endOfTrack = true, fade = fade))
     }
 

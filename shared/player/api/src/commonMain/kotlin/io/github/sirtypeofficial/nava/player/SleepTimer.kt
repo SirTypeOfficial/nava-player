@@ -99,6 +99,7 @@ fun applySleepAction(
     minutes: Int = 0,
     endOfTrack: Boolean = false,
     fade: Boolean = false,
+    mediaId: String? = null,
 ): Boolean = when (action) {
     SleepAction.Extend -> {
         timer.extend()
@@ -109,7 +110,7 @@ fun applySleepAction(
         true
     }
     SleepAction.Start -> if (endOfTrack) {
-        timer.startEndOfTrack(fade)
+        timer.startEndOfTrack(fade, mediaId)
         true
     } else {
         timer.startMinutes(minutes, fade)
@@ -122,28 +123,35 @@ fun applySleepAction(
  */
 class SleepTimer(
     private val clock: () -> Long,
+    private val persist: ((ArmedSleep?) -> Unit)? = null,
 ) {
     private val _state = MutableStateFlow(SleepTimerState())
     val state: StateFlow<SleepTimerState> = _state.asStateFlow()
+    private var endMediaId: String? = null
 
     fun startMinutes(minutes: Int, fade: Boolean): Boolean {
         if (minutes !in SLEEP_MIN_MINUTES..SLEEP_MAX_MINUTES) return false
+        endMediaId = null
         _state.value = SleepTimerState(
             mode = SleepTimerMode.Timed,
             deadlineEpochMs = clock() + minutes * 60_000L,
             fade = fade,
         )
+        publish()
         return true
     }
 
-    fun startEndOfTrack(fade: Boolean) {
+    fun startEndOfTrack(fade: Boolean, mediaId: String? = null) {
+        endMediaId = mediaId?.takeIf { it.isNotEmpty() }
         _state.value = SleepTimerState(mode = SleepTimerMode.EndOfTrack, deadlineEpochMs = null, fade = fade)
+        publish()
     }
 
     fun setFade(enabled: Boolean) {
         val current = _state.value
-        if (current.mode == SleepTimerMode.Off) return
+        if (current.mode == SleepTimerMode.Off || current.fade == enabled) return
         _state.value = current.copy(fade = enabled)
+        publish()
     }
 
     fun extend() {
@@ -152,18 +160,46 @@ class SleepTimer(
             SleepTimerMode.Off -> Unit
             SleepTimerMode.Timed -> {
                 val deadline = current.deadlineEpochMs ?: return
+                endMediaId = null
                 _state.value = current.copy(deadlineEpochMs = deadline + SLEEP_EXTEND_MS)
+                publish()
             }
-            SleepTimerMode.EndOfTrack -> _state.value = SleepTimerState(
-                mode = SleepTimerMode.Timed,
-                deadlineEpochMs = clock() + SLEEP_EXTEND_MS,
-                fade = current.fade,
-            )
+            SleepTimerMode.EndOfTrack -> {
+                endMediaId = null
+                _state.value = SleepTimerState(
+                    mode = SleepTimerMode.Timed,
+                    deadlineEpochMs = clock() + SLEEP_EXTEND_MS,
+                    fade = current.fade,
+                )
+                publish()
+            }
         }
     }
 
     fun cancel() {
-        _state.value = SleepTimerState()
+        if (_state.value.mode == SleepTimerMode.Off && endMediaId == null) return
+        clearArmed()
+    }
+
+    /** Playback stop. Pause does not call this. */
+    fun onStop() = cancel()
+
+    /** Puts back a record that [planSleepRestore] kept. The deadline stays absolute. */
+    fun restore(armed: ArmedSleep) {
+        when (armed.mode) {
+            SleepTimerMode.Off -> cancel()
+            SleepTimerMode.Timed -> {
+                val deadline = armed.deadlineEpochMs ?: return
+                endMediaId = null
+                _state.value = SleepTimerState(SleepTimerMode.Timed, deadline, armed.fade)
+                publish()
+            }
+            SleepTimerMode.EndOfTrack -> {
+                endMediaId = armed.mediaId
+                _state.value = SleepTimerState(SleepTimerMode.EndOfTrack, null, armed.fade)
+                publish()
+            }
+        }
     }
 
     fun onTick(now: Long = clock()): SleepTick {
@@ -172,7 +208,7 @@ class SleepTimer(
         val deadline = current.deadlineEpochMs ?: return SleepTick.Hold
         val remaining = deadline - now
         if (remaining <= 0L) {
-            _state.value = SleepTimerState()
+            clearArmed()
             return SleepTick.Fire
         }
         if (current.fade && remaining <= SLEEP_FADE_WINDOW_MS) return SleepTick.Fade(remaining)
@@ -182,8 +218,27 @@ class SleepTimer(
     /** End of this playthrough. Repeat One still fires; the caller pauses instead of looping. */
     fun onTrackEnded(): SleepTick {
         if (_state.value.mode != SleepTimerMode.EndOfTrack) return SleepTick.Hold
-        _state.value = SleepTimerState()
+        clearArmed()
         return SleepTick.Fire
+    }
+
+    private fun clearArmed() {
+        endMediaId = null
+        _state.value = SleepTimerState()
+        publish()
+    }
+
+    private fun publish() {
+        persist?.invoke(armedOrNull())
+    }
+
+    private fun armedOrNull(): ArmedSleep? {
+        val current = _state.value
+        return when (current.mode) {
+            SleepTimerMode.Off -> null
+            SleepTimerMode.Timed -> ArmedSleep(SleepTimerMode.Timed, current.deadlineEpochMs, current.fade, null)
+            SleepTimerMode.EndOfTrack -> ArmedSleep(SleepTimerMode.EndOfTrack, null, current.fade, endMediaId)
+        }
     }
 
     fun endOfTrackDue(positionMs: Long, durationMs: Long): Boolean {
