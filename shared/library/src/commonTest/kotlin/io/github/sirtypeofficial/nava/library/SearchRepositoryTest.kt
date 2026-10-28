@@ -3,8 +3,10 @@
 
 package io.github.sirtypeofficial.nava.library
 
+import androidx.paging.PagingSource
 import io.github.sirtypeofficial.nava.database.openInMemoryNavaDatabase
 import io.github.sirtypeofficial.nava.model.AudioCodec
+import io.github.sirtypeofficial.nava.model.LibraryRow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.Dispatchers
@@ -65,7 +67,41 @@ class SearchRepositoryTest {
             db.close()
         }
     }
+
+    @Test
+    fun searchPagesPastTheOldCapAndKeepsRankOrder() = runTest {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val repository = LibraryRepositoryImpl(db.libraryDao())
+            val prefix = (1..50).map { "Hit ${it.toString().padStart(2, '0')}" }
+            val infix = (1..70).map { "Song hit ${it.toString().padStart(2, '0')}" }
+            repository.replaceMediaStoreScan(
+                drafts = (prefix + infix).mapIndexed { index, title -> draft(index.toLong() + 1, title) },
+                generation = "gen",
+                nowEpochMs = 20,
+            )
+            val songs = repository.search("hit", hideDuplicates = false).songs
+            assertEquals(120, songs.size)
+            assertEquals("Hit 01", songs.first().copy.title)
+            val source = libraryListPagingSource(songs)
+            val first = source.load(refresh(40)) as PagingSource.LoadResult.Page<Int, LibraryRow>
+            assertEquals(40, first.data.size)
+            assertEquals("Hit 01", first.data.first().copy.title)
+            val second = source.load(append(first.nextKey!!, 40)) as PagingSource.LoadResult.Page<Int, LibraryRow>
+            assertEquals("Hit 41", second.data.first().copy.title)
+            assertEquals("Song hit 01", second.data[10].copy.title)
+            assertEquals("Song hit 51", songs[100].copy.title)
+        } finally {
+            db.close()
+        }
+    }
 }
+
+private fun refresh(loadSize: Int) =
+    PagingSource.LoadParams.Refresh<Int>(key = null, loadSize = loadSize, placeholdersEnabled = false)
+
+private fun append(key: Int, loadSize: Int) =
+    PagingSource.LoadParams.Append<Int>(key = key, loadSize = loadSize, placeholdersEnabled = false)
 
 private fun draft(
     id: Long,

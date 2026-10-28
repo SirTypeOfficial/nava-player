@@ -3,6 +3,7 @@
 
 package io.github.sirtypeofficial.nava.ui.search
 
+import androidx.paging.testing.asSnapshot
 import io.github.sirtypeofficial.nava.library.LibrarySearch
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.ui.FakeLibraryRepository
@@ -36,13 +37,16 @@ class SearchViewModelTest {
         advanceTimeBy(1)
         advanceUntilIdle()
         assertEquals(listOf("ab" to true), repository.searches)
-        assertEquals(listOf("One", "Two"), viewModel.state.value.songs.map { it.copy.title })
+        assertEquals(2, viewModel.state.value.songCount)
+        assertEquals(listOf("One", "Two"), viewModel.songs.asSnapshot().map { it.copy.title })
         viewModel.playAt(1)
         val request = player.plays.single()
         assertEquals(1, request.startIndex)
         assertEquals(listOf(CopyId("ms:1"), CopyId("ms:2")), request.copyIds)
         viewModel.clear()
+        advanceUntilIdle()
         assertEquals("", viewModel.state.value.query)
-        assertTrue(viewModel.state.value.songs.isEmpty())
+        assertEquals(0, viewModel.state.value.songCount)
+        assertTrue(viewModel.songs.asSnapshot().isEmpty())
     }
 }

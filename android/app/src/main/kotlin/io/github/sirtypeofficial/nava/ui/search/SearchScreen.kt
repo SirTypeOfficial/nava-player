@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -34,8 +35,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.paging.LoadState
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.collectAsLazyPagingItems
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
+import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
 import io.github.sirtypeofficial.nava.ui.playlist.LibrarySongMenu
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
@@ -56,8 +61,10 @@ fun SearchRoute(
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val songs = viewModel.songs.collectAsLazyPagingItems()
     SearchScreen(
         state = state,
+        songs = songs,
         onQuery = viewModel::onQueryChange,
         onClear = viewModel::clear,
         onPlay = viewModel::playAt,
@@ -71,6 +78,7 @@ fun SearchRoute(
 @Composable
 fun SearchScreen(
     state: SearchUiState,
+    songs: LazyPagingItems<LibraryRow>,
     onQuery: (String) -> Unit,
     onClear: () -> Unit,
     onPlay: (Int) -> Unit,
@@ -81,7 +89,7 @@ fun SearchScreen(
 ) {
     WithSnackbar(Modifier.fillMaxSize()) { report ->
         val (playNext, addToQueue) = songActionReporter(report, onPlayNext, onAddToQueue)
-        val count = state.songs.size + state.albums.size + state.artists.size
+        val count = state.songCount + state.albums.size + state.artists.size
         val announcement = stringResource(R.string.search_results_count, count)
         Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(title = { Text(stringResource(R.string.nav_search)) })
@@ -125,15 +133,20 @@ fun SearchScreen(
                 modifier = Modifier.padding(NavaSpacing.lg),
                 style = MaterialTheme.typography.bodyLarge,
             )
-            state.hasResult && !state.loading && count == 0 -> Text(
+            state.hasResult && !state.loading && count == 0 && songs.loadState.refresh !is LoadState.Loading -> Text(
                 text = stringResource(R.string.empty_search_title),
                 modifier = Modifier.padding(NavaSpacing.lg),
                 style = MaterialTheme.typography.bodyLarge,
             )
             else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
-                if (state.songs.isNotEmpty()) {
+                if (state.songCount > 0 || songs.itemCount > 0) {
                     item(key = "songs-label", contentType = "label") { SectionLabel(R.string.library_tab_songs) }
-                    itemsIndexed(state.songs, key = { _, row -> "s-${row.copy.id.value}" }, contentType = { _, _ -> "song" }) { index, row ->
+                    items(
+                        count = songs.itemCount,
+                        key = { index -> songs.peek(index)?.copy?.id?.value?.let { "s-$it" } ?: "s-$index" },
+                        contentType = { _ -> "song" },
+                    ) { index ->
+                        val row = songs[index] ?: return@items
                         TrackRow(
                             title = row.copy.title.ifBlank { stringResource(R.string.unknown_title) },
                             artist = row.copy.artists.joinToString().ifBlank { stringResource(R.string.unknown_artist) },
@@ -148,6 +161,11 @@ fun SearchScreen(
                                 )
                             },
                         )
+                    }
+                    if (songs.loadState.append is LoadState.Loading) {
+                        item(key = "songs-append", contentType = "append") {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
                     }
                 }
                 if (state.albums.isNotEmpty()) {
