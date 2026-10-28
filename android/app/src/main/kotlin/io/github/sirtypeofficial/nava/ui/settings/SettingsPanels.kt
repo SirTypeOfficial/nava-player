@@ -4,6 +4,8 @@
 package io.github.sirtypeofficial.nava.ui.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,9 +25,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.player.platform.EqualizerSupport
@@ -332,12 +337,54 @@ internal fun AboutSection(versionName: String) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = NavaSpacing.touch)
-            .clickable { uriHandler.openUri(SOURCE_URL) }
+            .clickable(role = Role.Button) { uriHandler.openUri(SOURCE_URL) }
             .semantics { contentDescription = sourceCd }
             .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.primary,
     )
+    var privacy by remember { mutableStateOf(false) }
+    val privacyLabel = stringResource(R.string.settings_privacy_policy)
+    Text(
+        text = privacyLabel,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = NavaSpacing.touch)
+            .clickable(role = Role.Button) { privacy = true }
+            .semantics { contentDescription = privacyLabel }
+            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
+        style = MaterialTheme.typography.bodyLarge,
+    )
+    val privacyWeb = stringResource(R.string.settings_privacy_policy_web)
+    Text(
+        text = privacyWeb,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = NavaSpacing.touch)
+            .clickable(role = Role.Button) { uriHandler.openUri(PrivacyPolicy.URL) }
+            .semantics { contentDescription = privacyWeb }
+            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.primary,
+    )
+    if (privacy) {
+        AlertDialog(
+            onDismissRequest = { privacy = false },
+            title = { Text(privacyLabel) },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    Text(stringResource(R.string.settings_privacy_policy_body))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { privacy = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
     var licences by remember { mutableStateOf(false) }
     val oss = stringResource(R.string.settings_oss)
     Text(
@@ -345,7 +392,7 @@ internal fun AboutSection(versionName: String) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = NavaSpacing.touch)
-            .clickable { licences = true }
+            .clickable(role = Role.Button) { licences = true }
             .semantics { contentDescription = oss }
             .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
         style = MaterialTheme.typography.bodyLarge,
@@ -420,7 +467,7 @@ private fun ConfirmAction(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = NavaSpacing.touch)
-            .clickable { open = true }
+            .clickable(role = Role.Button) { open = true }
             .semantics { contentDescription = title }
             .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
     ) {
@@ -459,7 +506,7 @@ private fun <T> ChoiceRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = NavaSpacing.touch)
-            .clickable { open = true }
+            .clickable(role = Role.Button) { open = true }
             .semantics { contentDescription = description }
             .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
     ) {
@@ -519,7 +566,10 @@ private fun LabeledSlider(
             onValueChange = onChange,
             valueRange = range,
             steps = steps,
-            modifier = Modifier.semantics { contentDescription = description },
+            modifier = Modifier.semantics {
+                contentDescription = description
+                stateDescription = description
+            },
         )
     }
 }

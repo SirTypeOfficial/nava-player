@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDirection
@@ -302,7 +303,7 @@ private fun ArtistBody(
                                 Column(
                                     modifier = Modifier
                                         .width(140.dp)
-                                        .clickable { onAlbum(album.id.value) },
+                                        .clickable(role = Role.Button) { onAlbum(album.id.value) },
                                     verticalArrangement = Arrangement.spacedBy(NavaSpacing.xs),
                                 ) {
                                     AlbumArt(

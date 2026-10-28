@@ -9,9 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Android Auto can browse Home, playlists, albums, artists, songs, and favorites, and can search. Playing a song starts that album, playlist, or list. The `foss` build does not add Play services. See `docs/features/android-auto.md`.
+- TalkBack: button roles on custom rows, on/off state on switches and shuffle, state text on sliders, and a description on placeholder artwork. Checklist in `docs/accessibility.md`.
+- Release checks: English/Persian string parity, WCAG AA contrast for built-in themes, and a repository hygiene test for secrets, keystores and native libraries.
+- Privacy policy in Settings > About, in English and Persian. The same text is in `docs/PRIVACY.md`, and one row opens that page.
 - Home-screen Now Playing widget: title, artist, artwork, and previous, play/pause, and next. A tap opens Now Playing. English and Persian.
 - Release builds install a baseline profile on first launch (both flavours). A seed profile covers startup, Home, and Library. Generate the full profile on a device with the tasks in `docs/performance/baseline-profile.md`.
 - Now Playing can show lyrics from a sidecar `.lrc` file (same name, `.lrc` or `.LRC`) or from the audio file (ID3 USLT/SYLT, Vorbis `LYRICS` and `UNSYNCEDLYRICS`, MP4 lyrics). Synced lines follow playback and a tap seeks. Plain lyrics scroll. English and Persian. Telegram tracks and online lookup are not included.
+
+### Changed
+- Dark accent colors are mixed a little further toward white so text on the accent meets WCAG AA (4.5:1). Light accents are unchanged.
 
 ## [0.5.0] - 2026-10-28
 

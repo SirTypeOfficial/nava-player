@@ -55,6 +55,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -448,7 +449,7 @@ private fun AlbumGrid(albums: LazyPagingItems<Album>, onAlbum: (String) -> Unit)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onAlbum(album.id.value) },
+                        .clickable(role = Role.Button) { onAlbum(album.id.value) },
                     verticalArrangement = Arrangement.spacedBy(NavaSpacing.xs),
                 ) {
                     AlbumArt(

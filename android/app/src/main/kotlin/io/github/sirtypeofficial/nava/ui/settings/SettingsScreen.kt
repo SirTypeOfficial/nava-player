@@ -42,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -204,7 +205,7 @@ fun SettingsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = NavaSpacing.touch)
-                    .clickable(onClick = onTelegram)
+                    .clickable(role = Role.Button, onClick = onTelegram)
                     .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
             ) {
                 Text(text = stringResource(R.string.settings_telegram), style = MaterialTheme.typography.bodyLarge)
@@ -460,11 +461,15 @@ internal fun SettingSwitch(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        val stateLabel = stringResource(if (checked) R.string.state_on else R.string.state_off)
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             enabled = enabled,
-            modifier = Modifier.semantics { contentDescription = title },
+            modifier = Modifier.semantics {
+                contentDescription = title
+                stateDescription = stateLabel
+            },
         )
     }
 }

@@ -37,7 +37,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -131,6 +133,7 @@ private fun QueueRow(
                         .heightIn(min = NavaSpacing.touch)
                         .clickable { onJump(item.index) }
                         .semantics {
+                            role = Role.Button
                             customActions = listOf(
                                 CustomAccessibilityAction(moveUp) {
                                     if (item.index <= 0) false else {
