@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Playlist detail loads tracks with Paging 3, ordered by position. Play, shuffle, and play from a row still use the whole playlist. Reorder loads every row only while editing. Smart playlists page in the list as well. English and Persian.
 
 ### Fixed
+- Player and Telegram modules pass Android lint with no errors (Media3 opt-ins, session error codes).
 - An armed sleep timer survives process death. Time still left is restored, including the fade over the last 30 seconds. A timer that already expired is cleared and playback is not started. End of track comes back only for the same track.
 
 ## [0.5.0] - 2026-10-28

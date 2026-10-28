@@ -211,7 +211,7 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Versions: Media3 1.11.1 (already pinned). `kotlinx-coroutines-guava` 1.11.0, the same coroutines pin.
 - Files: `:android:player` `MediaLibrarySession`, browse id codec, tree, repository loader, callback, automotive XML, and both browse intent filters. Sleep-timer commands stay on the app's own controller. `foss` adds no Play services library. `docs/features/android-auto.md`.
 - Tests: `BrowseMediaIdTest`, `BrowseTreeTest`, `BrowseActionsTest`, `BrowseAccessTest`.
-- Open: not run on a device or the Desktop Head Unit. SAF copies have no playback URI. Auto most-played is all-time (limit 100); the phone Home shelf prefers 30 days and shows 12. The browser allowlist is package name plus system and bluetooth uid, not a signature check. `:android:player:lintDebug` reports existing `UnsafeOptInUsageError` and `WrongConstant` findings (Kotlin `@OptIn` on Media3 Java markers); it is not part of the gate yet. `RepositoryBrowseLoader` has no Room test.
+- Open: not run on a device or the Desktop Head Unit. SAF copies have no playback URI. Auto most-played is all-time (limit 100); the phone Home shelf prefers 30 days and shows 12. The browser allowlist is package name plus system and bluetooth uid, not a signature check. `:android:player:lintDebug` findings were fixed in p19. `RepositoryBrowseLoader` has no Room test.
 - Operator: `.\gradlew.bat :android:player:testDebugUnitTest --tests io.github.sirtypeofficial.nava.player.platform.BrowseMediaIdTest --tests io.github.sirtypeofficial.nava.player.platform.BrowseTreeTest --tests io.github.sirtypeofficial.nava.player.platform.BrowseActionsTest --tests io.github.sirtypeofficial.nava.player.platform.BrowseAccessTest :android:app:assembleFossDebug :android:app:assembleGmsDebug --console=plain`
 
 ### 2026-10-28 — p18 release readiness checks
@@ -229,3 +229,8 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Tests added and passing: `SleepTimerTest` persist and restore, `NavaDatabaseTest.playlistEntriesPageInPositionOrder`, `PlaylistRepositoryTest.pagesTracksInPositionOrder`, `PlaylistDetailViewModelTest` play-all uses every id.
 - Open: not run on a device. Smart lists still build the full row set before paging. Chat audio is still not paged.
 
+### 2026-10-28 — p19 player and telegram lint
+- Status: verified. Full suite green (269 tests, 0 failures); both flavours assemble; `lintFossDebug`, `:android:player:lintDebug` and `:android:telegram:lintDebug` all report 0 errors.
+- Player: Media3 `UnstableApi` uses are opted in per file with `@file:androidx.annotation.OptIn` (lint does not honour Kotlin `@OptIn` on Java markers). Sleep session commands return `SessionError` codes instead of deprecated `SessionResult.RESULT_ERROR_*`. The pre-API 33 widget refresh receiver keeps the no-flag overload with a scoped suppression; the broadcast is package-scoped.
+- Gate: the operator suite now also runs `:android:player:lintDebug` and `:android:telegram:lintDebug`.
+- Open: 30 lint warnings in app and 1 in player (not errors).
