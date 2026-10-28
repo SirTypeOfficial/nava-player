@@ -185,7 +185,7 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Operator: `.\gradlew.bat :shared:library:testAndroidHostTest --tests io.github.sirtypeofficial.nava.library.HomeShelvesTest --tests io.github.sirtypeofficial.nava.library.HomeRepositoryTest --tests io.github.sirtypeofficial.nava.library.SearchRepositoryTest --tests io.github.sirtypeofficial.nava.library.KoinGraphTest :android:app:testFossDebugUnitTest --tests io.github.sirtypeofficial.nava.ui.home.HomeViewModelTest --tests io.github.sirtypeofficial.nava.ui.search.SearchViewModelTest :android:app:assembleFossDebug --console=plain`
 
 ### 2026-10-28 — p13 baseline profile and startup
-- Status: implemented on `perf/baseline-profile`. Gradle was not run (task forbade it); operator builds.
+- Status: verified by the operator. Unit tests and both debug flavours pass; `:android:baselineprofile` compiles for foss and gms (non-minified release). Google Maven artifacts came from a local mirror via an init script; nothing in the repo depends on it.
 - Versions: profileinstaller 1.4.1, androidx.baselineprofile 1.5.0 (AGP 9), benchmark-macro-junit4 1.5.0. `automaticGenerationDuringBuild` is false, so assemble and unit tests do not need a device.
 - Files: `:android:baselineprofile` generator plus startup benchmark; app consumer plugin; `src/main/baseline-prof.txt` seed; ProfileInstaller on both flavours. Library append rows gained `contentType`. Mini player exposes `nava-mini-player` for UiAutomator. Home and library item rows already had `key` and `contentType`.
 - Startup: equalizer DataStore read and the resume file stay off the main thread. Room warmup was already `DatabaseStartup` on IO. MediaController connect stays asynchronous.
