@@ -15,6 +15,7 @@ import org.koin.core.module.Module
 import org.koin.dsl.module
 
 fun playerModule(context: Context): Module = module {
+    single { EqualizerStatus() }
     single { DefaultQueueManager() }
     single<QueueManager> { get<DefaultQueueManager>() }
     single<PlayerClient> { MediaControllerPlayerClient(context) }

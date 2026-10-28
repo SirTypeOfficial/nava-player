@@ -11,6 +11,7 @@ android {
 
 dependencies {
     implementation(projects.shared.player.api)
+    implementation(projects.shared.settings)
     implementation(projects.shared.model)
     implementation(projects.shared.telegram.api)
     implementation(libs.media3.exoplayer)

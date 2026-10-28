@@ -30,6 +30,8 @@ import io.github.sirtypeofficial.nava.model.ErrorArea
 import io.github.sirtypeofficial.nava.model.NoopCrashReporter
 import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.model.reportSanitized
+import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
+import io.github.sirtypeofficial.nava.settings.scanAccepts
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.atomic.AtomicReference
@@ -56,7 +58,7 @@ class MediaStoreMusicSource(
     private val repository: LibraryRepository,
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher = Dispatchers.IO,
-    private val minDurationMs: Long = 30_000,
+    private val scanFilter: suspend () -> LibraryScanFilter = { LibraryScanFilter() },
     debounceMs: Long = 2_000,
     private val now: () -> Long = System::currentTimeMillis,
     private val hashContent: (ContentResolver, Uri, Long) -> String? = ::contentFastHash,
@@ -155,8 +157,9 @@ class MediaStoreMusicSource(
         val known = knownOrSkip(reason, generation) ?: return SyncReport(0, 0, 0)
         progressState.value = ScanProgress.Scanning(phase = 1, done = 0, total = 0)
         val resolver = context.contentResolver
+        val filter = scanFilter()
         var raw = emptyList<LocalCopyDraft>()
-        val queryMs = measureTimeMillis { raw = readTracks(resolver) }
+        val queryMs = measureTimeMillis { raw = readTracks(resolver, filter) }
         Log.d(TAG, "query ${queryMs}ms count=${raw.size}")
         val knownById = known.associateBy { it.mediaStoreId }
         val planned = raw.map { draft -> planDraft(draft, knownById[draft.mediaStoreId]) }
@@ -216,7 +219,7 @@ class MediaStoreMusicSource(
         return repository.loadMediaStoreCopies()
     }
 
-    private fun readTracks(resolver: ContentResolver): List<LocalCopyDraft> {
+    private fun readTracks(resolver: ContentResolver, filter: LibraryScanFilter): List<LocalCopyDraft> {
         val projection = buildList {
             add(MediaStore.Audio.Media._ID)
             add(MediaStore.Audio.Media.TITLE)
@@ -232,7 +235,7 @@ class MediaStoreMusicSource(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(MediaStore.Audio.Media.VOLUME_NAME)
         }.toTypedArray()
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} >= ?"
-        val args = arrayOf(minDurationMs.toString())
+        val args = arrayOf(filter.minDuration.millis.toString())
         val drafts = mutableListOf<LocalCopyDraft>()
         resolver.query(
             MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
@@ -256,8 +259,9 @@ class MediaStoreMusicSource(
             while (cursor.moveToNext()) {
                 val isMusic = if (musicCol >= 0) cursor.getInt(musicCol) else 1
                 val duration = cursor.getLong(durationCol)
-                if (isMusic == 0 || duration < minDurationMs) continue
                 val path = if (dataCol >= 0) cursor.getString(dataCol).orEmpty() else ""
+                val relativeFolder = path.substringBeforeLast('/', "")
+                if (isMusic == 0 || !scanAccepts(duration, relativeFolder, filter)) continue
                 val mime = if (mimeCol >= 0) cursor.getString(mimeCol) else null
                 val codec = codecFor(mime)
                 val volume = if (volumeCol >= 0) cursor.getString(volumeCol) else null
@@ -277,7 +281,7 @@ class MediaStoreMusicSource(
                     sizeBytes = sizeBytes,
                     displayPath = path,
                     mtimeEpochMs = cursor.getLong(modifiedCol) * 1_000,
-                    relativeFolder = path.substringBeforeLast('/', ""),
+                    relativeFolder = relativeFolder,
                     mediaStoreAlbumId = if (albumIdCol >= 0 && !cursor.isNull(albumIdCol)) cursor.getLong(albumIdCol) else null,
                 )
             }
