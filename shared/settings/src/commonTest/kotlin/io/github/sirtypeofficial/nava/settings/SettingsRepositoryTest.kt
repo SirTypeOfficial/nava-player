@@ -38,8 +38,8 @@ class SettingsRepositoryTest {
         val repository = DataStoreSettingsRepository(InMemoryPreferencesStore())
         assertEquals(ThemeMode.System, repository.themeMode.first())
         assertEquals(false, repository.amoled.first())
-        assertEquals(ThemeSource.Preset(ThemePreset.Ink.id), repository.themeSource.first())
-        assertEquals(ThemePreset.Ink.id, repository.themePresetId.first())
+        assertEquals(ThemeSource.Preset(ThemePreset.Nava.id), repository.themeSource.first())
+        assertEquals(ThemePreset.Nava.id, repository.themePresetId.first())
         assertEquals(false, repository.artworkColors.first())
 
         repository.setThemeMode(ThemeMode.Dark)

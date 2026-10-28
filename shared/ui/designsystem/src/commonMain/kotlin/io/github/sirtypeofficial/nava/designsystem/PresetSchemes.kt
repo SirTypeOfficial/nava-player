@@ -7,6 +7,9 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
 
 private val inkVariantLight = Color(0xFFE4E2DE)
 private val inkVariantDark = Color(0xFF333538)
@@ -41,7 +44,7 @@ fun buildColorScheme(
     dynamic: ColorScheme? = null,
 ): ColorScheme {
     val base = when (source) {
-        is ThemeSource.Dynamic -> dynamic ?: presetScheme(ThemePreset.Ink, dark)
+        is ThemeSource.Dynamic -> dynamic ?: presetScheme(ThemePreset.Nava, dark)
         is ThemeSource.Preset -> presetScheme(ThemePreset.fromId(source.id), dark)
         is ThemeSource.Accent -> accentScheme(source.argb, dark)
     }
@@ -50,10 +53,21 @@ fun buildColorScheme(
 
 private fun presetScheme(preset: ThemePreset, dark: Boolean): ColorScheme {
     val seed = if (dark) preset.darkSeed() else preset.lightSeed()
-    return scheme(dark, seed)
+    val built = scheme(dark, seed)
+    return if (preset == ThemePreset.Nava && dark) built.navaDarkLayers() else built
 }
 
 private fun ThemePreset.lightSeed(): Seed = when (this) {
+    ThemePreset.Nava -> Seed(
+        primary = Color(0xFF0B6E3A),
+        onPrimary = Color(0xFFFFFFFF),
+        primaryContainer = Color(0xFFC8EED6),
+        onPrimaryContainer = Color(0xFF062816),
+        background = Color(0xFFF6F6F6),
+        surface = Color(0xFFF6F6F6),
+        onSurface = Color(0xFF121212),
+        surfaceVariant = Color(0xFFE8E8E8),
+    )
     ThemePreset.Ink -> Seed(
         primary = Color(0xFF1B3A4B),
         onPrimary = Color(0xFFFFFFFF),
@@ -112,6 +126,16 @@ private fun ThemePreset.lightSeed(): Seed = when (this) {
 }
 
 private fun ThemePreset.darkSeed(): Seed = when (this) {
+    ThemePreset.Nava -> Seed(
+        primary = Color(0xFF1DB954),
+        onPrimary = Color(0xFF001F0C),
+        primaryContainer = Color(0xFF14532D),
+        onPrimaryContainer = Color(0xFFC8F5D4),
+        background = Color(0xFF121212),
+        surface = Color(0xFF121212),
+        onSurface = Color(0xFFF2F2F2),
+        surfaceVariant = Color(0xFF2A2A2A),
+    )
     ThemePreset.Ink -> Seed(
         primary = Color(0xFF9ECAE1),
         onPrimary = Color(0xFF003248),
@@ -247,6 +271,13 @@ private fun ColorScheme.withContainerLadder(dark: Boolean): ColorScheme {
     )
 }
 
+private fun ColorScheme.navaDarkLayers(): ColorScheme = copy(
+    surfaceContainerLow = Color(0xFF1E1E1E),
+    surfaceContainer = Color(0xFF242424),
+    surfaceContainerHigh = Color(0xFF2A2A2A),
+    surfaceContainerHighest = Color(0xFF323232),
+)
+
 private fun ColorScheme.amoledBlack(): ColorScheme = copy(
     background = Color.Black,
     surface = Color.Black,
@@ -273,6 +304,44 @@ fun builtInSchemes(): List<Pair<String, ColorScheme>> {
         "accent-amoled" to buildColorScheme(accent, dark = true, amoled = true),
     )
     return presets + accents
+}
+
+fun contrastRatio(foreground: Color, background: Color): Double {
+    val lighter = max(foreground.relativeLuminance(), background.relativeLuminance())
+    val darker = min(foreground.relativeLuminance(), background.relativeLuminance())
+    return (lighter + 0.05) / (darker + 0.05)
+}
+
+fun readableAccent(accent: Color, behind: Color, fallback: Color, minimum: Double = 4.5): Color =
+    if (contrastRatio(accent, behind) + 0.001 >= minimum) accent else fallback
+
+fun lerpColor(start: Color, stop: Color, fraction: Float): Color =
+    mix(start, stop, fraction.coerceIn(0f, 1f))
+
+fun tintKeepingContrast(
+    base: Color,
+    tint: Color,
+    text: Color,
+    maxAmount: Float,
+    minimum: Double = 4.5,
+): Color {
+    val cap = maxAmount.coerceIn(0f, 1f)
+    if (contrastRatio(text, mix(base, tint, cap)) + 0.001 >= minimum) return mix(base, tint, cap)
+    var low = 0f
+    var high = cap
+    repeat(8) {
+        val mid = (low + high) / 2f
+        if (contrastRatio(text, mix(base, tint, mid)) + 0.001 >= minimum) low = mid else high = mid
+    }
+    return mix(base, tint, low)
+}
+
+private fun Color.relativeLuminance(): Double {
+    fun channel(value: Float): Double {
+        val encoded = value.toDouble()
+        return if (encoded <= 0.04045) encoded / 12.92 else ((encoded + 0.055) / 1.055).pow(2.4)
+    }
+    return 0.2126 * channel(red) + 0.7152 * channel(green) + 0.0722 * channel(blue)
 }
 
 internal fun mix(from: Color, to: Color, amount: Float): Color = Color(

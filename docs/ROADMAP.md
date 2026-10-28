@@ -117,7 +117,8 @@ Specs: `docs/features/playlists.md`, `docs/features/smart-playlists.md`.
 Spec: `docs/features/now-playing-ui.md`. Home shelves: `docs/features/home.md`.
 
 - Done in 0.5.0: immersive Now Playing, shared artwork, swipe or tap from the mini player, Home shelves, empty/loading/error states, paging, predictive back, and transport haptics.
-- Still open: dark-first layout and bold type.
+- Done on this branch, unreleased: Nava dark-first preset (default), bold type, Spotify-style Home, floating mini player, artwork gradients on Now Playing and detail headers, skeleton loaders.
+- Still open: a device-generated baseline profile.
 - On master in `[Unreleased]`: the baseline profile seed (`docs/performance/baseline-profile.md`) and the Now Playing widget. A device-generated profile is still open.
 
 ## 0.8.0 — Settings surface — Done (on master, unreleased)

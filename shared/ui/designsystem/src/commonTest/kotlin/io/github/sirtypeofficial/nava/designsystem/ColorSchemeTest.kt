@@ -67,7 +67,24 @@ class ColorSchemeTest {
         assertEquals(Color.Black, scheme.background)
         assertEquals(Color.Black, scheme.surfaceContainer)
         val missing = buildColorScheme(ThemeSource.Dynamic, dark = false, amoled = false, dynamic = null)
-        val ink = buildColorScheme(ThemeSource.Preset(ThemePreset.Ink.id), dark = false, amoled = false)
-        assertEquals(ink.primary, missing.primary)
+        val nava = buildColorScheme(ThemeSource.Preset(ThemePreset.Nava.id), dark = false, amoled = false)
+        assertEquals(nava.primary, missing.primary)
+    }
+
+    @Test
+    fun navaDarkUsesNearBlackLayers() {
+        val scheme = buildColorScheme(ThemeSource.Preset(ThemePreset.Nava.id), dark = true, amoled = false)
+        assertEquals(Color(0xFF121212), scheme.background)
+        assertEquals(Color(0xFF121212), scheme.surface)
+        assertEquals(Color(0xFF1E1E1E), scheme.surfaceContainerLow)
+        assertEquals(Color(0xFF2A2A2A), scheme.surfaceContainerHigh)
+        assertEquals(Color(0xFF1DB954), scheme.primary)
+        val amoled = buildColorScheme(ThemeSource.Preset(ThemePreset.Nava.id), dark = true, amoled = true)
+        assertEquals(Color.Black, amoled.background)
+        assertEquals(Color.Black, amoled.surfaceContainerHigh)
+        assertEquals(scheme.primary, amoled.primary)
+        val light = buildColorScheme(ThemeSource.Preset(ThemePreset.Nava.id), dark = false, amoled = false)
+        assertEquals(Color(0xFF0B6E3A), light.primary)
+        assertNotEquals(Color(0xFF121212), light.background)
     }
 }

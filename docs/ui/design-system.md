@@ -95,13 +95,28 @@ When a container role has no explicit hex, derive it from `surface` in dark mode
 
 `background`, `surface`, and `surfaceContainerLowest` become `#000000`. Other containers stay. `onSurface` stays the dark-scheme color. Do not use pure white body text; `#E2E2E6` on `#000000` passes AA.
 
-### Artwork color (Phase 4)
+### Nava (default)
 
-Not in MVP. When `useArtworkColor` is true, Now Playing and the mini player may replace `primary` with a color extracted from the artwork, animated over 600 ms. Extraction uses a shared port of a material-color utility or Android `Palette` behind an interface. The result must still pass the AA pairs or the UI keeps the preset primary. MVP ignores the setting.
+Dark-first preset. Light mode stays a light surface with the same green, darkened so text passes AA.
+
+| Role | Light | Dark |
+|---|---|---|
+| primary | `#0B6E3A` | `#1DB954` |
+| onPrimary | `#FFFFFF` | `#001F0C` |
+| background / surface | `#F6F6F6` | `#121212` |
+| onSurface | `#121212` | `#F2F2F2` |
+| surfaceContainerLow | ladder | `#1E1E1E` |
+| surfaceContainerHigh | ladder | `#2A2A2A` |
+
+`ThemePreset.Nava` is the stored default. Ink, Ocean, Forest, Sunset, Rose, and Lavender are unchanged. Unknown preset ids resolve to Nava. A missing dynamic scheme falls back to Nava.
+
+### Artwork color
+
+Palette (vibrant, then dominant, then muted) tints the mini player, the Now Playing gradient, and album, artist, and playlist headers. `tintKeepingContrast` mixes the accent into the surface only as far as `onSurface` still meets WCAG AA (4.5:1). `readableAccent` keeps the accent for a foreground only when it meets the minimum against the color behind it; otherwise the preset primary is used. The optional artwork-color theme still replaces `primary` through `ThemeSource.Accent`, which mixes toward white in dark mode.
 
 ## Contrast test
 
-For Ink, Ocean, and Firuze, in light, dark, and AMOLED, these pairs are at least 4.5:1:
+For every preset, including Nava, in light, dark, and AMOLED, these pairs are at least 4.5:1:
 
 - `onSurface` on `surface`
 - `onPrimary` on `primary`
@@ -109,24 +124,25 @@ For Ink, Ocean, and Firuze, in light, dark, and AMOLED, these pairs are at least
 - `onSourceTelegram` on `sourceTelegram`
 - `onSourceLocal` on `sourceLocal`
 
-The contrast function is relative luminance, WCAG 2.x. It lives in `commonTest`.
+The contrast function is relative luminance, WCAG 2.x. `contrastRatio` lives in `PresetSchemes.kt`. `ContrastTest` checks every built-in scheme, including Nava.
 
 ## Typography
 
 | Token | Size / line | Weight | Use |
 |---|---|---|---|
-| `display` | 36 / 44 | 600 | Not used in MVP screens |
-| `headline` | 28 / 36 | 600 | Welcome title |
-| `title` | 22 / 28 | 600 | Screen titles |
-| `titleMedium` | 16 / 24 | 600 | Row title |
-| `body` | 16 / 24 | 400 | Paragraphs |
-| `bodySmall` | 14 / 20 | 400 | Subtitles |
-| `label` | 14 / 20 | 600 | Buttons |
+| `displayLarge` | 36 / 44 | 900 | Rare display |
+| `headlineLarge` | 32 / 40 | 700 | Page title |
+| `headlineMedium` | 28 / 36 | 700 | Expanded bar, Now Playing title |
+| `headlineSmall` | 24 / 32 | 700 | Section header |
+| `titleLarge` | 22 / 28 | 700 | Shelf and screen titles |
+| `titleMedium` | 16 / 24 | 700 | Card and row title |
+| `bodyLarge` | 16 / 24 | 400 | Paragraphs |
+| `bodyMedium` | 14 / 20 | 400 | Compact body |
+| `bodySmall` | 13 / 18 | 400 | Subtitles |
+| `labelLarge` | 14 / 20 | 700 | Buttons, selected nav |
 | `labelSmall` | 12 / 16 | 500 | Badges, timestamps |
 
-Latin script uses **Source Sans 3**. Arabic script, including Persian, uses **Vazirmatn**. Pick the font by script of the run, not only by the app locale, so an English UI can show a Persian song title in Vazirmatn. Ship OFL license files next to the font files. Weights 400, 500, 600.
-
-Do not bundle Bricolage Grotesque or any GramMusic font.
+`NavaTypography` sets these weights on the platform font. Persian keeps the system Arabic/Persian fallback; no extra font family is bundled in this pass. Do not bundle Bricolage Grotesque or any GramMusic font.
 
 Durations and codes use tabular figures where the font supports them.
 
@@ -140,7 +156,7 @@ Durations and codes use tabular figures where the font supports them.
 | `large` | 16 dp |
 | `full` | 50% |
 
-Artwork in MVP is `medium`. Chips are `full`. Buttons are `full`.
+Shelf and detail artwork is `small` (8 dp). Other artwork stays `medium` (12 dp). Chips and round play buttons are `full`. The mini player card is `medium`.
 
 ## Spacing
 
@@ -154,11 +170,12 @@ Tonal, not shadowed, in MVP. Level 0 is `surface`. Level 1 is `surfaceContainerL
 
 | Token | Duration |
 |---|---|
-| `short` | 150 ms |
+| `short` / press | 200 ms |
+| `emphasized` | 280 ms |
 | `medium` | 300 ms |
 | `long` | 500 ms |
 
-Easing is the Material emphasized easing for expansions and standard easing for color. MVP does not animate a vinyl rotation, a shimmer beyond the loading indicator, or an infinite gradient. Reduce motion: if the platform says animator duration scale is 0, durations become 0.
+`MotionPressMs` and `MotionEmphasizedMs` live in `Motion.kt`. Emphasized easing (`FastOutSlowIn`) is used for accent color. Press scale reads the animated float inside `graphicsLayer` so the scroll list does not recompose. Reduce motion: if animator duration scale is 0, durations become 0 and skeleton placeholders stay a flat color (`skeletonShimmers`).
 
 ## Density and later styles
 
@@ -166,4 +183,4 @@ MVP is comfortable density only. Compact density, blur backgrounds, and gradient
 
 ## Presets the picker shows
 
-MVP: Ink, Ocean, Firuze. Dawn, Sunset, Forest, Mono, and Rose are named in `ThemePreset` and are not shown until a Phase 4 ticket fills their hex tables and adds them to S19. Until then their enum value, if it appears in DataStore from a future build, resolves to Ink.
+The picker shows Nava, Ink, Ocean, Forest, Sunset, Rose, and Lavender. Nava is the default. Unknown ids resolve to Nava.

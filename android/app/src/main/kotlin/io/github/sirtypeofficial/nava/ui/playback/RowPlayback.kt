@@ -57,6 +57,7 @@ internal fun PlayerController.playVisible(
     rule: NextUpRule,
     context: QueueContext,
     library: List<LibraryRow> = visible,
+    shuffle: Boolean = false,
 ) {
     val tapped = visible.getOrNull(index) ?: return
     val built: BuiltQueue = QueueBuilder.build(
@@ -77,7 +78,7 @@ internal fun PlayerController.playVisible(
                 is QueueContext.Folder -> null
                 is QueueContext.SearchResults -> null
             },
-            shuffle = false,
+            shuffle = shuffle,
             context = context,
         ),
     )

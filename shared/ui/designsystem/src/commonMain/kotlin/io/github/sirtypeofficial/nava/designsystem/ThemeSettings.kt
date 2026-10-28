@@ -18,6 +18,7 @@ sealed interface ThemeSource {
 }
 
 enum class ThemePreset(val id: String) {
+    Nava("nava"),
     Ink("ink"),
     Ocean("ocean"),
     Forest("forest"),
@@ -27,14 +28,14 @@ enum class ThemePreset(val id: String) {
     ;
 
     companion object {
-        fun fromId(id: String): ThemePreset = entries.firstOrNull { it.id == id } ?: Ink
+        fun fromId(id: String): ThemePreset = entries.firstOrNull { it.id == id } ?: Nava
     }
 }
 
 data class ThemeSettings(
     val mode: ThemeMode = ThemeMode.System,
     val amoled: Boolean = false,
-    val source: ThemeSource = ThemeSource.Preset(ThemePreset.Ink.id),
+    val source: ThemeSource = ThemeSource.Preset(ThemePreset.Nava.id),
 )
 
 typealias ThemeSpec = ThemeSettings

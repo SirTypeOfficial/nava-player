@@ -41,6 +41,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.model.LibraryRow
+import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
 import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
 import io.github.sirtypeofficial.nava.ui.playlist.LibrarySongMenu
@@ -93,7 +94,9 @@ fun SearchScreen(
         val count = state.songCount + state.albums.size + state.artists.size
         val announcement = stringResource(R.string.search_results_count, count)
         Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text(stringResource(R.string.nav_search)) })
+        TopAppBar(title = {
+            Text(stringResource(R.string.nav_search), style = MaterialTheme.typography.titleLarge)
+        })
         OutlinedTextField(
             value = state.query,
             onValueChange = onQuery,
@@ -129,6 +132,11 @@ fun SearchScreen(
             )
         }
         when {
+            state.query.isNotBlank() &&
+                state.loading &&
+                songs.itemCount == 0 &&
+                state.albums.isEmpty() &&
+                state.artists.isEmpty() -> SkeletonLines(modifier = Modifier.fillMaxSize())
             state.query.isBlank() -> Text(
                 text = stringResource(R.string.search_idle),
                 modifier = Modifier.padding(NavaSpacing.lg),
@@ -166,7 +174,7 @@ fun SearchScreen(
                     }
                     if (songs.loadState.append is LoadState.Loading) {
                         item(key = "songs-append", contentType = "append") {
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            SkeletonLines(rows = 2, modifier = Modifier.fillMaxWidth())
                         }
                     }
                 }

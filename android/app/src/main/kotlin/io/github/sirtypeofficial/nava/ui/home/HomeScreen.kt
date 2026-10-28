@@ -59,6 +59,8 @@ import io.github.sirtypeofficial.nava.model.NavaDispatchers
 import io.github.sirtypeofficial.nava.ui.access.AndroidDevicePermissions
 import io.github.sirtypeofficial.nava.ui.access.MusicSourceScanner
 import io.github.sirtypeofficial.nava.ui.access.audioPermission
+import io.github.sirtypeofficial.nava.ui.components.HomeSkeleton
+import io.github.sirtypeofficial.nava.ui.components.MotionEmphasizedMs
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.components.reducedMotion
@@ -170,12 +172,8 @@ fun HomeScreen(
                 },
             ) { padding ->
                 when {
-                    state.loading && state.shelves.isEmpty() -> StatusMessage(
-                        title = greeting,
-                        body = stringResource(R.string.home_loading),
-                        icon = Icons.Filled.MusicNote,
+                    state.loading && state.shelves.isEmpty() -> HomeSkeleton(
                         modifier = Modifier.padding(padding),
-                        loading = true,
                     )
                     state.failed && state.shelves.isEmpty() -> StatusMessage(
                         title = stringResource(R.string.home_failed_title),
@@ -252,7 +250,8 @@ private fun ShelfEnter(index: Int, reduced: Boolean, content: @Composable () -> 
             shown = true
         }
     }
-    val enter = fadeIn(tween(if (reduced) 0 else 280)) + slideInVertically(tween(if (reduced) 0 else 280)) { it / 5 }
+    val enter = fadeIn(tween(if (reduced) 0 else MotionEmphasizedMs)) +
+        slideInVertically(tween(if (reduced) 0 else MotionEmphasizedMs)) { it / 5 }
     AnimatedVisibility(visible = shown, enter = enter) {
         content()
     }

@@ -5,32 +5,28 @@ package io.github.sirtypeofficial.nava.ui.playlist
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.QueueMusic
-import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -57,8 +53,13 @@ import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
+import io.github.sirtypeofficial.nava.ui.components.AccentHeader
+import io.github.sirtypeofficial.nava.ui.components.DetailTopBar
 import io.github.sirtypeofficial.nava.ui.components.ReorderableLazyList
+import io.github.sirtypeofficial.nava.ui.components.RoundPlayShuffle
+import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
+import io.github.sirtypeofficial.nava.ui.components.detailTitleVisible
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.format.isolate
@@ -182,21 +183,19 @@ private fun PlaylistDetailScreen(
         state.missing -> stringResource(R.string.playlist_missing)
         else -> stringResource(R.string.library_tab_playlists)
     }
+    val listState = rememberLazyListState()
+    val refresh = tracks.loadState.refresh
+    val canPlay = if (state.editing) state.editSongs.isNotEmpty() else tracks.itemCount > 0
+    val showingList = !state.missing && !state.editing && tracks.itemCount > 0
+    val barTitle = isolate(title)
+    val playLabel = stringResource(R.string.action_play_all)
+    val emptyTitle = state.smart?.let { stringResource(it.emptyTitleRes()) } ?: stringResource(R.string.empty_playlist_title)
+    val emptyBody = state.smart?.let { stringResource(it.emptyBodyRes()) } ?: stringResource(R.string.empty_playlist_body)
     Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {
-                Text(
-                    text = isolate(title),
-                    style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Content),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            },
-            navigationIcon = {
-                IconButton(onClick = onBack, modifier = Modifier.heightIn(min = NavaSpacing.touch)) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                }
-            },
+        DetailTopBar(
+            title = barTitle,
+            showTitle = detailTitleVisible(listState, showingList),
+            onBack = onBack,
             actions = {
                 if (state.editing) {
                     TextButton(onClick = onEndEdit) { Text(stringResource(R.string.action_done)) }
@@ -215,10 +214,6 @@ private fun PlaylistDetailScreen(
                 }
             },
         )
-        val refresh = tracks.loadState.refresh
-        val canPlay = if (state.editing) state.editSongs.isNotEmpty() else tracks.itemCount > 0
-        val emptyTitle = state.smart?.let { stringResource(it.emptyTitleRes()) } ?: stringResource(R.string.empty_playlist_title)
-        val emptyBody = state.smart?.let { stringResource(it.emptyBodyRes()) } ?: stringResource(R.string.empty_playlist_body)
         when {
             state.missing -> StatusMessage(
                 title = stringResource(R.string.playlist_missing),
@@ -227,10 +222,12 @@ private fun PlaylistDetailScreen(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
             state.editing -> {
-                PlayActions(
+                RoundPlayShuffle(
                     enabled = canPlay,
-                    onPlayAll = { onPlayAll(false) },
+                    playDescription = playLabel,
+                    onPlay = { onPlayAll(false) },
                     onShuffle = { onPlayAll(true) },
+                    modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
                 )
                 ReorderableLazyList(
                     items = state.editSongs,
@@ -253,12 +250,8 @@ private fun PlaylistDetailScreen(
                     )
                 }
             }
-            tracks.itemCount == 0 && (state.loading || refresh is LoadState.Loading) -> StatusMessage(
-                title = stringResource(R.string.state_loading_title),
-                body = stringResource(R.string.state_loading_body),
-                icon = Icons.Filled.QueueMusic,
+            tracks.itemCount == 0 && (state.loading || refresh is LoadState.Loading) -> SkeletonLines(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                loading = true,
             )
             tracks.itemCount == 0 && refresh is LoadState.Error -> StatusMessage(
                 title = stringResource(R.string.state_page_error_title),
@@ -275,12 +268,23 @@ private fun PlaylistDetailScreen(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
             else -> {
-                PlayActions(
-                    enabled = canPlay,
-                    onPlayAll = { onPlayAll(false) },
-                    onShuffle = { onPlayAll(true) },
-                )
-                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    item(key = "header", contentType = "header") {
+                        AccentHeader(accent = null) {
+                            Text(
+                                text = barTitle,
+                                style = MaterialTheme.typography.headlineMedium.copy(textDirection = TextDirection.Content),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            RoundPlayShuffle(
+                                enabled = canPlay,
+                                playDescription = playLabel,
+                                onPlay = { onPlayAll(false) },
+                                onShuffle = { onPlayAll(true) },
+                            )
+                        }
+                    }
                     items(
                         count = tracks.itemCount,
                         key = { index -> tracks.peek(index)?.copyId ?: "song-$index" },
@@ -403,13 +407,7 @@ private fun PlaylistSongRow(
 @Composable
 private fun PlaylistPagingAppend(append: LoadState, onRetry: () -> Unit) {
     when (append) {
-        is LoadState.Loading -> StatusMessage(
-            title = stringResource(R.string.state_loading_title),
-            body = stringResource(R.string.state_loading_body),
-            icon = Icons.Filled.QueueMusic,
-            modifier = Modifier.fillMaxWidth(),
-            loading = true,
-        )
+        is LoadState.Loading -> SkeletonLines(rows = 2, modifier = Modifier.fillMaxWidth())
         is LoadState.Error -> StatusMessage(
             title = stringResource(R.string.state_page_error_title),
             body = stringResource(R.string.state_page_error_body),
@@ -419,35 +417,6 @@ private fun PlaylistPagingAppend(append: LoadState, onRetry: () -> Unit) {
             onAction = onRetry,
         )
         is LoadState.NotLoading -> Unit
-    }
-}
-
-@Composable
-private fun PlayActions(
-    enabled: Boolean,
-    onPlayAll: () -> Unit,
-    onShuffle: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
-        horizontalArrangement = Arrangement.spacedBy(NavaSpacing.md),
-    ) {
-        Button(
-            onClick = onPlayAll,
-            enabled = enabled,
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = NavaSpacing.touch),
-        ) { Text(stringResource(R.string.action_play_all), maxLines = 1) }
-        Button(
-            onClick = onShuffle,
-            enabled = enabled,
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = NavaSpacing.touch),
-        ) { Text(stringResource(R.string.action_shuffle), maxLines = 1) }
     }
 }
 
