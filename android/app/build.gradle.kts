@@ -91,6 +91,70 @@ dependencies {
     testImplementation(libs.paging.testing)
 }
 
+// Forbidden group prefixes: Firebase, Play services, Play, and ML Kit.
+// Allowed even under com.google: guava, code.findbugs, errorprone, j2objc,
+// and com.google.android.material. Those groups do not match the prefixes.
+val fossRuntimeModuleCoordinates =
+    provider { configurations.getByName("fossReleaseRuntimeClasspath") }.flatMap { configuration ->
+        configuration.incoming.resolutionResult.rootComponent.map { root ->
+            val coordinates = linkedSetOf<String>()
+            val seen = mutableSetOf<String>()
+            val pending = ArrayDeque<org.gradle.api.artifacts.result.ResolvedComponentResult>()
+            pending.add(root)
+            while (true) {
+                val component = pending.removeFirstOrNull() ?: break
+                if (!seen.add(component.id.displayName)) {
+                    continue
+                }
+                val identifier = component.id
+                if (identifier is org.gradle.api.artifacts.component.ModuleComponentIdentifier) {
+                    coordinates.add(identifier.group + ":" + identifier.module)
+                }
+                component.dependencies.forEach { dependency ->
+                    if (dependency is org.gradle.api.artifacts.result.ResolvedDependencyResult) {
+                        pending.add(dependency.selected)
+                    }
+                }
+            }
+            coordinates.toList()
+        }
+    }
+
+tasks.register("verifyFossGoogleFree") {
+    group = "verification"
+    description =
+        "Fails if the foss release runtime classpath contains Firebase, Play services, Play, or ML Kit."
+    inputs.property("moduleCoordinates", fossRuntimeModuleCoordinates)
+    doLast {
+        val stored = inputs.properties["moduleCoordinates"]
+        val coordinates = when (stored) {
+            is List<*> -> stored.map { it.toString() }
+            else -> throw org.gradle.api.GradleException(
+                "foss runtime module coordinates were not captured",
+            )
+        }
+        val forbidden = listOf(
+            "com.google.firebase",
+            "com.google.android.gms",
+            "com.google.android.play",
+            "com.google.mlkit",
+        )
+        val hits = coordinates.filter { coordinate ->
+            val group = coordinate.substringBefore(':')
+            forbidden.any { prefix -> group.startsWith(prefix) }
+        }
+        if (hits.isNotEmpty()) {
+            throw org.gradle.api.GradleException(
+                "fossReleaseRuntimeClasspath is not Google-free: " + hits.joinToString(", "),
+            )
+        }
+    }
+}
+
+tasks.named("check") {
+    dependsOn("verifyFossGoogleFree")
+}
+
 private data class DebugPrefill(val apiId: Int, val apiHash: String)
 
 /**
