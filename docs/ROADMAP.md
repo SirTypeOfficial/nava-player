@@ -18,8 +18,8 @@ Feature specs for work that is not finished live in `docs/features/`. There is n
 | 0.5.0 | Queue and playback | Done |
 | 0.6.0 | Playlists | Done (shipped in 0.4.0) |
 | 0.7.0 | Premium UI | In progress |
-| 0.8.0 | Settings surface | In progress |
-| 0.9.0 | Hardening / RC | Next |
+| 0.8.0 | Settings surface | Done (on master, unreleased) |
+| 0.9.0 | Hardening / RC | In progress |
 | 1.0.0 | Sellable | Later |
 
 ## 0.1.0 — Foundation — Done
@@ -117,7 +117,7 @@ Spec: `docs/features/now-playing-ui.md`. Home shelves: `docs/features/home.md`.
 - Still open: dark-first layout and bold type.
 - On master in `[Unreleased]`: the baseline profile seed (`docs/performance/baseline-profile.md`) and the Now Playing widget. A device-generated profile is still open.
 
-## 0.8.0 — Settings surface — In progress
+## 0.8.0 — Settings surface — Done (on master, unreleased)
 
 Spec: `docs/features/settings.md`.
 
@@ -126,7 +126,7 @@ Spec: `docs/features/settings.md`.
 
 Appearance (0.3.0) and the `gms` crash-report switch (0.3.x) are already shipped. 0.8 groups them with the controls above.
 
-## 0.9.0 — Hardening / RC — Next
+## 0.9.0 — Hardening / RC — In progress
 
 - Accessibility: TalkBack labels were reviewed in code (`docs/accessibility.md`). A device TalkBack pass and font scale are still open. Contrast for built-in themes is `ContrastTest`.
 - RTL and Persian string keys are checked by `StringParityTest`. A device pass is still open.
@@ -139,7 +139,7 @@ Appearance (0.3.0) and the `gms` crash-report switch (0.3.x) are already shipped
 
 ## 1.0.0 — Sellable — Later
 
-All of the following are true on a release candidate. Each one is checked by a test, a documented measurement, or a release checklist item. A missing check blocks the tag.
+All of the following are true on a release candidate. Each one is checked by a test, a documented measurement, or a release checklist item. A missing check blocks the tag. The live status of each item is in `docs/release/checklist-1.0.md`.
 
 - Cold start under 1.5 s on a mid-range arm64 device (release build, from process start to the first interactive library or home frame).
 - A 10k-track library finishes its first scan in under 60 s and an incremental scan in under 3 s on that same class of device.
