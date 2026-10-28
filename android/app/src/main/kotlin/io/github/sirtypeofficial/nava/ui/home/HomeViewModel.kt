@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -57,9 +58,11 @@ class HomeViewModel(
     private val ioDispatcher: CoroutineDispatcher,
     private val clock: () -> Long = { System.currentTimeMillis() },
     private val zoneOffsetMinutes: (Long) -> Int = { epoch -> TimeZone.getDefault().getOffset(epoch) / 60_000 },
+    private val hideDuplicates: Flow<Boolean> = flowOf(false),
 ) : ViewModel() {
     private val ticks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val mutable = MutableStateFlow(HomeUiState())
+    private var hideCopies = false
     val state: StateFlow<HomeUiState> = mutable.asStateFlow()
 
     init {
@@ -71,9 +74,13 @@ class HomeViewModel(
                 librarySignals,
                 playlistSignals,
                 favoriteSignals,
+                hideDuplicates,
                 ticks.onStart { emit(Unit) },
-            ) { _, _, _, _ -> }
-                .collectLatest { reload() }
+            ) { _, _, _, hide, _ -> hide }
+                .collectLatest { hide ->
+                    hideCopies = hide
+                    reload()
+                }
         }
     }
 
@@ -145,7 +152,7 @@ class HomeViewModel(
 
     private suspend fun reload() {
         try {
-            val model = withContext(ioDispatcher) { home.load(zoneOffsetMinutes(clock())) }
+            val model = withContext(ioDispatcher) { home.load(zoneOffsetMinutes(clock()), hideCopies) }
             mutable.update { current ->
                 current.copy(
                     loading = false,

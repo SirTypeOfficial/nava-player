@@ -40,6 +40,7 @@ data class DedupCopy(
     val timeEpochMs: Long = 0,
     val clusterId: String? = null,
     val linkedCopyId: String? = null,
+    val album: String? = null,
 )
 
 data class DedupEdge(val lo: String, val hi: String, val level: EdgeLevel)
@@ -109,7 +110,7 @@ fun l3Compatible(a: DedupCopy, b: DedupCopy, toleranceMs: Long): Boolean {
     } else if (left.artist != right.artist) {
         return false
     }
-    return true
+    return albumsCompatible(a.album, b.album)
 }
 
 fun rebuild(input: DedupInput, newClusterId: () -> String): DedupResult {
@@ -186,7 +187,53 @@ private fun linkEdges(copies: List<DedupCopy>, toleranceMs: Long, forbidden: Set
             if (sameSizeDurationTitle(remote, local, toleranceMs)) add(remote.id, local.id, EdgeLevel.L3)
         }
     }
+    val locals = copies.filter { it.remoteUniqueId.isEmpty() }
+    for (left in locals.indices) {
+        for (right in left + 1 until locals.size) {
+            val a = locals[left]
+            val b = locals[right]
+            if (!localDuplicate(a, b, toleranceMs)) continue
+            val level = if (equalPositiveSize(a, b)) EdgeLevel.L2 else EdgeLevel.L3
+            add(a.id, b.id, level)
+        }
+    }
     return best.map { (pair, level) -> DedupEdge(pair.first, pair.second, level) }
+}
+
+private fun localDuplicate(a: DedupCopy, b: DedupCopy, toleranceMs: Long): Boolean {
+    if (a.durationMs == 0L || b.durationMs == 0L) return false
+    if (kotlin.math.abs(a.durationMs - b.durationMs) > toleranceMs) return false
+    if (!albumsCompatible(a.album, b.album)) return false
+    val left = l3Key(a)
+    val right = l3Key(b)
+    if (left.artist != right.artist) return false
+    val titles = left.core.isNotEmpty() && left.core == right.core && left.keywords == right.keywords
+    if (titles) {
+        if (left.artist.isEmpty() && left.core.length < 4) return false
+        if (left.artist.isEmpty() && TRACK_OR_AUDIO.matches(left.core)) return false
+        return true
+    }
+    return equalPositiveSize(a, b) && filenameTitle(a) && filenameTitle(b)
+}
+
+private fun albumsCompatible(leftAlbum: String?, rightAlbum: String?): Boolean {
+    val left = TextFold.fold(leftAlbum.orEmpty())
+    val right = TextFold.fold(rightAlbum.orEmpty())
+    if (left.isEmpty() || right.isEmpty()) return true
+    return left == right
+}
+
+private fun equalPositiveSize(a: DedupCopy, b: DedupCopy): Boolean {
+    val left = a.sizeBytes ?: return false
+    val right = b.sizeBytes ?: return false
+    return left > 0L && left == right
+}
+
+private fun filenameTitle(copy: DedupCopy): Boolean {
+    val stem = fileStem(copy.fileName.orEmpty())
+    if (stem.isEmpty()) return false
+    val title = copy.title.trim()
+    return title.isEmpty() || title.equals(stem, ignoreCase = true)
 }
 
 private fun sameSizeDurationTitle(a: DedupCopy, b: DedupCopy, toleranceMs: Long): Boolean {

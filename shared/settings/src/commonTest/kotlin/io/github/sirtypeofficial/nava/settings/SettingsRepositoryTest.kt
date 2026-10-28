@@ -36,7 +36,10 @@ class SettingsRepositoryTest {
     fun themeDefaultsAndRoundTrip() = runTest {
         // In-memory store: many rapid writes trip the atomic file move on Windows hosts.
         val repository = DataStoreSettingsRepository(InMemoryPreferencesStore())
+        assertEquals(ThemeMode.Dark, repository.themeMode.first())
+        repository.setThemeMode(ThemeMode.System)
         assertEquals(ThemeMode.System, repository.themeMode.first())
+        repository.setThemeMode(ThemeMode.Dark)
         assertEquals(false, repository.amoled.first())
         assertEquals(ThemeSource.Preset(ThemePreset.Nava.id), repository.themeSource.first())
         assertEquals(ThemePreset.Nava.id, repository.themePresetId.first())

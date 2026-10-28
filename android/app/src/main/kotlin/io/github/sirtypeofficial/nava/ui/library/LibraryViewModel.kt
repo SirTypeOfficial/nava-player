@@ -78,9 +78,13 @@ class LibraryViewModel(
         repository.pagedSongs(LibraryQuery(hideDuplicates = hide), ordered = { rows -> sortedSongs(rows, sort) })
     }.cachedIn(viewModelScope)
 
-    val albums: Flow<PagingData<Album>> = repository.pagedAlbums(LibraryQuery()).cachedIn(viewModelScope)
+    val albums: Flow<PagingData<Album>> = settings.hideDuplicates.flatMapLatest { hide ->
+        repository.pagedAlbums(LibraryQuery(hideDuplicates = hide))
+    }.cachedIn(viewModelScope)
 
-    val artists: Flow<PagingData<Artist>> = repository.pagedArtists(LibraryQuery()).cachedIn(viewModelScope)
+    val artists: Flow<PagingData<Artist>> = settings.hideDuplicates.flatMapLatest { hide ->
+        repository.pagedArtists(LibraryQuery(hideDuplicates = hide))
+    }.cachedIn(viewModelScope)
 
     init {
         if (permissions.audioGranted()) {

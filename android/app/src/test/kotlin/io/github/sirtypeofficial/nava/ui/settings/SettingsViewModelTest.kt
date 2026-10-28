@@ -27,7 +27,7 @@ class SettingsViewModelTest {
         val viewModel = SettingsViewModel(settings, FakeLibraryRepository())
         val collector = launch { viewModel.state.collect {} }
         advanceUntilIdle()
-        assertEquals(ThemeMode.System, viewModel.state.value.themeMode)
+        assertEquals(ThemeMode.Dark, viewModel.state.value.themeMode)
         assertEquals(false, viewModel.state.value.amoled)
         assertEquals(ThemeSource.Preset(ThemePreset.Nava.id), viewModel.state.value.themeSource)
         assertEquals(false, viewModel.state.value.artworkColors)

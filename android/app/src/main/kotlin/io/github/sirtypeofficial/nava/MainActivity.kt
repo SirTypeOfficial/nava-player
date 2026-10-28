@@ -48,7 +48,7 @@ class MainActivity : ComponentActivity() {
                 withContext(io) { koin.get<NavaDatabase>() }
                 value = true
             }
-            val mode by settingsRepository.themeMode.collectAsStateWithLifecycle(ThemeMode.System)
+            val mode by settingsRepository.themeMode.collectAsStateWithLifecycle(ThemeMode.Dark)
             val amoled by settingsRepository.amoled.collectAsStateWithLifecycle(false)
             val source by settingsRepository.themeSource.collectAsStateWithLifecycle(
                 ThemeSource.Preset(ThemePreset.Nava.id),

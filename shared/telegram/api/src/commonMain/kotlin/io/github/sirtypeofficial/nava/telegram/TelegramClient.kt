@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.StateFlow
 interface TelegramClient {
     val authState: StateFlow<AuthState>
 
+    /** Opens the native client. No-op until the first Telegram use, or a stored session at startup. */
+    suspend fun ensureStarted() {}
+
     suspend fun setCredentials(apiId: Int, apiHash: String)
 
     suspend fun submitPhone(phone: String)

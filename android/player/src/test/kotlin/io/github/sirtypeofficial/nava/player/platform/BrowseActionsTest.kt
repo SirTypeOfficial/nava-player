@@ -14,7 +14,7 @@ class BrowseActionsTest {
     fun itemsThatAlreadyHaveUrisSkipTheLibrary() = runTest {
         val actions = BrowseActions(FakeBrowseLoader(onLoad = { error("library was touched") }))
         val resolved = actions.resolve(
-            listOf(MediaRequest("ms:external:1", "content://media/external/audio/media/1")),
+            listOf(MediaRequest("ms:external:1", "content://media/external/audio/media/1", title = "Tone A")),
             startIndex = 0,
             startPositionMs = 15L,
         )

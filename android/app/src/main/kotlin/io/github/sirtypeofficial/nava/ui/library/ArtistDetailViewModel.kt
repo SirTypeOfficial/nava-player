@@ -45,22 +45,25 @@ class ArtistDetailViewModel(
             settings.nextUpRule.collect { nextUp = NextUpRule.fromKey(it) }
         }
         viewModelScope.launch {
-            combine(repository.observeSongs(), settings.songSort) { songs, sort ->
-                sortedSongs(songs, sort)
+            combine(repository.observeSongs(), settings.songSort, settings.hideDuplicates) { songs, sort, hide ->
+                sortedSongs(if (hide) songs.filter { it.isPreferred } else songs, sort)
             }.collect { librarySongs = it }
         }
         viewModelScope.launch {
-            val details = repository.artist(artistId)
-            if (details == null) {
-                _state.value = ArtistUiState(loading = false, missing = true)
-                return@launch
+            settings.hideDuplicates.collect { hide ->
+                val details = repository.artist(artistId)
+                if (details == null) {
+                    _state.value = ArtistUiState(loading = false, missing = true)
+                    return@collect
+                }
+                val tracks = if (hide) details.tracks.filter { it.isPreferred } else details.tracks
+                _state.value = ArtistUiState(
+                    loading = false,
+                    name = details.artist.name,
+                    albums = details.albums,
+                    tracks = tracks.sortedWith(compareBy({ it.copy.album.orEmpty() }, { it.copy.title })),
+                )
             }
-            _state.value = ArtistUiState(
-                loading = false,
-                name = details.artist.name,
-                albums = details.albums,
-                tracks = details.tracks.sortedWith(compareBy({ it.copy.album.orEmpty() }, { it.copy.title })),
-            )
         }
     }
 

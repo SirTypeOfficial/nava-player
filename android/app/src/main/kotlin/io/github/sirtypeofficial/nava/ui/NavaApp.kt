@@ -86,6 +86,7 @@ private const val FOLDERS = "folders"
 private const val SEARCH = "search"
 private const val SETTINGS = "settings"
 private const val TELEGRAM = "settings/telegram"
+private const val TELEGRAM_KEYS = "settings/telegram/keys"
 private const val NOW = "now"
 
 private enum class MainTab(val route: String, val label: Int) {
@@ -227,7 +228,15 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                     )
                 }
             }
-            composable(TELEGRAM) { TelegramRoute(onBack = { nav.popBackStack() }) }
+            composable(TELEGRAM) {
+                TelegramRoute(
+                    onBack = { nav.popBackStack() },
+                    onOpenAdvanced = { nav.navigate(TELEGRAM_KEYS) { launchSingleTop = true } },
+                )
+            }
+            composable(TELEGRAM_KEYS) {
+                TelegramRoute(onBack = { nav.popBackStack() }, credentialOverride = true)
+            }
             composable(
                 route = "album/{id}",
                 arguments = listOf(navArgument("id") { type = NavType.StringType }),

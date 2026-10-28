@@ -15,7 +15,7 @@ internal sealed interface BrowseListResult {
     data object BadId : BrowseListResult
 }
 
-internal data class MediaRequest(val mediaId: String, val uri: String?)
+internal data class MediaRequest(val mediaId: String, val uri: String?, val title: String? = null)
 
 internal data class ResolvedTrack(
     val mediaId: String,
@@ -23,6 +23,9 @@ internal data class ResolvedTrack(
     val title: String,
     val artist: String?,
     val artworkUri: String?,
+    val album: String? = null,
+    val albumArtist: String? = null,
+    val durationMs: Long = 0L,
 )
 
 internal data class ResolvedQueue(
@@ -57,19 +60,30 @@ internal class BrowseActions(private val loader: BrowseLoader) {
     }
 
     suspend fun resolve(requests: List<MediaRequest>, startIndex: Int, startPositionMs: Long): ResolvedQueue {
-        if (requests.all { !it.uri.isNullOrBlank() }) {
+        val titled = requests.all { request ->
+            !request.uri.isNullOrBlank() && !request.title.isNullOrBlank() && request.title != request.mediaId
+        }
+        if (titled) {
             return ResolvedQueue(emptyList(), startIndex, startPositionMs, passthrough = true)
         }
-        if (requests.size == 1) {
+        if (requests.size == 1 && requests[0].uri.isNullOrBlank()) {
             return expand(requests[0].mediaId) ?: ResolvedQueue(emptyList(), 0, 0L, passthrough = false)
         }
         val tracks = ArrayList<ResolvedTrack>(requests.size)
         for (request in requests) {
-            if (!request.uri.isNullOrBlank()) {
-                tracks += ResolvedTrack(request.mediaId, request.uri, request.mediaId, null, null)
-            } else {
-                val one = expand(request.mediaId)?.let { queue -> queue.tracks.getOrNull(queue.startIndex) }
-                if (one != null) tracks += one
+            val expanded = expand(request.mediaId)
+            val known = expanded?.tracks?.firstOrNull { it.mediaId == request.mediaId }
+                ?: expanded?.tracks?.getOrNull(expanded.startIndex)
+            if (known != null) {
+                tracks += if (request.uri.isNullOrBlank()) known else known.copy(uri = request.uri)
+            } else if (!request.uri.isNullOrBlank()) {
+                tracks += ResolvedTrack(
+                    mediaId = request.mediaId,
+                    uri = request.uri,
+                    title = playbackTitle(request.title, request.uri, request.mediaId),
+                    artist = null,
+                    artworkUri = null,
+                )
             }
         }
         if (tracks.isEmpty()) return ResolvedQueue(emptyList(), 0, 0L, passthrough = false)
@@ -85,7 +99,16 @@ internal class BrowseActions(private val loader: BrowseLoader) {
         if (uris[startId] == null) return null
         val tracks = plan.songs.mapNotNull { song ->
             val uri = uris[song.copyId] ?: return@mapNotNull null
-            ResolvedTrack(song.copyId, uri, song.title, song.artist, song.artworkUri)
+            ResolvedTrack(
+                song.copyId,
+                uri,
+                song.title,
+                song.artist,
+                song.artworkUri,
+                song.album,
+                song.albumArtist,
+                song.durationMs,
+            )
         }
         val start = tracks.indexOfFirst { it.mediaId == startId }
         if (start < 0) return null

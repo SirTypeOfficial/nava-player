@@ -47,23 +47,30 @@ import io.github.sirtypeofficial.nava.telegram.platform.TelegramCredentialStore
 import org.koin.core.context.GlobalContext
 
 @Composable
-fun TelegramRoute(onBack: () -> Unit) {
+fun TelegramRoute(
+    onBack: () -> Unit,
+    credentialOverride: Boolean = false,
+    onOpenAdvanced: () -> Unit = {},
+) {
     val koin = remember { GlobalContext.get() }
-    val prefill = CredentialPrefill.select(
-        stored = null,
-        buildApiId = BuildConfig.TELEGRAM_API_ID,
-        buildApiHash = BuildConfig.TELEGRAM_API_HASH,
-        allowBuildPrefill = true,
-    )
     val builtIn = CredentialPrefill.hasBuildKeys(BuildConfig.TELEGRAM_API_ID, BuildConfig.TELEGRAM_API_HASH)
-    val viewModel = viewModel {
+    val viewModel = viewModel(key = if (credentialOverride) "telegram-keys" else "telegram") {
         val store = koin.get<TelegramCredentialStore>()
+        val stored = store.load()
+        val prefill = CredentialPrefill.select(
+            stored = stored,
+            buildApiId = BuildConfig.TELEGRAM_API_ID,
+            buildApiHash = BuildConfig.TELEGRAM_API_HASH,
+            allowBuildPrefill = true,
+        )
         TelegramLoginViewModel(
             client = koin.get(),
             initialApiId = prefill?.apiId?.toString().orEmpty(),
             initialApiHash = prefill?.apiHash.orEmpty(),
             hasStoredCredentials = { store.load() != null },
+            clearStoredCredentials = { store.clear() },
             builtInCredentials = builtIn,
+            credentialOverride = credentialOverride,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -80,6 +87,8 @@ fun TelegramRoute(onBack: () -> Unit) {
         onSubmitCode = viewModel::submitCode,
         onSubmitPassword = viewModel::submitPassword,
         onLogOut = viewModel::logOut,
+        onOpenAdvanced = onOpenAdvanced,
+        onUseBuiltIn = viewModel::useBuiltInKeys,
         sources = { TelegramSourcesRoute() },
     )
 }
@@ -98,6 +107,8 @@ fun TelegramLoginScreen(
     onSubmitCode: () -> Unit,
     onSubmitPassword: () -> Unit,
     onLogOut: () -> Unit,
+    onOpenAdvanced: () -> Unit = {},
+    onUseBuiltIn: () -> Unit = {},
     sources: @Composable () -> Unit = {},
 ) {
     val step = state.step
@@ -123,7 +134,10 @@ fun TelegramLoginScreen(
                 step is AuthState.LoggingOut || state.auth is AuthState.LoggingOut -> {
                     Text(stringResource(R.string.telegram_signing_out), style = MaterialTheme.typography.bodyLarge)
                 }
-                state.connecting && step is AuthState.NeedsCredentials -> ConnectingBody()
+                state.connecting &&
+                    step !is AuthState.Ready && state.auth !is AuthState.Ready &&
+                    step !is AuthState.WaitCode && step !is AuthState.WaitPassword &&
+                    step !is AuthState.LoggingOut && state.auth !is AuthState.LoggingOut -> ConnectingBody()
                 step is AuthState.Ready || state.auth is AuthState.Ready -> {
                     ConnectedBody(
                         enabled = !state.submitting && state.retryAfterSeconds <= 0,
@@ -137,7 +151,18 @@ fun TelegramLoginScreen(
                 step is AuthState.Closed -> {
                     Text(stringResource(R.string.settings_telegram_signed_out), style = MaterialTheme.typography.bodyLarge)
                 }
-                else -> CredentialsBody(state, onApiId, onApiHash, onSubmitCredentials)
+                state.builtInCredentials && !state.credentialOverride -> ConnectingBody()
+                else -> CredentialsBody(state, onApiId, onApiHash, onSubmitCredentials, onUseBuiltIn)
+            }
+            if (state.builtInCredentials && !state.credentialOverride) {
+                TextButton(onClick = onOpenAdvanced, modifier = Modifier.padding(top = NavaSpacing.sm)) {
+                    Text(stringResource(R.string.settings_telegram_advanced))
+                }
+                Text(
+                    text = stringResource(R.string.settings_telegram_advanced_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             FailureText(state.failure, state.retryAfterSeconds)
         }
@@ -170,6 +195,7 @@ private fun CredentialsBody(
     onApiId: (String) -> Unit,
     onApiHash: (String) -> Unit,
     onSubmit: () -> Unit,
+    onUseBuiltIn: () -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
     Text(stringResource(R.string.telegram_credentials_title), style = MaterialTheme.typography.titleMedium)
@@ -212,6 +238,11 @@ private fun CredentialsBody(
         enabled = state.canSubmit && state.apiId.toIntOrNull()?.let { it != 0 } == true && state.apiHash.isNotBlank(),
         onClick = onSubmit,
     )
+    if (state.builtInCredentials) {
+        TextButton(onClick = onUseBuiltIn) {
+            Text(stringResource(R.string.telegram_use_builtin))
+        }
+    }
 }
 
 @Composable

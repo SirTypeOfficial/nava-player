@@ -363,9 +363,10 @@ private fun ThemeMode.storageKey(): String = when (this) {
 }
 
 private fun themeModeOf(value: String?): ThemeMode = when (value) {
+    "system" -> ThemeMode.System
     "light" -> ThemeMode.Light
     "dark" -> ThemeMode.Dark
-    else -> ThemeMode.System
+    else -> ThemeMode.Dark
 }
 
 private fun Preferences.toAudioSettings(): AudioSettings = AudioSettings(

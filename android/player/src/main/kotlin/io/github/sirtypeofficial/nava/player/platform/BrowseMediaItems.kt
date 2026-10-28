@@ -30,8 +30,10 @@ internal fun browseLabels(context: Context): BrowseLabels = BrowseLabels(
 
 @OptIn(UnstableApi::class)
 internal fun BrowseEntry.toMediaItem(): MediaItem {
+    val display = playbackTitle(title, null, id).ifBlank { title }
     val metadata = MediaMetadata.Builder()
-        .setTitle(title)
+        .setTitle(display)
+        .setDisplayTitle(display)
         .setIsBrowsable(browsable)
         .setIsPlayable(playable)
         .setMediaType(mediaType.toMedia3())
@@ -39,6 +41,11 @@ internal fun BrowseEntry.toMediaItem(): MediaItem {
             if (!subtitle.isNullOrBlank()) {
                 setSubtitle(subtitle)
                 if (mediaType == BrowseMediaType.Song) setArtist(subtitle)
+            }
+            if (mediaType == BrowseMediaType.Song) {
+                album?.takeIf { it.isNotBlank() }?.let { setAlbumTitle(it) }
+                albumArtist?.takeIf { it.isNotBlank() }?.let { setAlbumArtist(it) }
+                if (durationMs > 0L) setDurationMs(durationMs)
             }
             artworkUri?.let { setArtworkUri(Uri.parse(it)) }
             childStyle?.let { setExtras(it.toStyleExtras()) }
@@ -49,13 +56,18 @@ internal fun BrowseEntry.toMediaItem(): MediaItem {
 
 @OptIn(UnstableApi::class)
 internal fun ResolvedTrack.toPlayableItem(): MediaItem {
+    val display = playbackTitle(title, uri, mediaId)
     val metadata = MediaMetadata.Builder()
-        .setTitle(title)
+        .setTitle(display)
+        .setDisplayTitle(display)
         .setIsPlayable(true)
         .setIsBrowsable(false)
         .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
         .apply {
             if (!artist.isNullOrBlank()) setArtist(artist)
+            album?.takeIf { it.isNotBlank() }?.let { setAlbumTitle(it) }
+            albumArtist?.takeIf { it.isNotBlank() }?.let { setAlbumArtist(it) }
+            if (durationMs > 0L) setDurationMs(durationMs)
             artworkUri?.let { setArtworkUri(Uri.parse(it)) }
         }
         .build()

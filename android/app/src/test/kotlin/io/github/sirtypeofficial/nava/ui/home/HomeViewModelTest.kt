@@ -139,7 +139,7 @@ private class FakeHome(var model: HomeModel) : HomeRepository {
     val offsets = mutableListOf<Int>()
     var failure: Exception? = null
 
-    override suspend fun load(zoneOffsetMinutes: Int): HomeModel {
+    override suspend fun load(zoneOffsetMinutes: Int, hideDuplicates: Boolean): HomeModel {
         offsets += zoneOffsetMinutes
         failure?.let { throw it }
         return model

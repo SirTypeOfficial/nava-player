@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Nava contributors
+
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
+package io.github.sirtypeofficial.nava.player.platform
+
+import android.net.Uri
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+
+data class PlaybackMetadata(
+    val title: String?,
+    val artist: String?,
+    val albumTitle: String?,
+    val albumArtist: String?,
+    val durationMs: Long?,
+    val artworkUri: String?,
+)
+
+/**
+ * Title for a notification, lock screen, or Auto row.
+ * A real title wins. Otherwise the file name. The raw media id is never used as the title.
+ */
+fun playbackTitle(title: String?, uri: String?, mediaId: String): String {
+    val named = title?.trim().orEmpty()
+    if (named.isNotEmpty() && named != mediaId) return named
+    val file = fileStemFromUri(uri)
+    if (file.isNotEmpty() && file != mediaId) return file
+    return ""
+}
+
+fun fileStemFromUri(uri: String?): String {
+    if (uri.isNullOrBlank()) return ""
+    val path = uri.substringBefore('?').substringAfterLast('/').substringAfterLast(':')
+    if (path.isBlank()) return ""
+    val decoded = Uri.decode(path)
+    val dot = decoded.lastIndexOf('.')
+    return (if (dot > 0) decoded.substring(0, dot) else decoded).trim()
+}
+
+fun ClientItem.toPlaybackItem(): MediaItem {
+    val display = playbackTitle(title, uri, mediaId)
+    val metadata = MediaMetadata.Builder()
+        .setTitle(display)
+        .setDisplayTitle(display)
+        .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+        .apply {
+            artist?.takeIf { it.isNotBlank() }?.let { setArtist(it) }
+            albumTitle?.takeIf { it.isNotBlank() }?.let { setAlbumTitle(it) }
+            albumArtist?.takeIf { it.isNotBlank() }?.let { setAlbumArtist(it) }
+            if (durationMs != null && durationMs > 0L) setDurationMs(durationMs)
+            artworkUri?.takeIf { it.isNotBlank() }?.let { setArtworkUri(Uri.parse(it)) }
+        }
+        .build()
+    return MediaItem.Builder()
+        .setMediaId(mediaId)
+        .setUri(uri)
+        .setMediaMetadata(metadata)
+        .build()
+}

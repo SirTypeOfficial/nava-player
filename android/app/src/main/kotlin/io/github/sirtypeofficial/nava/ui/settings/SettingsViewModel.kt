@@ -46,7 +46,7 @@ data class EqualizerUi(
 data class SettingsUiState(
     val hideDuplicates: Boolean = false,
     val duplicateGroups: Int = 0,
-    val themeMode: ThemeMode = ThemeMode.System,
+    val themeMode: ThemeMode = ThemeMode.Dark,
     val amoled: Boolean = false,
     val themeSource: ThemeSource = ThemeSource.Preset(ThemePreset.Nava.id),
     val rememberedPresetId: String = ThemePreset.Nava.id,

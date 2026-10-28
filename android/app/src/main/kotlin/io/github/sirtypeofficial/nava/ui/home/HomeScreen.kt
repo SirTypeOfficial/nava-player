@@ -56,6 +56,7 @@ import io.github.sirtypeofficial.nava.library.HomeRepository
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.library.PlaylistRepository
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
+import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.ui.access.AndroidDevicePermissions
 import io.github.sirtypeofficial.nava.ui.access.MusicSourceScanner
 import io.github.sirtypeofficial.nava.ui.access.audioPermission
@@ -88,6 +89,7 @@ fun HomeRoute(
             scanner = MusicSourceScanner(koin.get()),
             permissions = AndroidDevicePermissions(context.applicationContext),
             ioDispatcher = koin.get<NavaDispatchers>().io,
+            hideDuplicates = koin.get<SettingsRepository>().hideDuplicates,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

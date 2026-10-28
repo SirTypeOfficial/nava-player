@@ -7,6 +7,7 @@ plugins {
 
 android {
     namespace = "io.github.sirtypeofficial.nava.player.platform"
+    testOptions.unitTests.isIncludeAndroidResources = true
 }
 
 dependencies {
@@ -23,5 +24,6 @@ dependencies {
     implementation(libs.coroutines.guava)
     implementation(libs.koin.core)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
     testImplementation(libs.coroutines.test)
 }

@@ -94,7 +94,7 @@
     <string name="settings_privacy_summary">History stays on this device</string>
     <string name="settings_crash_summary">Crash reports %1$s</string>
     <string name="settings_find_telegram_downloads">Find music downloaded by Telegram</string>
-    <string name="settings_find_telegram_downloads_body">Adds Telegram\'s saved-music folder to included folders so Nava can play those files without downloading them again.</string>
+    <string name="settings_find_telegram_downloads_body">Include Telegram\'s saved-music folder.</string>
     <string name="source_telegram">Telegram</string>
     <string name="source_telegram_downloaded">Telegram (downloaded)</string>
     <string name="settings_hide_duplicates">Hide duplicates</string>
@@ -102,7 +102,7 @@
     <string name="settings_duplicate_groups">%1$d duplicate groups</string>
     <string name="settings_privacy">Privacy</string>
     <string name="settings_crash_reports">Send crash reports</string>
-    <string name="settings_crash_reports_body">Anonymous crash and error reports help fix bugs. Off by default. No personal data, file names or Telegram content is sent.</string>
+    <string name="settings_crash_reports_body">Anonymous crash reports. Off until you turn this on.</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_theme_mode">Theme</string>
     <string name="settings_theme_system">System</string>
@@ -144,10 +144,13 @@
     <string name="settings_telegram_signed_out">Not signed in</string>
     <string name="settings_telegram_connected">Connected</string>
     <string name="settings_telegram_sign_in">Sign in</string>
+    <string name="settings_telegram_advanced">Custom API keys</string>
+    <string name="settings_telegram_advanced_body">Use your own api_id and api_hash.</string>
     <string name="settings_telegram_signing_out">Signing out</string>
     <string name="telegram_credentials_title">Telegram API</string>
-    <string name="telegram_credentials_body">Create an application on my.telegram.org and enter its api_id and api_hash.</string>
-    <string name="telegram_credentials_builtin">This build already includes Nava\'s own keys. Enter your own only if you want to override them.</string>
+    <string name="telegram_credentials_body">Enter api_id and api_hash from my.telegram.org.</string>
+    <string name="telegram_credentials_builtin">Enter your own keys to override the built-in ones.</string>
+    <string name="telegram_use_builtin">Use built-in keys</string>
     <string name="telegram_credentials_link">Open my.telegram.org</string>
     <string name="telegram_api_id">api_id</string>
     <string name="telegram_api_hash">api_hash</string>
@@ -268,14 +271,14 @@
     <string name="settings_rg_track">Track</string>
     <string name="settings_rg_album">Album</string>
     <string name="settings_normalize_untagged">Normalize untagged tracks</string>
-    <string name="settings_normalize_untagged_body">When ReplayGain is on, match tracks with no ReplayGain tag to the same loudness. The first play only measures.</string>
+    <string name="settings_normalize_untagged_body">Match untagged tracks to the same loudness.</string>
     <string name="settings_preamp">Preamp</string>
     <string name="settings_preamp_cd">Preamp %1$.1f dB</string>
     <string name="settings_prevent_clipping">Prevent clipping</string>
     <string name="settings_prevent_clipping_body">Lower the gain when the peak would pass full scale.</string>
     <string name="settings_equalizer">Equalizer</string>
     <string name="settings_equalizer_body">Bands and presets use the player audio session.</string>
-    <string name="settings_equalizer_unsupported">This device has no equalizer. Playback continues without one.</string>
+    <string name="settings_equalizer_unsupported">This device has no equalizer.</string>
     <string name="settings_equalizer_waiting">Presets appear when this device reports an equalizer.</string>
     <string name="settings_eq_preset">Preset</string>
     <string name="settings_eq_band">Band %1$d</string>
@@ -291,7 +294,7 @@
     <string name="settings_min_10">10 seconds</string>
     <string name="settings_min_30">30 seconds</string>
     <string name="settings_min_60">60 seconds</string>
-    <string name="settings_folders_rule">An empty include list scans the whole library. Excluded wins when a folder is in both lists. Files stay on disk.</string>
+    <string name="settings_folders_rule">Empty include scans everything. Exclude wins.</string>
     <string name="settings_add_folder">Add folder</string>
     <string name="settings_grant_telegram_folder">Grant Telegram folder</string>
     <string name="settings_folders_search">Search folders</string>
@@ -307,10 +310,10 @@
     <string name="settings_internal_storage">Internal storage</string>
     <string name="settings_folders_empty">No folders match</string>
     <string name="settings_pause_noisy">Pause when unplugged</string>
-    <string name="settings_pause_noisy_body">Pause when sound moves to the speaker. Takes effect right away.</string>
-    <string name="settings_gapless_note">With crossfade off, tracks stay in one playlist and play without a gap.</string>
+    <string name="settings_pause_noisy_body">Pause when sound moves to the speaker.</string>
+    <string name="settings_gapless_note">Crossfade off plays tracks without a gap.</string>
     <string name="settings_crossfade">Crossfade</string>
-    <string name="settings_crossfade_body">The end of a track fades into the next. Off keeps playback gapless. Tracks from the same album are not faded.</string>
+    <string name="settings_crossfade_body">Fade the end of a track into the next.</string>
     <string name="settings_crossfade_cd">Crossfade, %1$d seconds</string>
     <string name="settings_crossfade_off_cd">Crossfade, off</string>
     <string name="settings_clear_search">Clear search history</string>
@@ -326,7 +329,7 @@
     <string name="settings_source">Source code</string>
     <string name="settings_oss">Open-source licences</string>
     <string name="settings_oss_body">Nava is GPL-3.0-or-later. Third-party libraries are included under their own licences.</string>
-    <string name="settings_rg_gap">Local scans read ReplayGain tags. An unchanged file is skipped. The first scan after this update reads tags once.</string>
+    <string name="settings_rg_gap">Local scans read ReplayGain from file tags.</string>
     <string name="settings_choice_cd">%1$s, %2$s</string>
     <string name="settings_none">None</string>
     <!-- context: sleep timer, stop playback after a chosen time -->

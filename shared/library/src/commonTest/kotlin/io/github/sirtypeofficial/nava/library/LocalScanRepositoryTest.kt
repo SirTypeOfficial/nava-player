@@ -59,6 +59,41 @@ class LocalScanRepositoryTest {
     }
 
     @Test
+    fun hideDuplicatesKeepsOneLocalCopyWhenTagsOrFileNamesDiffer() = runTest {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val repository = LibraryRepositoryImpl(db.libraryDao())
+            repository.replaceMediaStoreScan(
+                listOf(
+                    draft(1, "local_tone_a").copy(
+                        displayPath = "/sdcard/Music/local_tone_a.mp3",
+                        sizeBytes = 4_096,
+                        durationMs = 180_000,
+                    ),
+                    draft(2, "dup_of_tone_a").copy(
+                        displayPath = "/sdcard/Music/dup_of_tone_a.mp3",
+                        sizeBytes = 4_096,
+                        durationMs = 180_000,
+                    ),
+                ),
+                "gen",
+                1,
+            )
+            val shown = repository.songs(LibraryQuery(hideDuplicates = false), null, 20).items
+            val hidden = repository.songs(LibraryQuery(hideDuplicates = true), null, 20).items
+            assertEquals(2, shown.size)
+            assertEquals(1, hidden.size)
+            assertEquals(1, hidden.count { it.isPreferred })
+            val artist = repository.artists(LibraryQuery(hideDuplicates = true), null, 10).items.single()
+            assertEquals(1, artist.trackCount)
+            val album = repository.albums(LibraryQuery(hideDuplicates = true), null, 10).items.single()
+            assertEquals(1, album.trackCount)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun replayGainRoundTripsOnTheCopy() = runTest {
         val db = openInMemoryNavaDatabase(Dispatchers.IO)
         try {

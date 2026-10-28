@@ -4,6 +4,7 @@
 package io.github.sirtypeofficial.nava.player.platform
 
 import android.content.Context
+import io.github.sirtypeofficial.nava.database.LibraryDao
 import io.github.sirtypeofficial.nava.player.DefaultQueueManager
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueManager
@@ -20,10 +21,33 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.koin.core.module.Module
 import org.koin.dsl.module
+
+internal fun playbackMetadata(dao: LibraryDao, copyId: String): PlaybackMetadata? = runBlocking(Dispatchers.IO) {
+    val track = dao.track(copyId) ?: return@runBlocking null
+    val local = dao.localAudio(copyId)
+    val telegram = dao.telegramAudio(copyId)
+    val artist = track.artistDisplay.takeIf { it.isNotBlank() }
+    PlaybackMetadata(
+        title = track.title.takeIf { it.isNotBlank() },
+        artist = artist,
+        albumTitle = track.albumDisplay?.takeIf { it.isNotBlank() },
+        albumArtist = artist?.takeIf { !track.albumDisplay.isNullOrBlank() },
+        durationMs = track.durationMs.takeIf { it > 0L },
+        artworkUri = albumArtKey(local?.mediaStoreAlbumId) ?: imageFileUri(telegram?.localPath),
+    )
+}
+
+private fun imageFileUri(path: String?): String? {
+    val value = path?.takeIf { it.isNotBlank() } ?: return null
+    val ext = value.substringAfterLast('.', "").lowercase()
+    if (ext !in setOf("jpg", "jpeg", "png", "webp")) return null
+    return if (value.startsWith("content:") || value.startsWith("file:")) value else "file://$value"
+}
 
 fun playerModule(context: Context): Module = module {
     single { EqualizerStatus() }
@@ -79,11 +103,13 @@ fun playerModule(context: Context): Module = module {
     single { TelegramPlaybackIndex() }
     single {
         val index = get<TelegramPlaybackIndex>()
+        val dao = get<LibraryDao>()
         AndroidPlayerController(
             queue = get(),
             client = get(),
             sleep = get(),
             uriOf = { copyId -> playbackUri(copyId, index.fileId(copyId), index.linkedPath(copyId)) },
+            metaOf = { copyId -> playbackMetadata(dao, copyId.value) },
         )
     }
     single<PlayerController> { get<AndroidPlayerController>() }

@@ -54,7 +54,7 @@ internal fun ArtworkColorTheme(
         GlobalContext.get().get<SettingsRepository>()
     }
     val artworkColors by settings.artworkColors.collectAsStateWithLifecycle(false)
-    val mode by settings.themeMode.collectAsStateWithLifecycle(ThemeMode.System)
+    val mode by settings.themeMode.collectAsStateWithLifecycle(ThemeMode.Dark)
     val amoled by settings.amoled.collectAsStateWithLifecycle(false)
     val rawAccent = rememberArtworkAccent(albumId)
     val themeAccent = if (artworkColors) rawAccent else null

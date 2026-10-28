@@ -107,8 +107,12 @@ class NavaApplication : Application(), SingletonImageLoader.Factory {
             val library = koin.get<LibraryRepository>()
             playback.rememberAll(library.telegramFileIds())
             playback.rememberLinks(library.telegramLocalLinks())
+            val telegram = koin.get<TelegramClient>()
+            if (credentials.hasCredentials() || settings.telegramHadSession.first()) {
+                telegram.ensureStarted()
+            }
             TelegramLogoutCleanup(
-                auth = koin.get<TelegramClient>().authState,
+                auth = telegram.authState,
                 library = koin.get(),
                 favorites = koin.get<FavoritesRepository>(),
                 store = koin.get<TelegramImportStore>(),

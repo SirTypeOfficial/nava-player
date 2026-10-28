@@ -13,6 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Song lists, including Recently added, load embedded artwork, then the album-art content URI, then the note placeholder.
 - An empty Search shows recent searches (up to 10, with remove and clear) and large browse tiles for Artists, Albums, Folders, Telegram, and Playlists. The field is a filled rounded bar. English and Persian.
 
+### Fixed
+- Telegram sign-in with the app's own keys opens on the phone number. The API key form is not shown. Custom keys are under Settings, Telegram, Advanced. Clearing them uses the built-in keys again. A build without keys still asks for them.
+- Hide duplicates now hides a second on-device copy of the same song, including two files with the same tags or the same size and file-name titles. Song lists, album and artist pages, search, Home, and counts show one row.
+- The playback notification, lock screen, and Android Auto show the song title instead of the internal id.
+- Telegram's native library loads once, and only after a saved sign-in or the first time you open Telegram.
+- The first launch uses the dark theme: green accent and a near-black background. A theme you already chose is kept.
+- Settings help under each item is one short line, in English and Persian.
+
 ## [0.6.1] - 2026-10-28
 
 ### Changed

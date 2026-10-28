@@ -86,7 +86,7 @@ internal fun sampleRow(id: String, title: String, artist: String = "Artist"): Li
 
 internal class FakeSettings(initial: Boolean = false) : SettingsRepository {
     private val values = MutableStateFlow(initial)
-    private val mode = MutableStateFlow(ThemeMode.System)
+    private val mode = MutableStateFlow(ThemeMode.Dark)
     private val amoledValues = MutableStateFlow(false)
     private val source = MutableStateFlow<ThemeSource>(ThemeSource.Preset(ThemePreset.Nava.id))
     private val preset = MutableStateFlow(ThemePreset.Nava.id)

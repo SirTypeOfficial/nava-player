@@ -141,7 +141,7 @@ internal class RepositoryBrowseLoader(
             if (row != null && hide && !row.isPreferred) return@mapNotNull null
             row?.toBrowseSong() ?: BrowseSong(
                 copyId = entry.copyId.value,
-                title = entry.title?.takeIf { it.isNotBlank() } ?: entry.copyId.value,
+                title = entry.title?.takeIf { it.isNotBlank() }.orEmpty(),
                 artist = null,
                 artworkUri = null,
             )
@@ -161,12 +161,18 @@ internal class RepositoryBrowseLoader(
 private fun List<LibraryRow>.visible(hide: Boolean): List<LibraryRow> =
     if (hide) filter { it.isPreferred } else this
 
-private fun LibraryRow.toBrowseSong(): BrowseSong = BrowseSong(
-    copyId = copy.id.value,
-    title = copy.title.ifBlank { copy.id.value },
-    artist = copy.artists.filter { it.isNotBlank() }.joinToString().ifBlank { null },
-    artworkUri = albumArtKey(mediaStoreAlbumId),
-)
+private fun LibraryRow.toBrowseSong(): BrowseSong {
+    val artist = copy.artists.filter { it.isNotBlank() }.joinToString().ifBlank { null }
+    return BrowseSong(
+        copyId = copy.id.value,
+        title = copy.title,
+        artist = artist,
+        artworkUri = albumArtKey(mediaStoreAlbumId),
+        album = copy.album?.takeIf { it.isNotBlank() },
+        albumArtist = artist?.takeIf { !copy.album.isNullOrBlank() },
+        durationMs = copy.durationMs,
+    )
+}
 
 private fun Album.toHeader(): BrowseAlbum = BrowseAlbum(
     id = id.value,
