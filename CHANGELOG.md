@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Library songs, albums, and artists load with Paging 3. Play all and shuffle on the songs tab use every song that matches the current filter and sort, not only the rows already on screen. English and Persian.
 - Settings for audio (ReplayGain mode, preamp, clipping prevention, equalizer, skip silence, speed, and pitch), library folders and minimum track length, pause when headphones unplug, clear search history, and clear play history. About shows the version, the GPL-3.0-or-later licence, a credit, the source repository, and an open-source notice. English and Persian.
 - Drag-to-reorder scrolls a long list when the dragged row nears the top or bottom edge.
 - Now Playing artwork gradient from the album's vibrant, dominant, or muted colour, with a play/pause scale, an animated play button, elapsed and remaining time, and haptic feedback on previous, play/pause, next, and favorite. Those animations are skipped when the system animator scale is off.

@@ -108,7 +108,7 @@ Spec: `docs/features/now-playing-ui.md`.
 - Home sections: Recently played, Most played, Recently added, Playlists, Telegram.
 - Empty, loading, and error states.
 - Spacing tokens, Material 3 motion, predictive back, haptics, edge-to-edge.
-- Paging 3 for large lists. Baseline profiles.
+- Paging 3 for library songs, albums, and artists (done in p10). Baseline profiles.
 
 ## 0.8.0 — Settings surface — Later
 
