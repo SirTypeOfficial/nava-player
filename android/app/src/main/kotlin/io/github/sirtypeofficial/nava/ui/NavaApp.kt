@@ -70,7 +70,10 @@ import io.github.sirtypeofficial.nava.ui.playlist.rememberPlaylistSnackbar
 import io.github.sirtypeofficial.nava.ui.components.reducedMotion
 import io.github.sirtypeofficial.nava.ui.player.MiniPlayer
 import io.github.sirtypeofficial.nava.ui.search.SearchRoute
-import io.github.sirtypeofficial.nava.ui.settings.SettingsRoute
+import io.github.sirtypeofficial.nava.ui.settings.SettingsDestination
+import io.github.sirtypeofficial.nava.ui.settings.SettingsDestinationRoute
+import io.github.sirtypeofficial.nava.ui.settings.SettingsRootRoute
+import io.github.sirtypeofficial.nava.ui.settings.settingsViewModel
 import io.github.sirtypeofficial.nava.ui.telegram.TelegramRoute
 import io.github.sirtypeofficial.nava.ui.player.NowPlayingScreen
 import io.github.sirtypeofficial.nava.ui.player.NowPlayingViewModel
@@ -201,8 +204,28 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                     onBack = { nav.popBackStack() },
                 )
             }
-            composable(SETTINGS) {
-                SettingsRoute(onTelegram = { nav.navigate(TELEGRAM) { launchSingleTop = true } })
+            composable(SETTINGS) { entry ->
+                SettingsRootRoute(
+                    viewModel = settingsViewModel(entry),
+                    onOpen = { destination ->
+                        nav.navigate(destination.route) { launchSingleTop = true }
+                    },
+                    onTelegram = { nav.navigate(TELEGRAM) { launchSingleTop = true } },
+                )
+            }
+            val graph = this
+            SettingsDestination.entries.forEach { destination ->
+                graph.composable(destination.route) { entry ->
+                    val parent = remember(entry) { nav.getBackStackEntry(SETTINGS) }
+                    SettingsDestinationRoute(
+                        destination = destination,
+                        onBack = { nav.popBackStack() },
+                        onOpenFolders = {
+                            nav.navigate(SettingsDestination.Folders.route) { launchSingleTop = true }
+                        },
+                        viewModel = settingsViewModel(parent),
+                    )
+                }
             }
             composable(TELEGRAM) { TelegramRoute(onBack = { nav.popBackStack() }) }
             composable(
@@ -354,6 +377,10 @@ private fun NavHostController.openLibraryTab(tab: LibraryTab) {
 private fun folderRoute(path: String): String = "folder/${Uri.encode(path)}"
 
 private fun NavHostController.openTab(route: String) {
+    val current = currentDestination?.route
+    if (route == SETTINGS && current != null && current != SETTINGS && current.startsWith("$SETTINGS/")) {
+        if (popBackStack(SETTINGS, inclusive = false)) return
+    }
     navigate(route) {
         popUpTo(HOME) { saveState = true }
         launchSingleTop = true

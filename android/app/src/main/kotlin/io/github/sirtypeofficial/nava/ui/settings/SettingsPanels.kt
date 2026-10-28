@@ -201,16 +201,9 @@ internal fun AudioSettingsSection(
 }
 
 @Composable
-internal fun LibraryScanSection(
+internal fun MinDurationSetting(
     scan: LibraryScanFilter,
-    knownFolders: List<String>,
     onMinDuration: (MinTrackDuration) -> Unit,
-    onAddInclude: (String) -> Unit,
-    onRemoveInclude: (String) -> Unit,
-    onAddExclude: (String) -> Unit,
-    onRemoveExclude: (String) -> Unit,
-    onPickInclude: () -> Unit,
-    onPickExclude: () -> Unit,
 ) {
     val minOff = stringResource(R.string.settings_min_off)
     val min10 = stringResource(R.string.settings_min_10)
@@ -234,53 +227,6 @@ internal fun LibraryScanSection(
         selected = scan.minDuration,
         onSelect = onMinDuration,
     )
-    Text(
-        text = stringResource(R.string.settings_folders_include_body),
-        modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    FolderBlock(
-        title = stringResource(R.string.settings_folders_include),
-        folders = scan.includeFolders.sorted(),
-        pickLabel = stringResource(R.string.settings_pick_include),
-        onPick = onPickInclude,
-        onRemove = onRemoveInclude,
-    )
-    Text(
-        text = stringResource(R.string.settings_folders_exclude_body),
-        modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    FolderBlock(
-        title = stringResource(R.string.settings_folders_exclude),
-        folders = scan.excludeFolders.sorted(),
-        pickLabel = stringResource(R.string.settings_pick_exclude),
-        onPick = onPickExclude,
-        onRemove = onRemoveExclude,
-    )
-    val includeCd = stringResource(R.string.settings_pick_include)
-    val excludeCd = stringResource(R.string.settings_pick_exclude)
-    val includeLabel = stringResource(R.string.settings_folders_include)
-    val excludeLabel = stringResource(R.string.settings_folders_exclude)
-    val extras = knownFolders.filter { it !in scan.includeFolders && it !in scan.excludeFolders }
-    for (folder in extras) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = NavaSpacing.lg),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(text = folder, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = { onAddInclude(folder) }, modifier = Modifier.semantics { contentDescription = includeCd }) {
-                Text(includeLabel)
-            }
-            TextButton(onClick = { onAddExclude(folder) }, modifier = Modifier.semantics { contentDescription = excludeCd }) {
-                Text(excludeLabel)
-            }
-        }
-    }
 }
 
 @Composable
@@ -320,39 +266,10 @@ internal fun PrivacyExtraSection(
 }
 
 @Composable
-internal fun AboutSection(versionName: String) {
-    SectionTitle(stringResource(R.string.settings_about))
-    val version = stringResource(R.string.settings_version, versionName)
-    Text(
-        text = version,
-        modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
-        style = MaterialTheme.typography.bodyLarge,
-    )
-    Text(
-        text = stringResource(R.string.settings_license),
-        modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
-        style = MaterialTheme.typography.bodyLarge,
-    )
-    Text(
-        text = stringResource(R.string.settings_credit),
-        modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
-        style = MaterialTheme.typography.bodyMedium,
-    )
-    val uriHandler = LocalUriHandler.current
-    val sourceCd = stringResource(R.string.settings_source)
-    Text(
-        text = stringResource(R.string.settings_source),
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = NavaSpacing.touch)
-            .clickable(role = Role.Button) { uriHandler.openUri(SOURCE_URL) }
-            .semantics { contentDescription = sourceCd }
-            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.primary,
-    )
+internal fun PrivacyPolicyBlock() {
     var privacy by remember { mutableStateOf(false) }
     val privacyLabel = stringResource(R.string.settings_privacy_policy)
+    val uriHandler = LocalUriHandler.current
     Text(
         text = privacyLabel,
         modifier = Modifier
@@ -393,6 +310,39 @@ internal fun AboutSection(versionName: String) {
             },
         )
     }
+}
+
+@Composable
+internal fun AboutSection(versionName: String) {
+    val version = stringResource(R.string.settings_version, versionName)
+    Text(
+        text = version,
+        modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
+        style = MaterialTheme.typography.bodyLarge,
+    )
+    Text(
+        text = stringResource(R.string.settings_license),
+        modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
+        style = MaterialTheme.typography.bodyLarge,
+    )
+    Text(
+        text = stringResource(R.string.settings_credit),
+        modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    val uriHandler = LocalUriHandler.current
+    val sourceCd = stringResource(R.string.settings_source)
+    Text(
+        text = stringResource(R.string.settings_source),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = NavaSpacing.touch)
+            .clickable(role = Role.Button) { uriHandler.openUri(SOURCE_URL) }
+            .semantics { contentDescription = sourceCd }
+            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.primary,
+    )
     var licences by remember { mutableStateOf(false) }
     val oss = stringResource(R.string.settings_oss)
     Text(
@@ -414,53 +364,6 @@ internal fun AboutSection(versionName: String) {
                 TextButton(onClick = { licences = false }) { Text(stringResource(R.string.action_cancel)) }
             },
         )
-    }
-}
-
-@Composable
-private fun FolderBlock(
-    title: String,
-    folders: List<String>,
-    pickLabel: String,
-    onPick: () -> Unit,
-    onRemove: (String) -> Unit,
-) {
-    Text(
-        text = title,
-        modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
-        style = MaterialTheme.typography.titleSmall,
-    )
-    TextButton(
-        onClick = onPick,
-        modifier = Modifier
-            .padding(horizontal = NavaSpacing.sm)
-            .semantics { contentDescription = pickLabel },
-    ) {
-        Text(pickLabel)
-    }
-    val deleteLabel = stringResource(R.string.action_delete)
-    for (folder in folders) {
-        FolderRemoveRow(folder = folder, deleteLabel = deleteLabel, onRemove = onRemove)
-    }
-}
-
-@Composable
-private fun FolderRemoveRow(
-    folder: String,
-    deleteLabel: String,
-    onRemove: (String) -> Unit,
-) {
-    val removeCd = stringResource(R.string.settings_remove_folder, folder)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = NavaSpacing.lg),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(text = folder, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        TextButton(onClick = { onRemove(folder) }, modifier = Modifier.semantics { contentDescription = removeCd }) {
-            Text(deleteLabel)
-        }
     }
 }
 

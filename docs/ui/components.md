@@ -97,13 +97,21 @@ Primary and text variants. Full width when the screen spec stacks buttons. Minim
 
 Selected and unselected. Used for source and chats.
 
-## SettingsRow
+## SettingsCategoryRow
 
-Title, optional subtitle, trailing slot (switch, chevron, or value text). The whole row is the click target when it navigates. A switch row toggles from the row and the switch.
+Settings root and the Music folders entry. Leading icon in a 40 dp rounded square (`primaryContainer` / `onPrimaryContainer`), bold title, one-line summary, trailing auto-mirrored chevron. Minimum height 72 dp. Horizontal padding 16 dp. The row is the button. A divider sits under every row except the last, inset to the title.
+
+## SettingSwitch
+
+Title, supporting text, trailing switch. Checked track is `colorScheme.primary` and the checked thumb is `onPrimary`. Minimum height 48 dp. The switch carries the content description and the on/off state.
 
 ## SectionHeader
 
-`label` style, `onSurfaceVariant`.
+`labelLarge`, bold, `primary`. Horizontal padding 16 dp, vertical padding 8 dp.
+
+## FolderRow
+
+Music folders. Bold folder name, one-line parent path, song count. `storage/emulated/0` is shown as Internal storage. The parent keeps at most three named segments; a longer path keeps the first, an ellipsis, and the last two. The trailing chip cycles Default, Included, Excluded and exposes the folder name plus the state. Excluded rows dim the title and path. Search and the All / Included / Excluded chips stay above the list. The chips show counts.
 
 ## HintBanner
 

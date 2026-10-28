@@ -13,8 +13,6 @@ import kotlin.math.pow
 
 private val inkVariantLight = Color(0xFFE4E2DE)
 private val inkVariantDark = Color(0xFF333538)
-private val secondaryLight = Color(0xFF5C5346)
-private val secondaryDark = Color(0xFFD4C4B0)
 private val onSurfaceLight = Color(0xFF1A1C1E)
 private val onSurfaceDark = Color(0xFFE2E2E6)
 private val onVariantLight = Color(0xFF44474C)
@@ -201,7 +199,14 @@ private fun scheme(dark: Boolean, seed: Seed): ColorScheme {
             onPrimary = seed.onPrimary,
             primaryContainer = seed.primaryContainer,
             onPrimaryContainer = seed.onPrimaryContainer,
-            secondary = secondaryDark,
+            secondary = seed.primary,
+            onSecondary = seed.onPrimary,
+            secondaryContainer = seed.primary,
+            onSecondaryContainer = seed.onPrimary,
+            tertiary = seed.primary,
+            onTertiary = seed.onPrimary,
+            tertiaryContainer = seed.primary,
+            onTertiaryContainer = seed.onPrimary,
             background = seed.background,
             surface = seed.surface,
             onBackground = seed.onSurface,
@@ -218,7 +223,14 @@ private fun scheme(dark: Boolean, seed: Seed): ColorScheme {
             onPrimary = seed.onPrimary,
             primaryContainer = seed.primaryContainer,
             onPrimaryContainer = seed.onPrimaryContainer,
-            secondary = secondaryLight,
+            secondary = seed.primary,
+            onSecondary = seed.onPrimary,
+            secondaryContainer = seed.primary,
+            onSecondaryContainer = seed.onPrimary,
+            tertiary = seed.primary,
+            onTertiary = seed.onPrimary,
+            tertiaryContainer = seed.primary,
+            onTertiaryContainer = seed.onPrimary,
             background = seed.background,
             surface = seed.surface,
             onBackground = seed.onSurface,

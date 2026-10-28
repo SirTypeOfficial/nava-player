@@ -82,7 +82,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerInputScope
@@ -140,9 +139,8 @@ fun MiniPlayer(
     val direction = LocalLayoutDirection.current
     val haptic = LocalHapticFeedback.current
     val reduced = reducedMotion()
-    val accent = rememberArtworkAccent(state.mediaStoreAlbumId)
+    val accentColor = rememberMiniPlayerAccent(state.mediaStoreAlbumId)
     val surface = MaterialTheme.colorScheme.surfaceContainerHigh
-    val accentColor = accent?.let { Color(it) }
     val tintTarget = if (accentColor == null) {
         surface
     } else {

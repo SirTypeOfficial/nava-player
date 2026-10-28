@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Settings opens as six categories: Playback, Library & folders, Appearance, Telegram, Privacy, and About. Music folders is its own list: a shortened path, a song count, and one Default / Included / Excluded control per folder, plus search and SAF add-folder. Appearance and the crash-report switch appear once. Preset and accent themes use that accent for secondary and tertiary as well as primary. English and Persian.
 - Home “Jump back in” is an equal-width two-column grid. Each tile has 56 dp artwork, a bold two-line title, and the same width as its pair. A leftover tile spans the row.
 - Song lists, including Recently added, load embedded artwork, then the album-art content URI, then the note placeholder.
 - An empty Search shows recent searches (up to 10, with remove and clear) and large browse tiles for Artists, Albums, Folders, Telegram, and Playlists. The field is a filled rounded bar. English and Persian.
