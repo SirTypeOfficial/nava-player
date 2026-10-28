@@ -252,6 +252,8 @@
     <string name="settings_rg_off">Off</string>
     <string name="settings_rg_track">Track</string>
     <string name="settings_rg_album">Album</string>
+    <string name="settings_normalize_untagged">Normalize untagged tracks</string>
+    <string name="settings_normalize_untagged_body">When ReplayGain is on, match tracks with no ReplayGain tag to the same loudness. The first play only measures.</string>
     <string name="settings_preamp">Preamp</string>
     <string name="settings_preamp_cd">Preamp %1$.1f dB</string>
     <string name="settings_prevent_clipping">Prevent clipping</string>

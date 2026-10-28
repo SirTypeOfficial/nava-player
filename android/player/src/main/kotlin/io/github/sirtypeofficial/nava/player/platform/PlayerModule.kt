@@ -9,6 +9,7 @@ import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueManager
 import io.github.sirtypeofficial.nava.player.ResumeState
 import io.github.sirtypeofficial.nava.player.SleepTimer
+import io.github.sirtypeofficial.nava.player.LoudnessStore
 import io.github.sirtypeofficial.nava.player.SleepTimerStore
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.resolvedEqualizerCatalog
@@ -45,6 +46,10 @@ fun playerModule(context: Context): Module = module {
             }
         }
         scope
+    }
+    single<LoudnessStore> {
+        val appContext = context.applicationContext
+        FileLoudnessStore(File(appContext.noBackupFilesDir, LOUDNESS_FILE_NAME))
     }
     single<SleepTimerStore> {
         val appContext = context.applicationContext

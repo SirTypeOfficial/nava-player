@@ -6,6 +6,7 @@ package io.github.sirtypeofficial.nava.player.platform
 import io.github.sirtypeofficial.nava.settings.AudioSettings
 import io.github.sirtypeofficial.nava.settings.ReplayGainMode
 import io.github.sirtypeofficial.nava.settings.ReplayGainTags
+import io.github.sirtypeofficial.nava.settings.replayGainVolume
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -95,6 +96,37 @@ class AudioEffectBindingTest {
             sleepFade = 0.5f,
         )
         assertEquals(0.2506f, sink.volume, 0.02f)
+    }
+
+    @Test
+    fun untaggedMeasurementLowersVolumeAndATagWins() {
+        val sink = FakeSink(sessionId = 1)
+        val binding = AudioEffectBinding(FakeEffect())
+        val settings = AudioSettings(replayGain = ReplayGainMode.Track)
+        applyPlaybackAudio(
+            sink = sink,
+            settings = settings,
+            tags = ReplayGainTags(),
+            binding = binding,
+            measuredLufs = -5.0,
+        )
+        assertEquals(replayGainVolume(-12f), sink.volume, 0.02f)
+        applyPlaybackAudio(
+            sink = sink,
+            settings = settings,
+            tags = ReplayGainTags(trackGainDb = -6f, trackPeak = 1f),
+            binding = binding,
+            measuredLufs = -5.0,
+        )
+        assertEquals(0.501f, sink.volume, 0.02f)
+        applyPlaybackAudio(
+            sink = sink,
+            settings = settings.copy(normalizeUntagged = false),
+            tags = ReplayGainTags(),
+            binding = binding,
+            measuredLufs = -5.0,
+        )
+        assertEquals(1f, sink.volume, 0.001f)
     }
 }
 

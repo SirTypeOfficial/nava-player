@@ -130,6 +130,7 @@ class SettingsRepositoryTest {
                 speed = 0.25f,
                 pitch = 3f,
                 crossfadeSeconds = 20,
+                normalizeUntagged = false,
             ),
         )
         repository.setEqualizerCatalog(
@@ -158,6 +159,7 @@ class SettingsRepositoryTest {
         assertEquals(0.5f, audio.speed)
         assertEquals(2f, audio.pitch)
         assertEquals(12, audio.crossfadeSeconds)
+        assertEquals(false, audio.normalizeUntagged)
         assertEquals(
             EqualizerCatalog(presets = listOf("Flat", "Rock"), bandCount = 5, levelMin = -1_500, levelMax = 1_500),
             repository.equalizerCatalog.first(),

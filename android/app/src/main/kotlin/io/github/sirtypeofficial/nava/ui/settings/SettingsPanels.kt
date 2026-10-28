@@ -46,6 +46,7 @@ internal fun AudioSettingsSection(
     audio: AudioSettings,
     equalizer: EqualizerUi,
     onReplayGain: (ReplayGainMode) -> Unit,
+    onNormalizeUntagged: (Boolean) -> Unit,
     onPreamp: (Float) -> Unit,
     onPreventClipping: (Boolean) -> Unit,
     onEqualizerEnabled: (Boolean) -> Unit,
@@ -87,6 +88,13 @@ internal fun AudioSettingsSection(
         modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    SettingSwitch(
+        title = stringResource(R.string.settings_normalize_untagged),
+        body = stringResource(R.string.settings_normalize_untagged_body),
+        checked = audio.normalizeUntagged,
+        onCheckedChange = onNormalizeUntagged,
+        enabled = audio.replayGain != ReplayGainMode.Off,
     )
     val preampCd = stringResource(R.string.settings_preamp_cd, audio.preampDb)
     LabeledSlider(

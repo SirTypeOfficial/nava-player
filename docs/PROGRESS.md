@@ -241,3 +241,9 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: icon 512, feature graphic 1024x500, phone screenshots in English and Persian. F-Droid recipe is a draft and is not submitted. `verifyFossGoogleFree` was not executed.
 - Operator: `.\gradlew.bat :android:app:testFossDebugUnitTest --tests io.github.sirtypeofficial.nava.StoreMetadataTest :android:app:verifyFossGoogleFree --console=plain`
 
+
+### 2026-10-28 — p21 loudness for untagged tracks
+- Status: verified. Full suite green (281 tests, 0 failures); both flavours assemble; app, player and telegram lint report 0 errors; `verifyFossGoogleFree` passes. Operator fix: the processor is installed through `DefaultRenderersFactory.buildAudioSink` (`DefaultAudioSink.Builder.setAudioProcessors`), because Media3 1.11 has no `buildAudioProcessors` hook.
+- Files: `LoudnessMeter` and `LoudnessStore` in `:shared:player:api` (BS.1770 K-weighting, 400 ms blocks, −70 LUFS and −10 LU gates). `FileLoudnessStore` writes `noBackupFilesDir/loudness.txt` (cap 5000, corrupt lines skipped). `LoudnessAudioProcessor` on the player. Untagged gain is −18 LUFS minus the stored reading, clamped to −12..+6 dB, then preamp and clipping; no boost above 0 dB when clipping prevention is on. Tagged tracks unchanged. First play is unity. Settings switch under ReplayGain, default on, disabled while ReplayGain is off. en + fa.
+- Tests added: `LoudnessMeterTest` (48 kHz ITU coefficients; 997 Hz stereo at −20 dBFS peak is about −20.0 LUFS, not −23, because the channel sum and the −0.691 offset cancel the sine crest factor), `LoudnessStoreTest`, `LoudnessGainTest`, `SettingsRepositoryTest` round-trip, `AudioEffectBindingTest.untaggedMeasurementLowersVolumeAndATagWins`.
+- Open: not run on a device. Player volume still cannot exceed 1, so a positive loudness gain is audible only when preamp is negative. A track shorter than 400 ms is not stored.
