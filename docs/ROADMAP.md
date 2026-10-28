@@ -109,7 +109,7 @@ Spec: `docs/features/now-playing-ui.md`. Home shelves: `docs/features/home.md`.
 - Home (p12, on `feat/home-screen`): first bottom-bar destination. Greeting, Jump back in, Recently played, Most played (30 days, then all-time), Recently added, Favorites, Your playlists, and on-device daily mixes. Empty library offers a scan and Telegram. Search songs use Paging 3 with no 100-row cap.
 - Empty, loading, and error states.
 - Spacing tokens, Material 3 motion, predictive back, haptics, edge-to-edge.
-- Paging 3 for library songs, albums, and artists (done in p10). Baseline profiles are still later.
+- Paging 3 for library songs, albums, and artists (done in p10). A seed baseline profile and `:android:baselineprofile` shipped in p13 (`docs/performance/baseline-profile.md`). A device-generated profile is still open.
 
 ## 0.8.0 — Settings surface — Later
 
@@ -125,7 +125,7 @@ Appearance (0.3.0) and the `gms` crash-report switch (0.3.x) are already shipped
 
 - Accessibility: TalkBack, contrast, font scale.
 - RTL and Persian QA.
-- Performance budgets (the 1.0 numbers below).
+- Performance budgets (the 1.0 numbers below). Cold-start measurement: `docs/performance/baseline-profile.md`.
 - Crash-free rate on opt-in `gms` data.
 - F-Droid reproducibility for `foss`.
 - Play pre-launch report for `gms`.
