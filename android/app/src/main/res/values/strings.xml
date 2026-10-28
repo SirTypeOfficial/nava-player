@@ -302,4 +302,19 @@
     <string name="settings_rg_gap">Local scans read ReplayGain tags. An unchanged file is skipped. The first scan after this update reads tags once.</string>
     <string name="settings_choice_cd">%1$s, %2$s</string>
     <string name="settings_none">None</string>
+    <!-- context: sleep timer, stop playback after a chosen time -->
+    <string name="action_sleep_timer">Sleep timer</string>
+    <string name="sleep_timer_title">Sleep timer</string>
+    <string name="sleep_timer_close">Close sleep timer</string>
+    <string name="sleep_preset_minutes">%1$d min</string>
+    <string name="cd_sleep_preset">Sleep timer, %1$d minutes</string>
+    <string name="sleep_end_of_track">End of track</string>
+    <string name="sleep_custom_label">Custom minutes</string>
+    <string name="sleep_custom_start">Start</string>
+    <string name="sleep_fade">Fade out</string>
+    <string name="sleep_fade_hint">Lower the volume over the last 30 seconds</string>
+    <string name="sleep_extend">Add 5 minutes</string>
+    <string name="sleep_cancel">Cancel sleep timer</string>
+    <string name="cd_sleep_remaining">Sleep timer, %1$s left</string>
+    <string name="cd_sleep_end_of_track">Sleep timer, ends with this track</string>
 </resources>

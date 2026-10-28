@@ -16,12 +16,18 @@ import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.PlayerState
 import io.github.sirtypeofficial.nava.player.QueueOrigin
 import io.github.sirtypeofficial.nava.player.RepeatMode
+import io.github.sirtypeofficial.nava.player.SleepTimer
+import io.github.sirtypeofficial.nava.player.SleepTimerMode
+import io.github.sirtypeofficial.nava.settings.SettingsRepository
+import io.github.sirtypeofficial.nava.settings.SleepTimerPreference
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 data class QueueItemUi(
@@ -51,12 +57,26 @@ data class NowPlayingUiState(
     val queue: List<QueueItemUi> = emptyList(),
     val mediaStoreAlbumId: Long? = null,
     val favorite: Boolean = false,
+    val sleepMode: SleepTimerMode = SleepTimerMode.Off,
+    val sleepDeadlineEpochMs: Long? = null,
+    val sleepFade: Boolean = false,
+    val sleepPreference: SleepTimerPreference = SleepTimerPreference(),
+)
+
+data class SleepTimerActions(
+    val startMinutes: (Int) -> Unit,
+    val startEndOfTrack: () -> Unit,
+    val setFade: (Boolean) -> Unit,
+    val extend: () -> Unit,
+    val cancel: () -> Unit,
 )
 
 class NowPlayingViewModel(
     private val repository: LibraryRepository,
     private val player: PlayerController,
     private val favorites: FavoritesRepository? = null,
+    private val sleep: SleepTimer = SleepTimer(clock = { 0L }),
+    private val settings: SettingsRepository? = null,
     private val clock: () -> Long = System::currentTimeMillis,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
@@ -68,6 +88,8 @@ class NowPlayingViewModel(
     private var favoriteKeys: Set<String> = emptySet()
     private var currentCluster: String? = null
     private var currentSource: FavoriteSource = FavoriteSource.Local
+    private var sleepPreferenceTouched = false
+    private val sleepWrite = Mutex()
 
     init {
         viewModelScope.launch {
@@ -88,6 +110,25 @@ class NowPlayingViewModel(
                 favoritesRepository.observe().collect { keys ->
                     favoriteKeys = keys
                     _state.value = reduce(latestPlayer, songs, _state.value.sampledAtMs)
+                }
+            }
+        }
+        viewModelScope.launch {
+            sleep.state.collect { timer ->
+                _state.value = _state.value.copy(
+                    sleepMode = timer.mode,
+                    sleepDeadlineEpochMs = timer.deadlineEpochMs,
+                    sleepFade = timer.fade,
+                )
+            }
+        }
+        val settingsRepository = settings
+        if (settingsRepository != null) {
+            viewModelScope.launch {
+                settingsRepository.sleepTimer.collect { incoming ->
+                    if (!sleepPreferenceTouched) {
+                        _state.value = _state.value.copy(sleepPreference = incoming)
+                    }
                 }
             }
         }
@@ -134,6 +175,38 @@ class NowPlayingViewModel(
         if (!player.state.value.isPlaying) player.toggle()
     }
 
+    fun startSleepMinutes(minutes: Int) {
+        val fade = _state.value.sleepPreference.fade
+        if (!sleep.startMinutes(minutes, fade)) return
+        rememberSleep(SleepTimerPreference(minutes = minutes, endOfTrack = false, fade = fade))
+    }
+
+    fun startSleepEndOfTrack() {
+        val fade = _state.value.sleepPreference.fade
+        sleep.startEndOfTrack(fade)
+        rememberSleep(_state.value.sleepPreference.copy(endOfTrack = true, fade = fade))
+    }
+
+    fun setSleepFade(enabled: Boolean) {
+        sleep.setFade(enabled)
+        rememberSleep(_state.value.sleepPreference.copy(fade = enabled))
+    }
+
+    fun extendSleep() = sleep.extend()
+
+    fun cancelSleep() = sleep.cancel()
+
+    private fun rememberSleep(value: SleepTimerPreference) {
+        sleepPreferenceTouched = true
+        _state.value = _state.value.copy(sleepPreference = value)
+        val repository = settings ?: return
+        viewModelScope.launch {
+            sleepWrite.withLock {
+                withContext(ioDispatcher) { repository.setSleepTimer(_state.value.sleepPreference) }
+            }
+        }
+    }
+
     private fun reduce(playerState: PlayerState, library: Map<String, LibraryRow>, sampledAt: Long): NowPlayingUiState {
         val index = playerState.currentIndex
         val current = playerState.queue.getOrNull(index)
@@ -141,6 +214,7 @@ class NowPlayingViewModel(
         val cluster = row?.copy?.clusterId?.value ?: row?.copy?.id?.value
         currentCluster = cluster
         currentSource = if (row?.copy?.source == SourceKind.Telegram) FavoriteSource.Telegram else FavoriteSource.Local
+        val sleep = _state.value
         return NowPlayingUiState(
             hasTrack = current != null,
             title = row?.copy?.title.orEmpty(),
@@ -155,6 +229,10 @@ class NowPlayingViewModel(
             currentIndex = index,
             mediaStoreAlbumId = row?.mediaStoreAlbumId,
             favorite = cluster != null && cluster in favoriteKeys,
+            sleepMode = sleep.sleepMode,
+            sleepDeadlineEpochMs = sleep.sleepDeadlineEpochMs,
+            sleepFade = sleep.sleepFade,
+            sleepPreference = sleep.sleepPreference,
             queue = playerState.queue.mapIndexed { itemIndex, entry ->
                 val song = library[entry.copyId.value]
                 QueueItemUi(

@@ -10,9 +10,13 @@ import io.github.sirtypeofficial.nava.player.PlayerState
 import io.github.sirtypeofficial.nava.player.QueueEntry
 import io.github.sirtypeofficial.nava.player.QueueOrigin
 import io.github.sirtypeofficial.nava.player.RepeatMode
+import io.github.sirtypeofficial.nava.player.SleepTimer
+import io.github.sirtypeofficial.nava.player.SleepTimerMode
+import io.github.sirtypeofficial.nava.settings.SleepTimerPreference
 import io.github.sirtypeofficial.nava.ui.FakeFavoritesRepository
 import io.github.sirtypeofficial.nava.ui.FakeLibraryRepository
 import io.github.sirtypeofficial.nava.ui.FakePlayerController
+import io.github.sirtypeofficial.nava.ui.FakeSettings
 import io.github.sirtypeofficial.nava.ui.runVmTest
 import io.github.sirtypeofficial.nava.ui.sampleRow
 import kotlinx.coroutines.cancel
@@ -113,5 +117,47 @@ class NowPlayingViewModelTest {
         assertEquals(6_500, displayedPositionMs(4_000, true, 180_000, 1_000, 3_500))
         assertEquals(4_000, displayedPositionMs(4_000, false, 180_000, 1_000, 9_000))
         assertEquals(180_000, displayedPositionMs(179_000, true, 180_000, 0, 5_000))
+    }
+
+    @Test
+    fun `sleep timer starts extends and cancels`() = runVmTest {
+        val sleep = SleepTimer(clock = { 1_000L })
+        val settings = FakeSettings()
+        val viewModel = NowPlayingViewModel(
+            repository = FakeLibraryRepository(),
+            player = FakePlayerController(),
+            sleep = sleep,
+            settings = settings,
+            clock = { 1_000L },
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+        try {
+            advanceUntilIdle()
+            assertEquals(30, viewModel.state.value.sleepPreference.minutes)
+            assertEquals(SleepTimerMode.Off, viewModel.state.value.sleepMode)
+            viewModel.startSleepMinutes(0)
+            assertEquals(SleepTimerMode.Off, sleep.state.value.mode)
+            viewModel.setSleepFade(true)
+            viewModel.startSleepMinutes(15)
+            advanceUntilIdle()
+            assertEquals(SleepTimerMode.Timed, viewModel.state.value.sleepMode)
+            assertEquals(1_000L + 15 * 60_000L, viewModel.state.value.sleepDeadlineEpochMs)
+            assertTrue(viewModel.state.value.sleepFade)
+            assertEquals(SleepTimerPreference(minutes = 15, fade = true), settings.savedSleep.value)
+            viewModel.extendSleep()
+            advanceUntilIdle()
+            assertEquals(1_000L + 20 * 60_000L, viewModel.state.value.sleepDeadlineEpochMs)
+            viewModel.cancelSleep()
+            advanceUntilIdle()
+            assertEquals(SleepTimerMode.Off, viewModel.state.value.sleepMode)
+            viewModel.startSleepEndOfTrack()
+            advanceUntilIdle()
+            assertEquals(SleepTimerMode.EndOfTrack, viewModel.state.value.sleepMode)
+            assertEquals(true, settings.savedSleep.value.endOfTrack)
+            assertEquals(true, settings.savedSleep.value.fade)
+            assertEquals(15, settings.savedSleep.value.minutes)
+        } finally {
+            viewModel.viewModelScope.cancel()
+        }
     }
 }

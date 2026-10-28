@@ -293,4 +293,18 @@
     <string name="settings_rg_gap">اسکن محلی برچسب ReplayGain را می&#x200c;خواند. فایل بدون تغییر رد می&#x200c;شود. اولین اسکن بعد از این به&#x200c;روزرسانی یک بار برچسب&#x200c;ها را می&#x200c;خواند.</string>
     <string name="settings_choice_cd">%1$s، %2$s</string>
     <string name="settings_none">هیچ</string>
+    <string name="action_sleep_timer">تایمر خواب</string>
+    <string name="sleep_timer_title">تایمر خواب</string>
+    <string name="sleep_timer_close">بستن تایمر خواب</string>
+    <string name="sleep_preset_minutes">%1$d دقیقه</string>
+    <string name="cd_sleep_preset">تایمر خواب، %1$d دقیقه</string>
+    <string name="sleep_end_of_track">پایان همین قطعه</string>
+    <string name="sleep_custom_label">دقیقه دلخواه</string>
+    <string name="sleep_custom_start">شروع</string>
+    <string name="sleep_fade">محو شدن صدا</string>
+    <string name="sleep_fade_hint">صدا در ۳۰ ثانیه آخر آهسته کم می&#x200c;شود</string>
+    <string name="sleep_extend">۵ دقیقه بیشتر</string>
+    <string name="sleep_cancel">لغو تایمر خواب</string>
+    <string name="cd_sleep_remaining">تایمر خواب، %1$s مانده</string>
+    <string name="cd_sleep_end_of_track">تایمر خواب، تا پایان همین قطعه</string>
 </resources>

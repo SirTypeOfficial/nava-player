@@ -43,6 +43,7 @@ import io.github.sirtypeofficial.nava.settings.AudioSettings
 import io.github.sirtypeofficial.nava.settings.EqualizerCatalog
 import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
+import io.github.sirtypeofficial.nava.settings.SleepTimerPreference
 import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.settings.normalized
 import io.github.sirtypeofficial.nava.settings.rememberSearchQuery
@@ -194,6 +195,12 @@ internal class FakeSettings(initial: Boolean = false) : SettingsRepository {
 
     override suspend fun clearSearchHistory() {
         searches.value = emptyList()
+    }
+
+    internal val savedSleep = MutableStateFlow(SleepTimerPreference())
+    override val sleepTimer: Flow<SleepTimerPreference> = savedSleep
+    override suspend fun setSleepTimer(value: SleepTimerPreference) {
+        savedSleep.value = value.normalized()
     }
 }
 

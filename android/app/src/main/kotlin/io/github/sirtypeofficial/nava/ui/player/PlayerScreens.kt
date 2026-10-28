@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -242,6 +243,7 @@ fun NowPlayingScreen(
     onFavorite: () -> Unit,
     onPlayNext: (Int) -> Unit,
     onAddToQueue: (Int) -> Unit,
+    sleepActions: SleepTimerActions,
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
@@ -280,6 +282,7 @@ fun NowPlayingScreen(
                 onFavorite = onFavorite,
                 onPlayNext = onPlayNext,
                 onAddToQueue = onAddToQueue,
+                sleepActions = sleepActions,
             )
         }
     }
@@ -305,10 +308,15 @@ private fun NowPlayingLayout(
     onFavorite: () -> Unit,
     onPlayNext: (Int) -> Unit,
     onAddToQueue: (Int) -> Unit,
+    sleepActions: SleepTimerActions,
 ) {
     var queueOpen by remember { mutableStateOf(false) }
+    var sleepOpen by remember { mutableStateOf(false) }
     LaunchedEffect(state.hasTrack) {
-        if (!state.hasTrack) queueOpen = false
+        if (!state.hasTrack) {
+            queueOpen = false
+            sleepOpen = false
+        }
     }
     val artworkScale by animateFloatAsState(
         targetValue = if (state.isPlaying) 1f else 0.94f,
@@ -381,7 +389,19 @@ private fun NowPlayingLayout(
             SeekRow(state, onSeek)
             TransportRow(state, reduced, onPrevious, onToggle, onNext)
             RepeatRow(state, onShuffle, onRepeat)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            SleepTimerChip(state, onExtend = sleepActions.extend, onCancel = sleepActions.cancel)
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(
+                    onClick = { sleepOpen = true },
+                    modifier = Modifier.heightIn(min = NavaSpacing.touch),
+                ) {
+                    Icon(Icons.Filled.Bedtime, contentDescription = null)
+                    Text(
+                        text = stringResource(R.string.action_sleep_timer),
+                        modifier = Modifier.padding(start = NavaSpacing.sm),
+                    )
+                }
+                Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = { queueOpen = true }, modifier = Modifier.heightIn(min = NavaSpacing.touch)) {
                     Icon(Icons.Filled.QueueMusic, contentDescription = null)
                     Text(text = stringResource(R.string.action_queue), modifier = Modifier.padding(start = NavaSpacing.sm))
@@ -399,6 +419,9 @@ private fun NowPlayingLayout(
             onPlayNext = onPlayNext,
             onAddToQueue = onAddToQueue,
         )
+    }
+    if (sleepOpen) {
+        SleepTimerSheet(state = state, onClose = { sleepOpen = false }, actions = sleepActions)
     }
 }
 
