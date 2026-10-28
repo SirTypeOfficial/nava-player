@@ -218,12 +218,18 @@ fun resolvedEqualizerCatalog(cached: EqualizerCatalog, live: EqualizerCatalog?):
     return null
 }
 
-private const val SEARCH_LIMIT = 20
+const val SEARCH_HISTORY_LIMIT = 10
 
 fun rememberSearchQuery(history: List<String>, query: String): List<String> {
     val trimmed = query.trim()
     if (trimmed.isEmpty()) return history
-    return (listOf(trimmed) + history.filterNot { it.equals(trimmed, ignoreCase = true) }).take(SEARCH_LIMIT)
+    return (listOf(trimmed) + history.filterNot { it.equals(trimmed, ignoreCase = true) }).take(SEARCH_HISTORY_LIMIT)
+}
+
+fun removeSearchQuery(history: List<String>, query: String): List<String> {
+    val trimmed = query.trim()
+    if (trimmed.isEmpty()) return history
+    return history.filterNot { it.equals(trimmed, ignoreCase = true) }
 }
 
 fun encodeSearchHistory(queries: List<String>): String = queries.joinToString("\u001f")

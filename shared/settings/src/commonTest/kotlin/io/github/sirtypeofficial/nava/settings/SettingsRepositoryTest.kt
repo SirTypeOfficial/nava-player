@@ -174,6 +174,8 @@ class SettingsRepositoryTest {
         )
         assertEquals(false, repository.pauseOnBecomingNoisy.first())
         assertEquals(listOf("night", "Day"), repository.searchHistory.first())
+        repository.removeSearch("day")
+        assertEquals(listOf("night"), repository.searchHistory.first())
         repository.clearSearchHistory()
         assertEquals(emptyList(), repository.searchHistory.first())
     }

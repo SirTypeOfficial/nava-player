@@ -34,6 +34,7 @@ data class StoredCopyRow(
     val mediaStoreAlbumId: Long?,
     val preferredCopyId: String?,
     val localCopyId: String?,
+    val mediaStoreId: Long?,
 )
 
 data class AlbumRow(
@@ -393,7 +394,8 @@ abstract class LibraryDao {
             COALESCE(d.member_count, 1) AS memberCount,
             l.media_store_album_id AS mediaStoreAlbumId,
             d.preferred_copy_id AS preferredCopyId,
-            t.local_copy_id AS localCopyId
+            t.local_copy_id AS localCopyId,
+            l.media_store_id AS mediaStoreId
         FROM track_copy c
         LEFT JOIN local_audio l ON l.copy_id = c.id
         LEFT JOIN telegram_audio t ON t.copy_id = c.id
@@ -543,7 +545,8 @@ abstract class LibraryDao {
             COALESCE(d.member_count, 1) AS memberCount,
             l.media_store_album_id AS mediaStoreAlbumId,
             d.preferred_copy_id AS preferredCopyId,
-            t.local_copy_id AS localCopyId
+            t.local_copy_id AS localCopyId,
+            l.media_store_id AS mediaStoreId
         FROM track_copy c
         LEFT JOIN local_audio l ON l.copy_id = c.id
         LEFT JOIN telegram_audio t ON t.copy_id = c.id

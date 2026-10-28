@@ -9,6 +9,7 @@ import android.os.StrictMode
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import io.github.sirtypeofficial.nava.ui.components.SongArtworkFetcher
 import io.github.sirtypeofficial.nava.database.DatabaseStartup
 import io.github.sirtypeofficial.nava.database.NavaDatabase
 import io.github.sirtypeofficial.nava.database.databaseModule
@@ -47,7 +48,9 @@ class NavaApplication : Application(), SingletonImageLoader.Factory {
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =
-        ImageLoader.Builder(context).build()
+        ImageLoader.Builder(context)
+            .components { add(SongArtworkFetcher.Factory()) }
+            .build()
 
     override fun onCreate() {
         super.onCreate()

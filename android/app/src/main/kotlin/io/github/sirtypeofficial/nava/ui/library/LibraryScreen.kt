@@ -50,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -104,6 +105,7 @@ fun LibraryRoute(
     onArtist: (String) -> Unit,
     onPlaylist: (String) -> Unit,
     onSmartPlaylist: (SmartList) -> Unit,
+    startTab: LibraryTab? = null,
 ) {
     val context = LocalContext.current
     val koin = remember { GlobalContext.get() }
@@ -116,6 +118,9 @@ fun LibraryRoute(
             settings = koin.get(),
             crashReporter = koin.getOrNull<CrashReporter>() ?: NoopCrashReporter,
         )
+    }
+    LaunchedEffect(startTab) {
+        if (startTab != null) viewModel.selectTab(startTab)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val songs = viewModel.songs.collectAsLazyPagingItems()
@@ -367,6 +372,7 @@ private fun SongPagingList(
                     artist = row.copy.artists.joinToString().ifBlank { unknownArtist },
                     durationMs = row.copy.durationMs,
                     albumId = row.mediaStoreAlbumId,
+                    mediaStoreId = row.mediaStoreId,
                     sourceLabel = trackSourceLabel(row.copy.source),
                     onClick = { onPlay(row.copy.id.value) },
                     trailing = {

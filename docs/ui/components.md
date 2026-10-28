@@ -46,6 +46,8 @@ States: default, pressed, selected (multi-select is Phase 2, leave the parameter
 
 Placeholder when artwork is null: container color and a note icon with `contentDescription = null`.
 
+`AlbumArt` / `TrackRow` load a thumbnail through Coil: embedded picture for a MediaStore id, then `content://media/external/audio/albumart/{id}`, then the note placeholder. The request is 192 px on a background dispatcher, with a memory-cache key of media id plus album id. Song lists pass both ids. A row that omits them stays on the placeholder.
+
 ## SourceBadge
 
 | Prop | Type |
@@ -122,6 +124,12 @@ Title, body, two actions. Used for the duplicate hint. Not modal.
 ## AccentHeader and RoundPlayShuffle
 
 `AccentHeader` paints a vertical gradient from the artwork accent (or the preset primary) down to `background`. The top stop is `tintKeepingContrast` against `onSurface`. `DetailTopBar` keeps the back button pinned; the large title scrolls with the list and returns to the bar after the header leaves. `RoundPlayShuffle` is a 56 dp primary circle and a shuffle circle, both at least 48 dp. Play does not mirror. Back uses `AutoMirrored`.
+
+## Jump-back tile and search browse
+
+Jump back in uses equal-width pairs (`weight(1f)` inside a full-width `Row`), 56 dp art flush to the start, a bold two-line title, 6 dp corners, and `surfaceContainerHigh`. An odd last item spans the row.
+
+Search browse tiles are 96 dp, two columns, 8 dp gaps, rounded with `NavaRadius.small`. Fill colors come from `ThemeAccentSwatches`. The label is black or white from `labelIsBlack`.
 
 ## States that are not separate components
 

@@ -34,6 +34,8 @@ data class PlaylistTrack(
     val locator: String,
     val title: String?,
     val durationMs: Long?,
+    val mediaStoreAlbumId: Long? = null,
+    val mediaStoreId: Long? = null,
 )
 
 data class PlaylistDetail(
@@ -230,4 +232,6 @@ private fun PlaylistEntryRow.toTrack(): PlaylistTrack = PlaylistTrack(
     locator = locator,
     title = title,
     durationMs = durationMs,
+    mediaStoreAlbumId = mediaStoreAlbumId,
+    mediaStoreId = mediaStoreId,
 )

@@ -75,7 +75,14 @@
     <string name="queue_move_down">Move down</string>
     <string name="queue_remove">Remove</string>
     <string name="search_hint">Search titles and artists</string>
-    <string name="search_idle">Search titles, artists, and albums.</string>
+    <string name="search_recent">Recent searches</string>
+    <string name="search_clear_recent">Clear</string>
+    <string name="search_remove_recent">Remove %1$s</string>
+    <string name="search_browse">Browse</string>
+    <string name="search_browse_folders">Folders</string>
+    <string name="search_browse_genres">Genres</string>
+    <string name="search_folders_empty">No folders yet</string>
+    <string name="search_folder_empty">No songs in this folder</string>
     <string name="empty_search_title">No matches</string>
     <string name="search_clear">Clear search</string>
     <string name="search_results_count">%1$d results</string>
@@ -117,8 +124,6 @@
     <string name="theme_preset_rose">Rose</string>
     <string name="theme_preset_lavender">Lavender</string>
     <string name="theme_preset_nava">Nava</string>
-    <string name="search_placeholder_title">Search</string>
-    <string name="search_placeholder_body">Search arrives in a later update.</string>
     <string name="action_back">Back</string>
     <string name="action_retry">Retry</string>
     <string name="playback_error">Playback failed.</string>

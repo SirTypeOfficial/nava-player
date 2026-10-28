@@ -10,7 +10,7 @@ Home is the first bottom-bar destination. It greets the listener and shows a sho
 
 Empty shelves are omitted. Order, when a shelf has items:
 
-1. Jump back in — up to 6 recently played albums and playlists, two columns.
+1. Jump back in — up to 6 recently played albums and playlists, shown as equal-width pairs (at most 8). An odd last tile spans the row.
 2. Recently played — up to 12 tracks.
 3. Most played — play events in the last 30 days. If that window is empty, all-time play counts.
 4. Recently added — by scan or import time, up to 12 tracks.
@@ -24,7 +24,7 @@ A library with no tracks and no playlists shows one empty state: scan this phone
 
 ## Behaviour
 
-The greeting uses the device zone offset and an injectable clock. Morning is 05–11, afternoon 12–16, evening 17–21, and night is every other hour. The expanded title uses the bold headline style. Jump back in is a two-column grid of compact tiles. The other shelves are horizontal rows of square cards with 8 dp artwork, a bold title, and a secondary subtitle. Shelf titles are bold. The first load shows `HomeSkeleton` instead of a spinner. Shelf entrance uses `MotionEmphasizedMs` and is skipped when the animator scale is off.
+The greeting uses the device zone offset and an injectable clock. Morning is 05–11, afternoon 12–16, evening 17–21, and night is every other hour. The expanded title uses the bold headline style. Jump back in is a non-lazy two-column grid inside the home list: each tile is `surfaceContainerHigh`, 6 dp corners, 8 dp gaps, a 56 dp artwork flush to the start, and a bold two-line title. `jumpBackPairs` keeps every row full; a leftover tile spans instead of sitting in a half-width cell. The other shelves are horizontal rows of square cards with 8 dp artwork, a bold title, and a secondary subtitle. Shelf titles are bold. The first load shows `HomeSkeleton` instead of a spinner. Shelf entrance uses `MotionEmphasizedMs` and is skipped when the animator scale is off.
 
 Tapping a track plays that shelf. Tapping a mix plays the mix. Tapping an album or playlist opens it. Long-press on a track opens the song menu (play next, queue, favorite, add to playlist). Album rows have no separate menu.
 
@@ -33,6 +33,7 @@ Shelf building is one snapshot on the injected IO dispatcher. Lists use stable k
 ## Tests
 
 - `HomeShelvesTest` — order, limits, hidden shelves, mix order, greeting.
+- `HomeJumpLayoutTest` — pair widths and the spanning odd tile.
 - `HomeRepositoryTest` — a recorded play shows up on the recent shelf.
 - `HomeViewModelTest` — snapshot, play, empty, failure, scan permission.
 - `SearchRepositoryTest.searchPagesPastTheOldCapAndKeepsRankOrder` — more than 100 hits, prefix before infix, paged with the existing cursor source.

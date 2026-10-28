@@ -72,6 +72,12 @@ class LibraryAudioSettingsTest {
         assertNull(relativeFolderFromDocumentId("primary:"))
         assertEquals(listOf("night", "Day"), rememberSearchQuery(listOf("Night", "Day"), " night "))
         assertEquals(listOf("Day", "Night"), rememberSearchQuery(listOf("Night"), "Day"))
+        assertEquals(listOf("Night"), rememberSearchQuery(listOf("Night"), "   "))
+        assertEquals(listOf("only"), removeSearchQuery(listOf("only", "Gone"), "gone"))
+        assertEquals(listOf("keep"), removeSearchQuery(listOf("keep"), " "))
+        val capped = rememberSearchQuery((1..12).map { "q$it" }, "new")
+        assertEquals(SEARCH_HISTORY_LIMIT, capped.size)
+        assertEquals("new", capped.first())
         assertEquals(
             EqualizerCatalog(presets = listOf("Flat"), bandCount = 5),
             resolvedEqualizerCatalog(EqualizerCatalog(presets = listOf("Flat"), bandCount = 5), null),

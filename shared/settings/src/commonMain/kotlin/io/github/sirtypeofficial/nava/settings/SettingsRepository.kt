@@ -68,6 +68,7 @@ interface SettingsRepository {
 
     val searchHistory: Flow<List<String>>
     suspend fun rememberSearch(query: String)
+    suspend fun removeSearch(query: String)
     suspend fun clearSearchHistory()
 
     val sleepTimer: Flow<SleepTimerPreference>
@@ -263,12 +264,19 @@ class DataStoreSettingsRepository(
     }
 
     override val searchHistory: Flow<List<String>> =
-        store.data.map { prefs -> decodeSearchHistory(prefs[SEARCH_HISTORY]) }
+        store.data.map { prefs -> decodeSearchHistory(prefs[SEARCH_HISTORY]).take(SEARCH_HISTORY_LIMIT) }
 
     override suspend fun rememberSearch(query: String) {
         store.edit { prefs ->
             val next = rememberSearchQuery(decodeSearchHistory(prefs[SEARCH_HISTORY]), query)
             prefs[SEARCH_HISTORY] = encodeSearchHistory(next)
+        }
+    }
+
+    override suspend fun removeSearch(query: String) {
+        store.edit { prefs ->
+            val next = removeSearchQuery(decodeSearchHistory(prefs[SEARCH_HISTORY]), query)
+            if (next.isEmpty()) prefs.remove(SEARCH_HISTORY) else prefs[SEARCH_HISTORY] = encodeSearchHistory(next)
         }
     }
 

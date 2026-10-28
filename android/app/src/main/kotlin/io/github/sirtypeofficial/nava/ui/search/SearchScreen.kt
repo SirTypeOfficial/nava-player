@@ -5,41 +5,62 @@
 
 package io.github.sirtypeofficial.nava.ui.search
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import io.github.sirtypeofficial.nava.R
+import io.github.sirtypeofficial.nava.designsystem.NavaRadius
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
+import io.github.sirtypeofficial.nava.designsystem.ThemeAccentSwatches
 import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
@@ -53,6 +74,11 @@ import org.koin.core.context.GlobalContext
 fun SearchRoute(
     onAlbum: (String) -> Unit,
     onArtist: (String) -> Unit,
+    onOpenArtists: () -> Unit,
+    onOpenAlbums: () -> Unit,
+    onOpenPlaylists: () -> Unit,
+    onOpenFolders: () -> Unit,
+    onOpenTelegram: () -> Unit,
 ) {
     val koin = remember { GlobalContext.get() }
     val viewModel = viewModel {
@@ -72,8 +98,15 @@ fun SearchRoute(
         onPlay = viewModel::playAt,
         onPlayNext = viewModel::playNextAt,
         onAddToQueue = viewModel::addToQueueAt,
+        onRemoveRecent = viewModel::removeRecent,
+        onClearRecent = viewModel::clearRecent,
         onAlbum = onAlbum,
         onArtist = onArtist,
+        onOpenArtists = onOpenArtists,
+        onOpenAlbums = onOpenAlbums,
+        onOpenPlaylists = onOpenPlaylists,
+        onOpenFolders = onOpenFolders,
+        onOpenTelegram = onOpenTelegram,
     )
 }
 
@@ -86,8 +119,15 @@ fun SearchScreen(
     onPlay: (Int) -> Unit,
     onPlayNext: (Int) -> Unit,
     onAddToQueue: (Int) -> Unit,
+    onRemoveRecent: (String) -> Unit,
+    onClearRecent: () -> Unit,
     onAlbum: (String) -> Unit,
     onArtist: (String) -> Unit,
+    onOpenArtists: () -> Unit,
+    onOpenAlbums: () -> Unit,
+    onOpenPlaylists: () -> Unit,
+    onOpenFolders: () -> Unit,
+    onOpenTelegram: () -> Unit,
 ) {
     WithSnackbar(Modifier.fillMaxSize()) { report ->
         val (playNext, addToQueue) = songActionReporter(report, onPlayNext, onAddToQueue)
@@ -97,16 +137,26 @@ fun SearchScreen(
         TopAppBar(title = {
             Text(stringResource(R.string.nav_search), style = MaterialTheme.typography.titleLarge)
         })
-        OutlinedTextField(
+        TextField(
             value = state.query,
             onValueChange = onQuery,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
             singleLine = true,
+            shape = RoundedCornerShape(28.dp),
             textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
             placeholder = { Text(stringResource(R.string.search_hint)) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                disabledIndicatorColor = Color.Transparent,
+                cursorColor = MaterialTheme.colorScheme.primary,
+            ),
             trailingIcon = {
                 if (state.query.isNotEmpty()) {
                     IconButton(onClick = onClear) {
@@ -137,10 +187,16 @@ fun SearchScreen(
                 songs.itemCount == 0 &&
                 state.albums.isEmpty() &&
                 state.artists.isEmpty() -> SkeletonLines(modifier = Modifier.fillMaxSize())
-            state.query.isBlank() -> Text(
-                text = stringResource(R.string.search_idle),
-                modifier = Modifier.padding(NavaSpacing.lg),
-                style = MaterialTheme.typography.bodyLarge,
+            state.query.isBlank() -> SearchIdle(
+                recent = state.recent,
+                onOpenRecent = onQuery,
+                onRemoveRecent = onRemoveRecent,
+                onClearRecent = onClearRecent,
+                onOpenArtists = onOpenArtists,
+                onOpenAlbums = onOpenAlbums,
+                onOpenPlaylists = onOpenPlaylists,
+                onOpenFolders = onOpenFolders,
+                onOpenTelegram = onOpenTelegram,
             )
             state.hasResult && !state.loading && count == 0 && songs.loadState.refresh !is LoadState.Loading -> Text(
                 text = stringResource(R.string.empty_search_title),
@@ -161,6 +217,7 @@ fun SearchScreen(
                             artist = row.copy.artists.joinToString().ifBlank { stringResource(R.string.unknown_artist) },
                             durationMs = row.copy.durationMs,
                             albumId = row.mediaStoreAlbumId,
+                            mediaStoreId = row.mediaStoreId,
                             sourceLabel = trackSourceLabel(row.copy.source),
                             onClick = { onPlay(index) },
                             trailing = {
@@ -212,6 +269,169 @@ private fun SectionLabel(label: Int) {
     Text(
         text = stringResource(label),
         modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
-        style = MaterialTheme.typography.titleMedium,
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold,
     )
+}
+
+@Composable
+private fun SearchIdle(
+    recent: List<String>,
+    onOpenRecent: (String) -> Unit,
+    onRemoveRecent: (String) -> Unit,
+    onClearRecent: () -> Unit,
+    onOpenArtists: () -> Unit,
+    onOpenAlbums: () -> Unit,
+    onOpenPlaylists: () -> Unit,
+    onOpenFolders: () -> Unit,
+    onOpenTelegram: () -> Unit,
+) {
+    val tiles = searchBrowseTiles(hasGenres = false)
+    val rows = tiles.chunked(2)
+    LazyColumn(modifier = Modifier.fillMaxSize()) {
+        if (recent.isNotEmpty()) {
+            item(key = "recent-label", contentType = "label") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = NavaSpacing.lg, end = NavaSpacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.search_recent),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    TextButton(onClick = onClearRecent) {
+                        Text(stringResource(R.string.search_clear_recent))
+                    }
+                }
+            }
+            items(recent, key = { "recent-$it" }, contentType = { "recent" }) { query ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = NavaSpacing.touch),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable(role = Role.Button, onClick = { onOpenRecent(query) })
+                            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(NavaSpacing.md),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.History,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = query,
+                            style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    IconButton(onClick = { onRemoveRecent(query) }) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = stringResource(R.string.search_remove_recent, query),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+            }
+        }
+        item(key = "browse-label", contentType = "label") {
+            Text(
+                text = stringResource(R.string.search_browse),
+                modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        items(
+            count = rows.size,
+            key = { index -> rows[index].joinToString(prefix = "browse-") { it.name } },
+            contentType = { "browse-row" },
+        ) { index ->
+            val row = rows[index]
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
+                horizontalArrangement = Arrangement.spacedBy(NavaSpacing.sm),
+            ) {
+                row.forEachIndexed { column, tile ->
+                    BrowseTile(
+                        tile = tile,
+                        colorIndex = index * 2 + column,
+                        modifier = Modifier.weight(1f),
+                        onClick = { openBrowse(tile, onOpenArtists, onOpenAlbums, onOpenPlaylists, onOpenFolders, onOpenTelegram) },
+                    )
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun BrowseTile(
+    tile: SearchBrowse,
+    colorIndex: Int,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    val argb = browseTileColor(colorIndex, ThemeAccentSwatches)
+    val label = browseLabel(tile)
+    Box(
+        modifier = modifier
+            .height(96.dp)
+            .clip(RoundedCornerShape(NavaRadius.small))
+            .background(Color(argb))
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.BottomStart,
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.padding(NavaSpacing.md),
+            color = if (labelIsBlack(argb)) Color.Black else Color.White,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun browseLabel(tile: SearchBrowse): String = when (tile) {
+    SearchBrowse.Artists -> stringResource(R.string.library_tab_artists)
+    SearchBrowse.Albums -> stringResource(R.string.library_tab_albums)
+    SearchBrowse.Folders -> stringResource(R.string.search_browse_folders)
+    SearchBrowse.Telegram -> stringResource(R.string.source_telegram)
+    SearchBrowse.Genres -> stringResource(R.string.search_browse_genres)
+    SearchBrowse.Playlists -> stringResource(R.string.library_tab_playlists)
+}
+
+private fun openBrowse(
+    tile: SearchBrowse,
+    onOpenArtists: () -> Unit,
+    onOpenAlbums: () -> Unit,
+    onOpenPlaylists: () -> Unit,
+    onOpenFolders: () -> Unit,
+    onOpenTelegram: () -> Unit,
+) {
+    when (tile) {
+        SearchBrowse.Artists -> onOpenArtists()
+        SearchBrowse.Albums -> onOpenAlbums()
+        SearchBrowse.Playlists -> onOpenPlaylists()
+        SearchBrowse.Folders -> onOpenFolders()
+        SearchBrowse.Telegram -> onOpenTelegram()
+        SearchBrowse.Genres -> Unit
+    }
 }

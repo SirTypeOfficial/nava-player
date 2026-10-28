@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Nava contributors
+
+package io.github.sirtypeofficial.nava.ui.components
+
+import android.content.ContentUris
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import android.util.Size
+import coil3.ImageLoader
+import coil3.asImage
+import coil3.decode.DataSource
+import coil3.fetch.FetchResult
+import coil3.fetch.Fetcher
+import coil3.fetch.ImageFetchResult
+import coil3.request.Options
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+internal const val ARTWORK_THUMB_PX = 192
+
+data class SongArtwork(
+    val mediaStoreId: Long?,
+    val albumId: Long?,
+)
+
+internal fun songArtworkCacheKey(mediaStoreId: Long?, albumId: Long?): String =
+    "nava-art:${mediaStoreId ?: 0}:${albumId ?: 0}:$ARTWORK_THUMB_PX"
+
+internal class SongArtworkFetcher(
+    private val data: SongArtwork,
+    private val context: Context,
+) : Fetcher {
+    override suspend fun fetch(): FetchResult? = withContext(Dispatchers.IO) {
+        val bitmap = load() ?: return@withContext null
+        ImageFetchResult(
+            image = bitmap.asImage(),
+            isSampled = true,
+            dataSource = DataSource.DISK,
+        )
+    }
+
+    private fun load(): Bitmap? {
+        val mediaId = data.mediaStoreId?.takeIf { it != 0L }
+        val albumId = data.albumId?.takeIf { it != 0L }
+        if (mediaId != null) {
+            embedded(mediaId)?.let { return it }
+            if (Build.VERSION.SDK_INT >= 29) {
+                thumbnail(mediaId)?.let { return it }
+            }
+        }
+        if (albumId != null) {
+            albumArt(albumId)?.let { return it }
+        }
+        return null
+    }
+
+    private fun embedded(mediaId: Long): Bitmap? {
+        val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mediaId)
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(context, uri)
+            retriever.embeddedPicture?.let { decodeSampled(it, ARTWORK_THUMB_PX) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
+
+    private fun thumbnail(mediaId: Long): Bitmap? {
+        if (Build.VERSION.SDK_INT < 29) return null
+        val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mediaId)
+        return try {
+            val bitmap = context.contentResolver.loadThumbnail(uri, Size(ARTWORK_THUMB_PX, ARTWORK_THUMB_PX), null)
+            if (bitmap.config == Bitmap.Config.HARDWARE) bitmap.copy(Bitmap.Config.ARGB_8888, false) else bitmap
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun albumArt(albumId: Long): Bitmap? {
+        val uri = ContentUris.withAppendedId(Uri.parse("content://media/external/audio/albumart"), albumId)
+        return try {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                val bytes = input.readBytes()
+                if (bytes.isEmpty()) null else decodeSampled(bytes, ARTWORK_THUMB_PX)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    class Factory : Fetcher.Factory<SongArtwork> {
+        override fun create(data: SongArtwork, options: Options, imageLoader: ImageLoader): Fetcher? {
+            val media = data.mediaStoreId ?: 0L
+            val album = data.albumId ?: 0L
+            if (media == 0L && album == 0L) return null
+            return SongArtworkFetcher(data, options.context)
+        }
+    }
+}
+
+internal fun decodeSampled(bytes: ByteArray, edge: Int): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    val sample = artworkSampleSize(bounds.outWidth, bounds.outHeight, edge)
+    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+}
+
+internal fun artworkSampleSize(width: Int, height: Int, edge: Int): Int {
+    if (width <= 0 || height <= 0 || edge <= 0) return 1
+    var sample = 1
+    while (width / (sample * 2) >= edge && height / (sample * 2) >= edge) {
+        sample *= 2
+    }
+    return sample
+}
