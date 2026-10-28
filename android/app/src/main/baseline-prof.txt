@@ -1,0 +1,22 @@
+# Seed profile so release builds have startup rules before a device run.
+# A generated profile replaces the coverage; keep this file. See docs/performance/baseline-profile.md.
+HSPLio/github/sirtypeofficial/nava/NavaApplication;
+HSPLio/github/sirtypeofficial/nava/NavaApplication;-><init>()V
+HSPLio/github/sirtypeofficial/nava/NavaApplication;->onCreate()V
+HSPLio/github/sirtypeofficial/nava/MainActivity;
+HSPLio/github/sirtypeofficial/nava/MainActivity;-><init>()V
+HSPLio/github/sirtypeofficial/nava/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLio/github/sirtypeofficial/nava/ui/NavaAppKt;
+HSPLio/github/sirtypeofficial/nava/ui/home/HomeScreenKt;
+HSPLio/github/sirtypeofficial/nava/ui/library/LibraryScreenKt;
+HSPLio/github/sirtypeofficial/nava/database/DatabaseStartup;
+HSPLio/github/sirtypeofficial/nava/database/DispatchersModuleKt;
+HSPLio/github/sirtypeofficial/nava/settings/SettingsModule_androidKt;
+HSPLio/github/sirtypeofficial/nava/library/LibraryModuleKt;
+HSPLio/github/sirtypeofficial/nava/local/platform/LocalModuleKt;
+HSPLio/github/sirtypeofficial/nava/player/platform/PlayerModuleKt;
+HSPLio/github/sirtypeofficial/nava/telegram/platform/TelegramModuleKt;
+HSPLio/github/sirtypeofficial/nava/ui/telegram/TelegramSyncModuleKt;
+HSPLio/github/sirtypeofficial/nava/playback/RepositoryPlayStatsRecorderKt;
+HSPLio/github/sirtypeofficial/nava/diagnostics/CrashReporterModuleKt;
+HSPLorg/koin/core/context/GlobalContext;

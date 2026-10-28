@@ -6,6 +6,7 @@ import java.util.Properties
 plugins {
     id("nava.android.app")
     id("nava.android.firebase")
+    alias(libs.plugins.androidx.baselineprofile)
 }
 
 android {
@@ -49,6 +50,12 @@ android {
     }
 }
 
+// Generation is a separate device task. assemble* and unit tests must not wait on it.
+baselineProfile {
+    automaticGenerationDuringBuild = false
+    saveInSrc = true
+}
+
 dependencies {
     implementation(projects.shared.library)
     implementation(projects.shared.database)
@@ -71,6 +78,8 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.paging.common)
     implementation(libs.paging.compose)
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(projects.android.baselineprofile)
     "gmsImplementation"(platform(libs.firebase.bom))
     "gmsImplementation"(libs.firebase.crashlytics)
     testImplementation(libs.junit)

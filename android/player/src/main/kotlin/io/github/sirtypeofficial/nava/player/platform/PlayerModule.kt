@@ -7,6 +7,7 @@ import android.content.Context
 import io.github.sirtypeofficial.nava.player.DefaultQueueManager
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueManager
+import io.github.sirtypeofficial.nava.player.ResumeState
 import io.github.sirtypeofficial.nava.player.SleepTimer
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.resolvedEqualizerCatalog
@@ -23,9 +24,10 @@ fun playerModule(context: Context): Module = module {
     single { EqualizerStatus() }
     single(createdAtStart = true) {
         val status = get<EqualizerStatus>()
-        val settings = get<SettingsRepository>()
+        val koin = getKoin()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         scope.launch {
+            val settings = koin.get<SettingsRepository>()
             val cached = settings.equalizerCatalog.first()
             val live = probeEqualizer(0)
             val resolved = resolvedEqualizerCatalog(cached, live)
@@ -56,9 +58,19 @@ fun playerModule(context: Context): Module = module {
     }
     single<PlayerController> { get<AndroidPlayerController>() }
     single(createdAtStart = true) {
+        val appContext = context.applicationContext
+        val store = object : ResumeStore {
+            private val delegate by lazy {
+                FileResumeStore(File(appContext.noBackupFilesDir, "playback-resume.txt"))
+            }
+
+            override fun read(): ResumeState? = delegate.read()
+
+            override fun write(state: ResumeState?) = delegate.write(state)
+        }
         PlaybackResume(
             controller = get(),
-            store = FileResumeStore(File(context.noBackupFilesDir, "playback-resume.txt")),
+            store = store,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
         ).also { it.start() }
     }
