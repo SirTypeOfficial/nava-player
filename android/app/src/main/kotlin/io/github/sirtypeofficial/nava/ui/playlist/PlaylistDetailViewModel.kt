@@ -45,6 +45,8 @@ data class PlaylistSongUi(
     val title: String,
     val durationMs: Long?,
     val source: FavoriteSource,
+    val mediaStoreAlbumId: Long? = null,
+    val mediaStoreId: Long? = null,
 )
 
 data class PlaylistDetailUiState(
@@ -314,6 +316,8 @@ private fun PlaylistTrack.toUi(): PlaylistSongUi = PlaylistSongUi(
     title = title.orEmpty(),
     durationMs = durationMs,
     source = if (locator.startsWith("nava://telegram/")) FavoriteSource.Telegram else FavoriteSource.Local,
+    mediaStoreAlbumId = mediaStoreAlbumId,
+    mediaStoreId = mediaStoreId,
 )
 
 private fun SmartPlaylistRow.toUi(index: Int): PlaylistSongUi = PlaylistSongUi(
@@ -323,4 +327,6 @@ private fun SmartPlaylistRow.toUi(index: Int): PlaylistSongUi = PlaylistSongUi(
     title = title,
     durationMs = null,
     source = if (sourceKind.equals("telegram", ignoreCase = true)) FavoriteSource.Telegram else FavoriteSource.Local,
+    mediaStoreAlbumId = mediaStoreAlbumId,
+    mediaStoreId = mediaStoreId,
 )

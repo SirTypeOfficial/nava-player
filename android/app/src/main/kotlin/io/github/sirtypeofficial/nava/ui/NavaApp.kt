@@ -56,7 +56,10 @@ import io.github.sirtypeofficial.nava.model.NavaDispatchers
 import io.github.sirtypeofficial.nava.ui.home.HomeRoute
 import io.github.sirtypeofficial.nava.ui.library.AlbumRoute
 import io.github.sirtypeofficial.nava.ui.library.ArtistRoute
+import io.github.sirtypeofficial.nava.ui.library.FolderListRoute
+import io.github.sirtypeofficial.nava.ui.library.FolderSongsRoute
 import io.github.sirtypeofficial.nava.ui.library.LibraryRoute
+import io.github.sirtypeofficial.nava.ui.library.LibraryTab
 import io.github.sirtypeofficial.nava.ui.playlist.LocalSongActions
 import io.github.sirtypeofficial.nava.ui.playlist.PlaylistDetailRoute
 import io.github.sirtypeofficial.nava.ui.playlist.SmartList
@@ -76,6 +79,7 @@ import org.koin.core.context.GlobalContext
 
 private const val HOME = "home"
 private const val LIBRARY = "library"
+private const val FOLDERS = "folders"
 private const val SEARCH = "search"
 private const val SETTINGS = "settings"
 private const val TELEGRAM = "settings/telegram"
@@ -162,6 +166,39 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                 SearchRoute(
                     onAlbum = { nav.navigate(albumRoute(it)) },
                     onArtist = { nav.navigate(artistRoute(it)) },
+                    onOpenArtists = { nav.openLibraryTab(LibraryTab.Artists) },
+                    onOpenAlbums = { nav.openLibraryTab(LibraryTab.Albums) },
+                    onOpenPlaylists = { nav.openLibraryTab(LibraryTab.Playlists) },
+                    onOpenFolders = { nav.navigate(FOLDERS) { launchSingleTop = true } },
+                    onOpenTelegram = { nav.navigate(TELEGRAM) { launchSingleTop = true } },
+                )
+            }
+            composable(
+                route = "library/tab/{tab}",
+                arguments = listOf(navArgument("tab") { type = NavType.StringType }),
+            ) { entry ->
+                val tab = LibraryTab.entries.find { it.name == entry.arguments?.getString("tab") }
+                LibraryRoute(
+                    startTab = tab,
+                    onAlbum = { nav.navigate(albumRoute(it)) },
+                    onArtist = { nav.navigate(artistRoute(it)) },
+                    onPlaylist = { nav.navigate(userPlaylistRoute(it)) },
+                    onSmartPlaylist = { nav.navigate(smartPlaylistRoute(it)) },
+                )
+            }
+            composable(FOLDERS) {
+                FolderListRoute(
+                    onBack = { nav.popBackStack() },
+                    onFolder = { nav.navigate(folderRoute(it)) },
+                )
+            }
+            composable(
+                route = "folder/{path}",
+                arguments = listOf(navArgument("path") { type = NavType.StringType }),
+            ) { entry ->
+                FolderSongsRoute(
+                    folder = Uri.decode(entry.arguments?.getString("path").orEmpty()),
+                    onBack = { nav.popBackStack() },
                 )
             }
             composable(SETTINGS) {
@@ -310,6 +347,12 @@ private fun NavaBottomBar(selected: MainTab, onSelect: (MainTab) -> Unit) {
     }
 }
 
+private fun NavHostController.openLibraryTab(tab: LibraryTab) {
+    navigate("library/tab/${tab.name}") { launchSingleTop = true }
+}
+
+private fun folderRoute(path: String): String = "folder/${Uri.encode(path)}"
+
 private fun NavHostController.openTab(route: String) {
     navigate(route) {
         popUpTo(HOME) { saveState = true }
@@ -320,7 +363,8 @@ private fun NavHostController.openTab(route: String) {
 
 private fun selectedTab(route: String?): MainTab = when {
     route == null || route == HOME -> MainTab.Home
-    route == LIBRARY || route.startsWith("album") || route.startsWith("artist") || route.startsWith("playlist") -> MainTab.Library
+    route == LIBRARY || route.startsWith("library/") || route.startsWith("folder") ||
+        route.startsWith("album") || route.startsWith("artist") || route.startsWith("playlist") -> MainTab.Library
     route.startsWith(SEARCH) -> MainTab.Search
     route.startsWith(SETTINGS) -> MainTab.Settings
     else -> MainTab.Home

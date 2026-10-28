@@ -53,6 +53,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -136,6 +137,8 @@ data class MediaStoreHashUpdate(
 
 interface LibraryRepository {
     fun observeSummary(): Flow<LibrarySummary>
+    fun observeFolders(): Flow<List<String>> = flowOf(emptyList())
+
     fun observeSongs(): Flow<List<LibraryRow>>
     fun observeAlbums(): Flow<List<Album>>
     fun observeArtists(): Flow<List<Artist>>
@@ -196,6 +199,13 @@ class LibraryRepositoryImpl(
             localCount = row?.localCount?.toInt() ?: 0,
         )
     }
+
+    override fun observeFolders(): Flow<List<String>> =
+        dao.observeCopies().map { rows ->
+            rows.mapNotNull { row -> row.relativeFolder?.trim()?.takeIf { it.isNotEmpty() } }
+                .distinct()
+                .sortedBy { it.lowercase() }
+        }
 
     override fun observeSongs(): Flow<List<LibraryRow>> =
         dao.observeCopies().map { rows -> rows.map { it.toLibraryRow() } }
@@ -686,6 +696,7 @@ private fun StoredCopyRow.toLibraryRow(): LibraryRow = LibraryRow(
     clusterSize = memberCount,
     isPreferred = clusterId == null || id == preferredCopyId,
     mediaStoreAlbumId = mediaStoreAlbumId,
+    mediaStoreId = mediaStoreId,
 )
 
 private fun StoredCopyRow.toTrackCopy(): TrackCopy = TrackCopy(

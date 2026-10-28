@@ -3,8 +3,6 @@
 
 package io.github.sirtypeofficial.nava.ui.components
 
-import android.content.ContentUris
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,8 +23,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImagePainter
 import coil3.compose.SubcomposeAsyncImage
 import coil3.compose.SubcomposeAsyncImageContent
+import coil3.request.ImageRequest
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaRadius
 import io.github.sirtypeofficial.nava.model.SourceKind
@@ -64,8 +65,6 @@ fun ArtworkPlaceholder(
     }
 }
 
-private val albumArtBase: Uri = Uri.parse("content://media/external/audio/albumart")
-
 @Composable
 fun trackSourceLabel(kind: SourceKind): String? = when (kind) {
     SourceKind.Telegram -> stringResource(R.string.source_telegram)
@@ -79,13 +78,24 @@ fun AlbumArt(
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
     corner: Dp = NavaRadius.medium,
+    mediaStoreId: Long? = null,
 ) {
-    if (albumId == null || albumId == 0L) {
+    val album = albumId?.takeIf { it != 0L }
+    val media = mediaStoreId?.takeIf { it != 0L }
+    if (album == null && media == null) {
         ArtworkPlaceholder(modifier, contentDescription, corner)
         return
     }
+    val context = LocalContext.current
+    val model = remember(album, media) {
+        ImageRequest.Builder(context)
+            .data(SongArtwork(media, album))
+            .size(ARTWORK_THUMB_PX)
+            .memoryCacheKey(songArtworkCacheKey(media, album))
+            .build()
+    }
     SubcomposeAsyncImage(
-        model = ContentUris.withAppendedId(albumArtBase, albumId),
+        model = model,
         contentDescription = contentDescription,
         modifier = modifier.clip(RoundedCornerShape(corner)),
         contentScale = ContentScale.Crop,
@@ -110,6 +120,7 @@ fun TrackRow(
     trailing: @Composable (() -> Unit)? = null,
     albumId: Long? = null,
     sourceLabel: String? = null,
+    mediaStoreId: Long? = null,
 ) {
     Row(
         modifier = modifier
@@ -132,7 +143,7 @@ fun TrackRow(
                 style = MaterialTheme.typography.titleMedium,
             )
         }
-        AlbumArt(albumId, Modifier.size(NavaSpacing.touch))
+        AlbumArt(albumId, Modifier.size(NavaSpacing.touch), mediaStoreId = mediaStoreId)
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = isolate(title),

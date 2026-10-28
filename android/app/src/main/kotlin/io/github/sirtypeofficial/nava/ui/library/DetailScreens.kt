@@ -174,6 +174,7 @@ private fun AlbumBody(
                         durationMs = row.copy.durationMs,
                         trackNumber = index + 1,
                         albumId = row.mediaStoreAlbumId,
+                        mediaStoreId = row.mediaStoreId,
                         sourceLabel = trackSourceLabel(row.copy.source),
                         onClick = { onPlayFrom(index) },
                         trailing = {
@@ -323,6 +324,7 @@ private fun ArtistBody(
                         artist = row.copy.artists.joinToString().ifBlank { stringResource(R.string.unknown_artist) },
                         durationMs = row.copy.durationMs,
                         albumId = row.mediaStoreAlbumId,
+                        mediaStoreId = row.mediaStoreId,
                         sourceLabel = trackSourceLabel(row.copy.source),
                         onClick = { onPlayFrom(index) },
                         trailing = {

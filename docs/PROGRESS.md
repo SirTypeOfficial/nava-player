@@ -285,3 +285,10 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Status: done (branch chore/release-0.6.1, tag v0.6.1, no GitHub Release)
 - versionCode 7 / 0.6.1. Only change: release build reads `~/.nava-keys/telegram.properties`, so sign-in starts at the phone number. CHANGELOG [0.6.1]; fastlane changelogs/7.txt (en-US, fa-IR).
 - Test APKs: gms release, upload key, real TDLib. arm64-v8a for phones; universal build (`-Pnava.allAbis=true` with an arm64-v8a + x86_64 TDLib dir via `-Pnava.tdlibDir`) for emulator testing.
+
+### 2026-10-28 — p27 home and search polish
+- Status: implemented, Gradle not run
+- Files: Home jump-back grid (`HomeJumpLayout`, `HomeCards`); song artwork loader (`SongArtwork`, `AlbumArt`/`TrackRow`, playlist and library rows, MediaStore id on library and playlist queries); Search empty state (recent searches capped at 10, browse tiles, folder list); en + fa strings
+- Tests: `HomeJumpLayoutTest`, `SearchBrowseTest`, `LibraryAudioSettingsTest` (cap, dedup, remove), `SettingsRepositoryTest.removeSearch`
+- Open: operator build, lint, and device check. Genres tile stays hidden because genre is not stored. Coil fetcher API was written against Coil 3.6.3 without a compile in this session.
+- Operator: `.\gradlew.bat :shared:settings:testAndroidHostTest --tests io.github.sirtypeofficial.nava.settings.LibraryAudioSettingsTest --tests io.github.sirtypeofficial.nava.settings.SettingsRepositoryTest :shared:library:testAndroidHostTest :shared:database:testAndroidHostTest :android:app:testFossDebugUnitTest --tests io.github.sirtypeofficial.nava.ui.home.HomeJumpLayoutTest --tests io.github.sirtypeofficial.nava.ui.search.SearchBrowseTest --tests io.github.sirtypeofficial.nava.ui.search.SearchViewModelTest :android:app:lintFossDebug --console=plain`

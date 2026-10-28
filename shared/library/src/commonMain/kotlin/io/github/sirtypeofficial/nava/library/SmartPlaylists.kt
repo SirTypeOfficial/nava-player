@@ -3,6 +3,7 @@
 
 package io.github.sirtypeofficial.nava.library
 
+import io.github.sirtypeofficial.nava.database.ClusterCopyRow
 import io.github.sirtypeofficial.nava.database.PlaylistDao
 
 data class SmartPlaylistRow(
@@ -14,6 +15,8 @@ data class SmartPlaylistRow(
     val playCount: Int,
     val lastPlayedAtMs: Long?,
     val favoritedAtMs: Long?,
+    val mediaStoreAlbumId: Long? = null,
+    val mediaStoreId: Long? = null,
 )
 
 class SmartPlaylists(
@@ -78,6 +81,7 @@ class SmartPlaylists(
                 val representative = members.firstOrNull { it.preferred != 0 } ?: members.minBy { it.copyId }
                 val stat = stats[key]
                 val favorite = favorites[key]
+                val art = if (hasArtwork(representative)) representative else members.firstOrNull(::hasArtwork)
                 SmartPlaylistRow(
                     clusterKey = key,
                     copyId = representative.copyId,
@@ -87,7 +91,15 @@ class SmartPlaylists(
                     playCount = stat?.playCount ?: 0,
                     lastPlayedAtMs = stat?.lastPlayedAtMs,
                     favoritedAtMs = favorite?.favoritedAtMs,
+                    mediaStoreAlbumId = art?.mediaStoreAlbumId,
+                    mediaStoreId = art?.mediaStoreId,
                 )
             }
     }
+}
+
+private fun hasArtwork(row: ClusterCopyRow): Boolean {
+    val album = row.mediaStoreAlbumId ?: 0L
+    val media = row.mediaStoreId ?: 0L
+    return album != 0L || media != 0L
 }

@@ -41,6 +41,7 @@ data class SearchUiState(
     val songCount: Int = 0,
     val albums: List<Album> = emptyList(),
     val artists: List<Artist> = emptyList(),
+    val recent: List<String> = emptyList(),
 )
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
@@ -63,6 +64,11 @@ class SearchViewModel(
     private var librarySongs = emptyList<LibraryRow>()
 
     init {
+        viewModelScope.launch {
+            settings.searchHistory.collect { history ->
+                _state.update { it.copy(recent = history) }
+            }
+        }
         viewModelScope.launch {
             settings.nextUpRule.collect { nextUp = NextUpRule.fromKey(it) }
         }
@@ -122,6 +128,14 @@ class SearchViewModel(
     }
 
     fun clear() = onQueryChange("")
+
+    fun removeRecent(query: String) {
+        viewModelScope.launch { settings.removeSearch(query) }
+    }
+
+    fun clearRecent() {
+        viewModelScope.launch { settings.clearSearchHistory() }
+    }
 
     fun playAt(index: Int) {
         player.playVisible(

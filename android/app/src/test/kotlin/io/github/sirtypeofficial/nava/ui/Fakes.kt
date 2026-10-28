@@ -47,6 +47,7 @@ import io.github.sirtypeofficial.nava.settings.SleepTimerPreference
 import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.settings.normalized
 import io.github.sirtypeofficial.nava.settings.rememberSearchQuery
+import io.github.sirtypeofficial.nava.settings.removeSearchQuery
 import io.github.sirtypeofficial.nava.library.FavoriteSource
 import io.github.sirtypeofficial.nava.library.FavoritesRepository
 import io.github.sirtypeofficial.nava.player.PlayerController
@@ -191,6 +192,10 @@ internal class FakeSettings(initial: Boolean = false) : SettingsRepository {
     override val searchHistory: Flow<List<String>> = searches
     override suspend fun rememberSearch(query: String) {
         searches.value = rememberSearchQuery(searches.value, query)
+    }
+
+    override suspend fun removeSearch(query: String) {
+        searches.value = removeSearchQuery(searches.value, query)
     }
 
     override suspend fun clearSearchHistory() {

@@ -362,6 +362,8 @@ private fun PlaylistSongRow(
             durationMs = song.durationMs,
             onClick = onPlay,
             modifier = Modifier.weight(1f),
+            albumId = song.mediaStoreAlbumId,
+            mediaStoreId = song.mediaStoreId,
             trailing = {
                 LibrarySongMenu(
                     clusterKey = song.clusterKey,

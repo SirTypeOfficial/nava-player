@@ -64,6 +64,7 @@ data class LibraryRow(
     val clusterSize: Int,
     val isPreferred: Boolean,
     val mediaStoreAlbumId: Long? = null,
+    val mediaStoreId: Long? = null,
 )
 
 data class Album(

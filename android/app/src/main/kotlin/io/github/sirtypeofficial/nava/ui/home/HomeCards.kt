@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
@@ -33,6 +32,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +67,8 @@ import io.github.sirtypeofficial.nava.ui.playlist.smartTitle
 
 private val cardWidth = 168.dp
 private val shape = RoundedCornerShape(NavaRadius.small)
+private val jumpShape = RoundedCornerShape(6.dp)
+private val jumpArt = 56.dp
 
 @Composable
 internal fun HomeShelfBlock(
@@ -126,15 +129,21 @@ private fun JumpGrid(
     onPlaylist: (String) -> Unit,
     onSmart: (SmartList) -> Unit,
 ) {
+    val shown = shelf.items.take(JUMP_BACK_CAP)
     Column(
-        modifier = Modifier.padding(horizontal = NavaSpacing.lg),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = NavaSpacing.lg),
         verticalArrangement = Arrangement.spacedBy(NavaSpacing.sm),
     ) {
-        shelf.items.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(NavaSpacing.sm)) {
-                row.forEach { item ->
+        jumpBackPairs(shown.size).forEach { range ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(NavaSpacing.sm),
+            ) {
+                for (index in range) {
                     CompactCard(
-                        item = item,
+                        item = shown[index],
                         reduced = reduced,
                         modifier = Modifier.weight(1f),
                         onAlbum = onAlbum,
@@ -142,7 +151,6 @@ private fun JumpGrid(
                         onSmart = onSmart,
                     )
                 }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
@@ -161,19 +169,27 @@ private fun CompactCard(
     val description = stringResource(R.string.home_open_cd, title)
     Row(
         modifier = modifier
-            .pressScale(reduced, description, onClick = { open(item, onAlbum, onPlaylist, onSmart) })
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(NavaSpacing.xs),
+            .fillMaxWidth()
+            .pressScale(
+                reduced,
+                description,
+                onClick = { open(item, onAlbum, onPlaylist, onSmart) },
+                clipShape = jumpShape,
+            )
+            .clip(jumpShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(NavaSpacing.sm),
     ) {
-        AlbumArt(item.artwork(), Modifier.size(NavaSpacing.touch), corner = NavaRadius.small)
+        AlbumArt(item.artwork(), Modifier.size(jumpArt), corner = 0.dp)
         Text(
             text = isolate(title),
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = NavaSpacing.sm, vertical = NavaSpacing.xs),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
         )
     }
 }
@@ -386,6 +402,7 @@ private fun Modifier.pressScale(
     description: String,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    clipShape: Shape = shape,
 ): Modifier {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -399,7 +416,7 @@ private fun Modifier.pressScale(
             scaleX = scale.value
             scaleY = scale.value
         }
-        .clip(shape)
+        .clip(clipShape)
         .semantics(mergeDescendants = true) {
             role = Role.Button
             contentDescription = description

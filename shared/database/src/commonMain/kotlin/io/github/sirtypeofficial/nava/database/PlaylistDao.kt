@@ -26,6 +26,8 @@ data class PlaylistEntryRow(
     val locator: String,
     val title: String?,
     val durationMs: Long?,
+    val mediaStoreAlbumId: Long?,
+    val mediaStoreId: Long?,
 )
 
 data class PlaylistCopyRow(
@@ -46,6 +48,8 @@ data class ClusterCopyRow(
     val sourceKind: String,
     val durationMs: Long,
     val preferred: Int,
+    val mediaStoreAlbumId: Long?,
+    val mediaStoreId: Long?,
 )
 
 data class M3uCopyRow(
@@ -91,9 +95,11 @@ abstract class PlaylistDao {
     @Query(
         """
         SELECT e.position AS position, e.cluster_key AS clusterKey, e.copy_id AS copyId,
-               e.locator AS locator, c.title AS title, c.duration_ms AS durationMs
+               e.locator AS locator, c.title AS title, c.duration_ms AS durationMs,
+               l.media_store_album_id AS mediaStoreAlbumId, l.media_store_id AS mediaStoreId
         FROM playlist_entry e
         LEFT JOIN track_copy c ON c.id = e.copy_id
+        LEFT JOIN local_audio l ON l.copy_id = e.copy_id
         WHERE e.playlist_id = :playlistId
         ORDER BY e.position
         """,
@@ -103,9 +109,11 @@ abstract class PlaylistDao {
     @Query(
         """
         SELECT e.position AS position, e.cluster_key AS clusterKey, e.copy_id AS copyId,
-               e.locator AS locator, c.title AS title, c.duration_ms AS durationMs
+               e.locator AS locator, c.title AS title, c.duration_ms AS durationMs,
+               l.media_store_album_id AS mediaStoreAlbumId, l.media_store_id AS mediaStoreId
         FROM playlist_entry e
         LEFT JOIN track_copy c ON c.id = e.copy_id
+        LEFT JOIN local_audio l ON l.copy_id = e.copy_id
         WHERE e.playlist_id = :playlistId
         ORDER BY e.position
         """,
@@ -115,9 +123,11 @@ abstract class PlaylistDao {
     @Query(
         """
         SELECT e.position AS position, e.cluster_key AS clusterKey, e.copy_id AS copyId,
-               e.locator AS locator, c.title AS title, c.duration_ms AS durationMs
+               e.locator AS locator, c.title AS title, c.duration_ms AS durationMs,
+               l.media_store_album_id AS mediaStoreAlbumId, l.media_store_id AS mediaStoreId
         FROM playlist_entry e
         LEFT JOIN track_copy c ON c.id = e.copy_id
+        LEFT JOIN local_audio l ON l.copy_id = e.copy_id
         WHERE e.playlist_id = :playlistId
         ORDER BY e.position
         """,
@@ -225,9 +235,11 @@ abstract class PlaylistDao {
         """
         SELECT c.id AS copyId, COALESCE(c.cluster_id, c.id) AS clusterKey, c.title AS title,
                c.added_at_ms AS addedAtMs, c.source_kind AS sourceKind, c.duration_ms AS durationMs,
-               CASE WHEN d.preferred_copy_id IS NULL OR c.id = d.preferred_copy_id THEN 1 ELSE 0 END AS preferred
+               CASE WHEN d.preferred_copy_id IS NULL OR c.id = d.preferred_copy_id THEN 1 ELSE 0 END AS preferred,
+               l.media_store_album_id AS mediaStoreAlbumId, l.media_store_id AS mediaStoreId
         FROM track_copy c
         LEFT JOIN duplicate_cluster d ON d.id = c.cluster_id
+        LEFT JOIN local_audio l ON l.copy_id = c.id
         """,
     )
     abstract suspend fun clusterCopies(): List<ClusterCopyRow>
