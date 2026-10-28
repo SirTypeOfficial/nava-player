@@ -27,6 +27,7 @@ data class TelegramLoginUiState(
     val submitting: Boolean = false,
     val connecting: Boolean = false,
     val storedCredentials: Boolean = false,
+    val builtInCredentials: Boolean = false,
     val apiId: String = "",
     val apiHash: String = "",
     val phone: String = "",
@@ -39,10 +40,15 @@ class TelegramLoginViewModel(
     initialApiId: String = "",
     initialApiHash: String = "",
     private val hasStoredCredentials: suspend () -> Boolean = { false },
+    builtInCredentials: Boolean = false,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val mutable = MutableStateFlow(
-        TelegramLoginUiState(apiId = initialApiId, apiHash = initialApiHash),
+        TelegramLoginUiState(
+            apiId = initialApiId,
+            apiHash = initialApiHash,
+            builtInCredentials = builtInCredentials,
+        ),
     )
     val state: StateFlow<TelegramLoginUiState> = mutable.asStateFlow()
     private var floodJob: Job? = null
@@ -53,7 +59,13 @@ class TelegramLoginViewModel(
         }
         viewModelScope.launch {
             val stored = withContext(ioDispatcher) { hasStoredCredentials() }
-            if (!stored) return@launch
+            if (!stored) {
+                // Build-time keys: skip the credential step once. The screen stays as an override.
+                if (mutable.value.builtInCredentials && mutable.value.auth is AuthState.NeedsCredentials) {
+                    submitCredentials()
+                }
+                return@launch
+            }
             mutable.update {
                 it.copy(
                     storedCredentials = true,

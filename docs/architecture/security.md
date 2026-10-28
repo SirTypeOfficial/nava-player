@@ -20,7 +20,9 @@ flowchart TD
 ```
 
 - The user types `api_id` and `api_hash` on the credential screen. Store them with `SecureStore.put`.
-- `local.properties` keys `telegram.apiId` and `telegram.apiHash`, or environment variables `TELEGRAM_API_ID` and `TELEGRAM_API_HASH`, may set `BuildConfig` for **debug** builds. Release builds ignore BuildConfig credentials and only read SecureStore. That keeps a developer hash out of a GitHub Release APK even if the CI secret was present for tests.
+- Build-time keys: `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` in a properties file **outside the repository** (Gradle property `nava.telegramProperties`, else env `NAVA_TELEGRAM_PROPERTIES`, else `~/.nava-keys/telegram.properties`) set `BuildConfig` for debug and release. When the file is present the app skips the credential step and goes straight to the phone number. The credential screen stays as an advanced override, and values the user saves there win.
+- Debug builds may also use `local.properties` keys `telegram.apiId` and `telegram.apiHash`, or environment variables `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` (these win over the file). Release builds never read the environment or `local.properties`, so a CI secret cannot leak into a release APK.
+- Without the file the build still succeeds; the values are `0` and `""` and the user enters keys at runtime. Gradle never prints the values and they are never committed. An `api_hash` inside an APK can be extracted, as with every Telegram client; Telegram treats it as an app identifier, not a password.
 - Placeholder BuildConfig is api id `0` and hash `""`.
 - CI uses GitHub Actions secrets for instrumented tests that truly need them. Unit tests use the mock and never see a real hash.
 - `.gitignore` includes `local.properties`, `*.jks`, `*.keystore`, `google-services.json`, `secrets.properties`, `.env`, `.env.*`, `**/tdlib/`, `**/*.session`.

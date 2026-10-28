@@ -113,6 +113,45 @@ class TelegramLoginViewModelTest {
     }
 
     @Test
+    fun builtInKeysSkipTheCredentialStep() = runVmTest {
+        val fake = FakeTelegramClient()
+        val viewModel = TelegramLoginViewModel(
+            fake,
+            initialApiId = "12345",
+            initialApiHash = "build-hash",
+            builtInCredentials = true,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+        advanceUntilIdle()
+        assertEquals(listOf("credentials"), fake.calls)
+        assertEquals(AuthState.WaitPhone, viewModel.state.value.step)
+    }
+
+    @Test
+    fun storedCredentialsAreNotOverriddenByBuiltInKeys() = runVmTest {
+        val fake = FakeTelegramClient()
+        TelegramLoginViewModel(
+            fake,
+            initialApiId = "12345",
+            initialApiHash = "build-hash",
+            hasStoredCredentials = { true },
+            builtInCredentials = true,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), fake.calls)
+    }
+
+    @Test
+    fun withoutBuiltInKeysNothingIsSubmitted() = runVmTest {
+        val fake = FakeTelegramClient()
+        val viewModel = TelegramLoginViewModel(fake, ioDispatcher = StandardTestDispatcher(testScheduler))
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), fake.calls)
+        assertEquals(AuthState.NeedsCredentials, viewModel.state.value.step)
+    }
+
+    @Test
     fun floodWaitDisablesSubmit() = runVmTest {
         val fake = FakeTelegramClient(AuthState.WaitPhone)
         val viewModel = TelegramLoginViewModel(fake, ioDispatcher = StandardTestDispatcher(testScheduler))
