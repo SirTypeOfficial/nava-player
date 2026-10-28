@@ -280,3 +280,8 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Status: done (branch chore/release-0.6.0, tag v0.6.0, no GitHub Release)
 - versionCode 6 / 0.6.0. CHANGELOG [0.6.0]; fastlane changelogs/6.txt (en-US, fa-IR).
 - Test APK: gms release, signed with the upload key, real TDLib, arm64-v8a.
+
+### 2026-10-28 — 0.6.1 test build
+- Status: done (branch chore/release-0.6.1, tag v0.6.1, no GitHub Release)
+- versionCode 7 / 0.6.1. Only change: release build reads `~/.nava-keys/telegram.properties`, so sign-in starts at the phone number. CHANGELOG [0.6.1]; fastlane changelogs/7.txt (en-US, fa-IR).
+- Test APKs: gms release, upload key, real TDLib. arm64-v8a for phones; universal build (`-Pnava.allAbis=true` with an arm64-v8a + x86_64 TDLib dir via `-Pnava.tdlibDir`) for emulator testing.

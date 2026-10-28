@@ -1,0 +1,1 @@
+Telegram sign-in now starts at your phone number: the app keys are built in. You can still enter your own keys in the advanced screen.

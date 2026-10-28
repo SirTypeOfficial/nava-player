@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-10-28
+
+### Changed
+- Release builds now carry the project's Telegram app keys (`TELEGRAM_API_ID`, `TELEGRAM_API_HASH`) from `~/.nava-keys/telegram.properties`, outside the repository. Telegram sign-in starts at the phone number; the credential screen stays as an advanced override. No code changes since 0.6.0.
+
 ## [0.6.0] - 2026-10-28
 
 ### Added
