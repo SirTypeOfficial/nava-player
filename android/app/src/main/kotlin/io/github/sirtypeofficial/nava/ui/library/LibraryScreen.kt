@@ -380,7 +380,7 @@ private fun SongPagingList(
                     },
                 )
             }
-            item(key = "songs-append") {
+            item(key = "songs-append", contentType = "append") {
                 PagingAppend(songs.loadState.append, songs::retry, Icons.Filled.MusicNote)
             }
         }
@@ -422,7 +422,7 @@ private fun ArtistPagingList(artists: LazyPagingItems<Artist>, onArtist: (String
                 onClick = { onArtist(artist.id.value) },
             )
         }
-        item(key = "artists-append") {
+        item(key = "artists-append", contentType = "append") {
             PagingAppend(artists.loadState.append, artists::retry, Icons.Filled.Person)
         }
     }
@@ -470,7 +470,7 @@ private fun AlbumGrid(albums: LazyPagingItems<Album>, onAlbum: (String) -> Unit)
                     )
                 }
             }
-            item(key = "albums-append", span = { GridItemSpan(maxLineSpan) }) {
+            item(key = "albums-append", contentType = "append", span = { GridItemSpan(maxLineSpan) }) {
                 PagingAppend(albums.loadState.append, albums::retry, Icons.Filled.Album)
             }
         }
