@@ -26,7 +26,7 @@ Decide which track plays after the current one, let the user insert tracks witho
 5. Sort options are title, artist, album, date added, duration, and file name. Sort changes upcoming context order. It does not reorder the user-queue zone or the already-played history.
 6. With resume on, a cold start restores the last queue paused: entries, index, position, shuffle, repeat, sort, and next-up rule.
 7. With gapless on (default), the service sets the already-decided next item while the current item is playing.
-8. Crossfade is off by default. The user sets a duration from 0 to 12 seconds. 0 disables it.
+8. Crossfade is off by default. The user sets a duration from 0 to 12 seconds in Settings > Audio. 0 disables it. The service keeps one ExoPlayer. The fade is an equal-power volume ramp (outgoing cos, incoming sin), not a second decoder. 0 leaves gapless playback on that playlist.
 9. ReplayGain is off by default. Track gain or album gain is applied when the tag exists. Optional loudness normalization runs when the tag is missing. It does not upload audio.
 
 ## Edge cases
@@ -36,7 +36,7 @@ Decide which track plays after the current one, let the user insert tracks witho
 - A Telegram copy has no directory. Folder uses the source chat. If the chat has no later audio, the rule stops when Repeat is Off.
 - Removing the current row starts the next one. Removing the last row stops and hides the mini player.
 - Resume position within 2 seconds of the end starts at 0 on the next item.
-- Gapless and crossfade: a continuous album with gapless on does not crossfade. Crossfade applies when gapless is off, or when the next item is a different album.
+- Gapless and crossfade: the next queue item with the same non-blank album title does not crossfade. A different album, or a missing album title, does. Track numbers are not compared. The first item in the playlist does not fade in.
 - Shuffle on a one-item queue does not reorder. The shuffle flag still shows on.
 - Queue ids for a large library stay in memory as ids. The sheet does not load every artwork at once.
 
@@ -47,7 +47,7 @@ Decide which track plays after the current one, let the user insert tracks witho
 - Sort does not move user-queue entries.
 - A Room round-trip restores the snapshot, including the rule and sort.
 - Gapless on calls `setNext` on a fake player with the decided copy id. Repeat One does not set a different next item. Gapless off does not preload.
-- Crossfade duration 0 attaches no crossfade processor. A non-zero value is stored and read back.
+- Crossfade duration 0 leaves player volume at the ReplayGain level. A non-zero value is stored and read back, and the pure fade helper returns a multiplier below 1 on the tail (and on the head when a previous item exists).
 - A ReplayGain tag applies that gain within 0.1 dB. A missing tag with normalization off changes nothing.
 - Rule names, sort names, and the two queue actions have English and Persian strings.
 

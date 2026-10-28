@@ -14,19 +14,20 @@ Put audio, library, playback, appearance, and privacy controls in one screen, ea
 ## User flows
 
 1. Open Settings. Sections are Audio, Library, Playback, Appearance, Privacy, in that order.
-2. **Audio.** ReplayGain mode: off, track, or album. Preamp −6..+6 dB. Prevent clipping is on by default. Equalizer presets and band sliders bind `android.media.audiofx.Equalizer` to the player audio session, with an enable switch. A missing effect does not throw. Skip silence is off by default. Speed and pitch default to 1× and range from 0.5× to 2×. The playback service observes the settings flow and applies them live. ReplayGain tags are not read from files yet: the choice is stored, and gain is applied only when a tag is present in the pure mapping. Until a scanner reads tags, playback volume stays at unity.
+2. **Audio.** ReplayGain mode: off, track, or album. Preamp −6..+6 dB. Prevent clipping is on by default. Equalizer presets and band sliders bind `android.media.audiofx.Equalizer` to the player audio session, with an enable switch. A missing effect does not throw. Presets are queried with a temporary session id 0 before playback, and the last successful list is stored in DataStore. Skip silence is off by default. Speed and pitch default to 1× and range from 0.5× to 2×. Crossfade is off, or 1–12 seconds, default off. The playback service observes the settings flow and applies them live. Local scans read `REPLAYGAIN_TRACK_GAIN`, `REPLAYGAIN_ALBUM_GAIN`, and the matching peaks from the first 256 KiB (Vorbis comments, ID3 TXXX, or UTF-16 text). Album mode falls back to the track tag. No tag, or ReplayGain off, keeps unity volume. Gain is `10^(dB/20)` on the player volume and cannot exceed 1.
 3. **Library.** Include folders and exclude folders. An empty include list means the whole MediaStore library. Exclude wins over include. Paths are stored relative. Minimum duration is off, 10, 30, or 60 seconds and defaults to 30. Changing it or the folders starts a rescan. Short or excluded rows leave the library index. Files stay on disk. Hide duplicates stays here.
-4. **Playback.** Next-up rule stays. Pause when audio becomes noisy uses Media3 `setHandleAudioBecomingNoisy` when the playback service is created (default on). Gapless is one ExoPlayer playlist; the screen notes that crossfade is not available. Resume on headset connect is out of scope.
+4. **Playback.** Next-up rule stays. Pause when audio becomes noisy calls Media3 `setHandleAudioBecomingNoisy` on every settings change, including mid-session (default on). Gapless is one ExoPlayer playlist. Crossfade off leaves that playlist untouched. Crossfade on ramps the same player's volume with an equal-power curve (see `docs/features/queue-context.md`). Resume on headset connect is out of scope.
 5. **Appearance.** The existing theme controls (mode, AMOLED, preset, dynamic color, artwork colors). They are not duplicated.
 6. **Privacy.** On `gms`, the crash-report switch (`docs/features/crash-reporting.md`). On `foss`, that switch is hidden. Clear search history and clear play history ask for confirmation. Clearing play history uses `PlayStatsRepository` and does not delete audio files.
 7. **About.** Version name, GPL-3.0-or-later, credit to grammusic-ios by @Haskeptic, source link `https://github.com/SirTypeOfficial/nava-player`, and a short open-source licence notice.
 
 ## Edge cases
 
-- Equalizer: if the device has no effect for the session, the row is disabled and playback continues. Changing the audio session rebinds.
+- Equalizer: if the device has no effect for the session, the row is disabled and playback continues. Changing the audio session rebinds. A session id 0 probe, or the DataStore cache, fills presets before the first play. A failed probe with an empty cache marks the effect missing.
 - Skip silence off leaves samples untouched. The setting is forwarded to the player. A unit test uses a fake sink and does not decode audio.
 - Speed and pitch survive process death. 1× is the default after install.
-- Pause-on-unplug is read when the playback service starts. A change while that service is already running waits for the next time the service is created.
+- Pause-on-unplug is applied when the setting changes, including while the playback service is already running.
+- Unchanged files keep the incremental scan skip (size, mtime, and hash). A changed file is read again and picks up ReplayGain tags. After this schema, the first scan also reads tags once for rows that have never been checked (`replay_gain_seen` is false), without rehashing them. A failed read is stored as no tag until the file changes. Tags past the first 256 KiB are not seen.
 - Room is not opened on the main thread at startup. `DatabaseStartup` runs the open on the injected IO dispatcher, and the first composition waits until that open has happened off the main thread. StrictMode stays on in debug.
 - Exclude of a folder that is also included: the folder is excluded.
 - Minimum duration 0 keeps every audio row the scanner already accepts. It does not enable `MANAGE_EXTERNAL_STORAGE`.
@@ -36,7 +37,7 @@ Put audio, library, playback, appearance, and privacy controls in one screen, ea
 ## Acceptance criteria
 
 - Each new value round-trips through DataStore and survives process death.
-- Defaults: ReplayGain off, preamp 0 dB, prevent clipping on, skip silence off, speed and pitch 1×, minimum duration 30 seconds, include and exclude lists empty, pause-on-unplug on, resume and gapless unchanged.
+- Defaults: ReplayGain off, preamp 0 dB, prevent clipping on, skip silence off, speed and pitch 1×, crossfade off, minimum duration 30 seconds, include and exclude lists empty, pause-on-unplug on, resume and gapless unchanged.
 - Exclude beats include in the scanner filter. A fixture file in an excluded folder is absent after scan. A file shorter than the minimum is absent. The file is still on disk.
 - Equalizer bind is called with the player session id. A missing effect does not throw to the user.
 - `foss` settings state has `crashReportsAvailable == false`.
@@ -45,7 +46,10 @@ Put audio, library, playback, appearance, and privacy controls in one screen, ea
 ## Tests
 
 - `SettingsRepositoryTest`: defaults and round-trip for the new keys.
-- `LibraryAudioSettingsTest`: include, exclude-wins, minimum duration, files not deleted, ReplayGain with clipping prevention.
+- `LibraryAudioSettingsTest`: include, exclude-wins, minimum duration, files not deleted, ReplayGain with clipping prevention, equalizer catalog fallback.
+- `ReplayGainScanTest`: tag text, missing values, ID3 null separator, UTF-16.
+- `CrossfadeTest`: equal-power curve, off, same album, head and tail.
+- `NavaDatabaseTest.replayGainColumnsRoundTrip` and the v2 migration (new columns null, seen false).
 - `AudioEffectBindingTest`: session id forwarded; missing effect disables the binding; speed, silence, and gain mapping.
 - `SettingsViewModelTest`: `foss` hides crash reports; speed, ReplayGain, minimum duration, and clear play history.
 - `DatabaseStartupTest`: the opener runs on the injected dispatcher.

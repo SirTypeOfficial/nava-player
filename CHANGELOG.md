@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Library songs, albums, and artists load with Paging 3. Play all and shuffle on the songs tab use every song that matches the current filter and sort, not only the rows already on screen. English and Persian.
+- Crossfade in Settings > Audio: off, or 1–12 seconds (default off). Off keeps gapless playback. An equal-power volume ramp fades the end of a track into the next one. Tracks that share an album title are not faded. English and Persian.
+- ReplayGain tags from local files (`REPLAYGAIN_TRACK_GAIN`, `REPLAYGAIN_ALBUM_GAIN`, and peaks when present). Track or album mode, preamp, and clipping prevention set the player volume. No tag stays at unity. Unchanged files are not re-read; the first scan after this update reads tags once.
 - Settings for audio (ReplayGain mode, preamp, clipping prevention, equalizer, skip silence, speed, and pitch), library folders and minimum track length, pause when headphones unplug, clear search history, and clear play history. About shows the version, the GPL-3.0-or-later licence, a credit, the source repository, and an open-source notice. English and Persian.
 - Drag-to-reorder scrolls a long list when the dragged row nears the top or bottom edge.
 - Now Playing artwork gradient from the album's vibrant, dominant, or muted colour, with a play/pause scale, an animated play button, elapsed and remaining time, and haptic feedback on previous, play/pause, next, and favorite. Those animations are skipped when the system animator scale is off.
@@ -22,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Closing the player cancels the Telegram download for the file that was playing. Other queued files are not reprioritized.
 
 ### Fixed
+- Pause when headphones unplug applies as soon as the switch changes, including while playback is already running.
+- Equalizer presets and bands can show in Settings before playback starts. A device without an equalizer leaves the control off and playback continues.
 - The Room database is no longer opened on the main thread during startup. StrictMode stays on in debug builds.
 - A failed library scan shows an error with retry when that tab has nothing to list.
 - Telegram playback waits on TDLib's downloaded prefix, not the on-disk file length, and a seek outside that prefix starts a new download. A timeout or a failed download is reported to the player instead of hanging, and closing playback cancels the wait.

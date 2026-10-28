@@ -21,7 +21,7 @@ Telegram bytes are not an HTTP URL. A custom `DataSource` reads TDLib's growing 
 - Phase 1 implements `onGetLibraryRoot` and `onGetChildren` with a minimal tree: root, Songs, and the current queue. Do not add the Android Auto metadata or automotive intent until Phase 4.
 - The foreground service type is `mediaPlayback`.
 - Streaming uses `TdlibDataSource` and the URI scheme `nava://tg/{accountId}/{copyId}`. Local files use `ContentDataSource` or a file URI. The player does not know which.
-- One ExoPlayer instance. Gapless is "set the next media item". A second player for crossfade is a Phase 4 change to this ADR.
+- One ExoPlayer instance. Gapless is "set the next media item". Crossfade is an equal-power volume ramp on that player (off, or 1–12 seconds). A second player is not used.
 - If the container is MP4/M4A and the `moov` atom is not at the front, the data source downloads the tail (last 1 MiB, or the size TDLib reports) before the player reads. If sniffing is unsure, fall back to downloading the whole file and then play the local path. Playback must not spin forever on a seek into an undownloaded range: wait up to 8 seconds, then surface `Playback.SourceTimeout` and let the auto-skip policy run.
 
 ## Options considered
