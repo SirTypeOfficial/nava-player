@@ -11,7 +11,7 @@ metadata:
 
 ## Strings
 - No hardcoded user-visible text. Shared UI: Compose Multiplatform resources (`composeResources/values/strings.xml`, `values-fa/`, `values-ar/`); Android-only code: `res/values*/strings.xml`.
-- Default `values/` = English; `values-fa` complete before release. Use plurals (`<plurals>`; Persian uses `one`/`other`).
+- Default `values/` is English. `values-fa` stays in parity with it, including plurals and string arrays (`StringParityTest`). RTL and Persian are first-class. Use plurals (`<plurals>`; Persian uses `one`/`other`). Arabic files, if present, are extra and are not a release gate.
 - Never concatenate strings; use placeholders (`%1$s`, `%1$d`). Keep placeholders identical across locales (a test parses all locales and compares placeholders).
 - Android 13+ per-app language: `res/xml/locales_config.xml` + `android:localeConfig`; in-app picker uses `AppCompatDelegate.setApplicationLocales`.
 

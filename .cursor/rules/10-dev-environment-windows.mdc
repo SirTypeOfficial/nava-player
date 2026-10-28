@@ -1,10 +1,14 @@
 ---
-description: Dev PC environment rules - apply when running terminal commands, installing tools/SDK packages, configuring Gradle/Android SDK/emulators, or when disk space matters.
+description: Dev PC environment rules - apply when running terminal commands, installing tools/SDK packages, configuring Gradle/Android SDK/emulators, or when disk space matters. Standing rules live in AGENTS.md.
 alwaysApply: false
 ---
-# Dev environment (Windows 11, owner's PC)
-- Drive C is nearly full. Heavy tools live on D, as in `docs/IMPLEMENTATION_GUIDE.md`: `ANDROID_HOME` and `ANDROID_SDK_ROOT` = `D:\Android\Sdk`, `ANDROID_USER_HOME` = `D:\Android\.android`, `ANDROID_AVD_HOME` = `D:\Android\.android\avd`, `GRADLE_USER_HOME` = `D:\Android\.gradle`, repo `D:\Dev\nava-player`, Android Studio system dir `D:\Android\Studio-system`. Do not invent a second root such as `D:\dev`. Never create caches, SDKs, AVDs, or build dirs on C.
-- Before installing ANY tool or SDK package: check if it already exists (`where`, `Get-Command`, Android Studio's `jbr`, the D: paths above, `%LOCALAPPDATA%\Android\Sdk`). It may only be missing from PATH.
-- Ask the owner before installing software, changing env vars, moving large folders, or deleting anything outside the repo. Do not move or prune the Docker disk; the guide's recommendation is to move it to `D:\Docker`, and the owner decides.
-- Use PowerShell-compatible commands; quote paths with spaces. Prefer `gradlew.bat` from the repo root.
-- Check free space (`Get-PSDrive C,D`) before SDK installs or emulator images; warn if C has under 5 GB free.
+# Dev environment (Windows 11, maintainer PC)
+
+Standing rules: `AGENTS.md` section 7. This file is the scoped detail.
+
+- Drive C has little free space. Android SDK, Gradle caches, and git worktrees live on D under `D:\Dev\...`. On this PC: `ANDROID_HOME` = `D:\Dev\Android\Sdk` (platforms 34–36, build-tools 36.0.0), `GRADLE_USER_HOME` = `D:\Dev\.gradle`. Do not create caches, SDKs, AVDs, or build dirs on C. Do not invent a second root.
+- PowerShell 5 chains commands with `;`, not `&&`. Write text files as UTF-8 without a BOM.
+- Never delete pre-existing files, SDKs, Docker or WSL data, other projects, or old worktrees. Ask the owner before installing software, changing env vars, or moving large folders.
+- Before installing any tool or SDK package, check whether it already exists (`where`, `Get-Command`, Android Studio's `jbr`, the D: paths above). It may only be missing from PATH.
+- Use `gradlew.bat` from the repo root. On this PC a Gradle invocation is one command: `.\gradlew.bat <tasks> --console=plain` with no `$env:` prefix and no pipe.
+- Check free space (`Get-PSDrive C,D`) before SDK installs or emulator images. Warn if C has under 5 GB free.

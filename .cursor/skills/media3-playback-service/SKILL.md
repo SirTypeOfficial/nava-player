@@ -30,7 +30,7 @@ ExoPlayer.Builder(ctx)
 - `MediaLibrarySession.Callback`: implement `onGetLibraryRoot`, `onGetChildren` (Recent, Playlists, Artists, Albums, Telegram chats, Local folders), `onAddMediaItems` (resolve ids → playable items; the session may receive items without URIs), `onPlaybackResumption` (return last queue + position for the system "resume" card).
 
 ## Telegram streaming DataSource
-- `TdlibDataSource : BaseDataSource` resolves `tg://file/<fileId>`: calls `downloadFile(fileId, priority=32, offset, limit=0, synchronous=false)` then reads the growing local file, blocking (with timeout) until `file.local.downloadedPrefixSize` covers the requested range. Respect `DataSpec.position/length`; report `C.LENGTH_UNSET` until size is known.
+- `TdlibDataSource : BaseDataSource` resolves `tg://file/<fileId>`: calls `downloadFile(fileId, priority=32, offset, limit=0, synchronous=false)` then reads the growing local file, blocking (with timeout) until `file.local.downloadedPrefixSize` covers the requested range. Respect `DataSpec.position/length`; report `C.LENGTH_UNSET` until size is known. If skill `telegram-downloads-reuse` has linked that message to a file already on the device, play the local URI and do not call `downloadFile`. Do not delete TDLib's cache to force a new download.
 - Wrap with `CacheDataSource` only for local-disk caching if TDLib's own cache is disabled - never double-cache. TDLib already stores files; prefer it.
 - Offline mode = TDLib file fully downloaded + flagged "keep" in Room.
 

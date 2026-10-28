@@ -12,7 +12,7 @@ metadata:
 Target metric: tokens per COMPLETED task, not per message. A correct one-shot beats a cheap loop of 30 turns.
 
 ## 0. Model (owner's standing rule)
-grok-4.7, fast mode OFF, no Max mode, no paid add-ons. Never switch models to "save" money; save by doing less, reading less, writing less.
+Cursor agents for this repo run grok-4.7-high only: `agent --model grok-4.7-high --trust --force`. Never `-fast`, Auto, Claude, GPT, or any other model. No Cursor cloud or background agents for code. No computerUse, browser, or explore subagents. Never switch models to save money; save by doing less, reading less, and writing less. The same error gets at most about three fix loops, then change approach. Full text: `AGENTS.md` standing rules.
 
 ## 1. Slice before you start
 - Take exactly ONE task from `docs/IMPLEMENTATION_GUIDE.md` (or the owner's message). If it touches > ~5 files or > ~400 changed lines, split it and do the first slice only.
@@ -27,7 +27,7 @@ grok-4.7, fast mode OFF, no Max mode, no paid add-ons. Never switch models to "s
 - Prefer `docs/ARCHITECTURE.md` / module README summaries over walking the tree.
 
 ## 3. Run less, print less
-- Narrowest Gradle task (`:module:testDebugUnitTest --tests "*X*"`) with `--quiet`; pipe long output through `rg "FAILED|error:|Exception" ` or tail -n 60.
+- Narrowest Gradle task (`:module:testDebugUnitTest --tests "*X*"`). On the Windows maintainer PC run one command: `.\gradlew.bat <tasks> --console=plain` (no `$env:` prefix, no `&&`, no pipe). Read `build/test-results` XML when the log is long.
 - CI logs: `gh run view --log-failed | tail -n 80`.
 - Batch independent tool calls in one step.
 
@@ -39,6 +39,7 @@ grok-4.7, fast mode OFF, no Max mode, no paid add-ons. Never switch models to "s
 
 ## 5. Verify cheaply, then STOP
 - Acceptance = the task's check passes (focused tests, compile of touched modules). Then stop: no polish, renames, extra refactors or "while I'm here" changes.
+- If the same build error repeats three times, change approach. Do not run a fourth identical attempt.
 - If blocked (missing secret, failing env, ambiguous requirement): stop and report the exact blocker in ≤ 5 lines instead of exploring.
 - Bugs: reproduce/locate → fix at the owning layer → regression test → stop.
 

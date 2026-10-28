@@ -16,7 +16,7 @@ Feature specs for work that is not finished live in `docs/features/`. There is n
 | 0.3.x | Startup, scan, Crashlytics, releasing | Done (shipped in 0.4.0) |
 | 0.4.0 | Telegram (official TDLib, Java/JNI) | Done |
 | 0.5.0 | Queue and playback | Done |
-| 0.6.0 | Playlists | Done (shipped in 0.4.0) |
+| 0.6.0 | Playlists | Done (shipped in 0.4.0). Test APK planned from master |
 | 0.7.0 | Premium UI | In progress |
 | 0.8.0 | Settings surface | Done (on master, unreleased) |
 | 0.9.0 | Hardening / RC | In progress |
@@ -69,6 +69,7 @@ Shipped as part of the 0.4.0 tag.
 Official TDLib **1.8.69** through the Java/JNI API (`org.drinkless.tdlib.TdApi`, `libtdjni.so`). Released 2026-10-28 (tag only, no binaries published). Native build: arm64-v8a, reproducible with `tools/build-tdlib-android.sh`. Spec: `docs/features/telegram.md`.
 
 - `api_id` and `api_hash` entered at runtime and stored encrypted. They are never committed.
+- On master in `[Unreleased]`: build-time keys from `~/.nava-keys/telegram.properties` (`TELEGRAM_API_ID`, `TELEGRAM_API_HASH`) go into `BuildConfig` for debug and release. Sign-in starts at the phone number. The credential screen stays as an advanced override. Without the file the build still succeeds. Release builds do not read `local.properties` or the environment for these keys. See `docs/architecture/security.md`.
 - Phone, code, and 2FA login.
 - Chat and channel picker. Audio message listing.
 - `TdlibDataSource` streaming via `downloadFile` with priority and offset.
@@ -108,6 +109,7 @@ Specs: `docs/features/playlists.md`, `docs/features/smart-playlists.md`.
 - Favorites.
 - Play count, last played, and history.
 - Smart playlists: Recently played, Most played, Recently added, Favorites, Never played.
+- A test APK built from current `master` is planned. It is not tagged and it is not a GitHub Release. Signing uses the upload key in `~/.nava-keys/` (`docs/RELEASING.md`, skill `release-build`).
 
 ## 0.7.0 — Premium UI — In progress
 
@@ -136,6 +138,7 @@ Appearance (0.3.0) and the `gms` crash-report switch (0.3.x) are already shipped
 - Store listing text exists in English and Persian (`fastlane/metadata/android/`). The 512 icon, the 1024x500 feature graphic, and phone screenshots in English and Persian are still missing (`docs/release/store-listing.md`).
 - The foss release runtime classpath is checked by `verifyFossGoogleFree` (no Firebase, Play services, Play, or ML Kit). `check` depends on that task.
 - Play pre-launch report for `gms`.
+- Reuse music already downloaded by official Telegram apps and forks (Telegram Web build, Plus, Telegram X, Nekogram, and others). Detect with MediaStore, then SAF. Match on file name, exact size, and duration or title and performer. Head hash is only the tie-breaker. Link the row and play the local file. Do not download it again. Dedup shows one entry. Spec: `docs/specs/telegram-downloads-reuse.md`. Not done.
 
 ## 1.0.0 — Sellable — Later
 
@@ -153,6 +156,9 @@ All of the following are true on a release candidate. Each one is checked by a t
 - A signed Android App Bundle is produced for Play App Signing. The upload key stays outside the repository (`docs/RELEASING.md`).
 - A privacy policy is published and linked from the store listing and from Settings. `docs/PRIVACY.md` is shown from Settings > About, and the web row uses one URL constant (`PrivacyPolicy.URL`). The same URL is recorded in `docs/release/store-listing.md`. The listing is not published yet.
 - Store listing text exists in English and Persian. The 512 icon, the 1024x500 feature graphic, and phone screenshots in English and Persian are still missing.
+- Music already downloaded by Telegram on a device is linked and played locally, once, including dedup to one entry (`docs/specs/telegram-downloads-reuse.md`).
+- The release build was produced with `~/.nava-keys/telegram.properties` present, so build-time keys are in that build. The values are not printed.
+- The release APK or AAB is signed with the same upload key in `~/.nava-keys/`. Losing that key blocks updates.
 
 ## Credit
 

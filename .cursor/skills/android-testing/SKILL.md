@@ -27,8 +27,8 @@ metadata:
 ## Commands (use the narrowest)
 - Single class: `./gradlew :shared:domain:jvmTest --tests "*DuplicateDetectorTest"` / `:app-android:testDebugUnitTest --tests "..."`.
 - Module: `./gradlew :shared:data:allTests`.
-- Full gate (CI or before PR only): `./gradlew check`.
-Read only the failing test output section; do not dump full Gradle logs into context (`--quiet`, or grep for `FAILED|Exception|expected`).
+- Merge gate (all modules, both debug flavors, lint on app, player, and telegram, `verifyFossGoogleFree`): the command in `AGENTS.md` section 9. Names such as `:app-android` and `:shared:domain` are aliases; use `docs/SKILLS.md`. On Windows run `.\gradlew.bat` as one command with `--console=plain`.
+- Read the failing test's XML under `build/test-results`. Do not dump the full Gradle log into context.
 
 ## Done definition for a task
 New/changed logic has tests; affected module tests green; screenshots updated if UI changed (commit the new PNGs under `src/test/snapshots`).
