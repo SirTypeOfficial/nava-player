@@ -54,6 +54,9 @@ import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.library.PlayStatsRepository
 import io.github.sirtypeofficial.nava.model.CrashReporter
 import io.github.sirtypeofficial.nava.player.platform.EqualizerStatus
+import io.github.sirtypeofficial.nava.player.platform.EqualizerSupport
+import io.github.sirtypeofficial.nava.settings.SettingsRepository
+import io.github.sirtypeofficial.nava.settings.resolvedEqualizerCatalog
 import io.github.sirtypeofficial.nava.settings.relativeFolderFromDocumentId
 import io.github.sirtypeofficial.nava.ui.access.MusicSourceScanner
 import kotlinx.coroutines.flow.combine
@@ -71,15 +74,36 @@ import org.koin.core.context.GlobalContext
 fun SettingsRoute(onTelegram: () -> Unit = {}) {
     val koin = remember { GlobalContext.get() }
     val status = remember { koin.get<EqualizerStatus>() }
-    val equalizer = remember(status) {
+    val storedCatalog = remember { koin.get<SettingsRepository>().equalizerCatalog }
+    val equalizer = remember(status, storedCatalog) {
         combine(
-            status.support,
-            status.presets,
-            status.bandCount,
-            status.levelMin,
-            status.levelMax,
-        ) { support, presets, bands, min, max ->
-            EqualizerUi(support, presets, bands, min, max)
+            combine(
+                status.support,
+                status.presets,
+                status.bandCount,
+                status.levelMin,
+                status.levelMax,
+            ) { support, presets, bands, min, max ->
+                EqualizerUi(support, presets, bands, min, max)
+            },
+            storedCatalog,
+        ) { live, stored ->
+            if (live.support != EqualizerSupport.Unknown) {
+                live
+            } else {
+                val cached = resolvedEqualizerCatalog(stored, null)
+                if (cached == null) {
+                    live
+                } else {
+                    EqualizerUi(
+                        support = EqualizerSupport.Ready,
+                        presets = cached.presets,
+                        bandCount = cached.bandCount,
+                        levelMin = cached.levelMin,
+                        levelMax = cached.levelMax,
+                    )
+                }
+            }
         }
     }
     val viewModel = viewModel {
@@ -113,6 +137,7 @@ fun SettingsRoute(onTelegram: () -> Unit = {}) {
         onSkipSilence = viewModel::setSkipSilence,
         onSpeed = viewModel::setSpeed,
         onPitch = viewModel::setPitch,
+        onCrossfade = viewModel::setCrossfadeSeconds,
         onMinDuration = viewModel::setMinDuration,
         onAddInclude = viewModel::addIncludeFolder,
         onRemoveInclude = viewModel::removeIncludeFolder,
@@ -145,6 +170,7 @@ fun SettingsScreen(
     onSkipSilence: (Boolean) -> Unit,
     onSpeed: (Float) -> Unit,
     onPitch: (Float) -> Unit,
+    onCrossfade: (Int) -> Unit,
     onMinDuration: (io.github.sirtypeofficial.nava.settings.MinTrackDuration) -> Unit,
     onAddInclude: (String) -> Unit,
     onRemoveInclude: (String) -> Unit,
@@ -200,6 +226,7 @@ fun SettingsScreen(
                 onSkipSilence = onSkipSilence,
                 onSpeed = onSpeed,
                 onPitch = onPitch,
+                onCrossfade = onCrossfade,
             )
             SectionTitle(stringResource(R.string.settings_library))
             SettingSwitch(

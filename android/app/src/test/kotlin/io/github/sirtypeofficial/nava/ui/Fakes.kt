@@ -40,6 +40,7 @@ import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import io.github.sirtypeofficial.nava.settings.AudioSettings
+import io.github.sirtypeofficial.nava.settings.EqualizerCatalog
 import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.SongSort
@@ -177,6 +178,12 @@ internal class FakeSettings(initial: Boolean = false) : SettingsRepository {
     override val pauseOnBecomingNoisy: Flow<Boolean> = noisy
     override suspend fun setPauseOnBecomingNoisy(enabled: Boolean) {
         noisy.value = enabled
+    }
+
+    private val catalog = MutableStateFlow(EqualizerCatalog())
+    override val equalizerCatalog: Flow<EqualizerCatalog> = catalog
+    override suspend fun setEqualizerCatalog(value: EqualizerCatalog) {
+        catalog.value = value
     }
 
     private val searches = MutableStateFlow<List<String>>(emptyList())
