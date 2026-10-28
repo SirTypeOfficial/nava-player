@@ -32,6 +32,8 @@ Resolution order:
 
 Every preset defines light and dark. Roles match Material 3: `primary`, `onPrimary`, `primaryContainer`, `onPrimaryContainer`, `secondary`, `onSecondary`, `secondaryContainer`, `onSecondaryContainer`, `background`, `onBackground`, `surface`, `onSurface`, `surfaceVariant`, `onSurfaceVariant`, `surfaceContainerLowest`, `surfaceContainerLow`, `surfaceContainer`, `surfaceContainerHigh`, `surfaceContainerHighest`, `outline`, `outlineVariant`, `error`, `onError`, `scrim`.
 
+Preset and accent schemes set `secondary`, `tertiary`, and their containers to the same accent as `primary`, so switches, chips, and segmented buttons share one color. Device colors keeps the platform dynamic scheme.
+
 Fixed accents, same in every preset:
 
 | Token | Hex | Use |
@@ -112,7 +114,7 @@ Dark-first preset. Light mode stays a light surface with the same green, darkene
 
 ### Artwork color
 
-Palette (vibrant, then dominant, then muted) tints the mini player, the Now Playing gradient, and album, artist, and playlist headers. `tintKeepingContrast` mixes the accent into the surface only as far as `onSurface` still meets WCAG AA (4.5:1). `readableAccent` keeps the accent for a foreground only when it meets the minimum against the color behind it; otherwise the preset primary is used. The optional artwork-color theme still replaces `primary` through `ThemeSource.Accent`, which mixes toward white in dark mode.
+When Colors from artwork is on, palette (vibrant, then dominant, then muted) tints the mini player, the Now Playing gradient, and album, artist, and playlist headers. When it is off, those player surfaces use the theme accent. `tintKeepingContrast` mixes the accent into the surface only as far as `onSurface` still meets WCAG AA (4.5:1). `readableAccent` keeps the accent for a foreground only when it meets the minimum against the color behind it; otherwise the preset primary is used. The optional artwork-color theme still replaces `primary` through `ThemeSource.Accent`, which mixes toward white in dark mode.
 
 ## Contrast test
 

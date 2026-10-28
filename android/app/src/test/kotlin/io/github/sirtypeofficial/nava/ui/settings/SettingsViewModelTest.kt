@@ -127,6 +127,31 @@ class SettingsViewModelTest {
         collector.cancel()
         advanceUntilIdle()
     }
+
+    @Test
+    fun `folder inclusion replaces the other list and rescans`() = runVmTest {
+        val settings = FakeSettings()
+        val scanner = FakeScanner()
+        val viewModel = SettingsViewModel(
+            settings = settings,
+            repository = FakeLibraryRepository(),
+            scanner = scanner,
+        )
+        val collector = launch { viewModel.state.collect {} }
+        advanceUntilIdle()
+        viewModel.setFolderInclusion("Music/Live", FolderInclusion.Included)
+        advanceUntilIdle()
+        assertEquals(setOf("Music/Live"), viewModel.state.value.libraryScan.includeFolders)
+        assertEquals(false, viewModel.state.value.scanning)
+
+        viewModel.setFolderInclusion("Music/Live", FolderInclusion.Excluded)
+        advanceUntilIdle()
+        assertEquals(emptySet<String>(), viewModel.state.value.libraryScan.includeFolders)
+        assertEquals(setOf("Music/Live"), viewModel.state.value.libraryScan.excludeFolders)
+        assertEquals(listOf(SyncReason.UserRefresh, SyncReason.UserRefresh), scanner.reasons)
+        collector.cancel()
+        advanceUntilIdle()
+    }
 }
 
 private class RecordingPlayStats : PlayStatsRepository {

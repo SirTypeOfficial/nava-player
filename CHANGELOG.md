@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Settings opens as six categories: Playback, Library & folders, Appearance, Telegram, Privacy, and About. Music folders is its own list: a shortened path, a song count, and one Default / Included / Excluded control per folder, plus search and SAF add-folder. Appearance and the crash-report switch appear once. Preset and accent themes use that accent for secondary and tertiary as well as primary. English and Persian.
+
 ## [0.6.1] - 2026-10-28
 
 ### Changed

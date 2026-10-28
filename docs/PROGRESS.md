@@ -285,3 +285,10 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Status: done (branch chore/release-0.6.1, tag v0.6.1, no GitHub Release)
 - versionCode 7 / 0.6.1. Only change: release build reads `~/.nava-keys/telegram.properties`, so sign-in starts at the phone number. CHANGELOG [0.6.1]; fastlane changelogs/7.txt (en-US, fa-IR).
 - Test APKs: gms release, upload key, real TDLib. arm64-v8a for phones; universal build (`-Pnava.allAbis=true` with an arm64-v8a + x86_64 TDLib dir via `-Pnava.tdlibDir`) for emulator testing.
+
+### 2026-10-28 — p26 settings redesign
+- Status: implemented, Gradle not run
+- Files: `SettingsScreen.kt`, `SettingsRows.kt`, `SettingsFoldersScreen.kt`, `SettingsPanels.kt`, `SettingsViewModel.kt`, `FolderRules.kt`, `NavaApp.kt`, `PresetSchemes.kt`, `ArtworkAccent.kt`, `PlayerScreens.kt`, switch colors in sleep timer and Telegram sources, en + fa strings, `docs/features/settings.md`, `docs/ui/components.md`, `docs/ui/design-system.md`, `CHANGELOG.md`
+- Tests: `FolderRulesTest` (path shortening, include/exclude cycle, filter, merge); `SettingsViewModelTest.folder inclusion replaces the other list and rescans`; `ColorSchemeTest.navaDarkUsesNearBlackLayers` asserts secondary container equals primary
+- Open: operator must run unit tests, lint, and assemble. The 0.6.0 settings code had no progress widget under the title; the new root draws none. Scan progress is an indeterminate bar on Library & folders and Music folders only while scanning.
+- Operator: `.\gradlew.bat :android:app:testFossDebugUnitTest --tests "io.github.sirtypeofficial.nava.ui.settings.*" :shared:ui:designsystem:testAndroidHostTest --tests "io.github.sirtypeofficial.nava.designsystem.ColorSchemeTest" --console=plain`
