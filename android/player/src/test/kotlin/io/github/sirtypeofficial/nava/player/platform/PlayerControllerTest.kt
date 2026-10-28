@@ -8,6 +8,8 @@ import io.github.sirtypeofficial.nava.model.CopyIds
 import io.github.sirtypeofficial.nava.model.NavaError
 import io.github.sirtypeofficial.nava.player.DefaultQueueManager
 import io.github.sirtypeofficial.nava.player.PlayRequest
+import io.github.sirtypeofficial.nava.player.SleepTimer
+import io.github.sirtypeofficial.nava.player.SleepTimerMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -55,6 +57,21 @@ class PlayerControllerTest {
         assertEquals(1, controller.state.value.currentIndex)
         assertEquals("ms:external:2", fake.mediaId)
         assertTrue(controller.state.value.isPlaying)
+    }
+
+    @Test
+    fun endOfTrackSleepPausesInsteadOfRepeating() {
+        val fake = FakePlayerClient()
+        val sleep = SleepTimer(clock = { 0L })
+        val controller = AndroidPlayerController(DefaultQueueManager(), fake, sleep = sleep)
+        controller.play(PlayRequest(listOf(CopyId("ms:external:1")), 0, null, false))
+        controller.cycleRepeat()
+        controller.cycleRepeat()
+        sleep.startEndOfTrack(fade = false)
+        fake.complete()
+        assertFalse(controller.state.value.isPlaying)
+        assertEquals(0, controller.state.value.currentIndex)
+        assertEquals(SleepTimerMode.Off, sleep.state.value.mode)
     }
 
     @Test

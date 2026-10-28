@@ -87,6 +87,14 @@ class AudioEffectBindingTest {
             hasPrevious = true,
         )
         assertEquals(0f, sink.volume, 0.02f)
+        applyPlaybackAudio(
+            sink = sink,
+            settings = AudioSettings(replayGain = ReplayGainMode.Track),
+            tags = tags,
+            binding = binding,
+            sleepFade = 0.5f,
+        )
+        assertEquals(0.2506f, sink.volume, 0.02f)
     }
 }
 

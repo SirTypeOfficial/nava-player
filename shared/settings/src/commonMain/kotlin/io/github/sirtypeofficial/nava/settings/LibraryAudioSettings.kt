@@ -50,6 +50,16 @@ data class EqualizerCatalog(
     val levelMax: Int = 1_500,
 )
 
+data class SleepTimerPreference(
+    val minutes: Int = 30,
+    val endOfTrack: Boolean = false,
+    val fade: Boolean = false,
+)
+
+fun SleepTimerPreference.normalized(): SleepTimerPreference = copy(
+    minutes = minutes.coerceIn(1, 360),
+)
+
 data class LibraryScanFilter(
     val minDuration: MinTrackDuration = MinTrackDuration.Sec30,
     val includeFolders: Set<String> = emptySet(),

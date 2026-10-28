@@ -63,6 +63,7 @@ import io.github.sirtypeofficial.nava.ui.settings.SettingsRoute
 import io.github.sirtypeofficial.nava.ui.telegram.TelegramRoute
 import io.github.sirtypeofficial.nava.ui.player.NowPlayingScreen
 import io.github.sirtypeofficial.nava.ui.player.NowPlayingViewModel
+import io.github.sirtypeofficial.nava.ui.player.SleepTimerActions
 import org.koin.core.context.GlobalContext
 
 private const val LIBRARY = "library"
@@ -86,6 +87,8 @@ fun NavaApp() {
             repository = koin.get(),
             player = koin.get(),
             favorites = koin.get(),
+            sleep = koin.get(),
+            settings = koin.get(),
             ioDispatcher = koin.get<NavaDispatchers>().io,
         )
     }
@@ -204,6 +207,13 @@ fun NavaApp() {
                     onFavorite = nowPlaying::toggleFavorite,
                     onPlayNext = nowPlaying::playNextAt,
                     onAddToQueue = nowPlaying::addToQueueAt,
+                    sleepActions = SleepTimerActions(
+                        startMinutes = nowPlaying::startSleepMinutes,
+                        startEndOfTrack = nowPlaying::startSleepEndOfTrack,
+                        setFade = nowPlaying::setSleepFade,
+                        extend = nowPlaying::extendSleep,
+                        cancel = nowPlaying::cancelSleep,
+                    ),
                     sharedTransitionScope = sharedScope,
                     animatedVisibilityScope = this,
                 )

@@ -6,6 +6,7 @@ package io.github.sirtypeofficial.nava.player.platform
 import io.github.sirtypeofficial.nava.settings.AudioSettings
 import io.github.sirtypeofficial.nava.settings.ReplayGainTags
 import io.github.sirtypeofficial.nava.settings.clampRate
+import io.github.sirtypeofficial.nava.player.composeSleepVolume
 import io.github.sirtypeofficial.nava.settings.playbackVolume
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -63,19 +64,23 @@ fun applyPlaybackAudio(
     nextAlbum: String? = null,
     hasPrevious: Boolean = false,
     previousAlbum: String? = null,
+    sleepFade: Float = 1f,
 ) {
     sink.skipSilence = settings.skipSilence
     sink.speed = clampRate(settings.speed)
     sink.pitch = clampRate(settings.pitch)
-    sink.volume = playbackVolume(
-        settings = settings,
-        tags = tags,
-        positionMs = positionMs,
-        durationMs = durationMs,
-        currentAlbum = currentAlbum,
-        nextAlbum = nextAlbum,
-        hasPrevious = hasPrevious,
-        previousAlbum = previousAlbum,
+    sink.volume = composeSleepVolume(
+        playbackVolume(
+            settings = settings,
+            tags = tags,
+            positionMs = positionMs,
+            durationMs = durationMs,
+            currentAlbum = currentAlbum,
+            nextAlbum = nextAlbum,
+            hasPrevious = hasPrevious,
+            previousAlbum = previousAlbum,
+        ),
+        sleepFade,
     )
     binding.bind(sink.sessionId, settings.equalizerEnabled)
 }

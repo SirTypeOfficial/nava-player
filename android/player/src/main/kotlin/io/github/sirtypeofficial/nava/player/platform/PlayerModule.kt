@@ -7,6 +7,7 @@ import android.content.Context
 import io.github.sirtypeofficial.nava.player.DefaultQueueManager
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueManager
+import io.github.sirtypeofficial.nava.player.SleepTimer
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.resolvedEqualizerCatalog
 import java.io.File
@@ -39,13 +40,19 @@ fun playerModule(context: Context): Module = module {
         }
         scope
     }
+    single { SleepTimer(clock = { System.currentTimeMillis() }) }
     single { DefaultQueueManager() }
     single<QueueManager> { get<DefaultQueueManager>() }
     single<PlayerClient> { MediaControllerPlayerClient(context) }
     single { TelegramPlaybackIndex() }
     single {
         val index = get<TelegramPlaybackIndex>()
-        AndroidPlayerController(get(), get()) { copyId -> playbackUri(copyId, index.fileId(copyId)) }
+        AndroidPlayerController(
+            queue = get(),
+            client = get(),
+            sleep = get(),
+            uriOf = { copyId -> playbackUri(copyId, index.fileId(copyId)) },
+        )
     }
     single<PlayerController> { get<AndroidPlayerController>() }
     single(createdAtStart = true) {

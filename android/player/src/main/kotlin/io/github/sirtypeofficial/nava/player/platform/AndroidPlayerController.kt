@@ -11,6 +11,8 @@ import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.PlayerState
 import io.github.sirtypeofficial.nava.player.QueueEntry
 import io.github.sirtypeofficial.nava.player.RepeatMode
+import io.github.sirtypeofficial.nava.player.SleepTick
+import io.github.sirtypeofficial.nava.player.SleepTimer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 class AndroidPlayerController(
     private val queue: DefaultQueueManager,
     private val client: PlayerClient,
+    private val sleep: SleepTimer = SleepTimer(clock = { 0L }),
     private val uriOf: (CopyId) -> String? = ::localContentUri,
 ) : PlayerController {
     private val stateFlow = MutableStateFlow(publishValue())
@@ -135,6 +138,11 @@ class AndroidPlayerController(
     fun polledPosition(): Long = client.pollPosition()
 
     private fun handleEnded() {
+        if (sleep.onTrackEnded() is SleepTick.Fire) {
+            client.pause()
+            publish()
+            return
+        }
         val before = queue.snapshot.value
         queue.onTrackEnded()
         val after = queue.snapshot.value
