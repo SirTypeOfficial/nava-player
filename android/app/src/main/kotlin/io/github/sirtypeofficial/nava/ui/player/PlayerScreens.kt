@@ -93,6 +93,8 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -138,6 +140,8 @@ fun MiniPlayer(
             modifier = Modifier
                 .fillMaxWidth()
                 .semantics {
+                    testTag = "nava-mini-player"
+                    testTagsAsResourceId = true
                     onClick(label = openLabel) {
                         onOpen()
                         true

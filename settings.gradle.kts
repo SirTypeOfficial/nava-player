@@ -35,4 +35,5 @@ include(
     ":android:local",
     ":android:telegram",
     ":android:app",
+    ":android:baselineprofile",
 )

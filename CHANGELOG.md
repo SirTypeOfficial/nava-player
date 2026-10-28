@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Release builds install a baseline profile on first launch (both flavours). A seed profile covers startup, Home, and Library. Generate the full profile on a device with the tasks in `docs/performance/baseline-profile.md`.
+
 ## [0.5.0] - 2026-10-28
 
 ### Added
