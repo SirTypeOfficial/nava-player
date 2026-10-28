@@ -18,10 +18,15 @@ import io.github.sirtypeofficial.nava.player.QueueOrigin
 import io.github.sirtypeofficial.nava.player.RepeatMode
 import io.github.sirtypeofficial.nava.player.SleepTimer
 import io.github.sirtypeofficial.nava.player.SleepTimerMode
+import io.github.sirtypeofficial.nava.settings.Lyrics
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.SleepTimerPreference
+import io.github.sirtypeofficial.nava.settings.TrackLyricsReader
+import io.github.sirtypeofficial.nava.settings.parseLrc
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -79,6 +84,7 @@ class NowPlayingViewModel(
     private val settings: SettingsRepository? = null,
     private val clock: () -> Long = System::currentTimeMillis,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val lyricsReader: TrackLyricsReader? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(NowPlayingUiState())
     val state: StateFlow<NowPlayingUiState> = _state.asStateFlow()
@@ -90,6 +96,15 @@ class NowPlayingViewModel(
     private var currentSource: FavoriteSource = FavoriteSource.Local
     private var sleepPreferenceTouched = false
     private val sleepWrite = Mutex()
+    private val _lyrics = MutableStateFlow(LyricsUiState())
+    val lyrics: StateFlow<LyricsUiState> = _lyrics.asStateFlow()
+    private val lyricsCache = LyricsCache()
+    private var lyricsJob: Job? = null
+    private var loadGeneration = 0
+    private var loadingKey: String? = null
+    private var playingCopyId: String? = null
+    private var playingSource: SourceKind = SourceKind.MediaStore
+    private var playingPath: String = ""
 
     init {
         viewModelScope.launch {
@@ -196,6 +211,93 @@ class NowPlayingViewModel(
 
     fun cancelSleep() = sleep.cancel()
 
+    fun showLyrics() = refreshLyrics(opening = true)
+
+    fun hideLyrics() {
+        loadGeneration += 1
+        lyricsJob?.cancel()
+        loadingKey = null
+        _lyrics.value = LyricsUiState()
+    }
+
+    private fun noteTrack(copyId: String?, row: LibraryRow?) {
+        val path = when {
+            row != null -> row.locatorSummary
+            copyId != null && copyId == playingCopyId -> playingPath
+            else -> ""
+        }
+        val source = row?.copy?.source ?: sourceHint(copyId)
+        val changed = copyId != playingCopyId || path != playingPath || source != playingSource
+        playingCopyId = copyId
+        playingPath = path
+        playingSource = source
+        if (!changed || _lyrics.value.phase == LyricsPhase.Closed) return
+        if (copyId == null) hideLyrics() else refreshLyrics()
+    }
+
+    private fun sourceHint(copyId: String?): SourceKind = when {
+        copyId?.startsWith("tg:") == true -> SourceKind.Telegram
+        copyId?.startsWith("saf:") == true -> SourceKind.Saf
+        else -> SourceKind.MediaStore
+    }
+
+    private fun refreshLyrics(opening: Boolean = false) {
+        val visible = opening || _lyrics.value.phase != LyricsPhase.Closed
+        if (!visible) return
+        val id = playingCopyId
+        val source = playingSource
+        if (id == null || source == SourceKind.Telegram) {
+            loadGeneration += 1
+            lyricsJob?.cancel()
+            loadingKey = null
+            _lyrics.value = LyricsUiState(phase = LyricsPhase.Empty, copyId = id)
+            return
+        }
+        val path = playingPath
+        val key = "$id\u0000$path"
+        when (val hit = lyricsCache.lookup(key)) {
+            is LyricsHit.Hit -> {
+                loadGeneration += 1
+                lyricsJob?.cancel()
+                loadingKey = null
+                publishLyrics(id, hit.lyrics)
+                return
+            }
+            LyricsHit.Miss -> Unit
+        }
+        if (loadingKey == key && _lyrics.value.phase == LyricsPhase.Loading) return
+        val generation = ++loadGeneration
+        loadingKey = key
+        _lyrics.value = LyricsUiState(phase = LyricsPhase.Loading, copyId = id)
+        lyricsJob?.cancel()
+        lyricsJob = viewModelScope.launch {
+            val raw = try {
+                withContext(ioDispatcher) { lyricsReader?.read(source, id, path) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            val parsed = raw?.let(::parseLrc)
+            lyricsCache.put(key, parsed)
+            if (generation != loadGeneration || _lyrics.value.phase == LyricsPhase.Closed) return@launch
+            publishLyrics(id, parsed)
+        }
+    }
+
+    private fun publishLyrics(copyId: String, parsed: Lyrics?) {
+        _lyrics.value = if (parsed == null) {
+            LyricsUiState(phase = LyricsPhase.Empty, copyId = copyId)
+        } else {
+            LyricsUiState(
+                phase = LyricsPhase.Ready,
+                copyId = copyId,
+                lines = parsed.lines,
+                synced = parsed.synced,
+            )
+        }
+    }
+
     private fun rememberSleep(value: SleepTimerPreference) {
         sleepPreferenceTouched = true
         _state.value = _state.value.copy(sleepPreference = value)
@@ -214,6 +316,7 @@ class NowPlayingViewModel(
         val cluster = row?.copy?.clusterId?.value ?: row?.copy?.id?.value
         currentCluster = cluster
         currentSource = if (row?.copy?.source == SourceKind.Telegram) FavoriteSource.Telegram else FavoriteSource.Local
+        noteTrack(current?.copyId?.value, row)
         val sleep = _state.value
         return NowPlayingUiState(
             hasTrack = current != null,

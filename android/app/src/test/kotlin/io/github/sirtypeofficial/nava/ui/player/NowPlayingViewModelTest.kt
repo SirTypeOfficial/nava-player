@@ -6,6 +6,8 @@ package io.github.sirtypeofficial.nava.ui.player
 import androidx.lifecycle.viewModelScope
 import io.github.sirtypeofficial.nava.library.FavoriteSource
 import io.github.sirtypeofficial.nava.model.CopyId
+import io.github.sirtypeofficial.nava.model.LibraryRow
+import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.player.PlayerState
 import io.github.sirtypeofficial.nava.player.QueueEntry
 import io.github.sirtypeofficial.nava.player.QueueOrigin
@@ -13,6 +15,8 @@ import io.github.sirtypeofficial.nava.player.RepeatMode
 import io.github.sirtypeofficial.nava.player.SleepTimer
 import io.github.sirtypeofficial.nava.player.SleepTimerMode
 import io.github.sirtypeofficial.nava.settings.SleepTimerPreference
+import io.github.sirtypeofficial.nava.settings.TrackLyricsReader
+import io.github.sirtypeofficial.nava.settings.currentLineIndex
 import io.github.sirtypeofficial.nava.ui.FakeFavoritesRepository
 import io.github.sirtypeofficial.nava.ui.FakeLibraryRepository
 import io.github.sirtypeofficial.nava.ui.FakePlayerController
@@ -22,6 +26,7 @@ import io.github.sirtypeofficial.nava.ui.sampleRow
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.advanceUntilIdle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -160,4 +165,163 @@ class NowPlayingViewModelTest {
             viewModel.viewModelScope.cancel()
         }
     }
+
+    @Test
+    fun `lyrics load for the playing track and stay cached`() = runVmTest {
+        var reads = 0
+        val reader = TrackLyricsReader { _, copyId, _ ->
+            reads += 1
+            if (copyId.endsWith(":2")) "[00:02.00]Second" else "[00:01.00]Hello\n[00:02.00]There"
+        }
+        val player = FakePlayerController()
+        val viewModel = lyricsModel(
+            rows = listOf(
+                lyricRow("ms:external:1", "/Music/Dawn.mp3"),
+                lyricRow("ms:external:2", "/Music/Dusk.mp3"),
+            ),
+            player = player,
+            reader = reader,
+            scheduler = testScheduler,
+        )
+        try {
+            player.emit(queued(0))
+            advanceUntilIdle()
+            viewModel.showLyrics()
+            advanceUntilIdle()
+            val ready = viewModel.lyrics.value
+            assertEquals(LyricsPhase.Ready, ready.phase)
+            assertTrue(ready.synced)
+            assertEquals(listOf("Hello", "There"), ready.lines.map { it.text })
+            assertEquals(0, currentLineIndex(ready.lines, 1_500))
+            assertEquals(1, currentLineIndex(ready.lines, 2_000))
+            viewModel.hideLyrics()
+            assertEquals(LyricsPhase.Closed, viewModel.lyrics.value.phase)
+            viewModel.showLyrics()
+            advanceUntilIdle()
+            assertEquals(1, reads)
+            assertEquals(LyricsPhase.Ready, viewModel.lyrics.value.phase)
+            player.emit(queued(1))
+            advanceUntilIdle()
+            assertEquals(2, reads)
+            assertEquals("Second", viewModel.lyrics.value.lines.single().text)
+            assertEquals("ms:external:2", viewModel.lyrics.value.copyId)
+        } finally {
+            viewModel.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun `plain text stays unsynced and a miss is empty`() = runVmTest {
+        val reader = TrackLyricsReader { _, _, _ -> "one\n\ntwo" }
+        val player = FakePlayerController()
+        val viewModel = lyricsModel(
+            rows = listOf(lyricRow("ms:external:1", "/Music/Dawn.mp3")),
+            player = player,
+            reader = reader,
+            scheduler = testScheduler,
+        )
+        try {
+            player.emit(queued(0))
+            advanceUntilIdle()
+            viewModel.showLyrics()
+            advanceUntilIdle()
+            assertEquals(LyricsPhase.Ready, viewModel.lyrics.value.phase)
+            assertFalse(viewModel.lyrics.value.synced)
+            assertEquals(listOf("one", "", "two"), viewModel.lyrics.value.lines.map { it.text })
+            val emptyPlayer = FakePlayerController()
+            val empty = lyricsModel(
+                rows = listOf(lyricRow("ms:external:1", "/Music/Dawn.mp3")),
+                player = emptyPlayer,
+                reader = TrackLyricsReader { _, _, _ -> null },
+                scheduler = testScheduler,
+            )
+            emptyPlayer.emit(queued(0))
+            advanceUntilIdle()
+            empty.showLyrics()
+            advanceUntilIdle()
+            assertEquals(LyricsPhase.Empty, empty.lyrics.value.phase)
+            empty.hideLyrics()
+            empty.showLyrics()
+            advanceUntilIdle()
+            assertEquals(LyricsPhase.Empty, empty.lyrics.value.phase)
+            empty.viewModelScope.cancel()
+        } finally {
+            viewModel.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun `telegram tracks do not read a file`() = runVmTest {
+        var reads = 0
+        val reader = TrackLyricsReader { _, _, _ ->
+            reads += 1
+            "[00:01.00]Nope"
+        }
+        val player = FakePlayerController()
+        val row = lyricRow("tg:device:1:2", "/ignored.mp3", telegram = true)
+        val viewModel = lyricsModel(
+            rows = listOf(row),
+            player = player,
+            reader = reader,
+            scheduler = testScheduler,
+        )
+        try {
+            player.emit(
+                PlayerState(
+                    queue = listOf(QueueEntry("e1", CopyId("tg:device:1:2"), QueueOrigin.Context)),
+                    currentIndex = 0,
+                    isPlaying = true,
+                    positionMs = 0,
+                    durationMs = 1_000,
+                    shuffle = false,
+                    repeat = RepeatMode.Off,
+                    speed = 1f,
+                    error = null,
+                ),
+            )
+            advanceUntilIdle()
+            viewModel.showLyrics()
+            advanceUntilIdle()
+            assertEquals(LyricsPhase.Empty, viewModel.lyrics.value.phase)
+            assertEquals(0, reads)
+        } finally {
+            viewModel.viewModelScope.cancel()
+        }
+    }
 }
+
+private fun lyricRow(id: String, path: String, telegram: Boolean = false): LibraryRow {
+    val base = sampleRow(id, "Dawn")
+    return base.copy(
+        copy = if (telegram) base.copy.copy(source = SourceKind.Telegram) else base.copy,
+        locatorSummary = path,
+    )
+}
+
+private fun lyricsModel(
+    rows: List<LibraryRow>,
+    player: FakePlayerController,
+    reader: TrackLyricsReader,
+    scheduler: TestCoroutineScheduler,
+): NowPlayingViewModel = NowPlayingViewModel(
+    repository = FakeLibraryRepository(MutableStateFlow(rows)),
+    player = player,
+    clock = { 1_000L },
+    ioDispatcher = StandardTestDispatcher(scheduler),
+    lyricsReader = reader,
+)
+
+private fun queued(index: Int): PlayerState = PlayerState(
+    queue = listOf(
+        QueueEntry("e1", CopyId("ms:external:1"), QueueOrigin.Context),
+        QueueEntry("e2", CopyId("ms:external:2"), QueueOrigin.Context),
+    ),
+    currentIndex = index,
+    isPlaying = true,
+    positionMs = 1_500,
+    durationMs = 180_000,
+    shuffle = false,
+    repeat = RepeatMode.Off,
+    speed = 1f,
+    error = null,
+)

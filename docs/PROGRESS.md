@@ -199,4 +199,10 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Tests: `WidgetStateTest` (push throttling, sample size). The 2000 px case now expects 8, matching the halving rule.
 - Open: not run on a device. An armed widget tap before the database is ready waits until the first screen, then opens Now Playing.
 - Operator: `.\gradlew.bat :android:player:testDebugUnitTest --tests io.github.sirtypeofficial.nava.player.platform.WidgetStateTest :android:app:assembleFossDebug --console=plain`
+### 2026-10-28 — p15 offline lyrics
+- Status: verified by the operator. 246 unit tests pass, both debug flavours assemble, `lintFossDebug` has no errors. Operator fixes: `animateColorAsState` import, a vararg ID3 test helper, and the LRU test expectation.
+- Files: `:shared:settings` LRC parser and tag text; `:android:local` sidecar plus 256 KiB head; `:android:app` Now Playing sheet and memory cache. No Room change. en + fa. `docs/features/lyrics.md`.
+- Tests: `LyricsParseTest`, `LyricsTagTest`, `LocalLyricsReaderTest`, `LyricsCacheTest`, `NowPlayingViewModelTest` lyrics cases.
+- Open: Telegram has no lyrics. No online lookup. Tags past 256 KiB, ID3v2.2, and ID3 unsync are missed. SYLT is used only for millisecond stamps. MP4 freeform atoms are not read. A sidecar that scoped storage hides falls back to embedded tags. Not run on a device.
+- Operator: `.\gradlew.bat :shared:settings:testAndroidHostTest --tests io.github.sirtypeofficial.nava.settings.LyricsParseTest --tests io.github.sirtypeofficial.nava.settings.LyricsTagTest :android:local:testDebugUnitTest --tests io.github.sirtypeofficial.nava.local.platform.LocalLyricsReaderTest :android:app:testFossDebugUnitTest --tests io.github.sirtypeofficial.nava.ui.player.NowPlayingViewModelTest --tests io.github.sirtypeofficial.nava.ui.player.LyricsCacheTest :android:app:assembleFossDebug --console=plain`
 

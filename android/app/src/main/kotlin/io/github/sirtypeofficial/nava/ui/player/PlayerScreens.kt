@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.Subject
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Icon
@@ -66,6 +67,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -248,6 +250,9 @@ fun NowPlayingScreen(
     onPlayNext: (Int) -> Unit,
     onAddToQueue: (Int) -> Unit,
     sleepActions: SleepTimerActions,
+    lyrics: LyricsUiState = LyricsUiState(),
+    onShowLyrics: () -> Unit = {},
+    onHideLyrics: () -> Unit = {},
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
@@ -287,6 +292,9 @@ fun NowPlayingScreen(
                 onPlayNext = onPlayNext,
                 onAddToQueue = onAddToQueue,
                 sleepActions = sleepActions,
+                lyrics = lyrics,
+                onShowLyrics = onShowLyrics,
+                onHideLyrics = onHideLyrics,
             )
         }
     }
@@ -313,13 +321,21 @@ private fun NowPlayingLayout(
     onPlayNext: (Int) -> Unit,
     onAddToQueue: (Int) -> Unit,
     sleepActions: SleepTimerActions,
+    lyrics: LyricsUiState,
+    onShowLyrics: () -> Unit,
+    onHideLyrics: () -> Unit,
 ) {
     var queueOpen by remember { mutableStateOf(false) }
     var sleepOpen by remember { mutableStateOf(false) }
+    val accent = LocalArtworkAccent.current
+    DisposableEffect(Unit) {
+        onDispose { onHideLyrics() }
+    }
     LaunchedEffect(state.hasTrack) {
         if (!state.hasTrack) {
             queueOpen = false
             sleepOpen = false
+            onHideLyrics()
         }
     }
     val artworkScale by animateFloatAsState(
@@ -343,6 +359,16 @@ private fun NowPlayingLayout(
                 }
                 Spacer(modifier = Modifier.weight(1f))
                 if (state.hasTrack) {
+                    TextButton(
+                        onClick = onShowLyrics,
+                        modifier = Modifier.heightIn(min = NavaSpacing.touch),
+                    ) {
+                        Icon(Icons.Filled.Subject, contentDescription = null)
+                        Text(
+                            text = stringResource(R.string.action_lyrics),
+                            modifier = Modifier.padding(start = NavaSpacing.sm),
+                        )
+                    }
                     IconButton(onClick = hapticClick(onFavorite), modifier = Modifier.size(NavaSpacing.touch)) {
                         Icon(
                             imageVector = if (state.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
@@ -426,6 +452,16 @@ private fun NowPlayingLayout(
     }
     if (sleepOpen) {
         SleepTimerSheet(state = state, onClose = { sleepOpen = false }, actions = sleepActions)
+    }
+    if (lyrics.phase != LyricsPhase.Closed) {
+        LyricsSheet(
+            player = state,
+            lyrics = lyrics,
+            accent = accent,
+            reduced = reduced,
+            onSeek = onSeek,
+            onClose = onHideLyrics,
+        )
     }
 }
 
