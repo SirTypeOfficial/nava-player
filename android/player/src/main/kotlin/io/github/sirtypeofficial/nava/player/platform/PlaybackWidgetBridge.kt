@@ -60,6 +60,8 @@ class PlaybackWidgetBridge(
         if (Build.VERSION.SDK_INT >= 33) {
             service.registerReceiver(refreshReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
+            // Flags only exist from API 33; the broadcast is package-scoped via setPackage.
+            @Suppress("UnspecifiedRegisterReceiverFlag")
             service.registerReceiver(refreshReceiver, filter)
         }
         onPlaybackChanged()

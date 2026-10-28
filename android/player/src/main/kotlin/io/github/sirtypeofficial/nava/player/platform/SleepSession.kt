@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Nava contributors
 
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package io.github.sirtypeofficial.nava.player.platform
 
 import android.os.Bundle
@@ -8,6 +10,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -42,10 +45,10 @@ internal open class SleepSessionCallback(
         args: Bundle,
     ): ListenableFuture<SessionResult> {
         if (controller.packageName != ownerPackage) {
-            return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_PERMISSION_DENIED))
+            return Futures.immediateFuture(SessionResult(SessionError.ERROR_PERMISSION_DENIED))
         }
         val action = sleepAction(customCommand.customAction)
-            ?: return Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
+            ?: return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
         val ok = applySleepAction(
             action = action,
             timer = sleep,
@@ -54,7 +57,7 @@ internal open class SleepSessionCallback(
             fade = args.getBoolean(SLEEP_EXTRA_FADE),
             mediaId = session.player.currentMediaItem?.mediaId,
         )
-        val code = if (ok) SessionResult.RESULT_SUCCESS else SessionResult.RESULT_ERROR_BAD_VALUE
+        val code = if (ok) SessionResult.RESULT_SUCCESS else SessionError.ERROR_BAD_VALUE
         return Futures.immediateFuture(SessionResult(code))
     }
 }
