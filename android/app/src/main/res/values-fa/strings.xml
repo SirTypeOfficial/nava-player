@@ -5,6 +5,9 @@
     <string name="nav_library">کتابخانه</string>
     <string name="nav_search">جستجو</string>
     <string name="nav_settings">تنظیمات</string>
+    <string name="nav_folders">پوشه‌ها</string>
+    <string name="state_selected">انتخاب‌شده</string>
+    <string name="state_not_selected">انتخاب‌نشده</string>
     <string name="library_tab_songs">قطعه&#x200c;ها</string>
     <string name="library_tab_albums">آلبوم&#x200c;ها</string>
     <string name="library_tab_artists">هنرمندها</string>

@@ -14,6 +14,7 @@ koin = "4.2.2"
 coroutines = "1.11.0"
 media3 = "1.11.1"
 robolectric = "4.17"
+composeUiTest = "1.12.0-beta01"
 navigation = "2.9.1"
 lifecycle = "2.9.2"
 materialIcons = "1.7.8"
@@ -54,6 +55,8 @@ media3-datasource = { module = "androidx.media3:media3-datasource", version.ref 
 media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
 media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+androidx-compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4", version.ref = "composeUiTest" }
+androidx-compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest", version.ref = "composeUiTest" }
 androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "navigation" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }

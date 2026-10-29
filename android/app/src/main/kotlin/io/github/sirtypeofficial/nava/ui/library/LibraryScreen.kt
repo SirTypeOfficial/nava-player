@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.ui.draw.clip
@@ -125,6 +126,7 @@ fun LibraryRoute(
     onSmartPlaylist: (SmartList) -> Unit,
     onFolder: (String) -> Unit,
     onHiddenItems: () -> Unit,
+    onSettings: () -> Unit,
     startTab: LibraryTab? = null,
 ) {
     val context = LocalContext.current
@@ -180,6 +182,7 @@ fun LibraryRoute(
         folders = folders,
         onFolder = onFolder,
         onHiddenItems = onHiddenItems,
+        onSettings = onSettings,
         onAlbum = onAlbum,
         onArtist = onArtist,
         playlistContent = { report ->
@@ -233,6 +236,7 @@ fun LibraryScreen(
     playlistContent: @Composable (report: (String) -> Unit) -> Unit,
     onGrant: () -> Unit,
     onRetry: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     val playNextMessage = stringResource(R.string.snackbar_play_next)
     val queuedMessage = stringResource(R.string.snackbar_added_to_queue)
@@ -272,6 +276,7 @@ fun LibraryScreen(
             onArtist = onArtist,
             onGrant = onGrant,
             onRetry = onRetry,
+            onSettings = onSettings,
             report = report,
             playlistContent = playlistContent,
         )
@@ -301,6 +306,7 @@ private fun LibraryColumn(
     onArtist: (String) -> Unit,
     onGrant: () -> Unit,
     onRetry: () -> Unit,
+    onSettings: () -> Unit,
     report: (String) -> Unit,
     playlistContent: @Composable (report: (String) -> Unit) -> Unit,
 ) {
@@ -321,6 +327,9 @@ private fun LibraryColumn(
                 if (state.tab == LibraryTab.Folders && state.access == AccessState.Ready) {
                     FolderSortMenu(state.folderSort, onFolderSort)
                     HiddenItemsMenu(onHiddenItems)
+                }
+                IconButton(onClick = onSettings) {
+                    Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.nav_settings))
                 }
             },
         )

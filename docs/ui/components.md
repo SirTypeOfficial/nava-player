@@ -16,7 +16,9 @@ Package `io.github.sirtypeofficial.nava.designsystem.component`. Each component 
 
 States: playing, paused, buffering (toggle slot shows a 24 dp progress circle and ignores `onToggle`). Hidden by the shell when the queue is empty, not by an internal flag.
 
-The bar is a rounded card (`NavaRadius.medium`) inset above the bottom navigation. Its surface is the theme container mixed toward the artwork accent, animated over `MotionEmphasizedMs`, and capped by `tintKeepingContrast` so the title stays WCAG AA. A 2 dp progress line uses the accent only when that color meets 3:1 on the tinted surface. Play/pause and next are visible; previous stays a swipe and an accessibility action. The artwork is a shared element (`SharedTransitionLayout`, Compose 1.12) into Now Playing.
+The bar is a floating glass pill (`NavaTokens.Radius.pill`) just above the navigation pill. Its surface is the theme surface mixed toward the artwork accent (`miniPlayerFill`, capped by `tintKeepingContrast`) at about 70% alpha with a 1 dp hairline, animated over `MotionEmphasizedMs`. On API 31 the glass fill is also blurred. A 2 dp progress line uses the accent only when that color meets 3:1 on the tinted surface. Play/pause and next are visible; previous is a swipe toward the layout start and an accessibility action. A swipe toward the layout end skips next. The pill springs back. The artwork is a shared element (`SharedTransitionLayout`, Compose 1.12) into Now Playing.
+
+The navigation pill uses the same glass tokens: Home, Library, and Folders, with the selected item in the accent tint, and a separate round Search button. Settings is a gear on Home and Library.
 
 ## TrackRow
 

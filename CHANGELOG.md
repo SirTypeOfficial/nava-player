@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The bottom bar is a floating glass pill: Home, Library, and Folders, with a separate Search button. Settings is a gear on the Home and Library top bars. The mini player floats above that pill, tinted from the artwork, and a sideways swipe skips toward the layout end or start. English and Persian.
 - Hide duplicates is on unless you turned it off. A new install, and an install that never stored the switch, hide extra copies. A switch you set to off stays off.
 - The Songs list returns to the top when the sort or the Telegram filter changes. Opening the list again keeps the place you had scrolled to.
 
