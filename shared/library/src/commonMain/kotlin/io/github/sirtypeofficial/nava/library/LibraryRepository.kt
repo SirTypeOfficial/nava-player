@@ -728,6 +728,7 @@ private fun StoredCopyRow.toLibraryRow(): LibraryRow = LibraryRow(
     isPreferred = clusterId == null || id == preferredCopyId,
     mediaStoreAlbumId = mediaStoreAlbumId,
     mediaStoreId = mediaStoreId,
+    folder = relativeFolder?.trim().orEmpty(),
 )
 
 private fun StoredCopyRow.toTrackCopy(): TrackCopy = TrackCopy(

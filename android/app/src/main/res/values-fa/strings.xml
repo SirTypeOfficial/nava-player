@@ -8,6 +8,7 @@
     <string name="library_tab_songs">قطعه&#x200c;ها</string>
     <string name="library_tab_albums">آلبوم&#x200c;ها</string>
     <string name="library_tab_artists">هنرمندها</string>
+    <string name="library_tab_folders">پوشه&#x200c;ها</string>
     <string name="empty_permission_title">موسیقی روی این گوشی</string>
     <string name="empty_permission_body">نوا ن&#x200c;می&#x200c;تواند موسیقی گوشی را بخواند.</string>
     <string name="permission_allow">اجازه دسترسی</string>
@@ -18,6 +19,8 @@
     <string name="empty_albums_body">قطعه&#x200c;ها هنوز در زبانهٔ قطعه&#x200c;ها هستند.</string>
     <string name="empty_artists_title">هنوز هنرمندی نیست</string>
     <string name="empty_artists_body">قطعه&#x200c;ها هنوز در زبانهٔ قطعه&#x200c;ها هستند.</string>
+    <string name="empty_folders_title">هنوز پوشه&#x200c;ای نیست</string>
+    <string name="empty_folders_body">قطعه&#x200c;های پوشه&#x200c;های موسیقی اینجا نشان داده می&#x200c;شوند.</string>
     <string name="action_show_songs">برو به قطعه&#x200c;ها</string>
     <string name="action_song_menu">کارهای آهنگ</string>
     <string name="action_play_next">پخش بعدی</string>
@@ -31,6 +34,11 @@
     <string name="sort_date_added">تاریخ افزودن</string>
     <string name="sort_duration">مدت</string>
     <string name="sort_file_name">نام فایل</string>
+    <string name="sort_folder">پوشه</string>
+    <string name="sort_name_az">نام الف تا ی</string>
+    <string name="sort_name_za">نام ی تا الف</string>
+    <string name="sort_song_count">تعداد قطعه&#x200c;ها</string>
+    <string name="folder_unknown">پوشه نامشخص</string>
     <string name="sort_ascending">صعودی</string>
     <string name="sort_descending">نزولی</string>
     <string name="settings_playback">پخش</string>

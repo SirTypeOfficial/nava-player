@@ -12,6 +12,8 @@ import io.github.sirtypeofficial.nava.ui.FakeScanner
 import io.github.sirtypeofficial.nava.ui.FakeSettings
 import io.github.sirtypeofficial.nava.ui.runVmTest
 import io.github.sirtypeofficial.nava.player.NextUpRule
+import io.github.sirtypeofficial.nava.settings.FolderSort
+import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
 import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.settings.SongSortField
 import io.github.sirtypeofficial.nava.ui.sampleRow
@@ -155,5 +157,55 @@ class LibraryViewModelTest {
         advanceUntilIdle()
         assertFalse(viewModel.state.value.scanFailed)
         assertEquals(listOf(SyncReason.ColdStart, SyncReason.UserRefresh), scanner.reasons)
+    }
+
+    @Test
+    fun `folders tab applies music-folder rules and persists sort`() = runVmTest {
+        val older = sampleRow("a", "Older", folder = "Music/A").let { row ->
+            row.copy(copy = row.copy.copy(addedAtEpochMs = 1), locatorSummary = "Music/A/a.mp3")
+        }
+        val newer = sampleRow("b", "Newer", folder = "Music/B").let { row ->
+            row.copy(copy = row.copy.copy(addedAtEpochMs = 20), locatorSummary = "Music/B/b.mp3")
+        }
+        val hidden = sampleRow("p", "Pod", folder = "Podcasts")
+        val settings = FakeSettings()
+        val viewModel = LibraryViewModel(
+            FakeLibraryRepository(MutableStateFlow(listOf(older, newer, hidden))),
+            FakePlayerController(),
+            FakePermissions(true),
+            FakeScanner(),
+            settings,
+        )
+        advanceUntilIdle()
+        viewModel.selectTab(LibraryTab.Folders)
+        assertEquals(LibraryTab.Folders, viewModel.state.value.tab)
+        assertEquals(listOf("Music/A", "Music/B", "Podcasts"), viewModel.folders.value.map { it.path })
+        settings.setLibraryScan(LibraryScanFilter(excludeFolders = setOf("Podcasts")))
+        advanceUntilIdle()
+        assertEquals(listOf("A", "B"), viewModel.folders.value.map { it.name })
+        viewModel.setFolderSort(FolderSort.RecentlyAdded)
+        advanceUntilIdle()
+        assertEquals(FolderSort.RecentlyAdded, viewModel.state.value.folderSort)
+        assertEquals(listOf("B", "A"), viewModel.folders.value.map { it.name })
+    }
+
+    @Test
+    fun `folder song sort is persisted and orders path then file name`() = runVmTest {
+        val ten = sampleRow("10", "Ten", folder = "Music/A").copy(locatorSummary = "Music/A/track10.mp3")
+        val two = sampleRow("2", "Two", folder = "Music/A").copy(locatorSummary = "Music/A/track2.mp3")
+        val settings = FakeSettings()
+        val viewModel = LibraryViewModel(
+            FakeLibraryRepository(MutableStateFlow(listOf(ten, two))),
+            FakePlayerController(),
+            FakePermissions(true),
+            FakeScanner(),
+            settings,
+        )
+        advanceUntilIdle()
+        val sort = SongSort(SongSortField.Folder, descending = false)
+        viewModel.setSongSort(sort)
+        advanceUntilIdle()
+        assertEquals(sort, viewModel.state.value.songSort)
+        assertEquals(listOf("Two", "Ten"), viewModel.songs.asSnapshot().map { it.copy.title })
     }
 }

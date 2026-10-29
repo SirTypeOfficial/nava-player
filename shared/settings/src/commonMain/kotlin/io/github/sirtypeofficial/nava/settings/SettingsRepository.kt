@@ -43,6 +43,9 @@ interface SettingsRepository {
     val songSort: Flow<SongSort>
     suspend fun setSongSort(sort: SongSort)
 
+    val folderSort: Flow<FolderSort>
+    suspend fun setFolderSort(sort: FolderSort)
+
     val telegramChatIds: Flow<Set<Long>>
     suspend fun setTelegramChatIds(ids: Set<Long>)
 
@@ -75,7 +78,9 @@ interface SettingsRepository {
     suspend fun setSleepTimer(value: SleepTimerPreference)
 }
 
-enum class SongSortField { Title, Artist, Album, DateAdded, Duration, FileName }
+enum class SongSortField { Title, Artist, Album, DateAdded, Duration, FileName, Folder }
+
+enum class FolderSort { NameAsc, NameDesc, SongCount, RecentlyAdded }
 
 data class SongSort(
     val field: SongSortField = SongSortField.Title,
@@ -91,6 +96,7 @@ fun SongSortField.storageKey(): String = when (this) {
     SongSortField.DateAdded -> "date_added"
     SongSortField.Duration -> "duration"
     SongSortField.FileName -> "file_name"
+    SongSortField.Folder -> "folder"
 }
 
 fun songSortFieldOf(value: String?): SongSortField = when (value) {
@@ -99,7 +105,22 @@ fun songSortFieldOf(value: String?): SongSortField = when (value) {
     "date_added" -> SongSortField.DateAdded
     "duration" -> SongSortField.Duration
     "file_name" -> SongSortField.FileName
+    "folder" -> SongSortField.Folder
     else -> SongSortField.Title
+}
+
+fun FolderSort.storageKey(): String = when (this) {
+    FolderSort.NameAsc -> "name_asc"
+    FolderSort.NameDesc -> "name_desc"
+    FolderSort.SongCount -> "song_count"
+    FolderSort.RecentlyAdded -> "recently_added"
+}
+
+fun folderSortOf(value: String?): FolderSort = when (value) {
+    "name_desc" -> FolderSort.NameDesc
+    "song_count" -> FolderSort.SongCount
+    "recently_added" -> FolderSort.RecentlyAdded
+    else -> FolderSort.NameAsc
 }
 
 class DataStoreSettingsRepository(
@@ -171,6 +192,12 @@ class DataStoreSettingsRepository(
             prefs[SONG_SORT] = sort.field.storageKey()
             prefs[SONG_SORT_DESC] = sort.descending
         }
+    }
+
+    override val folderSort: Flow<FolderSort> = store.data.map { prefs -> folderSortOf(prefs[FOLDER_SORT]) }
+
+    override suspend fun setFolderSort(sort: FolderSort) {
+        store.edit { prefs -> prefs[FOLDER_SORT] = sort.storageKey() }
     }
 
     override val telegramChatIds: Flow<Set<Long>> = store.data.map { prefs ->
@@ -313,6 +340,7 @@ private val CRASH_REPORTS = booleanPreferencesKey("crash_reports_enabled")
 private val NEXT_UP = stringPreferencesKey("next_up_rule")
 private val SONG_SORT = stringPreferencesKey("song_sort")
 private val SONG_SORT_DESC = booleanPreferencesKey("song_sort_desc")
+private val FOLDER_SORT = stringPreferencesKey("folder_sort")
 private val TELEGRAM_CHATS = stringSetPreferencesKey("telegram_music_chats")
 private val TELEGRAM_CURSORS = stringPreferencesKey("telegram_sync_cursors")
 private val TELEGRAM_HAD_SESSION = booleanPreferencesKey("telegram_had_session")

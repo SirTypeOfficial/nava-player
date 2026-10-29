@@ -164,6 +164,7 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                     onArtist = { nav.navigate(artistRoute(it)) },
                     onPlaylist = { nav.navigate(userPlaylistRoute(it)) },
                     onSmartPlaylist = { nav.navigate(smartPlaylistRoute(it)) },
+                    onFolder = { nav.navigate(folderRoute(it)) },
                 )
             }
             composable(SEARCH) {
@@ -188,6 +189,7 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                     onArtist = { nav.navigate(artistRoute(it)) },
                     onPlaylist = { nav.navigate(userPlaylistRoute(it)) },
                     onSmartPlaylist = { nav.navigate(smartPlaylistRoute(it)) },
+                    onFolder = { nav.navigate(folderRoute(it)) },
                 )
             }
             composable(FOLDERS) {

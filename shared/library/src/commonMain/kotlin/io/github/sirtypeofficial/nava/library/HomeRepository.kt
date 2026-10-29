@@ -25,6 +25,7 @@ class HomeRepositoryImpl(
         return buildHome(read(now, hideDuplicates), hour)
     }
 
+    @Suppress("UNUSED_PARAMETER") // Home shelves always dedupe; the library switch is not applied.
     private suspend fun read(now: Long, hideDuplicates: Boolean): HomeInput {
         val artistOf = library.copyArtistLinks()
             .groupBy { it.copyId }
@@ -48,11 +49,9 @@ class HomeRepositoryImpl(
                 clusterKeys = membership[row.id].orEmpty().toSet(),
             )
         }
-        val tracks = library.observeCopies().first()
-            .filter { row ->
-                !hideDuplicates || row.preferredCopyId == null || row.preferredCopyId == row.id
-            }
-            .map { row -> row.toHomeTrack(artistOf, stats, favorites) }
+        val tracks = attributeClusterPlayCount(
+            library.observeCopies().first().map { row -> row.toHomeTrack(artistOf, stats, favorites) },
+        )
         val plays = playlists.history().map { HomePlay(it.clusterKey, it.playedAtMs) }
         return HomeInput(
             tracks = tracks,
@@ -87,5 +86,30 @@ private fun StoredCopyRow.toHomeTrack(
         favoritedAtMs = favorite?.favoritedAtMs,
         mediaStoreAlbumId = mediaStoreAlbumId,
         telegram = sourceKind == "telegram" || sourceKind == "telegram_downloaded",
+        preferred = clusterId == null || preferredCopyId == null || preferredCopyId == id,
     )
+}
+
+/**
+ * A cluster stores one play count and the loader copies it onto every member.
+ * Keep that count on the same row [dedupeHomeShelf] will keep, so a later sum
+ * does not count the cluster twice.
+ */
+private fun attributeClusterPlayCount(tracks: List<HomeTrack>): List<HomeTrack> {
+    if (tracks.size < 2) return tracks
+    val groups = LinkedHashMap<String, MutableList<Int>>()
+    tracks.forEachIndexed { index, track ->
+        groups.getOrPut(track.clusterKey) { mutableListOf() }.add(index)
+    }
+    val playCount = IntArray(tracks.size)
+    for (indices in groups.values) {
+        val pool = indices.filter { tracks[it].preferred }.ifEmpty { indices }
+        val keeper = pool.maxWith(
+            compareBy<Int> { tracks[it].lastPlayedAtMs ?: tracks[it].addedAtMs }.thenBy { it },
+        )
+        playCount[keeper] = indices.maxOf { tracks[it].playCount }
+    }
+    return tracks.mapIndexed { index, track ->
+        if (track.playCount == playCount[index]) track else track.copy(playCount = playCount[index])
+    }
 }

@@ -16,6 +16,9 @@ import io.github.sirtypeofficial.nava.player.QueueContext
 import io.github.sirtypeofficial.nava.player.naturalCompare
 import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.settings.SongSortField
+import io.github.sirtypeofficial.nava.ui.library.compareFolderThenFile
+import io.github.sirtypeofficial.nava.ui.library.folderCollator
+import java.text.Collator
 
 internal fun LibraryRow.toQueueCandidate(): QueueCandidate {
     val path = locatorSummary
@@ -36,7 +39,11 @@ internal fun LibraryRow.toQueueCandidate(): QueueCandidate {
     )
 }
 
-internal fun sortedSongs(rows: List<LibraryRow>, sort: SongSort): List<LibraryRow> {
+internal fun sortedSongs(
+    rows: List<LibraryRow>,
+    sort: SongSort,
+    collator: Collator = folderCollator(),
+): List<LibraryRow> {
     val comparator = Comparator<LibraryRow> { left, right ->
         val cmp = when (sort.field) {
             SongSortField.Title -> left.copy.title.compareTo(right.copy.title, ignoreCase = true)
@@ -45,6 +52,7 @@ internal fun sortedSongs(rows: List<LibraryRow>, sort: SongSort): List<LibraryRo
             SongSortField.DateAdded -> left.copy.addedAtEpochMs.compareTo(right.copy.addedAtEpochMs)
             SongSortField.Duration -> left.copy.durationMs.compareTo(right.copy.durationMs)
             SongSortField.FileName -> naturalCompare(left.toQueueCandidate().fileName, right.toQueueCandidate().fileName)
+            SongSortField.Folder -> compareFolderThenFile(left, right, collator)
         }
         if (sort.descending) -cmp else cmp
     }

@@ -7,7 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Library has a Folders tab in the same row as Albums and Playlists. A folder shows its name, a shortened path, the song count, and up to four album covers. Sort by name (A–Z or Z–A), song count, or recently added. The choice is saved. Opening a folder plays its songs in file-name order (2 before 10), with Play, Shuffle, and the usual song actions. Only folders allowed by the Music folders rules are listed. English and Persian.
+- The Songs sort menu can sort by folder. Songs are ordered by folder path, then file name, and each folder name is shown as a group header while that sort is selected. The choice is saved.
+
 ### Changed
+- Home shelves show one copy of a song even when Hide duplicates is off. A repeated track is kept once, at its most recent row. A duplicate cluster is kept as the preferred copy. Most played adds the play counts of the merged rows, and each shelf is filled back up to its limit after duplicates are removed.
 - Settings opens as six categories: Playback, Library & folders, Appearance, Telegram, Privacy, and About. Music folders is its own list: a shortened path, a song count, and one Default / Included / Excluded control per folder, plus search and SAF add-folder. Appearance and the crash-report switch appear once. Preset and accent themes use that accent for secondary and tertiary as well as primary. English and Persian.
 - Home “Jump back in” is an equal-width two-column grid. Each tile has 56 dp artwork, a bold two-line title, and the same width as its pair. A leftover tile spans the row.
 - Song lists, including Recently added, load embedded artwork, then the album-art content URI, then the note placeholder.

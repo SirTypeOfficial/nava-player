@@ -49,6 +49,7 @@ data class HomeTrack(
     val favoritedAtMs: Long?,
     val mediaStoreAlbumId: Long?,
     val telegram: Boolean,
+    val preferred: Boolean = true,
 )
 
 data class HomeAlbum(
@@ -145,7 +146,17 @@ fun greetingFor(hour: Int): Greeting = when (hour) {
 
 fun buildHome(input: HomeInput, hour: Int): HomeModel {
     val now = input.nowMs
-    val tracks = input.tracks.filter { it.addedAtMs <= now }
+    val tracks = dedupeHomeShelf(
+        rows = input.tracks.filter { it.addedAtMs <= now },
+        limit = Int.MAX_VALUE,
+        sumPlayCounts = true,
+        id = { it.copyId },
+        clusterKey = { it.clusterKey },
+        preferred = { it.preferred },
+        atMs = { it.lastPlayedAtMs ?: it.addedAtMs },
+        playCount = { it.playCount },
+        withPlayCount = { track, count -> track.copy(playCount = count) },
+    )
     val window = windowCounts(input.plays, now)
     val recent = recentlyPlayed(tracks, now)
     val most = mostPlayed(tracks, window, now)

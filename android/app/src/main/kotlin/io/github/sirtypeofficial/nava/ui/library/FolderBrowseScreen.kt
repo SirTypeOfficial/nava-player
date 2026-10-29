@@ -7,6 +7,7 @@ package io.github.sirtypeofficial.nava.ui.library
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,16 +29,22 @@ import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.library.LibraryQuery
 import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.player.NextUpRule
+import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueContext
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.ui.components.DetailTopBar
 import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
+import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
+import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import io.github.sirtypeofficial.nava.ui.playback.playVisible
+import io.github.sirtypeofficial.nava.ui.playlist.LibrarySongMenu
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
@@ -90,32 +97,56 @@ fun FolderSongsRoute(
     val songs = viewModel.songs.collectAsLazyPagingItems()
     val unknownTitle = stringResource(R.string.unknown_title)
     val unknownArtist = stringResource(R.string.unknown_artist)
-    Column(modifier = Modifier.fillMaxSize()) {
-        DetailTopBar(title = isolate(folder), showTitle = true, onBack = onBack)
-        when {
-            songs.loadState.refresh is LoadState.Loading && songs.itemCount == 0 ->
-                SkeletonLines(modifier = Modifier.fillMaxSize())
-            songs.itemCount == 0 && songs.loadState.refresh is LoadState.NotLoading ->
-                Text(
-                    text = stringResource(R.string.search_folder_empty),
-                    modifier = Modifier.padding(NavaSpacing.lg),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
-                items(
-                    count = songs.itemCount,
-                    key = { index -> songs.peek(index)?.copy?.id?.value ?: "folder-song-$index" },
-                    contentType = { "song" },
-                ) { index ->
-                    val row = songs[index] ?: return@items
-                    TrackRow(
-                        title = row.copy.title.ifBlank { unknownTitle },
-                        artist = row.copy.artists.joinToString().ifBlank { unknownArtist },
-                        durationMs = row.copy.durationMs,
-                        albumId = row.mediaStoreAlbumId,
-                        mediaStoreId = row.mediaStoreId,
-                        onClick = { viewModel.play(row.copy.id.value) },
+    val playNextMessage = stringResource(R.string.snackbar_play_next)
+    val queuedMessage = stringResource(R.string.snackbar_added_to_queue)
+    val title = isolate(
+        folderGroupTitle(folder, stringResource(R.string.settings_internal_storage)).ifBlank { folder },
+    )
+    WithSnackbar(Modifier.fillMaxSize()) { report ->
+        Column(modifier = Modifier.fillMaxSize()) {
+            DetailTopBar(title = title, showTitle = true, onBack = onBack)
+            when {
+                songs.loadState.refresh is LoadState.Loading && songs.itemCount == 0 ->
+                    SkeletonLines(modifier = Modifier.weight(1f).fillMaxWidth())
+                songs.itemCount == 0 && songs.loadState.refresh is LoadState.NotLoading ->
+                    Text(
+                        text = stringResource(R.string.search_folder_empty),
+                        modifier = Modifier.padding(NavaSpacing.lg),
+                        style = MaterialTheme.typography.bodyLarge,
                     )
+                else -> {
+                    if (songs.itemCount > 0) SongPlayActions(viewModel::playAll)
+                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                        items(
+                            count = songs.itemCount,
+                            key = { index -> songs.peek(index)?.copy?.id?.value ?: "folder-song-$index" },
+                            contentType = { "song" },
+                        ) { index ->
+                            val row = songs[index] ?: return@items
+                            TrackRow(
+                                title = row.copy.title.ifBlank { unknownTitle },
+                                artist = row.copy.artists.joinToString().ifBlank { unknownArtist },
+                                durationMs = row.copy.durationMs,
+                                albumId = row.mediaStoreAlbumId,
+                                mediaStoreId = row.mediaStoreId,
+                                sourceLabel = trackSourceLabel(row.copy.source),
+                                onClick = { viewModel.play(row.copy.id.value) },
+                                trailing = {
+                                    LibrarySongMenu(
+                                        row = row,
+                                        onPlayNext = {
+                                            viewModel.playNext(row.copy.id.value)
+                                            report(playNextMessage)
+                                        },
+                                        onAddToQueue = {
+                                            viewModel.addToQueue(row.copy.id.value)
+                                            report(queuedMessage)
+                                        },
+                                    )
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -135,18 +166,27 @@ private class FolderSongsViewModel(
     private val player: PlayerController,
     private val settings: SettingsRepository,
 ) : ViewModel() {
-    val songs = repository.pagedSongs(LibraryQuery(folderPrefix = folder)).cachedIn(viewModelScope)
+    val songs = settings.hideDuplicates.flatMapLatest { hide ->
+        repository.pagedSongs(
+            LibraryQuery(folderPrefix = folder, hideDuplicates = hide),
+            ordered = { rows -> rows.sortedWith { left, right -> compareFileName(left, right) } },
+        )
+    }.cachedIn(viewModelScope)
     private var nextUp = NextUpRule.SameContext
+    private var hideDuplicates = false
 
     init {
         viewModelScope.launch {
             settings.nextUpRule.collect { nextUp = NextUpRule.fromKey(it) }
         }
+        viewModelScope.launch {
+            settings.hideDuplicates.collect { hideDuplicates = it }
+        }
     }
 
     fun play(copyId: String) {
         viewModelScope.launch {
-            val rows = repository.songs(LibraryQuery(folderPrefix = folder), null, Int.MAX_VALUE).items
+            val rows = orderedRows()
             val index = rows.indexOfFirst { it.copy.id.value == copyId }
             if (index < 0) return@launch
             player.playVisible(
@@ -158,4 +198,39 @@ private class FolderSongsViewModel(
             )
         }
     }
+
+    fun playAll(shuffle: Boolean) {
+        viewModelScope.launch {
+            val rows = orderedRows()
+            if (rows.isEmpty()) return@launch
+            player.play(
+                PlayRequest(
+                    copyIds = rows.map { it.copy.id },
+                    startIndex = 0,
+                    contextLabel = null,
+                    shuffle = shuffle,
+                    context = QueueContext.Folder(folder),
+                ),
+            )
+        }
+    }
+
+    fun playNext(copyId: String) {
+        viewModelScope.launch {
+            if (orderedRows().none { it.copy.id.value == copyId }) return@launch
+            player.playNext(CopyId(copyId))
+        }
+    }
+
+    fun addToQueue(copyId: String) {
+        viewModelScope.launch {
+            if (orderedRows().none { it.copy.id.value == copyId }) return@launch
+            player.addToQueue(CopyId(copyId))
+        }
+    }
+
+    private suspend fun orderedRows() =
+        repository.songs(LibraryQuery(folderPrefix = folder, hideDuplicates = hideDuplicates), null, Int.MAX_VALUE)
+            .items
+            .sortedWith { left, right -> compareFileName(left, right) }
 }

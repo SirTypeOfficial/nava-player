@@ -89,6 +89,11 @@ class SettingsRepositoryTest {
         repository.setSongSort(SongSort(SongSortField.FileName, descending = true))
         assertEquals("same_album", repository.nextUpRule.first())
         assertEquals(SongSort(SongSortField.FileName, descending = true), repository.songSort.first())
+        assertEquals(FolderSort.NameAsc, repository.folderSort.first())
+        repository.setFolderSort(FolderSort.SongCount)
+        repository.setSongSort(SongSort(SongSortField.Folder, descending = false))
+        assertEquals(FolderSort.SongCount, repository.folderSort.first())
+        assertEquals(SongSort(SongSortField.Folder, descending = false), repository.songSort.first())
     }
 
     @Test

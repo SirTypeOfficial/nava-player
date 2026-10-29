@@ -39,6 +39,7 @@ import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
+import io.github.sirtypeofficial.nava.settings.FolderSort
 import io.github.sirtypeofficial.nava.settings.AudioSettings
 import io.github.sirtypeofficial.nava.settings.EqualizerCatalog
 import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
@@ -62,7 +63,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 
-internal fun sampleRow(id: String, title: String, artist: String = "Artist"): LibraryRow = LibraryRow(
+internal fun sampleRow(id: String, title: String, artist: String = "Artist", folder: String = ""): LibraryRow = LibraryRow(
     copy = TrackCopy(
         id = CopyId(id),
         source = SourceKind.MediaStore,
@@ -82,6 +83,7 @@ internal fun sampleRow(id: String, title: String, artist: String = "Artist"): Li
     locatorSummary = "",
     clusterSize = 1,
     isPreferred = true,
+    folder = folder,
 )
 
 internal class FakeSettings(initial: Boolean = false) : SettingsRepository {
@@ -135,6 +137,12 @@ internal class FakeSettings(initial: Boolean = false) : SettingsRepository {
     override val songSort: Flow<SongSort> = sort
     override suspend fun setSongSort(value: SongSort) {
         sort.value = value
+    }
+
+    private val folders = MutableStateFlow(FolderSort.NameAsc)
+    override val folderSort: Flow<FolderSort> = folders
+    override suspend fun setFolderSort(value: FolderSort) {
+        folders.value = value
     }
 
     private val telegramChats = MutableStateFlow<Set<Long>>(emptySet())
@@ -358,7 +366,9 @@ private fun List<LibraryRow>.matching(query: LibraryQuery): List<LibraryRow> = f
             row.copy.source == SourceKind.TelegramDownloaded
         SourceFilter.Downloaded -> row.copy.source != SourceKind.Telegram
     }
-    sourceOk && (!query.hideDuplicates || row.isPreferred)
+    val prefix = query.folderPrefix
+    val folderOk = prefix == null || row.folder.startsWith(prefix)
+    sourceOk && folderOk && (!query.hideDuplicates || row.isPreferred)
 }
 
 internal class FakeFavoritesRepository : FavoritesRepository {

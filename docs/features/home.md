@@ -22,6 +22,8 @@ A daily mix is that artist's tracks, then tracks that share an album or a genre,
 
 A library with no tracks and no playlists shows one empty state: scan this phone, or open Telegram.
 
+Home shelves always show one row per song, whether or not Hide duplicates is on. `dedupeHomeShelf` drops a repeated track id and keeps the latest row, and it keeps one copy from a duplicate cluster (the preferred copy). Most played adds the play counts of the rows it merges. The loader records a cluster's play count once, so that sum does not count the same plays twice. Each shelf is filled to its limit after the collapse.
+
 ## Behaviour
 
 The greeting uses the device zone offset and an injectable clock. Morning is 05–11, afternoon 12–16, evening 17–21, and night is every other hour. The expanded title uses the bold headline style. Jump back in is a non-lazy two-column grid inside the home list: each tile is `surfaceContainerHigh`, 6 dp corners, 8 dp gaps, a 56 dp artwork flush to the start, and a bold two-line title. `jumpBackPairs` keeps every row full; a leftover tile spans instead of sitting in a half-width cell. The other shelves are horizontal rows of square cards with 8 dp artwork, a bold title, and a secondary subtitle. Shelf titles are bold. The first load shows `HomeSkeleton` instead of a spinner. Shelf entrance uses `MotionEmphasizedMs` and is skipped when the animator scale is off.
@@ -32,7 +34,8 @@ Shelf building is one snapshot on the injected IO dispatcher. Lists use stable k
 
 ## Tests
 
-- `HomeShelvesTest` — order, limits, hidden shelves, mix order, greeting.
+- `HomeDedupeTest` — repeated id, preferred cluster copy, summed play counts, limit refill, stable order.
+- `HomeShelvesTest` — order, limits, hidden shelves, mix order, greeting, one copy per cluster.
 - `HomeJumpLayoutTest` — pair widths and the spanning odd tile.
 - `HomeRepositoryTest` — a recorded play shows up on the recent shelf.
 - `HomeViewModelTest` — snapshot, play, empty, failure, scan permission.
