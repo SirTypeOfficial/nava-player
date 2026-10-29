@@ -4,7 +4,7 @@ Milestone: 0.7.0. The Folders tab and folder sort landed in p29. Song, album, an
 
 ## Tabs
 
-The library tab row is Songs, Albums, Artists, Folders, and Playlists. Folders lists each folder that contains songs and is still allowed by the Music folders include and exclude rules. An empty include list keeps every folder that is not excluded. A folder in both lists is excluded.
+The library tab row is Songs, Albums, Artists, Folders, and Playlists. The bottom pill also has a Folders destination that opens the folder list as its own screen. A gear at the top end of Library opens Settings. Folders lists each folder that contains songs and is still allowed by the Music folders include and exclude rules. An empty include list keeps every folder that is not excluded. A folder in both lists is excluded.
 
 Each row shows:
 

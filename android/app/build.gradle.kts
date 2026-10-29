@@ -17,6 +17,8 @@ android {
         versionName = "0.7.0"
     }
 
+    testOptions.unitTests.isIncludeAndroidResources = true
+
     val releaseSigning = releaseSigningProperties()
     signingConfigs {
         if (releaseSigning != null) {
@@ -92,6 +94,10 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.paging.testing)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    // Hosts ComponentActivity for Robolectric Compose tests; debug builds only.
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
 
 // Forbidden group prefixes: Firebase, Play services, Play, and ML Kit.

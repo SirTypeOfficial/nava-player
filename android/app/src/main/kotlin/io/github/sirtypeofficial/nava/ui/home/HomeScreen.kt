@@ -23,6 +23,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -42,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -50,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
+import io.github.sirtypeofficial.nava.designsystem.NavaTokens
 import io.github.sirtypeofficial.nava.library.FavoritesRepository
 import io.github.sirtypeofficial.nava.library.Greeting
 import io.github.sirtypeofficial.nava.library.HomeRepository
@@ -76,6 +81,7 @@ fun HomeRoute(
     onPlaylist: (String) -> Unit,
     onSmartPlaylist: (SmartList) -> Unit,
     onTelegram: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     val context = LocalContext.current
     val koin = remember { GlobalContext.get() }
@@ -116,6 +122,7 @@ fun HomeRoute(
         onPlaylist = onPlaylist,
         onSmartPlaylist = onSmartPlaylist,
         onTelegram = onTelegram,
+        onSettings = onSettings,
         onScan = viewModel::scan,
         onRetry = viewModel::refresh,
         onPlayTrack = viewModel::playTrack,
@@ -132,6 +139,7 @@ fun HomeScreen(
     onPlaylist: (String) -> Unit,
     onSmartPlaylist: (SmartList) -> Unit,
     onTelegram: () -> Unit,
+    onSettings: () -> Unit,
     onScan: () -> Unit,
     onRetry: () -> Unit,
     onPlayTrack: (String, String) -> Unit,
@@ -165,6 +173,14 @@ fun HomeScreen(
                 topBar = {
                     LargeTopAppBar(
                         title = { Text(greeting) },
+                        actions = {
+                            IconButton(onClick = onSettings) {
+                                Icon(
+                                    Icons.Filled.Settings,
+                                    contentDescription = stringResource(R.string.nav_settings),
+                                )
+                            }
+                        },
                         scrollBehavior = scroll,
                         colors = TopAppBarDefaults.largeTopAppBarColors(
                             containerColor = Color.Transparent,

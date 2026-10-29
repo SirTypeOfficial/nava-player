@@ -26,6 +26,7 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import io.github.sirtypeofficial.nava.designsystem.NavaTheme
+import io.github.sirtypeofficial.nava.designsystem.tintKeepingContrast
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemeSettings
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
@@ -39,11 +40,33 @@ import org.koin.core.context.GlobalContext
 
 internal val LocalArtworkAccent = staticCompositionLocalOf<Color?> { null }
 
-private const val ACCENT_CACHE_LIMIT = 64
-private val accentCache = ConcurrentHashMap<Long, Int>()
-
 internal fun pickArtworkAccent(vibrant: Int?, dominant: Int?, muted: Int?): Int? =
     vibrant ?: dominant ?: muted
+
+/** Opaque mini-player fill. No artwork colour keeps [surface]. */
+internal fun miniPlayerFill(surface: Color, accent: Color?, text: Color): Color {
+    if (accent == null) return surface
+    return tintKeepingContrast(surface, accent, text, 0.55f)
+}
+
+internal fun artworkAccentKey(albumId: Long?): Long? = albumId?.takeIf { it != 0L }
+
+internal class ArtworkAccentCache(private val limit: Int = 64) {
+    private val values = ConcurrentHashMap<Long, Int>()
+
+    fun get(key: Long): Int? = values[key]
+
+    fun put(key: Long, rgb: Int) {
+        if (values.size >= limit && !values.containsKey(key)) {
+            values.keys.firstOrNull()?.let(values::remove)
+        }
+        values[key] = rgb
+    }
+
+    fun size(): Int = values.size
+}
+
+internal val artworkAccentCache = ArtworkAccentCache()
 
 @Composable
 internal fun ArtworkColorTheme(
@@ -83,29 +106,26 @@ internal fun ArtworkColorTheme(
 }
 
 @Composable
-internal fun rememberMiniPlayerAccent(albumId: Long?): Color? {
-    val settings = remember { GlobalContext.get().get<SettingsRepository>() }
-    val enabled by settings.artworkColors.collectAsStateWithLifecycle(false)
-    val raw = rememberArtworkAccent(albumId)
-    return if (enabled) raw?.let { Color(it) } else null
-}
+internal fun rememberMiniPlayerAccent(albumId: Long?): Color? =
+    rememberArtworkAccent(albumId)?.let { Color(it) }
 
 @Composable
 internal fun rememberArtworkAccent(albumId: Long?): Int? {
     val context = LocalContext.current
     var accent by remember(albumId) {
-        mutableStateOf(if (albumId == null || albumId == 0L) null else accentCache[albumId])
+        mutableStateOf(artworkAccentKey(albumId)?.let(artworkAccentCache::get))
     }
     LaunchedEffect(albumId) {
-        accent = if (albumId == null || albumId == 0L) null else accentCache[albumId]
-        if (albumId == null || albumId == 0L || accent != null) return@LaunchedEffect
-        accent = loadArtworkAccent(context.applicationContext, albumId)
+        accent = artworkAccentKey(albumId)?.let(artworkAccentCache::get)
+        if (artworkAccentKey(albumId) == null || accent != null) return@LaunchedEffect
+        val id = albumId ?: return@LaunchedEffect
+        accent = loadArtworkAccent(context.applicationContext, id)
     }
     return accent
 }
 
 private suspend fun loadArtworkAccent(context: Context, albumId: Long): Int? {
-    accentCache[albumId]?.let { return it }
+    artworkAccentCache.get(albumId)?.let { return it }
     return try {
         val uri = ContentUris.withAppendedId(Uri.parse("content://media/external/audio/albumart"), albumId)
         val request = ImageRequest.Builder(context)
@@ -123,18 +143,11 @@ private suspend fun loadArtworkAccent(context: Context, albumId: Long): Int? {
                 palette.mutedSwatch?.rgb,
             )
         }
-        if (accent != null) storeAccent(albumId, accent)
+        if (accent != null) artworkAccentCache.put(albumId, accent)
         accent
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
         null
     }
-}
-
-private fun storeAccent(albumId: Long, rgb: Int) {
-    if (accentCache.size >= ACCENT_CACHE_LIMIT) {
-        accentCache.keys.firstOrNull()?.let(accentCache::remove)
-    }
-    accentCache[albumId] = rgb
 }

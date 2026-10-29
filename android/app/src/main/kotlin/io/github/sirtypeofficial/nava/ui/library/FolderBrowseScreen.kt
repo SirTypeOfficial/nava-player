@@ -14,7 +14,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -28,6 +32,7 @@ import androidx.paging.cachedIn
 import androidx.paging.compose.collectAsLazyPagingItems
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
+import io.github.sirtypeofficial.nava.designsystem.NavaTokens
 import io.github.sirtypeofficial.nava.library.LibraryQuery
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.model.CopyId
@@ -53,14 +58,23 @@ import org.koin.core.context.GlobalContext
 
 @Composable
 fun FolderListRoute(
-    onBack: () -> Unit,
     onFolder: (String) -> Unit,
 ) {
     val koin = remember { GlobalContext.get() }
     val viewModel = viewModel { FolderListViewModel(koin.get()) }
     val folders by viewModel.folders.collectAsStateWithLifecycle()
     Column(modifier = Modifier.fillMaxSize()) {
-        DetailTopBar(title = stringResource(R.string.search_browse_folders), showTitle = true, onBack = onBack)
+        TopAppBar(
+            title = {
+                Text(
+                    text = stringResource(R.string.nav_folders),
+                    style = NavaTokens.Type.screenTitle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+        )
         if (folders.isEmpty()) {
             Text(
                 text = stringResource(R.string.search_folders_empty),

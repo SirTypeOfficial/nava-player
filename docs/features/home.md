@@ -4,7 +4,7 @@ Milestone: 0.7.0. Implemented in p12. Now Playing motion that already shipped st
 
 ## Purpose
 
-Home is the first bottom-bar destination. It greets the listener and shows a short, fixed set of shelves from the on-device library. Nothing is loaded from the network.
+Home is the first destination on the floating glass pill (Home, Library, Folders, plus a separate Search button). It greets the listener and shows a short, fixed set of shelves from the on-device library. Nothing is loaded from the network. A gear at the top end opens Settings. The list is padded above the pill and the mini player.
 
 ## Shelves
 

@@ -13,6 +13,7 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.animateColorAsState
@@ -26,7 +27,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -67,7 +67,6 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -106,8 +105,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.sirtypeofficial.nava.R
-import io.github.sirtypeofficial.nava.designsystem.NavaRadius
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
+import io.github.sirtypeofficial.nava.designsystem.NavaTokens
+import io.github.sirtypeofficial.nava.ui.components.GlassSurface
 import io.github.sirtypeofficial.nava.designsystem.readableAccent
 import io.github.sirtypeofficial.nava.designsystem.tintKeepingContrast
 import io.github.sirtypeofficial.nava.player.RepeatMode
@@ -118,7 +118,9 @@ import io.github.sirtypeofficial.nava.ui.format.formatClock
 import io.github.sirtypeofficial.nava.ui.format.formatRemainingClock
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import kotlin.math.abs
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun MiniPlayer(
@@ -140,32 +142,32 @@ fun MiniPlayer(
     val haptic = LocalHapticFeedback.current
     val reduced = reducedMotion()
     val accentColor = rememberMiniPlayerAccent(state.mediaStoreAlbumId)
-    val surface = MaterialTheme.colorScheme.surfaceContainerHigh
-    val tintTarget = if (accentColor == null) {
-        surface
-    } else {
-        tintKeepingContrast(surface, accentColor, MaterialTheme.colorScheme.onSurface, 0.42f)
-    }
-    val tint by animateColorAsState(
-        targetValue = tintTarget,
+    val fillTarget = miniPlayerFill(
+        MaterialTheme.colorScheme.surface,
+        accentColor,
+        MaterialTheme.colorScheme.onSurface,
+    )
+    val fill by animateColorAsState(
+        targetValue = fillTarget,
         animationSpec = if (reduced) snap() else tween(MotionEmphasizedMs, easing = FastOutSlowInEasing),
         label = "mini-tint",
     )
     val progressColor = readableAccent(
         accentColor ?: MaterialTheme.colorScheme.primary,
-        tint,
+        fill,
         MaterialTheme.colorScheme.primary,
         minimum = 3.0,
     )
     val position = rememberPlaybackPosition(state)
     val fraction = if (state.durationMs <= 0L) 0f else (position.toFloat() / state.durationMs.toFloat()).coerceIn(0f, 1f)
     val toggle = hapticClick(onToggle)
-    Surface(
-        color = tint,
-        shape = RoundedCornerShape(NavaRadius.medium),
+    val offset = remember { Animatable(0f) }
+    val rtl = direction == LayoutDirection.Rtl
+    GlassSurface(
+        color = fill,
         modifier = Modifier
-            .padding(horizontal = NavaSpacing.sm, vertical = NavaSpacing.xs)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .graphicsLayer { translationX = offset.value },
     ) {
         Column(
             modifier = Modifier
@@ -200,18 +202,29 @@ fun MiniPlayer(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = NavaSpacing.touch)
-                    .pointerInput(direction) {
+                    .pointerInput(direction, reduced) {
                         playerGestures(
                             threshold = 64.dp.toPx(),
-                            forwardIsNegativeX = direction == LayoutDirection.Ltr,
+                            limit = 96.dp.toPx(),
+                            rtl = direction == LayoutDirection.Rtl,
+                            onDrag = { offset.snapTo(it) },
                             onOpen = onOpen,
-                            onNext = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onNext()
+                            onSkip = { skip ->
+                                if (skip == MiniSkip.Next) onNext() else onPrevious()
                             },
-                            onPrevious = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onPrevious()
+                            onTick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
+                            onSettle = {
+                                if (reduced) {
+                                    offset.snapTo(0f)
+                                } else {
+                                    offset.animateTo(
+                                        0f,
+                                        spring(
+                                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                                            stiffness = Spring.StiffnessMedium,
+                                        ),
+                                    )
+                                }
                             },
                         )
                     }
@@ -225,17 +238,18 @@ fun MiniPlayer(
                         .size(NavaSpacing.touch)
                         .playerArtwork(sharedTransitionScope, animatedVisibilityScope, reduced),
                     contentDescription = stringResource(R.string.cd_artwork),
+                    corner = NavaTokens.Radius.artworkSmall,
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = isolate(state.title.ifBlank { stringResource(R.string.unknown_title) }),
-                        style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Content),
+                        style = NavaTokens.Type.list.copy(textDirection = TextDirection.Content),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = isolate(state.artist.ifBlank { stringResource(R.string.unknown_artist) }),
-                        style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
+                        style = NavaTokens.Type.listCompact.copy(textDirection = TextDirection.Content),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -257,7 +271,11 @@ fun MiniPlayer(
                 },
                 modifier = Modifier.size(NavaSpacing.touch),
             ) {
-                Icon(Icons.Filled.SkipNext, contentDescription = nextLabel)
+                Icon(
+                    Icons.Filled.SkipNext,
+                    contentDescription = nextLabel,
+                    modifier = Modifier.graphicsLayer { if (rtl) scaleX = -1f },
+                )
             }
             }
             LinearProgressIndicator(
@@ -689,39 +707,57 @@ private fun Modifier.playerArtwork(
 
 private suspend fun PointerInputScope.playerGestures(
     threshold: Float,
-    forwardIsNegativeX: Boolean,
+    limit: Float,
+    rtl: Boolean,
+    onDrag: suspend (Float) -> Unit,
     onOpen: () -> Unit,
-    onNext: () -> Unit,
-    onPrevious: () -> Unit,
+    onSkip: (MiniSkip) -> Unit,
+    onTick: () -> Unit,
+    onSettle: suspend () -> Unit,
 ) {
     val slop = viewConfiguration.touchSlop
+    coroutineScope {
+    val gestureScope = this
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         var totalX = 0f
         var totalY = 0f
         var pastSlop = false
+        var ticked = false
         while (true) {
             val event = awaitPointerEvent()
-            val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+            val change = event.changes.firstOrNull { it.id == down.id }
+            if (change == null) {
+                gestureScope.launch { onSettle() }
+                return@awaitEachGesture
+            }
             val delta = change.position - change.previousPosition
             totalX += delta.x
             totalY += delta.y
             if (!pastSlop && (abs(totalX) > slop || abs(totalY) > slop)) pastSlop = true
-            if (pastSlop) change.consume()
+            if (pastSlop && abs(totalX) > abs(totalY)) {
+                change.consume()
+                val dragTo = totalX.coerceIn(-limit, limit)
+                gestureScope.launch { onDrag(dragTo) }
+                if (!ticked && abs(totalX) >= threshold) {
+                    ticked = true
+                    onTick()
+                }
+            }
             if (!change.pressed) {
                 if (change.previousPressed) {
+                    val skip = if (pastSlop) miniPlayerSkip(totalX, totalY, threshold, rtl) else MiniSkip.None
                     when {
                         !pastSlop -> onOpen()
                         abs(totalY) > abs(totalX) && totalY <= -threshold -> onOpen()
-                        abs(totalX) > abs(totalY) && abs(totalX) >= threshold -> {
-                            val forward = if (forwardIsNegativeX) totalX < 0f else totalX > 0f
-                            if (forward) onNext() else onPrevious()
-                        }
+                        skip != MiniSkip.None -> onSkip(skip)
                     }
                 }
+                gestureScope.launch { onSettle() }
                 break
             }
         }
+    }
     }
 }
 
