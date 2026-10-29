@@ -3,6 +3,7 @@
 
 package io.github.sirtypeofficial.nava.ui.settings
 
+import io.github.sirtypeofficial.nava.library.HiddenItem
 import io.github.sirtypeofficial.nava.ui.FakeLibraryRepository
 import io.github.sirtypeofficial.nava.ui.runVmTest
 import kotlinx.coroutines.launch
@@ -30,10 +31,36 @@ class HiddenItemsViewModelTest {
         library.hideSong("ms:external:2", 2, "Two")
         advanceUntilIdle()
         assertEquals(2, viewModel.items.value.size)
+        assertEquals(
+            "2 hidden",
+            hiddenItemsCountText(
+                viewModel.items.value.size,
+                "Nothing hidden",
+                "${viewModel.items.value.size} hidden",
+            ),
+        )
+        assertEquals(listOf("A", "Two"), hiddenItemLabels(viewModel.items.value))
         viewModel.unhideAll()
         advanceUntilIdle()
         assertTrue(viewModel.items.value.isEmpty())
         job.cancel()
         advanceUntilIdle()
+    }
+
+    @Test
+    fun countTextIsNothingHiddenOrTheNumber() {
+        assertEquals("Nothing hidden", hiddenItemsCountText(0, "Nothing hidden", "0 hidden"))
+        assertEquals("2 hidden", hiddenItemsCountText(2, "Nothing hidden", "2 hidden"))
+        val rows = listOf(
+            HiddenItem(1, "FOLDER", "Music/A", "A", 0),
+            HiddenItem(2, "SONG", "ms:1", "One", 0),
+        )
+        assertEquals(listOf("A", "One"), hiddenItemLabels(rows))
+        assertEquals("2 hidden", hiddenItemsCountText(rows.size, "Nothing hidden", "${rows.size} hidden"))
+    }
+
+    @Test
+    fun hiddenItemsRouteExists() {
+        assertEquals("settings/hidden", HIDDEN_ITEMS_ROUTE)
     }
 }

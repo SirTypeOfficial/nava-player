@@ -404,6 +404,8 @@
     <string name="telegram_folder_download">Telegram</string>
     <string name="hidden_items_title">Hidden items</string>
     <string name="hidden_items_empty">Nothing is hidden</string>
+    <string name="hidden_items_none">Nothing hidden</string>
+    <string name="hidden_items_count">%1$d hidden</string>
     <string name="hidden_unhide_all_title">Unhide everything?</string>
     <string name="hidden_unhide_all_body">Hidden folders and songs return to the library.</string>
     <string name="hidden_kind_folder">Folder</string>

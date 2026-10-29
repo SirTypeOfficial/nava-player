@@ -86,7 +86,7 @@ internal fun sampleRow(id: String, title: String, artist: String = "Artist", fol
     folder = folder,
 )
 
-internal class FakeSettings(initial: Boolean = false) : SettingsRepository {
+internal class FakeSettings(initial: Boolean = true) : SettingsRepository {
     private val values = MutableStateFlow(initial)
     private val mode = MutableStateFlow(ThemeMode.Dark)
     private val amoledValues = MutableStateFlow(false)

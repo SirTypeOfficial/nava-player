@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Hide duplicates is on unless you turned it off. A new install, and an install that never stored the switch, hide extra copies. A switch you set to off stays off.
+- The Songs list returns to the top when the sort or the Telegram filter changes. Opening the list again keeps the place you had scrolled to.
+
+### Fixed
+- A settings switch turns on or off when you tap the row, not only the switch itself. A disabled row does not change. TalkBack treats the row as one switch.
+- Hidden items is its own screen, with Unhide and Unhide all. Settings, Music folders, shows a Hidden items row and a count above the folder list. Library, Folders, opens the same screen from the top bar. English and Persian.
+
 ## [0.7.0] - 2026-10-29
 
 ### Added

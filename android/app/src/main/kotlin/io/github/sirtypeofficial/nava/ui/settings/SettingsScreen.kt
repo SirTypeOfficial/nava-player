@@ -225,13 +225,14 @@ fun SettingsDestinationRoute(
     destination: SettingsDestination,
     onBack: () -> Unit,
     onOpenFolders: () -> Unit,
+    onOpenHidden: () -> Unit,
     viewModel: SettingsViewModel,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     when (destination) {
         SettingsDestination.Playback -> PlaybackSettingsPage(state, onBack, viewModel)
         SettingsDestination.Library -> LibrarySettingsPage(state, onBack, onOpenFolders, viewModel)
-        SettingsDestination.Folders -> MusicFoldersRoute(state, onBack, viewModel)
+        SettingsDestination.Folders -> MusicFoldersRoute(state, onBack, onOpenHidden, viewModel)
         SettingsDestination.Appearance -> AppearanceSettingsPage(state, onBack, viewModel)
         SettingsDestination.Privacy -> PrivacySettingsPage(state, onBack, viewModel)
         SettingsDestination.About -> AboutSettingsPage(onBack)
@@ -321,7 +322,12 @@ private fun LibrarySettingsPage(
 }
 
 @Composable
-private fun MusicFoldersRoute(state: SettingsUiState, onBack: () -> Unit, viewModel: SettingsViewModel) {
+private fun MusicFoldersRoute(
+    state: SettingsUiState,
+    onBack: () -> Unit,
+    onOpenHidden: () -> Unit,
+    viewModel: SettingsViewModel,
+) {
     val context = LocalContext.current
     val koin = remember { GlobalContext.get() }
     val hiddenModel = androidx.lifecycle.viewmodel.compose.viewModel {
@@ -344,9 +350,8 @@ private fun MusicFoldersRoute(state: SettingsUiState, onBack: () -> Unit, viewMo
         onGrantTelegram = { telegramTree.launch(telegramDownloadsInitialUri()) },
         onAddFolder = { addFolder.launch(null) },
         onCycle = { path, current -> viewModel.setFolderInclusion(path, cycleFolderInclusion(current)) },
-        hidden = hidden,
-        onUnhide = hiddenModel::unhide,
-        onUnhideAll = hiddenModel::unhideAll,
+        hiddenCount = hidden.size,
+        onOpenHidden = onOpenHidden,
     )
 }
 

@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -122,6 +124,7 @@ fun LibraryRoute(
     onPlaylist: (String) -> Unit,
     onSmartPlaylist: (SmartList) -> Unit,
     onFolder: (String) -> Unit,
+    onHiddenItems: () -> Unit,
     startTab: LibraryTab? = null,
 ) {
     val context = LocalContext.current
@@ -176,6 +179,7 @@ fun LibraryRoute(
         onHideFolder = viewModel::hideFolder,
         folders = folders,
         onFolder = onFolder,
+        onHiddenItems = onHiddenItems,
         onAlbum = onAlbum,
         onArtist = onArtist,
         playlistContent = { report ->
@@ -223,6 +227,7 @@ fun LibraryScreen(
     onHideFolder: (String, String) -> Unit,
     folders: List<LibraryFolder>,
     onFolder: (String) -> Unit,
+    onHiddenItems: () -> Unit,
     onAlbum: (String) -> Unit,
     onArtist: (String) -> Unit,
     playlistContent: @Composable (report: (String) -> Unit) -> Unit,
@@ -262,6 +267,7 @@ fun LibraryScreen(
             },
             folders = folders,
             onFolder = onFolder,
+            onHiddenItems = onHiddenItems,
             onAlbum = onAlbum,
             onArtist = onArtist,
             onGrant = onGrant,
@@ -290,6 +296,7 @@ private fun LibraryColumn(
     onHideFolder: (String, String) -> Unit,
     folders: List<LibraryFolder>,
     onFolder: (String) -> Unit,
+    onHiddenItems: () -> Unit,
     onAlbum: (String) -> Unit,
     onArtist: (String) -> Unit,
     onGrant: () -> Unit,
@@ -297,6 +304,13 @@ private fun LibraryColumn(
     report: (String) -> Unit,
     playlistContent: @Composable (report: (String) -> Unit) -> Unit,
 ) {
+    val songListState = rememberLazyListState()
+    var songListFirst by remember { mutableStateOf(true) }
+    LaunchedEffect(state.songSort, state.telegramOnly) {
+        val target = songListTargetIndex(songListFirst)
+        if (target != null) songListState.scrollToItem(target)
+        songListFirst = false
+    }
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
             title = { Text(stringResource(R.string.app_name)) },
@@ -306,6 +320,7 @@ private fun LibraryColumn(
                 }
                 if (state.tab == LibraryTab.Folders && state.access == AccessState.Ready) {
                     FolderSortMenu(state.folderSort, onFolderSort)
+                    HiddenItemsMenu(onHiddenItems)
                 }
             },
         )
@@ -411,6 +426,7 @@ private fun LibraryColumn(
                     onPlayAll,
                     state.songSort,
                     onHideSong,
+                    songListState,
                 )
                 state.tab == LibraryTab.Albums -> AlbumGrid(albums, onAlbum)
                 state.tab == LibraryTab.Folders -> FolderList(folders, onFolder, onHideFolder)
@@ -430,6 +446,7 @@ private fun SongPagingList(
     onPlayAll: (Boolean) -> Unit,
     songSort: SongSort,
     onHide: (LibraryRow) -> Unit,
+    listState: LazyListState,
 ) {
     val unknownTitle = stringResource(R.string.unknown_title)
     val unknownArtist = stringResource(R.string.unknown_artist)
@@ -440,7 +457,7 @@ private fun SongPagingList(
         if (songs.itemCount > 0) {
             SongPlayActions(onPlayAll)
         }
-        LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth()) {
             items(
                 count = songs.itemCount,
                 key = { index -> songs.peek(index)?.copy?.id?.value ?: "song-$index" },
@@ -664,6 +681,25 @@ private fun FolderSortMenu(sort: FolderSort, onSort: (FolderSort) -> Unit) {
     }
 }
 
+@Composable
+private fun HiddenItemsMenu(onHiddenItems: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.hidden_items_title))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.hidden_items_title)) },
+                onClick = {
+                    open = false
+                    onHiddenItems()
+                },
+            )
+        }
+    }
+}
+
 private fun FolderSort.label(): Int = when (this) {
     FolderSort.NameAsc -> R.string.sort_name_az
     FolderSort.NameDesc -> R.string.sort_name_za
@@ -819,6 +855,10 @@ private fun FolderArtwork(covers: List<FolderCover>, modifier: Modifier) {
         }
     }
 }
+
+/** First composition keeps a restored scroll index. A later sort or filter change jumps to 0. */
+internal fun songListTargetIndex(firstComposition: Boolean): Int? =
+    if (firstComposition) null else 0
 
 private fun LibraryTab.label(): Int = when (this) {
     LibraryTab.Songs -> R.string.library_tab_songs

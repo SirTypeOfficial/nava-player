@@ -71,7 +71,7 @@ class LibraryViewModel(
     val state: StateFlow<LibraryUiState> = _state.asStateFlow()
     private var nextUp = NextUpRule.SameContext
     private var songSort = SongSort()
-    private var hideDuplicates = false
+    private var hideDuplicates = true
     private val telegramOnly = MutableStateFlow(false)
 
     val songs: Flow<PagingData<LibraryRow>> = combine(

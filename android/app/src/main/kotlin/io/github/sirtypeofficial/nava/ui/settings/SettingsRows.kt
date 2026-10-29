@@ -5,6 +5,7 @@ package io.github.sirtypeofficial.nava.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,15 +27,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaRadius
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 
@@ -115,6 +111,18 @@ internal fun SettingsCategoryRow(
     }
 }
 
+/**
+ * A click on the row (title, body, or switch) reports the opposite value.
+ * A disabled row does not call [onCheckedChange].
+ */
+internal fun applySettingSwitchRowChange(
+    enabled: Boolean,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    if (enabled) onCheckedChange(!checked)
+}
+
 @Composable
 internal fun SettingSwitch(
     title: String,
@@ -123,11 +131,18 @@ internal fun SettingSwitch(
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean = true,
 ) {
-    val stateLabel = stringResource(if (checked) R.string.state_on else R.string.state_off)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = NavaSpacing.touch)
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = {
+                    applySettingSwitchRowChange(enabled, checked, onCheckedChange)
+                },
+            )
             .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -145,16 +160,12 @@ internal fun SettingSwitch(
         }
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             enabled = enabled,
             colors = SwitchDefaults.colors(
                 checkedTrackColor = MaterialTheme.colorScheme.primary,
                 checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
             ),
-            modifier = Modifier.semantics {
-                contentDescription = title
-                stateDescription = stateLabel
-            },
         )
     }
 }

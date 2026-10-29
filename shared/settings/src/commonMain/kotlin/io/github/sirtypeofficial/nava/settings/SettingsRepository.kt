@@ -126,7 +126,10 @@ fun folderSortOf(value: String?): FolderSort = when (value) {
 class DataStoreSettingsRepository(
     private val store: DataStore<Preferences>,
 ) : SettingsRepository {
-    override val hideDuplicates: Flow<Boolean> = store.data.map { prefs -> prefs[HIDE_DUPLICATES] ?: false }
+    // The key is written only in setHideDuplicates. Absence means this install never
+    // touched the switch (including upgrades from the old off default), so it reads as on.
+    // A stored false or true is kept. No separate migration flag: nothing wrote the old default.
+    override val hideDuplicates: Flow<Boolean> = store.data.map { prefs -> prefs[HIDE_DUPLICATES] ?: true }
 
     override suspend fun setHideDuplicates(enabled: Boolean) {
         store.edit { prefs -> prefs[HIDE_DUPLICATES] = enabled }

@@ -12,6 +12,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+internal fun hiddenItemsCountText(count: Int, nothingHidden: String, counted: String): String =
+    if (count == 0) nothingHidden else counted
+
+internal fun hiddenItemLabels(items: List<HiddenItem>): List<String> = items.map { it.label }
+
 class HiddenItemsViewModel(
     private val library: LibraryRepository,
 ) : ViewModel() {
