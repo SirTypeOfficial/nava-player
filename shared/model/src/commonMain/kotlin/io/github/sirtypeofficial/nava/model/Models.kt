@@ -65,6 +65,7 @@ data class LibraryRow(
     val isPreferred: Boolean,
     val mediaStoreAlbumId: Long? = null,
     val mediaStoreId: Long? = null,
+    val folder: String = "",
 )
 
 data class Album(

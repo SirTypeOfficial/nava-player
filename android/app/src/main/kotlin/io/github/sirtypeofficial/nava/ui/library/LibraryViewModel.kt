@@ -23,6 +23,7 @@ import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueContext
+import io.github.sirtypeofficial.nava.settings.FolderSort
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.ui.playback.playVisible
@@ -34,11 +35,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class LibraryTab { Songs, Albums, Artists, Playlists }
+enum class LibraryTab { Songs, Albums, Artists, Folders, Playlists }
 
 enum class AccessState { NeedsPermission, Ready }
 
@@ -50,6 +53,7 @@ data class LibraryUiState(
     val scanDone: Int = 0,
     val scanTotal: Int = 0,
     val songSort: SongSort = SongSort(),
+    val folderSort: FolderSort = FolderSort.NameAsc,
     val scanFailed: Boolean = false,
 )
 
@@ -86,6 +90,16 @@ class LibraryViewModel(
         repository.pagedArtists(LibraryQuery(hideDuplicates = hide))
     }.cachedIn(viewModelScope)
 
+    val folders: StateFlow<List<LibraryFolder>> = combine(
+        repository.observeSongs(),
+        settings.libraryScan,
+        settings.folderSort,
+        settings.hideDuplicates,
+    ) { rows, filter, sort, hide ->
+        val visible = if (hide) rows.filter { it.isPreferred } else rows
+        sortFolders(aggregateFolders(visible, filter), sort, folderCollator())
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     init {
         if (permissions.audioGranted()) {
             _state.update { it.copy(access = AccessState.Ready) }
@@ -118,6 +132,11 @@ class LibraryViewModel(
             }
         }
         viewModelScope.launch {
+            settings.folderSort.collect { sort ->
+                _state.update { it.copy(folderSort = sort) }
+            }
+        }
+        viewModelScope.launch {
             settings.hideDuplicates.collect { hideDuplicates = it }
         }
     }
@@ -140,6 +159,10 @@ class LibraryViewModel(
 
     fun setSongSort(sort: SongSort) {
         viewModelScope.launch { settings.setSongSort(sort) }
+    }
+
+    fun setFolderSort(sort: FolderSort) {
+        viewModelScope.launch { settings.setFolderSort(sort) }
     }
 
     fun play(copyId: String) {

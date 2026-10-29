@@ -10,6 +10,8 @@
     <string name="library_tab_songs">Songs</string>
     <string name="library_tab_albums">Albums</string>
     <string name="library_tab_artists">Artists</string>
+    <!-- context: library tab, folders that contain songs -->
+    <string name="library_tab_folders">Folders</string>
     <string name="empty_permission_title">Music on this phone</string>
     <string name="empty_permission_body">Nava cannot read phone music.</string>
     <!-- context: button that starts the system permission request -->
@@ -22,6 +24,8 @@
     <string name="empty_albums_body">Songs are still on the Songs tab.</string>
     <string name="empty_artists_title">No artists yet</string>
     <string name="empty_artists_body">Songs are still on the Songs tab.</string>
+    <string name="empty_folders_title">No folders yet</string>
+    <string name="empty_folders_body">Songs in your music folders show up here.</string>
     <string name="action_show_songs">Go to songs</string>
     <string name="action_song_menu">Song actions</string>
     <string name="action_play_next">Play next</string>
@@ -35,6 +39,11 @@
     <string name="sort_date_added">Date added</string>
     <string name="sort_duration">Duration</string>
     <string name="sort_file_name">File name</string>
+    <string name="sort_folder">Folder</string>
+    <string name="sort_name_az">Name A–Z</string>
+    <string name="sort_name_za">Name Z–A</string>
+    <string name="sort_song_count">Song count</string>
+    <string name="folder_unknown">Unknown folder</string>
     <string name="sort_ascending">Ascending</string>
     <string name="sort_descending">Descending</string>
     <string name="settings_playback">Playback</string>

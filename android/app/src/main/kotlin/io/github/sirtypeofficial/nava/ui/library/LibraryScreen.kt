@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -29,10 +30,15 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.MusicOff
 import androidx.compose.material.icons.filled.Person
@@ -75,6 +81,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaRadius
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
+import io.github.sirtypeofficial.nava.settings.FolderSort
 import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.settings.SongSortField
 import io.github.sirtypeofficial.nava.model.Album
@@ -88,6 +95,7 @@ import io.github.sirtypeofficial.nava.ui.access.audioPermission
 import io.github.sirtypeofficial.nava.ui.access.findActivity
 import io.github.sirtypeofficial.nava.ui.access.playbackPermissions
 import io.github.sirtypeofficial.nava.ui.components.AlbumArt
+import io.github.sirtypeofficial.nava.ui.components.ArtworkPlaceholder
 import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
@@ -105,6 +113,7 @@ fun LibraryRoute(
     onArtist: (String) -> Unit,
     onPlaylist: (String) -> Unit,
     onSmartPlaylist: (SmartList) -> Unit,
+    onFolder: (String) -> Unit,
     startTab: LibraryTab? = null,
 ) {
     val context = LocalContext.current
@@ -123,6 +132,7 @@ fun LibraryRoute(
         if (startTab != null) viewModel.selectTab(startTab)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val folders by viewModel.folders.collectAsStateWithLifecycle()
     val songs = viewModel.songs.collectAsLazyPagingItems()
     val albums = viewModel.albums.collectAsLazyPagingItems()
     val artists = viewModel.artists.collectAsLazyPagingItems()
@@ -152,6 +162,9 @@ fun LibraryRoute(
         onAddToQueue = viewModel::addToQueue,
         onPlayAll = viewModel::playAll,
         onSort = viewModel::setSongSort,
+        onFolderSort = viewModel::setFolderSort,
+        folders = folders,
+        onFolder = onFolder,
         onAlbum = onAlbum,
         onArtist = onArtist,
         playlistContent = { report ->
@@ -193,6 +206,9 @@ fun LibraryScreen(
     onAddToQueue: (String) -> Unit,
     onPlayAll: (Boolean) -> Unit,
     onSort: (SongSort) -> Unit,
+    onFolderSort: (FolderSort) -> Unit,
+    folders: List<LibraryFolder>,
+    onFolder: (String) -> Unit,
     onAlbum: (String) -> Unit,
     onArtist: (String) -> Unit,
     playlistContent: @Composable (report: (String) -> Unit) -> Unit,
@@ -219,6 +235,9 @@ fun LibraryScreen(
             },
             onPlayAll = onPlayAll,
             onSort = onSort,
+            onFolderSort = onFolderSort,
+            folders = folders,
+            onFolder = onFolder,
             onAlbum = onAlbum,
             onArtist = onArtist,
             onGrant = onGrant,
@@ -241,6 +260,9 @@ private fun LibraryColumn(
     onAddToQueue: (String) -> Unit,
     onPlayAll: (Boolean) -> Unit,
     onSort: (SongSort) -> Unit,
+    onFolderSort: (FolderSort) -> Unit,
+    folders: List<LibraryFolder>,
+    onFolder: (String) -> Unit,
     onAlbum: (String) -> Unit,
     onArtist: (String) -> Unit,
     onGrant: () -> Unit,
@@ -254,6 +276,9 @@ private fun LibraryColumn(
             actions = {
                 if (state.tab == LibraryTab.Songs && state.access == AccessState.Ready) {
                     SongSortMenu(state.songSort, onSort)
+                }
+                if (state.tab == LibraryTab.Folders && state.access == AccessState.Ready) {
+                    FolderSortMenu(state.folderSort, onFolderSort)
                 }
             },
         )
@@ -284,6 +309,7 @@ private fun LibraryColumn(
                 LibraryTab.Songs -> songs
                 LibraryTab.Albums -> albums
                 LibraryTab.Artists -> artists
+                LibraryTab.Folders -> null
                 LibraryTab.Playlists -> null
             }
             val idleEmpty = page != null && page.itemCount == 0 && page.loadState.refresh is LoadState.NotLoading
@@ -338,9 +364,26 @@ private fun LibraryColumn(
                     action = stringResource(R.string.action_show_songs),
                     onAction = { onTab(LibraryTab.Songs) },
                 )
-                state.tab == LibraryTab.Songs -> SongPagingList(songs, onPlay, onPlayNext, onAddToQueue, onPlayAll)
+                state.tab == LibraryTab.Folders && folders.isEmpty() && !state.scanning && !state.loading -> StatusMessage(
+                    title = stringResource(R.string.empty_folders_title),
+                    body = stringResource(R.string.empty_folders_body),
+                    icon = Icons.Filled.Folder,
+                    modifier = Modifier.fillMaxSize(),
+                    action = stringResource(R.string.action_show_songs),
+                    onAction = { onTab(LibraryTab.Songs) },
+                )
+                state.tab == LibraryTab.Songs -> SongPagingList(
+                    songs,
+                    onPlay,
+                    onPlayNext,
+                    onAddToQueue,
+                    onPlayAll,
+                    state.songSort,
+                )
                 state.tab == LibraryTab.Albums -> AlbumGrid(albums, onAlbum)
-                else -> ArtistPagingList(artists, onArtist)
+                state.tab == LibraryTab.Folders -> FolderList(folders, onFolder)
+                state.tab == LibraryTab.Artists -> ArtistPagingList(artists, onArtist)
+                else -> Unit
             }
         }
     }
@@ -353,9 +396,13 @@ private fun SongPagingList(
     onPlayNext: (String) -> Unit,
     onAddToQueue: (String) -> Unit,
     onPlayAll: (Boolean) -> Unit,
+    songSort: SongSort,
 ) {
     val unknownTitle = stringResource(R.string.unknown_title)
     val unknownArtist = stringResource(R.string.unknown_artist)
+    val unknownFolder = stringResource(R.string.folder_unknown)
+    val internal = stringResource(R.string.settings_internal_storage)
+    val grouped = songSort.field == SongSortField.Folder
     Column(modifier = Modifier.fillMaxSize()) {
         if (songs.itemCount > 0) {
             SongPlayActions(onPlayAll)
@@ -367,6 +414,16 @@ private fun SongPagingList(
                 contentType = { _ -> "song" },
             ) { index ->
                 val row = songs[index] ?: return@items
+                if (grouped && startsFolderGroup(if (index == 0) null else songs.peek(index - 1), row, index == 0)) {
+                    val title = folderGroupTitle(songFolder(row), internal).ifBlank { unknownFolder }
+                    Text(
+                        text = isolate(title),
+                        modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
+                        style = MaterialTheme.typography.titleSmall.copy(textDirection = TextDirection.Content),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 TrackRow(
                     title = row.copy.title.ifBlank { unknownTitle },
                     artist = row.copy.artists.joinToString().ifBlank { unknownArtist },
@@ -392,7 +449,7 @@ private fun SongPagingList(
 }
 
 @Composable
-private fun SongPlayActions(onPlayAll: (Boolean) -> Unit) {
+internal fun SongPlayActions(onPlayAll: (Boolean) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -543,11 +600,125 @@ private fun SongSortField.label(): Int = when (this) {
     SongSortField.DateAdded -> R.string.sort_date_added
     SongSortField.Duration -> R.string.sort_duration
     SongSortField.FileName -> R.string.sort_file_name
+    SongSortField.Folder -> R.string.sort_folder
+}
+
+@Composable
+private fun FolderSortMenu(sort: FolderSort, onSort: (FolderSort) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Filled.Sort, contentDescription = stringResource(R.string.action_sort))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            FolderSort.entries.forEach { field ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(field.label())) },
+                    onClick = {
+                        onSort(field)
+                        open = false
+                    },
+                    trailingIcon = if (sort == field) {
+                        { Icon(Icons.Filled.Check, contentDescription = null) }
+                    } else {
+                        null
+                    },
+                )
+            }
+        }
+    }
+}
+
+private fun FolderSort.label(): Int = when (this) {
+    FolderSort.NameAsc -> R.string.sort_name_az
+    FolderSort.NameDesc -> R.string.sort_name_za
+    FolderSort.SongCount -> R.string.sort_song_count
+    FolderSort.RecentlyAdded -> R.string.playlist_recently_added
+}
+
+@Composable
+private fun FolderList(folders: List<LibraryFolder>, onFolder: (String) -> Unit) {
+    val internal = stringResource(R.string.settings_internal_storage)
+    LazyColumn(modifier = Modifier.fillMaxSize()) {
+        items(folders, key = { it.path }, contentType = { "folder" }) { folder ->
+            FolderRow(folder, folderSecondary(folder.path, internal), onClick = { onFolder(folder.path) })
+        }
+    }
+}
+
+@Composable
+private fun FolderRow(folder: LibraryFolder, secondary: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = NavaSpacing.touch)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(NavaSpacing.md),
+    ) {
+        FolderArtwork(folder.covers, Modifier.size(NavaSpacing.touch))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = isolate(folder.name),
+                style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Content),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (secondary.isNotBlank()) {
+                Text(
+                    text = isolate(secondary),
+                    style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Text(
+            text = pluralStringResource(R.plurals.song_count, folder.songCount, folder.songCount),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun FolderArtwork(covers: List<FolderCover>, modifier: Modifier) {
+    when {
+        covers.isEmpty() -> ArtworkPlaceholder(modifier)
+        covers.size == 1 -> AlbumArt(
+            albumId = covers[0].albumId,
+            modifier = modifier,
+            mediaStoreId = covers[0].mediaStoreId,
+        )
+        else -> Column(modifier.clip(RoundedCornerShape(NavaRadius.medium))) {
+            for (row in 0..1) {
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    for (column in 0..1) {
+                        val cover = covers.getOrNull(row * 2 + column)
+                        val cell = Modifier.weight(1f).fillMaxHeight()
+                        if (cover == null) {
+                            ArtworkPlaceholder(cell, corner = 0.dp)
+                        } else {
+                            AlbumArt(
+                                albumId = cover.albumId,
+                                modifier = cell,
+                                corner = 0.dp,
+                                mediaStoreId = cover.mediaStoreId,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 private fun LibraryTab.label(): Int = when (this) {
     LibraryTab.Songs -> R.string.library_tab_songs
     LibraryTab.Albums -> R.string.library_tab_albums
     LibraryTab.Artists -> R.string.library_tab_artists
+    LibraryTab.Folders -> R.string.library_tab_folders
     LibraryTab.Playlists -> R.string.library_tab_playlists
 }

@@ -168,6 +168,18 @@ class HomeShelvesTest {
         assertEquals(HOME_JUMP_BACK_LIMIT, jump.size)
         assertTrue(jump.none { it.key == "album:alb-1" })
     }
+
+    @Test
+    fun shelvesKeepOneCopyAndSumPlayCounts() {
+        val tracks = listOf(
+            track(id = "a", cluster = "c", preferred = true, count = 2, played = 10L),
+            track(id = "b", cluster = "c", preferred = false, count = 3, played = 50L),
+            track(id = "solo", cluster = "d", count = 4, played = 40L),
+        )
+        val model = buildHome(input(tracks, now = 100L), 10)
+        assertEquals(listOf("solo", "a"), ids(shelf(model, HomeShelfKind.RecentlyPlayed)))
+        assertEquals(listOf("a", "solo"), ids(shelf(model, HomeShelfKind.MostPlayed)))
+    }
 }
 
 private fun shelf(model: HomeModel, kind: HomeShelfKind): HomeShelf = model.shelves.first { it.kind == kind }
@@ -193,9 +205,11 @@ private fun track(
     favorite: Long? = null,
     genre: String? = null,
     art: Long? = album?.removePrefix("alb-")?.toLongOrNull(),
+    cluster: String? = null,
+    preferred: Boolean = true,
 ) = HomeTrack(
     copyId = id,
-    clusterKey = id,
+    clusterKey = cluster ?: id,
     title = id,
     artistName = artist,
     artistId = artistId,
@@ -208,4 +222,5 @@ private fun track(
     favoritedAtMs = favorite,
     mediaStoreAlbumId = art,
     telegram = false,
+    preferred = preferred,
 )
