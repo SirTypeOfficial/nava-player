@@ -11,7 +11,7 @@ import io.github.sirtypeofficial.nava.database.StoredCopyRow
 import kotlinx.coroutines.flow.first
 
 interface HomeRepository {
-    suspend fun load(zoneOffsetMinutes: Int): HomeModel
+    suspend fun load(zoneOffsetMinutes: Int, hideDuplicates: Boolean = false): HomeModel
 }
 
 class HomeRepositoryImpl(
@@ -19,13 +19,13 @@ class HomeRepositoryImpl(
     private val playlists: PlaylistDao,
     private val clock: () -> Long,
 ) : HomeRepository {
-    override suspend fun load(zoneOffsetMinutes: Int): HomeModel {
+    override suspend fun load(zoneOffsetMinutes: Int, hideDuplicates: Boolean): HomeModel {
         val now = clock()
         val hour = localHour(now, zoneOffsetMinutes)
-        return buildHome(read(now), hour)
+        return buildHome(read(now, hideDuplicates), hour)
     }
 
-    private suspend fun read(now: Long): HomeInput {
+    private suspend fun read(now: Long, hideDuplicates: Boolean): HomeInput {
         val artistOf = library.copyArtistLinks()
             .groupBy { it.copyId }
             .mapValues { (_, rows) -> rows.minBy { it.position }.artistId }
@@ -49,7 +49,9 @@ class HomeRepositoryImpl(
             )
         }
         val tracks = library.observeCopies().first()
-            .filter { row -> row.preferredCopyId == null || row.preferredCopyId == row.id }
+            .filter { row ->
+                !hideDuplicates || row.preferredCopyId == null || row.preferredCopyId == row.id
+            }
             .map { row -> row.toHomeTrack(artistOf, stats, favorites) }
         val plays = playlists.history().map { HomePlay(it.clusterKey, it.playedAtMs) }
         return HomeInput(

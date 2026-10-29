@@ -17,7 +17,7 @@ QR login and in-app registration are out of this milestone. `authorizationStateW
 
 ## User flows
 
-1. The user enters `api_id` and `api_hash` from their own Telegram application. The app stores them encrypted (Android Keystore). When the build carries keys from the out-of-repo `~/.nava-keys/telegram.properties` file (see `docs/architecture/security.md`), this step is skipped and the user goes straight to the phone number; the screen stays as an advanced override. A build without that file asks the user, as before.
+1. When the build carries keys from the out-of-repo `~/.nava-keys/telegram.properties` file (see `docs/architecture/security.md` and `docs/telegram.md`), sign-in never shows the `api_id` / `api_hash` form. The first frame is a connecting state, then the phone number, and those keys are sent to TDLib before that frame. Settings > Telegram > Advanced opens the form. Keys saved there replace the built-in ones; clearing them returns to the built-in keys. A build without that file still asks on the sign-in screen. Stored keys stay encrypted (Android Keystore).
 2. The user enters a phone number, then the login code, then the 2FA password if Telegram asks. Errors (invalid code, flood wait) stay on that step. Flood wait disables the submit button until the wait ends.
 3. After authorization, Settings > Telegram lists chats and channels from the main list and the archive. `loadChats` runs until TDLib returns 404, then `getChats` (up to 10,000 ids). Duplicate ids are dropped. The list loads off the main thread, can be filtered by title, and shows a loading state or an error with retry. Selected chat ids and the newest imported message id per chat are stored in DataStore. Skipping leaves the set empty and the local library usable.
 4. For each selected chat, the app lists audio messages (`searchChatMessages` with the audio filter) and audio-mime documents in that same message-id window. Forwarded audio stays in the audio filter because TDLib still reports it as an audio message. Sync runs at most two chats at once, resumes from the stored cursor, and on flood wait waits `retry_after` before trying that chat again. A transient failure keeps tracks already imported and does not move the cursor. Unchecking a chat removes that chat's copies on the next sync.
@@ -27,7 +27,8 @@ QR login and in-app registration are out of this milestone. `authorizationStateW
 
 ## Edge cases
 
-- Empty or placeholder credentials open the credential screen. They do not crash.
+- Empty or placeholder credentials open the credential screen when the build has no keys. They do not crash. With built-in keys, that screen is only the Advanced override.
+- The TDLib client is not created at process start unless this install has saved credentials or has signed in before. The native library is loaded once, from TDLib's own client class, on the first `start`.
 - Wrong code or wrong password shows a string resource, not the exception text. Logs do not contain the phone, the code, the password, or the hash.
 - Flood wait: the button stays disabled for the server interval.
 - A chat unchecked on the next sync drops that chat's copies.

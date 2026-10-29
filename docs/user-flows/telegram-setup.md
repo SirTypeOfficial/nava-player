@@ -2,7 +2,7 @@
 
 Phase: MVP. Profile-music edits, report, block, and leave are Phase 3 and are not in this flow.
 
-The user brings an `api_id` and `api_hash` from `https://my.telegram.org/apps`. Nava never ships one. Demo mode needs neither.
+The user brings an `api_id` and `api_hash` from `https://my.telegram.org/apps` when the build has no keys. A build that includes keys from `~/.nava-keys/telegram.properties` starts at the phone number; custom keys are Settings > Telegram > Advanced (`docs/telegram.md`). Demo mode needs neither.
 
 ## Flowchart
 

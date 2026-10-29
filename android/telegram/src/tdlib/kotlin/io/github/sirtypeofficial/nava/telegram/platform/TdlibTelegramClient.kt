@@ -52,41 +52,18 @@ class TdlibTelegramClient(
     private var nativeClient: Client? = null
     private var parametersNeeded = false
     private var logoutRequested = false
+    private val startLock = Any()
+    private var started = false
+    private var updatesStarted = false
 
     override val authState: StateFlow<AuthState> = auth.asStateFlow()
 
-    private val updateHandler = Client.ResultHandler { update ->
-        incoming.trySend(update)
-    }
-
-    private val exceptionHandler = Client.ExceptionHandler { error ->
-        Log.w(TAG, "tdlib callback: ${error.javaClass.simpleName}")
-    }
-
-    init {
-        try {
-            val level = if (BuildConfig.DEBUG) 2 else 1
-            Client.execute(TdApi.SetLogVerbosityLevel(level))
-        } catch (error: Throwable) {
-            Log.w(TAG, "tdlib verbosity: ${error.javaClass.simpleName}")
-        }
-        try {
-            openClient()
-            scope.launch {
-                for (update in incoming) {
-                    fanout.emit(update)
-                    if (update is TdApi.UpdateAuthorizationState) {
-                        handleAuth(update.authorizationState)
-                    }
-                }
-            }
-        } catch (error: Throwable) {
-            Log.e(TAG, "tdlib client: ${error.javaClass.simpleName}")
-            auth.value = AuthState.Error(AuthErrorType.Unknown)
-        }
+    override suspend fun ensureStarted() {
+        start()
     }
 
     override suspend fun setCredentials(apiId: Int, apiHash: String) {
+        start()
         credentials.save(apiId, apiHash)
         if (parametersNeeded) {
             try {
@@ -98,6 +75,7 @@ class TdlibTelegramClient(
     }
 
     override suspend fun submitPhone(phone: String) {
+        start()
         try {
             send(TdApi.SetAuthenticationPhoneNumber(phone, null), TdApi.Ok::class.java)
         } catch (error: TelegramRequestException) {
@@ -106,6 +84,7 @@ class TdlibTelegramClient(
     }
 
     override suspend fun submitCode(code: String) {
+        start()
         try {
             send(TdApi.CheckAuthenticationCode(code), TdApi.Ok::class.java)
         } catch (error: TelegramRequestException) {
@@ -114,6 +93,7 @@ class TdlibTelegramClient(
     }
 
     override suspend fun submitPassword(password: String) {
+        start()
         try {
             send(TdApi.CheckAuthenticationPassword(password), TdApi.Ok::class.java)
         } catch (error: TelegramRequestException) {
@@ -122,6 +102,7 @@ class TdlibTelegramClient(
     }
 
     override suspend fun logOut() {
+        start()
         logoutRequested = true
         try {
             send(TdApi.LogOut(), TdApi.Ok::class.java)
@@ -132,6 +113,7 @@ class TdlibTelegramClient(
     }
 
     override suspend fun chats(): List<TelegramChat> = withContext(Dispatchers.IO) {
+        start()
         val ids = LinkedHashSet<Long>()
         for (list in listOf(TdApi.ChatListMain(), TdApi.ChatListArchive())) {
             loadChatsUntilSettled(list)
@@ -146,6 +128,7 @@ class TdlibTelegramClient(
     }
 
     override suspend fun audioMessages(chatId: Long, fromMessageId: Long, limit: Int): List<TelegramAudio> {
+        start()
         val capped = limit.coerceIn(1, 100)
         val audio = searchAudio(chatId, fromMessageId, capped, TdApi.SearchMessagesFilterAudio())
         val documents = try {
@@ -157,13 +140,16 @@ class TdlibTelegramClient(
         return mergeTelegramAudioPage(audio, documents)
     }
 
-    override suspend fun downloadedPrefixSize(fileId: Int, offset: Long): Long =
-        send(
+    override suspend fun downloadedPrefixSize(fileId: Int, offset: Long): Long {
+        start()
+        return send(
             TdApi.GetFileDownloadedPrefixSize(fileId, offset),
             TdApi.FileDownloadedPrefixSize::class.java,
         ).size
+    }
 
     override suspend fun completedLocalPath(fileId: Int): String? {
+        start()
         val file = send(TdApi.GetFile(fileId), TdApi.File::class.java)
         val local = file.local ?: return null
         if (!local.isDownloadingCompleted) return null
@@ -172,6 +158,7 @@ class TdlibTelegramClient(
 
     override fun downloadFile(fileId: Int, priority: Int, offset: Long, limit: Long): Flow<DownloadProgress> =
         kotlinx.coroutines.flow.callbackFlow {
+            start()
             val updates = launch {
                 fanout.collect { update ->
                     val fileUpdate = update as? TdApi.UpdateFile ?: return@collect
@@ -200,8 +187,40 @@ class TdlibTelegramClient(
             }
         }
 
+    private fun start() {
+        synchronized(startLock) {
+            if (started) return
+            try {
+                TdLibNative.prepare()
+                val level = if (BuildConfig.DEBUG) 2 else 1
+                Client.execute(TdApi.SetLogVerbosityLevel(level))
+                openClient()
+                if (!updatesStarted) {
+                    updatesStarted = true
+                    scope.launch {
+                        for (update in incoming) {
+                            fanout.emit(update)
+                            if (update is TdApi.UpdateAuthorizationState) {
+                                handleAuth(update.authorizationState)
+                            }
+                        }
+                    }
+                }
+                started = true
+            } catch (error: Throwable) {
+                Log.e(TAG, "tdlib client: ${error.javaClass.simpleName}")
+                auth.value = AuthState.Error(AuthErrorType.Unknown)
+            }
+        }
+    }
+
     private fun openClient() {
-        nativeClient = Client.create(updateHandler, exceptionHandler, exceptionHandler)
+        TdLibNative.prepare()
+        val updates = Client.ResultHandler { update -> incoming.trySend(update) }
+        val errors = Client.ExceptionHandler { error ->
+            Log.w(TAG, "tdlib callback: ${error.javaClass.simpleName}")
+        }
+        nativeClient = Client.create(updates, errors, errors)
     }
 
     private fun handleAuth(state: TdApi.AuthorizationState) {
@@ -348,5 +367,25 @@ class TdlibTelegramClient(
         const val CHAT_LIMIT = 10_000
         const val CHAT_LOAD_GUARD = 1_000
         const val NOT_FOUND = 404
+    }
+}
+
+/**
+ * Touches [Client] once, on one thread. That class loads `libtdjni` in its static initializer.
+ * A second [System.loadLibrary] races that initializer and Android reports a recursive load.
+ */
+internal object TdLibNative {
+    private val gate = Any()
+
+    @Volatile
+    private var ready = false
+
+    fun prepare() {
+        if (ready) return
+        synchronized(gate) {
+            if (ready) return
+            Class.forName("org.drinkless.tdlib.Client")
+            ready = true
+        }
     }
 }

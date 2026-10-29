@@ -122,9 +122,31 @@ class TelegramLoginViewModelTest {
             builtInCredentials = true,
             ioDispatcher = StandardTestDispatcher(testScheduler),
         )
+        assertEquals(AuthState.WaitPhone, viewModel.state.value.step)
+        assertEquals(true, viewModel.state.value.connecting)
         advanceUntilIdle()
         assertEquals(listOf("credentials"), fake.calls)
         assertEquals(AuthState.WaitPhone, viewModel.state.value.step)
+        assertEquals(false, viewModel.state.value.connecting)
+    }
+
+    @Test
+    fun overrideStillOpensTheCredentialStep() = runVmTest {
+        val fake = FakeTelegramClient()
+        val viewModel = TelegramLoginViewModel(
+            fake,
+            initialApiId = "12345",
+            initialApiHash = "build-hash",
+            builtInCredentials = true,
+            credentialOverride = true,
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), fake.calls)
+        assertEquals(AuthState.NeedsCredentials, viewModel.state.value.step)
+        viewModel.submitCredentials()
+        runCurrent()
+        assertEquals(listOf("credentials"), fake.calls)
     }
 
     @Test

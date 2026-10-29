@@ -75,6 +75,66 @@ class DuplicateDetectionTest {
     }
 
     @Test
+    fun localCopiesWithTheSameTagsAndSizeAreCertainWithoutAHash() {
+        val result = detect(
+            input(
+                copy("a", title = "Tone A", artists = listOf("Ada"), album = "Ones", size = 8_000, duration = 180_000, hash = null),
+                copy("b", title = "Tone A", artists = listOf("Ada"), album = "Ones", size = 8_000, duration = 181_000, hash = null),
+            ),
+        )
+        assertEquals(EdgeLevel.L2, result.clusters.single().level)
+        assertEquals(listOf("a", "b"), result.clusters.single().memberIds)
+    }
+
+    @Test
+    fun filenameTitlesWithEqualSizeAreLocalDuplicates() {
+        val result = detect(
+            input(
+                copy(
+                    "a",
+                    title = "local_tone_a",
+                    fileName = "/sdcard/Music/local_tone_a.mp3",
+                    artists = listOf("Ada"),
+                    album = "Ones",
+                    size = 8_000,
+                    duration = 180_000,
+                    hash = null,
+                ),
+                copy(
+                    "b",
+                    title = "dup_of_tone_a",
+                    fileName = "/sdcard/Music/dup_of_tone_a.mp3",
+                    artists = listOf("Ada"),
+                    album = "Ones",
+                    size = 8_000,
+                    duration = 180_000,
+                    hash = null,
+                ),
+            ),
+        )
+        assertEquals(1, result.clusters.size)
+        assertEquals(EdgeLevel.L2, result.clusters.single().level)
+        val hidden = applyHide(result.let { input ->
+            listOf(
+                copy("a", clusterId = result.clusters.single().id),
+                copy("b", clusterId = result.clusters.single().id),
+            )
+        }, HideMode.HideDuplicates, mapOf(result.clusters.single().id to result.clusters.single().preferredId))
+        assertEquals(1, hidden.size)
+    }
+
+    @Test
+    fun differentAlbumsStaySeparate() {
+        val result = detect(
+            input(
+                copy("a", title = "Song", album = "Ones", duration = 180_000),
+                copy("b", title = "Song", album = "Twos", duration = 180_000),
+            ),
+        )
+        assertTrue(result.edges.isEmpty())
+    }
+
+    @Test
     fun l2SameSizeAndFastHash() {
         val result = detect(
             input(
@@ -385,6 +445,7 @@ private fun copy(
     fileName: String? = null,
     clusterId: String? = null,
     linked: String? = null,
+    album: String? = null,
 ) = DedupCopy(
     id = id,
     remoteUniqueId = remote,
@@ -401,4 +462,5 @@ private fun copy(
     timeEpochMs = time,
     clusterId = clusterId,
     linkedCopyId = linked,
+    album = album,
 )

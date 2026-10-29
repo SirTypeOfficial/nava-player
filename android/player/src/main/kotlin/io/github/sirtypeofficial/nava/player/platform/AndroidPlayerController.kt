@@ -22,6 +22,7 @@ class AndroidPlayerController(
     private val client: PlayerClient,
     private val sleep: SleepTimer = SleepTimer(clock = { 0L }),
     private val uriOf: (CopyId) -> String? = ::localContentUri,
+    private val metaOf: (CopyId) -> PlaybackMetadata? = { null },
 ) : PlayerController {
     private val stateFlow = MutableStateFlow(publishValue())
     override val state: StateFlow<PlayerState> = stateFlow.asStateFlow()
@@ -169,7 +170,7 @@ class AndroidPlayerController(
             show(snap.currentIndex, client.isPlaying)
             return
         }
-        client.addMediaItem(at, ClientItem(copyId.value, uri))
+        client.addMediaItem(at, itemFor(copyId, uri))
         loadedIds = snap.entries.map { it.copyId.value }
         publish()
     }
@@ -190,7 +191,7 @@ class AndroidPlayerController(
                 showSingle(entry, play)
                 return
             }
-            items += ClientItem(item.copyId.value, uri)
+            items += itemFor(item.copyId, uri)
         }
         val ids = items.map { it.mediaId }
         if (ids == loadedIds && index in items.indices) {
@@ -213,8 +214,22 @@ class AndroidPlayerController(
         }
         client.error = null
         loadedIds = listOf(entry.copyId.value)
-        client.setQueue(listOf(ClientItem(entry.copyId.value, uri)), 0, play)
+        client.setQueue(listOf(itemFor(entry.copyId, uri)), 0, play)
         publish()
+    }
+
+    private fun itemFor(copyId: CopyId, uri: String): ClientItem {
+        val meta = metaOf(copyId)
+        return ClientItem(
+            mediaId = copyId.value,
+            uri = uri,
+            title = meta?.title,
+            artist = meta?.artist,
+            albumTitle = meta?.albumTitle,
+            albumArtist = meta?.albumArtist,
+            durationMs = meta?.durationMs,
+            artworkUri = meta?.artworkUri,
+        )
     }
 
     private fun publish() {

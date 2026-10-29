@@ -12,10 +12,38 @@ import io.github.sirtypeofficial.nava.player.SleepTimer
 import io.github.sirtypeofficial.nava.player.SleepTimerMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlayerControllerTest {
+    @Test
+    fun playCopiesMetadataOntoTheQueueItem() {
+        val fake = FakePlayerClient()
+        val id = CopyIds.mediaStore("external", 7)
+        val controller = AndroidPlayerController(
+            DefaultQueueManager(),
+            fake,
+            metaOf = {
+                PlaybackMetadata(
+                    title = "Tone A",
+                    artist = "Ada",
+                    albumTitle = "Ones",
+                    albumArtist = "Ada",
+                    durationMs = 180_000,
+                    artworkUri = "content://media/external/audio/albumart/3",
+                )
+            },
+        )
+        controller.play(PlayRequest(listOf(id), 0, "Songs", false))
+        val item = fake.items.single()
+        assertEquals("Tone A", item.title)
+        assertEquals("Ada", item.artist)
+        assertEquals("Ones", item.albumTitle)
+        assertEquals("content://media/external/audio/albumart/3", item.artworkUri)
+        assertNotEquals(id.value, item.title)
+    }
+
     @Test
     fun playReachesIsPlaying() {
         val fake = FakePlayerClient()

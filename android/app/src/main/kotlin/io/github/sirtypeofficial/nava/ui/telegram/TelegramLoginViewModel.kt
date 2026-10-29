@@ -28,6 +28,7 @@ data class TelegramLoginUiState(
     val connecting: Boolean = false,
     val storedCredentials: Boolean = false,
     val builtInCredentials: Boolean = false,
+    val credentialOverride: Boolean = false,
     val apiId: String = "",
     val apiHash: String = "",
     val phone: String = "",
@@ -37,17 +38,23 @@ data class TelegramLoginUiState(
 
 class TelegramLoginViewModel(
     private val client: TelegramClient,
-    initialApiId: String = "",
-    initialApiHash: String = "",
+    private val initialApiId: String = "",
+    private val initialApiHash: String = "",
     private val hasStoredCredentials: suspend () -> Boolean = { false },
+    private val clearStoredCredentials: suspend () -> Unit = {},
     builtInCredentials: Boolean = false,
+    credentialOverride: Boolean = false,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
+    private val skipCredentialStep = builtInCredentials && !credentialOverride
     private val mutable = MutableStateFlow(
         TelegramLoginUiState(
+            step = if (skipCredentialStep) AuthState.WaitPhone else AuthState.NeedsCredentials,
+            connecting = skipCredentialStep,
             apiId = initialApiId,
             apiHash = initialApiHash,
             builtInCredentials = builtInCredentials,
+            credentialOverride = credentialOverride,
         ),
     )
     val state: StateFlow<TelegramLoginUiState> = mutable.asStateFlow()
@@ -59,19 +66,18 @@ class TelegramLoginViewModel(
         }
         viewModelScope.launch {
             val stored = withContext(ioDispatcher) { hasStoredCredentials() }
-            if (!stored) {
-                // Build-time keys: skip the credential step once. The screen stays as an override.
-                if (mutable.value.builtInCredentials && mutable.value.auth is AuthState.NeedsCredentials) {
-                    submitCredentials()
+            if (stored) {
+                mutable.update {
+                    it.copy(
+                        storedCredentials = true,
+                        connecting = it.builtInCredentials && !it.credentialOverride &&
+                            it.auth is AuthState.NeedsCredentials,
+                    )
                 }
                 return@launch
             }
-            mutable.update {
-                it.copy(
-                    storedCredentials = true,
-                    connecting = it.auth is AuthState.NeedsCredentials,
-                )
-            }
+            // Built-in keys: submit before the credential form can be composed.
+            if (skipCredentialStep) submitCredentials()
         }
     }
 
@@ -124,6 +130,19 @@ class TelegramLoginViewModel(
         launchSubmit { client.logOut() }
     }
 
+    fun useBuiltInKeys() {
+        viewModelScope.launch {
+            withContext(ioDispatcher) { clearStoredCredentials() }
+            mutable.update {
+                it.copy(
+                    storedCredentials = false,
+                    apiId = initialApiId,
+                    apiHash = initialApiHash,
+                )
+            }
+        }
+    }
+
     private fun launchSubmit(block: suspend () -> Unit) {
         val current = mutable.value
         if (current.submitting || current.retryAfterSeconds > 0) return
@@ -149,14 +168,18 @@ class TelegramLoginViewModel(
                     submitting = false,
                     connecting = false,
                 )
-                else -> ui.copy(
-                    auth = auth,
-                    step = auth,
-                    failure = null,
-                    retryAfterSeconds = 0,
-                    submitting = false,
-                    connecting = ui.storedCredentials && auth is AuthState.NeedsCredentials,
-                )
+                else -> {
+                    val holdCredentials = ui.builtInCredentials && !ui.credentialOverride &&
+                        auth is AuthState.NeedsCredentials
+                    ui.copy(
+                        auth = auth,
+                        step = if (holdCredentials) AuthState.WaitPhone else auth,
+                        failure = null,
+                        retryAfterSeconds = 0,
+                        submitting = false,
+                        connecting = holdCredentials,
+                    )
+                }
             }
         }
         if (auth is AuthState.Error && auth.type == AuthErrorType.FloodWait && auth.retryAfterSeconds > 0) {

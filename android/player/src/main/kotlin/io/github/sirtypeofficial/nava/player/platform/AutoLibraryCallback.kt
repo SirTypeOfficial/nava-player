@@ -188,7 +188,11 @@ internal class AutoLibraryCallback(
 
 @OptIn(UnstableApi::class)
 private fun MediaItem.toRequest(): MediaRequest =
-    MediaRequest(mediaId = mediaId, uri = localConfiguration?.uri?.toString())
+    MediaRequest(
+        mediaId = mediaId,
+        uri = localConfiguration?.uri?.toString(),
+        title = mediaMetadata.title?.toString(),
+    )
 
 private fun <T : Any> libraryError(code: Int): LibraryResult<T> =
     LibraryResult.ofError<T>(SessionError(code, "Library request failed"))

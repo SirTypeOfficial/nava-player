@@ -33,7 +33,7 @@ enum class ThemePreset(val id: String) {
 }
 
 data class ThemeSettings(
-    val mode: ThemeMode = ThemeMode.System,
+    val mode: ThemeMode = ThemeMode.Dark,
     val amoled: Boolean = false,
     val source: ThemeSource = ThemeSource.Preset(ThemePreset.Nava.id),
 )

@@ -223,17 +223,31 @@ class LibraryRepositoryImpl(
 
     override suspend fun albums(query: LibraryQuery, cursor: PageCursor?, limit: Int): Page<Album> {
         val text = query.text?.let(TextFold::fold)
-        val filtered = observeAlbums().first().filter { album ->
+        var filtered = observeAlbums().first().filter { album ->
             text == null || TextFold.fold(album.title).contains(text) ||
                 album.artistName?.let { TextFold.fold(it).contains(text) } == true
+        }
+        if (query.hideDuplicates) {
+            val counts = preferredAlbumCounts()
+            filtered = filtered.map { album -> album.copy(trackCount = counts[album.id.value] ?: 0) }
         }
         return pageOf(filtered, cursor, limit)
     }
 
     override suspend fun artists(query: LibraryQuery, cursor: PageCursor?, limit: Int): Page<Artist> {
         val text = query.text?.let(TextFold::fold)
-        val filtered = observeArtists().first().filter { artist ->
+        var filtered = observeArtists().first().filter { artist ->
             text == null || TextFold.fold(artist.name).contains(text)
+        }
+        if (query.hideDuplicates) {
+            val counts = preferredArtistCounts()
+            filtered = filtered.map { artist ->
+                val counted = counts[artist.id.value]
+                artist.copy(
+                    trackCount = counted?.first ?: 0,
+                    albumCount = counted?.second ?: 0,
+                )
+            }
         }
         return pageOf(filtered, cursor, limit)
     }
@@ -532,6 +546,23 @@ class LibraryRepositoryImpl(
         return true
     }
 
+    private suspend fun preferredRows(): List<StoredCopyRow> =
+        dao.observeCopies().first().filter { row -> row.clusterId == null || row.id == row.preferredCopyId }
+
+    private suspend fun preferredAlbumCounts(): Map<String, Int> =
+        preferredRows().mapNotNull { row -> row.albumId }.groupingBy { it }.eachCount()
+
+    private suspend fun preferredArtistCounts(): Map<String, Pair<Int, Int>> {
+        val rows = preferredRows()
+        val visible = rows.map { it.id }.toSet()
+        val albumOf = rows.associate { it.id to it.albumId }
+        val links = dao.copyArtistLinks().filter { it.copyId in visible }
+        return links.groupBy { it.artistId }.mapValues { (_, members) ->
+            val albums = members.mapNotNull { albumOf[it.copyId] }.toSet().size
+            members.size to albums
+        }
+    }
+
     private suspend fun rebuildDuplicates(nowEpochMs: Long) {
         val sources = dao.dedupSources()
         val forbidden = dao.duplicateExceptions().map { it.copyLo to it.copyHi }.toSet()
@@ -824,5 +855,6 @@ private fun DedupSourceRow.toDedupCopy(): DedupCopy {
         timeEpochMs = mtimeMs ?: addedAtMs,
         clusterId = clusterId,
         linkedCopyId = linkedCopyId,
+        album = albumDisplay,
     )
 }

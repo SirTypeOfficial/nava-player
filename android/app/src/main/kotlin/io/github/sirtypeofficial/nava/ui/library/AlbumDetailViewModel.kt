@@ -47,27 +47,30 @@ class AlbumDetailViewModel(
             settings.nextUpRule.collect { nextUp = NextUpRule.fromKey(it) }
         }
         viewModelScope.launch {
-            combine(repository.observeSongs(), settings.songSort) { songs, sort ->
-                sortedSongs(songs, sort)
+            combine(repository.observeSongs(), settings.songSort, settings.hideDuplicates) { songs, sort, hide ->
+                sortedSongs(if (hide) songs.filter { it.isPreferred } else songs, sort)
             }.collect { librarySongs = it }
         }
         viewModelScope.launch {
-            val details = repository.album(albumId)
-            if (details == null) {
-                _state.value = AlbumUiState(loading = false, missing = true)
-                return@launch
+            settings.hideDuplicates.collect { hide ->
+                val details = repository.album(albumId)
+                if (details == null) {
+                    _state.value = AlbumUiState(loading = false, missing = true)
+                    return@collect
+                }
+                val artistId = details.album.artistName?.let { name ->
+                    repository.observeArtists().first().find { it.name == name }?.id?.value
+                }
+                val tracks = if (hide) details.tracks.filter { it.isPreferred } else details.tracks
+                _state.value = AlbumUiState(
+                    loading = false,
+                    title = details.album.title,
+                    artistName = details.album.artistName,
+                    artistId = artistId,
+                    tracks = tracks,
+                    mediaStoreAlbumId = details.album.mediaStoreAlbumId,
+                )
             }
-            val artistId = details.album.artistName?.let { name ->
-                repository.observeArtists().first().find { it.name == name }?.id?.value
-            }
-            _state.value = AlbumUiState(
-                loading = false,
-                title = details.album.title,
-                artistName = details.album.artistName,
-                artistId = artistId,
-                tracks = details.tracks,
-                mediaStoreAlbumId = details.album.mediaStoreAlbumId,
-            )
         }
     }
 

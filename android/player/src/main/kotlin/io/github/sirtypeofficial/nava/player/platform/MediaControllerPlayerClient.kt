@@ -10,7 +10,6 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -186,11 +185,7 @@ class MediaControllerPlayerClient(
         isPlaying = connected.isPlaying
     }
 
-    private fun ClientItem.toMediaItem(): MediaItem = MediaItem.Builder()
-        .setMediaId(mediaId)
-        .setUri(uri)
-        .setMediaMetadata(MediaMetadata.Builder().setTitle(mediaId).build())
-        .build()
+    private fun ClientItem.toMediaItem(): MediaItem = toPlaybackItem()
 
     private sealed interface Command {
         data class Replace(

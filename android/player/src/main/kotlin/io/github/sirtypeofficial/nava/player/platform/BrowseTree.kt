@@ -28,6 +28,9 @@ internal data class BrowseSong(
     val title: String,
     val artist: String?,
     val artworkUri: String?,
+    val album: String? = null,
+    val albumArtist: String? = null,
+    val durationMs: Long = 0L,
 )
 
 internal data class BrowseAlbum(
@@ -77,6 +80,9 @@ internal data class BrowseEntry(
     val childStyle: BrowseChildStyle?,
     val artworkUri: String?,
     val mediaType: BrowseMediaType,
+    val album: String? = null,
+    val albumArtist: String? = null,
+    val durationMs: Long = 0L,
 )
 
 internal data class PlayPlan(val songs: List<BrowseSong>, val startIndex: Int)
@@ -261,13 +267,16 @@ private fun playlistEntry(playlist: BrowsePlaylist): BrowseEntry = BrowseEntry(
 
 private fun songEntry(song: BrowseSong, queue: QueueParent): BrowseEntry = BrowseEntry(
     id = BrowseMediaIds.encode(BrowseNode.Song(song.copyId, queue)),
-    title = song.title.ifBlank { song.copyId },
+    title = song.title.takeIf { it.isNotBlank() && it != song.copyId }.orEmpty(),
     subtitle = song.artist,
     browsable = false,
     playable = true,
     childStyle = null,
     artworkUri = song.artworkUri,
     mediaType = BrowseMediaType.Song,
+    album = song.album,
+    albumArtist = song.albumArtist,
+    durationMs = song.durationMs,
 )
 
 private fun songsOf(songs: List<BrowseSong>?, queue: QueueParent): List<BrowseEntry> =

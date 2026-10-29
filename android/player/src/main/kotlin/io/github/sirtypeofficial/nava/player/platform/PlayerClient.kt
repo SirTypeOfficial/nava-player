@@ -8,6 +8,12 @@ import io.github.sirtypeofficial.nava.model.NavaError
 data class ClientItem(
     val mediaId: String,
     val uri: String,
+    val title: String? = null,
+    val artist: String? = null,
+    val albumTitle: String? = null,
+    val albumArtist: String? = null,
+    val durationMs: Long? = null,
+    val artworkUri: String? = null,
 )
 
 interface PlayerClient {
