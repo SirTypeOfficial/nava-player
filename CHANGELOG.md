@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-10-29
+
 ### Added
 - Library has a Folders tab in the same row as Albums and Playlists. A folder shows its name, a shortened path, the song count, and up to four album covers. Sort by name (A–Z or Z–A), song count, or recently added. The choice is saved. Opening a folder plays its songs in file-name order (2 before 10), with Play, Shuffle, and the usual song actions. Only folders allowed by the Music folders rules are listed. English and Persian.
 - Hide a folder or a song from the library index. Hidden folders include everything under them. Songs, albums, artists, folders, search, Home, smart playlists, Play, Shuffle, and Android Auto skip them. A playlist keeps the row and leaves it out of the queue. Settings, Music folders lists them, with Unhide and Unhide all. English and Persian.

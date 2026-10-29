@@ -316,3 +316,10 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Files: Room `hidden_items` and `Migration5To6` (schema 5 to 6); hide filter in `LibraryRepository`, Home, smart playlists, playlist queues, Android Auto; Settings hidden list; Library hide actions; Telegram folder groups and Songs chip; `TelegramDownloadGate` so `downloadFile` runs only when the file is not on disk. Docs: `CHANGELOG.md`, `docs/features/library.md`, `docs/telegram.md`, `docs/architecture/persistence.md`, `docs/ROADMAP.md`
 - Tests: `NavaDatabaseTest.migrationFromVersion5AddsHiddenItemsAndKeepsRows`; `HiddenLibraryTest`; `TelegramMusicGroupsTest`; `HiddenItemsViewModelTest`; `TelegramDownloadGateTest`
 - Open: operator must run unit tests, lint, and assemble. The first `:shared:database` compile writes `schemas/.../6.json`; commit that file. Gradle was not run. A playlist still shows a hidden song and skips it when building the queue. Album, artist, and search rows do not yet have their own Hide action; hiding from Songs or a folder removes them from those lists.
+
+### 2026-10-29 — Release 0.7.0 (versionCode 8)
+- Status: done (branch release/0.7.0)
+- Scope: settings redesign (#38), Home and Search polish (#39), 0.6.1 smoke-test fixes (#40), Library Folders tab, Folder sort and duplicate-free Home shelves (#41), hidden items and Telegram section (#42).
+- Files: android/app/build.gradle.kts (0.7.0 / 8), CHANGELOG.md, fastlane changelogs/8.txt (en-US, fa-IR).
+- Tests: full gate green (unit tests, lint, verifyFossGoogleFree).
+- Next: 0.8.0 player redesign.

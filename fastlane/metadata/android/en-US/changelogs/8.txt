@@ -1,0 +1,1 @@
+New: a Folders tab in Library, sort songs by folder, hide folders or songs you don't want, and a Telegram section grouped by chat. Settings are redesigned. Home shelves no longer repeat a song. Fixes: duplicate copies are hidden, the notification shows the real title, dark theme by default, and Telegram sign-in opens on the phone number.
