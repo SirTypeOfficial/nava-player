@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -30,6 +31,7 @@ import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.library.LibraryQuery
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.model.CopyId
+import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.player.PlayerController
@@ -104,7 +106,16 @@ fun FolderSongsRoute(
     )
     WithSnackbar(Modifier.fillMaxSize()) { report ->
         Column(modifier = Modifier.fillMaxSize()) {
-            DetailTopBar(title = title, showTitle = true, onBack = onBack)
+            DetailTopBar(
+                title = title,
+                showTitle = true,
+                onBack = onBack,
+                actions = {
+                    TextButton(onClick = viewModel::hideFolder) {
+                        Text(stringResource(R.string.action_hide))
+                    }
+                },
+            )
             when {
                 songs.loadState.refresh is LoadState.Loading && songs.itemCount == 0 ->
                     SkeletonLines(modifier = Modifier.weight(1f).fillMaxWidth())
@@ -131,6 +142,7 @@ fun FolderSongsRoute(
                                 mediaStoreId = row.mediaStoreId,
                                 sourceLabel = trackSourceLabel(row.copy.source),
                                 onClick = { viewModel.play(row.copy.id.value) },
+                                onLongClick = { viewModel.hideSong(row) },
                                 trailing = {
                                     LibrarySongMenu(
                                         row = row,
@@ -142,6 +154,7 @@ fun FolderSongsRoute(
                                             viewModel.addToQueue(row.copy.id.value)
                                             report(queuedMessage)
                                         },
+                                        onHide = { viewModel.hideSong(row) },
                                     )
                                 },
                             )
@@ -196,6 +209,16 @@ private class FolderSongsViewModel(
                 context = QueueContext.Folder(folder),
                 library = rows,
             )
+        }
+    }
+
+    fun hideFolder() {
+        viewModelScope.launch { repository.hideFolder(folder, folder) }
+    }
+
+    fun hideSong(row: LibraryRow) {
+        viewModelScope.launch {
+            repository.hideSong(row.copy.id.value, row.mediaStoreId, row.copy.title)
         }
     }
 

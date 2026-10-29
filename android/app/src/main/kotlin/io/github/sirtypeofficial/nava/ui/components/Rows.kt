@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Nava contributors
 
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package io.github.sirtypeofficial.nava.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -121,6 +124,7 @@ fun TrackRow(
     albumId: Long? = null,
     sourceLabel: String? = null,
     mediaStoreId: Long? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -131,7 +135,17 @@ fun TrackRow(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .clickable(role = Role.Button, onClick = onClick)
+                .then(
+                    if (onLongClick == null) {
+                        Modifier.clickable(role = Role.Button, onClick = onClick)
+                    } else {
+                        Modifier.combinedClickable(
+                            role = Role.Button,
+                            onClick = onClick,
+                            onLongClick = onLongClick,
+                        )
+                    },
+                )
                 .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(NavaSpacing.md),

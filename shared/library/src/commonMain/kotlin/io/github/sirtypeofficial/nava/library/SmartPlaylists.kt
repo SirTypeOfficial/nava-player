@@ -22,6 +22,7 @@ data class SmartPlaylistRow(
 class SmartPlaylists(
     private val dao: PlaylistDao,
     private val clock: () -> Long,
+    private val indexedCopyIds: (suspend () -> Set<String>)? = null,
 ) {
     suspend fun recentlyPlayed(limit: Int = 100): List<SmartPlaylistRow> {
         val now = clock()
@@ -74,8 +75,10 @@ class SmartPlaylists(
     private suspend fun clusters(now: Long): List<SmartPlaylistRow> {
         val stats = dao.allStats().associateBy { it.clusterKey }
         val favorites = dao.allFavorites().associateBy { it.clusterKey }
+        val allowed = indexedCopyIds?.invoke()
         return dao.clusterCopies()
             .filter { it.addedAtMs <= now }
+            .filter { allowed == null || it.copyId in allowed }
             .groupBy { it.clusterKey }
             .map { (key, members) ->
                 val representative = members.firstOrNull { it.preferred != 0 } ?: members.minBy { it.copyId }

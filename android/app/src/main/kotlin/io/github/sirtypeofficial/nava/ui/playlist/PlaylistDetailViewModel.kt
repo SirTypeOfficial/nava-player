@@ -69,6 +69,7 @@ class PlaylistDetailViewModel(
     private val queries: SmartPlaylistSource,
     private val player: PlayerController,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val hiddenCopyIds: suspend () -> Set<String> = { emptySet() },
 ) : ViewModel() {
     private val mutable = MutableStateFlow(PlaylistDetailUiState(smart = smart))
     val state: StateFlow<PlaylistDetailUiState> = mutable.asStateFlow()
@@ -157,15 +158,18 @@ class PlaylistDetailViewModel(
 
     fun playAt(index: Int) {
         viewModelScope.launch {
-            val ids = loadIds()
-            if (index !in ids.indices) return@launch
-            playIds(ids, index, shuffle = false)
+            val listed = listedIds()
+            val tapped = listed.getOrNull(index) ?: return@launch
+            val ids = playable(listed)
+            val start = ids.indexOfFirst { it == tapped }
+            if (start < 0) return@launch
+            playIds(ids, start, shuffle = false)
         }
     }
 
     fun playCopy(copyId: String) {
         viewModelScope.launch {
-            val ids = currentIds()
+            val ids = playable(currentIds())
             val index = ids.indexOfFirst { it.value == copyId }
             if (index < 0) return@launch
             playIds(ids, index, shuffle = false)
@@ -174,18 +178,24 @@ class PlaylistDetailViewModel(
 
     fun playAll(shuffle: Boolean) {
         viewModelScope.launch {
-            val ids = currentIds()
+            val ids = playable(currentIds())
             if (ids.isEmpty()) return@launch
             playIds(ids, 0, shuffle)
         }
     }
 
     fun playNext(copyId: String) {
-        player.playNext(CopyId(copyId))
+        viewModelScope.launch {
+            if (copyId in hiddenNow()) return@launch
+            player.playNext(CopyId(copyId))
+        }
     }
 
     fun addToQueue(copyId: String) {
-        player.addToQueue(CopyId(copyId))
+        viewModelScope.launch {
+            if (copyId in hiddenNow()) return@launch
+            player.addToQueue(CopyId(copyId))
+        }
     }
 
     fun remove(position: Int) {
@@ -283,10 +293,18 @@ class PlaylistDetailViewModel(
     private suspend fun currentIds(): List<CopyId> {
         val local = mutable.value.editSongs
         if (mutable.value.editing && local.isNotEmpty()) return local.map { CopyId(it.copyId) }
-        return loadIds()
+        return listedIds()
     }
 
-    private suspend fun loadIds(): List<CopyId> = withContext(ioDispatcher) {
+    private suspend fun hiddenNow(): Set<String> = withContext(ioDispatcher) { hiddenCopyIds() }
+
+    private suspend fun playable(ids: List<CopyId>): List<CopyId> {
+        val hidden = hiddenNow()
+        if (hidden.isEmpty()) return ids
+        return ids.filter { it.value !in hidden }
+    }
+
+    private suspend fun listedIds(): List<CopyId> = withContext(ioDispatcher) {
         val list = smart
         if (list != null) {
             queries.rows(list).map { CopyId(it.copyId) }

@@ -41,8 +41,9 @@ object LibraryMetaKeys {
         PlaybackQueueEntity::class,
         PlaybackStateEntity::class,
         LibraryMetaEntity::class,
+        HiddenItemEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @ConstructedBy(NavaDatabaseConstructor::class)
@@ -60,7 +61,7 @@ internal object LibraryMetaSeed : RoomDatabase.Callback() {
     override fun onCreate(connection: SQLiteConnection) {
         exec(
             connection,
-            "INSERT INTO library_meta (key, value) VALUES ('${LibraryMetaKeys.SCHEMA_NOTE}', 'v5')",
+            "INSERT INTO library_meta (key, value) VALUES ('${LibraryMetaKeys.SCHEMA_NOTE}', 'v6')",
         )
     }
 
@@ -76,6 +77,8 @@ internal object LibraryMetaSeed : RoomDatabase.Callback() {
 expect fun openInMemoryNavaDatabase(queryContext: CoroutineContext): NavaDatabase
 
 expect fun createVersion2Fixture(): String
+
+expect fun createVersion5Fixture(): String
 
 expect fun openNavaDatabaseFile(path: String, queryContext: CoroutineContext): NavaDatabase
 
@@ -192,6 +195,32 @@ object Migration4To5 : Migration(4, 5) {
         exec(
             connection,
             "CREATE INDEX IF NOT EXISTS `index_telegram_audio_local_copy_id` ON `telegram_audio` (`local_copy_id`)",
+        )
+    }
+
+    private fun exec(connection: SQLiteConnection, sql: String) {
+        connection.prepare(sql).use { statement ->
+            while (statement.step()) Unit
+        }
+    }
+}
+
+/** User hides: a folder (and everything under it) or one song, kept out of the index. */
+object Migration5To6 : Migration(5, 6) {
+    override fun migrate(connection: SQLiteConnection) {
+        exec(
+            connection,
+            "CREATE TABLE IF NOT EXISTS `hidden_items` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`kind` TEXT NOT NULL, " +
+                "`key` TEXT NOT NULL, " +
+                "`label` TEXT NOT NULL, " +
+                "`created_at_ms` INTEGER NOT NULL)",
+        )
+        exec(
+            connection,
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_hidden_items_kind_key` " +
+                "ON `hidden_items` (`kind`, `key`)",
         )
     }
 

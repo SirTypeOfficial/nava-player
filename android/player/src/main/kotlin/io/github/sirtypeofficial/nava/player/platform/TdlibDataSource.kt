@@ -46,6 +46,7 @@ class TdlibDataSource(
             client.downloadFile(fileId, priority, offset, limit)
         },
     )
+    private val gate = TelegramDownloadGate(client)
     private var file: RandomAccessFile? = null
     private var sourcePath: String? = null
     private var sourceUri: Uri? = null
@@ -63,7 +64,7 @@ class TdlibDataSource(
         fileId = fileIdOf(dataSpec.uri)
         val start = dataSpec.position.coerceAtLeast(0L)
         localOnly = false
-        val cached = completedPath(fileId)
+        val cached = readyPath(fileId)
         if (cached != null) {
             try {
                 localOnly = true
@@ -178,8 +179,9 @@ class TdlibDataSource(
         return read
     }
 
-    private fun completedPath(id: Int): String? = try {
-        runBlocking(Dispatchers.IO) { client.completedLocalPath(id) }
+    private fun readyPath(id: Int): String? = try {
+        val open = runBlocking(Dispatchers.IO) { gate.resolve(id, null) }
+        (open as? TelegramOpen.Local)?.path
     } catch (cancelled: CancellationException) {
         throw cancelled()
     } catch (_: Exception) {

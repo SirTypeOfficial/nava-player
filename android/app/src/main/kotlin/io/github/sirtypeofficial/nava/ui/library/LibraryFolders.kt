@@ -22,6 +22,8 @@ data class FolderCover(
     val mediaStoreId: Long? = null,
 )
 
+const val TELEGRAM_SECTION_ID: String = "nava-telegram"
+
 data class LibraryFolder(
     val path: String,
     val name: String,

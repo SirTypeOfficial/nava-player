@@ -19,3 +19,7 @@ A foss or dev build with no keys keeps the old flow: the credential form is the 
 The native library is loaded once, from TDLib's own client class, inside a single lock. Nava does not call `System.loadLibrary` itself. The client is created once.
 
 It is not started at process launch when this install has never signed in and has no saved credentials. It starts when a saved session or saved credentials exist, or on the first Telegram call after that.
+
+## Already on disk
+
+Playback of a Telegram song uses the file that is already on the device when any of these is true: `telegram_audio.local_path` is set, the message is matched to a local file, or TDLib reports the file download as complete. That path is opened directly. `downloadFile` runs only when the file is not on disk yet. A second copy of the same bytes stays one library row.

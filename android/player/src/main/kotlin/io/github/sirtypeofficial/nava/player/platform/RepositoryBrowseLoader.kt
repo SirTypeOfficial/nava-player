@@ -135,8 +135,10 @@ internal class RepositoryBrowseLoader(
     private suspend fun playlistCatalog(id: String): BrowseCatalog {
         val detail = playlists.observe(PlaylistId(id)).first() ?: return BrowseCatalog()
         val hide = hideDuplicates()
+        val hiddenIds = library.hiddenCopyIds()
         val known = rows(hide = false).associateBy { it.copy.id.value }
         val songs = detail.entries.sortedBy { it.position }.mapNotNull { entry ->
+            if (entry.copyId.value in hiddenIds) return@mapNotNull null
             val row = known[entry.copyId.value]
             if (row != null && hide && !row.isPreferred) return@mapNotNull null
             row?.toBrowseSong() ?: BrowseSong(
