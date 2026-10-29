@@ -13,8 +13,8 @@ android {
     namespace = "io.github.sirtypeofficial.nava"
     defaultConfig {
         applicationId = "io.github.sirtypeofficial.nava"
-        versionCode = 7
-        versionName = "0.6.1"
+        versionCode = 8
+        versionName = "0.7.0"
     }
 
     val releaseSigning = releaseSigningProperties()
