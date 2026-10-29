@@ -390,6 +390,8 @@
     <string name="telegram_folder_download">تلگرام</string>
     <string name="hidden_items_title">موارد پنهان</string>
     <string name="hidden_items_empty">چیزی پنهان نیست</string>
+    <string name="hidden_items_none">موردی پنهان نیست</string>
+    <string name="hidden_items_count">%1$d پنهان</string>
     <string name="hidden_unhide_all_title">همه نمایش داده شوند؟</string>
     <string name="hidden_unhide_all_body">پوشه&#x200c;ها و قطعه&#x200c;های پنهان به کتابخانه برمی&#x200c;گردند.</string>
     <string name="hidden_kind_folder">پوشه</string>

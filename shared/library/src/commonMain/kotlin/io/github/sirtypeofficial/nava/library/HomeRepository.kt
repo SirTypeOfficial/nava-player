@@ -11,7 +11,7 @@ import io.github.sirtypeofficial.nava.database.StoredCopyRow
 import kotlinx.coroutines.flow.first
 
 interface HomeRepository {
-    suspend fun load(zoneOffsetMinutes: Int, hideDuplicates: Boolean = false): HomeModel
+    suspend fun load(zoneOffsetMinutes: Int, hideDuplicates: Boolean = true): HomeModel
 }
 
 class HomeRepositoryImpl(

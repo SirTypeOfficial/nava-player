@@ -25,7 +25,11 @@ The Songs tab sort menu adds Folder. Songs are ordered by folder path, then by f
 
 Hide is on a folder row (long-press and the overflow menu) and on the folder screen, and on a song row (long-press and the overflow menu). A hidden folder includes every song under that path. A hidden song is one row. Both are stored in `hidden_items` and applied in the library repository, so they drop out of songs, albums, artists and their counts, folders, search, Home, smart playlists, Play and Shuffle, and Android Auto.
 
-A song you already put on a playlist stays in that playlist. It is left out of the playback queue, including Play all and Shuffle. Unhide is under Settings, Music folders: each row, or Unhide all after a confirm.
+A song you already put on a playlist stays in that playlist. It is left out of the playback queue, including Play all and Shuffle.
+
+Hidden items is its own screen (`settings/hidden`). The title is Hidden items. Each hidden folder or song has Unhide, and Unhide all asks for confirmation. An empty list says nothing is hidden.
+
+Settings, Music folders, opens that screen from a Hidden items row above the folder list. The subtitle is a count, such as "2 hidden", or "Nothing hidden". Library, Folders, opens the same screen from the top bar, next to sort. The Music folders list no longer repeats the hidden rows.
 
 ## Telegram
 

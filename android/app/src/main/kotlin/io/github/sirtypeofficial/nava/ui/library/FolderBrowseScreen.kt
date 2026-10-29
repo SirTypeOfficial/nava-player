@@ -186,7 +186,7 @@ private class FolderSongsViewModel(
         )
     }.cachedIn(viewModelScope)
     private var nextUp = NextUpRule.SameContext
-    private var hideDuplicates = false
+    private var hideDuplicates = true
 
     init {
         viewModelScope.launch {

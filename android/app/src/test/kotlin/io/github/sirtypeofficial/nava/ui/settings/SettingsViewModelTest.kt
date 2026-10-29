@@ -42,7 +42,7 @@ class SettingsViewModelTest {
         assertEquals(true, viewModel.state.value.amoled)
         assertEquals(ThemeSource.Accent(0xFF6750A4.toInt()), viewModel.state.value.themeSource)
         assertEquals(true, viewModel.state.value.artworkColors)
-        assertEquals(false, viewModel.state.value.hideDuplicates)
+        assertEquals(true, viewModel.state.value.hideDuplicates)
         collector.cancel()
         advanceUntilIdle()
     }

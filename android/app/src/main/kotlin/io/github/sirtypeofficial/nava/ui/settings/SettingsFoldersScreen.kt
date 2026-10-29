@@ -5,6 +5,7 @@
 
 package io.github.sirtypeofficial.nava.ui.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,8 +19,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CreateNewFolder
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
@@ -32,8 +33,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import io.github.sirtypeofficial.nava.library.HIDDEN_KIND_FOLDER
-import io.github.sirtypeofficial.nava.library.HiddenItem
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -59,13 +59,16 @@ internal fun MusicFoldersScreen(
     onGrantTelegram: () -> Unit,
     onAddFolder: () -> Unit,
     onCycle: (String, FolderInclusion) -> Unit,
-    hidden: List<HiddenItem> = emptyList(),
-    onUnhide: (HiddenItem) -> Unit = {},
-    onUnhideAll: () -> Unit = {},
+    hiddenCount: Int = 0,
+    onOpenHidden: () -> Unit = {},
 ) {
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(FolderListFilter.All) }
-    var confirmUnhideAll by remember { mutableStateOf(false) }
+    val hiddenSummary = hiddenItemsCountText(
+        count = hiddenCount,
+        nothingHidden = stringResource(R.string.hidden_items_none),
+        counted = stringResource(R.string.hidden_items_count, hiddenCount),
+    )
     val internal = stringResource(R.string.settings_internal_storage)
     val merged = remember(state.knownFolders, state.libraryScan) {
         mergeKnownFolders(
@@ -195,6 +198,7 @@ internal fun MusicFoldersScreen(
                     onClick = { filter = FolderListFilter.Excluded },
                 )
             }
+            HiddenItemsEntry(summary = hiddenSummary, onClick = onOpenHidden)
             if (visible.isEmpty()) {
                 Text(
                     text = stringResource(R.string.settings_folders_empty),
@@ -222,90 +226,42 @@ internal fun MusicFoldersScreen(
                         onCycle = { onCycle(line.folder.path, inclusion) },
                     )
                 }
-                item(key = "hidden-title", contentType = "hidden-title") {
-                    Text(
-                        text = stringResource(R.string.hidden_items_title),
-                        modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.md),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-                if (hidden.isEmpty()) {
-                    item(key = "hidden-empty", contentType = "hidden-empty") {
-                        Text(
-                            text = stringResource(R.string.hidden_items_empty),
-                            modifier = Modifier.padding(horizontal = NavaSpacing.lg),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                } else {
-                    item(key = "hidden-all", contentType = "hidden-all") {
-                        TextButton(
-                            onClick = { confirmUnhideAll = true },
-                            modifier = Modifier
-                                .padding(horizontal = NavaSpacing.sm)
-                                .heightIn(min = NavaSpacing.touch),
-                        ) {
-                            Text(stringResource(R.string.action_unhide_all))
-                        }
-                    }
-                    items(hidden, key = { "${it.kind}:${it.key}" }, contentType = { "hidden" }) { item ->
-                        HiddenItemRow(item, onUnhide = { onUnhide(item) })
-                    }
-                }
             }
         }
-    }
-    if (confirmUnhideAll) {
-        AlertDialog(
-            onDismissRequest = { confirmUnhideAll = false },
-            title = { Text(stringResource(R.string.hidden_unhide_all_title)) },
-            text = { Text(stringResource(R.string.hidden_unhide_all_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmUnhideAll = false
-                    onUnhideAll()
-                }) { Text(stringResource(R.string.action_unhide_all)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmUnhideAll = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-        )
     }
 }
 
 @Composable
-private fun HiddenItemRow(item: HiddenItem, onUnhide: () -> Unit) {
+private fun HiddenItemsEntry(summary: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = NavaSpacing.touch)
-            .padding(horizontal = NavaSpacing.lg),
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = item.label,
+                text = stringResource(R.string.hidden_items_title),
                 style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = stringResource(
-                    if (item.kind == HIDDEN_KIND_FOLDER) R.string.hidden_kind_folder else R.string.hidden_kind_song,
-                ),
+                text = summary,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        TextButton(
-            onClick = onUnhide,
-            modifier = Modifier.heightIn(min = NavaSpacing.touch),
-        ) {
-            Text(stringResource(R.string.action_unhide))
-        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

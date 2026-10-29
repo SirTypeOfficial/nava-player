@@ -323,3 +323,9 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Files: android/app/build.gradle.kts (0.7.0 / 8), CHANGELOG.md, fastlane changelogs/8.txt (en-US, fa-IR).
 - Tests: full gate green (unit tests, lint, verifyFossGoogleFree).
 - Next: 0.8.0 player redesign.
+
+### 2026-10-29 - p31 0.7.x polish
+- Status: implemented, Gradle not run
+- Files: `SettingsRepository` (absent `hide_duplicates` reads true; stored false/true kept; no migration flag because the old default was never written); `SettingSwitch` row `toggleable`; Songs `LazyListState` + `LaunchedEffect` skip first; `HiddenItemsScreen` route `settings/hidden`; Music folders row above the folder list; Library Folders overflow. Docs: `CHANGELOG.md`, `docs/features/library.md`, `docs/features/telegram.md`
+- Tests: `SettingsRepositoryTest.hideDuplicatesAbsentIsOnAndExplicitValuesStay`; `SettingSwitchTest` (row click toggles, disabled does not); `LibrarySongsScrollTest` (sort/filter resets index to 0, first pass keeps the index); `HiddenItemsViewModelTest` count text, labels, route `settings/hidden`. App module has no Compose UI test dependency, so the row and list checks are unit tests of the shared behavior.
+- Open: operator must run unit tests, lint, and assemble. Gradle was not run. No new dependencies. No visual redesign.

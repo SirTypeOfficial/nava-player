@@ -58,11 +58,11 @@ class HomeViewModel(
     private val ioDispatcher: CoroutineDispatcher,
     private val clock: () -> Long = { System.currentTimeMillis() },
     private val zoneOffsetMinutes: (Long) -> Int = { epoch -> TimeZone.getDefault().getOffset(epoch) / 60_000 },
-    private val hideDuplicates: Flow<Boolean> = flowOf(false),
+    private val hideDuplicates: Flow<Boolean> = flowOf(true),
 ) : ViewModel() {
     private val ticks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val mutable = MutableStateFlow(HomeUiState())
-    private var hideCopies = false
+    private var hideCopies = true
     val state: StateFlow<HomeUiState> = mutable.asStateFlow()
 
     init {

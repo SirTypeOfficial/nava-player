@@ -44,7 +44,7 @@ data class EqualizerUi(
 )
 
 data class SettingsUiState(
-    val hideDuplicates: Boolean = false,
+    val hideDuplicates: Boolean = true,
     val duplicateGroups: Int = 0,
     val themeMode: ThemeMode = ThemeMode.Dark,
     val amoled: Boolean = false,

@@ -4,32 +4,41 @@
 package io.github.sirtypeofficial.nava.settings
 
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
-import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import okio.FileSystem
 
 class SettingsRepositoryTest {
     @Test
-    fun hideDuplicatesDefaultsOffAndPersists() = runTest {
-        val file = FileSystem.SYSTEM_TEMPORARY_DIRECTORY.resolve("nava-settings-${Random.nextLong()}.preferences_pb")
-        val store = PreferenceDataStoreFactory.createWithPath(
-            produceFile = { file },
-        )
-        val repository = DataStoreSettingsRepository(store)
-        assertEquals(false, repository.hideDuplicates.first())
-        repository.setHideDuplicates(true)
-        assertEquals(true, repository.hideDuplicates.first())
+    fun hideDuplicatesAbsentIsOnAndExplicitValuesStay() = runTest {
+        val absent = DataStoreSettingsRepository(InMemoryPreferencesStore())
+        assertEquals(true, absent.hideDuplicates.first())
+        absent.setHideDuplicates(false)
+        assertEquals(false, absent.hideDuplicates.first())
+        absent.setHideDuplicates(true)
+        assertEquals(true, absent.hideDuplicates.first())
+
+        val hideDuplicatesKey = booleanPreferencesKey("hide_duplicates")
+        val off = InMemoryPreferencesStore()
+        off.updateData { prefs ->
+            prefs.toMutablePreferences().apply { this[hideDuplicatesKey] = false }
+        }
+        assertEquals(false, DataStoreSettingsRepository(off).hideDuplicates.first())
+
+        val on = InMemoryPreferencesStore()
+        on.updateData { prefs ->
+            prefs.toMutablePreferences().apply { this[hideDuplicatesKey] = true }
+        }
+        assertEquals(true, DataStoreSettingsRepository(on).hideDuplicates.first())
     }
 
     @Test

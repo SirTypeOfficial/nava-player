@@ -73,6 +73,8 @@ import io.github.sirtypeofficial.nava.ui.playlist.rememberPlaylistSnackbar
 import io.github.sirtypeofficial.nava.ui.components.reducedMotion
 import io.github.sirtypeofficial.nava.ui.player.MiniPlayer
 import io.github.sirtypeofficial.nava.ui.search.SearchRoute
+import io.github.sirtypeofficial.nava.ui.settings.HIDDEN_ITEMS_ROUTE
+import io.github.sirtypeofficial.nava.ui.settings.HiddenItemsRoute
 import io.github.sirtypeofficial.nava.ui.settings.SettingsDestination
 import io.github.sirtypeofficial.nava.ui.settings.SettingsDestinationRoute
 import io.github.sirtypeofficial.nava.ui.settings.SettingsRootRoute
@@ -169,6 +171,7 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                     onPlaylist = { nav.navigate(userPlaylistRoute(it)) },
                     onSmartPlaylist = { nav.navigate(smartPlaylistRoute(it)) },
                     onFolder = { openFolder(nav, it) },
+                    onHiddenItems = { nav.navigate(HIDDEN_ITEMS_ROUTE) { launchSingleTop = true } },
                 )
             }
             composable(SEARCH) {
@@ -194,6 +197,7 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                     onPlaylist = { nav.navigate(userPlaylistRoute(it)) },
                     onSmartPlaylist = { nav.navigate(smartPlaylistRoute(it)) },
                     onFolder = { openFolder(nav, it) },
+                    onHiddenItems = { nav.navigate(HIDDEN_ITEMS_ROUTE) { launchSingleTop = true } },
                 )
             }
             composable(FOLDERS) {
@@ -226,6 +230,9 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                     onBack = { nav.popBackStack() },
                 )
             }
+            composable(HIDDEN_ITEMS_ROUTE) {
+                HiddenItemsRoute(onBack = { nav.popBackStack() })
+            }
             composable(SETTINGS) { entry ->
                 SettingsRootRoute(
                     viewModel = settingsViewModel(entry),
@@ -244,6 +251,9 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                         onBack = { nav.popBackStack() },
                         onOpenFolders = {
                             nav.navigate(SettingsDestination.Folders.route) { launchSingleTop = true }
+                        },
+                        onOpenHidden = {
+                            nav.navigate(HIDDEN_ITEMS_ROUTE) { launchSingleTop = true }
                         },
                         viewModel = settingsViewModel(parent),
                     )
