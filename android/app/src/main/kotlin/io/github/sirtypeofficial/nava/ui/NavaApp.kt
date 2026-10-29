@@ -60,6 +60,9 @@ import io.github.sirtypeofficial.nava.ui.library.FolderListRoute
 import io.github.sirtypeofficial.nava.ui.library.FolderSongsRoute
 import io.github.sirtypeofficial.nava.ui.library.LibraryRoute
 import io.github.sirtypeofficial.nava.ui.library.LibraryTab
+import io.github.sirtypeofficial.nava.ui.library.TELEGRAM_SECTION_ID
+import io.github.sirtypeofficial.nava.ui.library.TelegramGroupSongsRoute
+import io.github.sirtypeofficial.nava.ui.library.TelegramGroupsRoute
 import io.github.sirtypeofficial.nava.ui.playlist.LocalSongActions
 import io.github.sirtypeofficial.nava.ui.playlist.PlaylistDetailRoute
 import io.github.sirtypeofficial.nava.ui.playlist.SmartList
@@ -83,6 +86,7 @@ import org.koin.core.context.GlobalContext
 private const val HOME = "home"
 private const val LIBRARY = "library"
 private const val FOLDERS = "folders"
+private const val TELEGRAM_MUSIC = "library/telegram"
 private const val SEARCH = "search"
 private const val SETTINGS = "settings"
 private const val TELEGRAM = "settings/telegram"
@@ -164,7 +168,7 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                     onArtist = { nav.navigate(artistRoute(it)) },
                     onPlaylist = { nav.navigate(userPlaylistRoute(it)) },
                     onSmartPlaylist = { nav.navigate(smartPlaylistRoute(it)) },
-                    onFolder = { nav.navigate(folderRoute(it)) },
+                    onFolder = { openFolder(nav, it) },
                 )
             }
             composable(SEARCH) {
@@ -189,13 +193,13 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                     onArtist = { nav.navigate(artistRoute(it)) },
                     onPlaylist = { nav.navigate(userPlaylistRoute(it)) },
                     onSmartPlaylist = { nav.navigate(smartPlaylistRoute(it)) },
-                    onFolder = { nav.navigate(folderRoute(it)) },
+                    onFolder = { openFolder(nav, it) },
                 )
             }
             composable(FOLDERS) {
                 FolderListRoute(
                     onBack = { nav.popBackStack() },
-                    onFolder = { nav.navigate(folderRoute(it)) },
+                    onFolder = { openFolder(nav, it) },
                 )
             }
             composable(
@@ -204,6 +208,21 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
             ) { entry ->
                 FolderSongsRoute(
                     folder = Uri.decode(entry.arguments?.getString("path").orEmpty()),
+                    onBack = { nav.popBackStack() },
+                )
+            }
+            composable(TELEGRAM_MUSIC) {
+                TelegramGroupsRoute(
+                    onBack = { nav.popBackStack() },
+                    onGroup = { id -> nav.navigate(telegramGroupRoute(id)) },
+                )
+            }
+            composable(
+                route = "library/telegram/group/{id}",
+                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+            ) { entry ->
+                TelegramGroupSongsRoute(
+                    groupId = Uri.decode(entry.arguments?.getString("id").orEmpty()),
                     onBack = { nav.popBackStack() },
                 )
             }
@@ -386,6 +405,16 @@ private fun NavHostController.openLibraryTab(tab: LibraryTab) {
 }
 
 private fun folderRoute(path: String): String = "folder/${Uri.encode(path)}"
+
+private fun telegramGroupRoute(id: String): String = "library/telegram/group/${Uri.encode(id)}"
+
+private fun openFolder(nav: NavHostController, path: String) {
+    if (path == TELEGRAM_SECTION_ID) {
+        nav.navigate(TELEGRAM_MUSIC) { launchSingleTop = true }
+    } else {
+        nav.navigate(folderRoute(path))
+    }
+}
 
 private fun NavHostController.openTab(route: String) {
     val current = currentDestination?.route

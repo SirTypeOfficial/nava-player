@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Nava contributors
 
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.foundation.ExperimentalFoundationApi::class,
+)
 
 package io.github.sirtypeofficial.nava.ui.library
 
@@ -11,6 +14,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -38,6 +42,8 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.MusicOff
@@ -46,6 +52,8 @@ import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -163,6 +171,9 @@ fun LibraryRoute(
         onPlayAll = viewModel::playAll,
         onSort = viewModel::setSongSort,
         onFolderSort = viewModel::setFolderSort,
+        onTelegramOnly = viewModel::setTelegramOnly,
+        onHideSong = viewModel::hideSong,
+        onHideFolder = viewModel::hideFolder,
         folders = folders,
         onFolder = onFolder,
         onAlbum = onAlbum,
@@ -207,6 +218,9 @@ fun LibraryScreen(
     onPlayAll: (Boolean) -> Unit,
     onSort: (SongSort) -> Unit,
     onFolderSort: (FolderSort) -> Unit,
+    onTelegramOnly: (Boolean) -> Unit,
+    onHideSong: (LibraryRow) -> Unit,
+    onHideFolder: (String, String) -> Unit,
     folders: List<LibraryFolder>,
     onFolder: (String) -> Unit,
     onAlbum: (String) -> Unit,
@@ -217,6 +231,7 @@ fun LibraryScreen(
 ) {
     val playNextMessage = stringResource(R.string.snackbar_play_next)
     val queuedMessage = stringResource(R.string.snackbar_added_to_queue)
+    val hiddenMessage = stringResource(R.string.snackbar_hidden)
     WithSnackbar(Modifier.fillMaxSize()) { report ->
         LibraryColumn(
             state = state,
@@ -236,6 +251,15 @@ fun LibraryScreen(
             onPlayAll = onPlayAll,
             onSort = onSort,
             onFolderSort = onFolderSort,
+            onTelegramOnly = onTelegramOnly,
+            onHideSong = { row ->
+                onHideSong(row)
+                report(hiddenMessage)
+            },
+            onHideFolder = { path, label ->
+                onHideFolder(path, label)
+                report(hiddenMessage)
+            },
             folders = folders,
             onFolder = onFolder,
             onAlbum = onAlbum,
@@ -261,6 +285,9 @@ private fun LibraryColumn(
     onPlayAll: (Boolean) -> Unit,
     onSort: (SongSort) -> Unit,
     onFolderSort: (FolderSort) -> Unit,
+    onTelegramOnly: (Boolean) -> Unit,
+    onHideSong: (LibraryRow) -> Unit,
+    onHideFolder: (String, String) -> Unit,
     folders: List<LibraryFolder>,
     onFolder: (String) -> Unit,
     onAlbum: (String) -> Unit,
@@ -302,6 +329,18 @@ private fun LibraryColumn(
                 text = stringResource(R.string.library_scanning, state.scanDone, state.scanTotal),
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
+            )
+        }
+        if (state.tab == LibraryTab.Songs && state.access == AccessState.Ready) {
+            FilterChip(
+                selected = state.telegramOnly,
+                onClick = { onTelegramOnly(!state.telegramOnly) },
+                label = { Text(stringResource(R.string.songs_filter_telegram)) },
+                modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                ),
             )
         }
         Box(modifier = Modifier.weight(1f)) {
@@ -364,14 +403,6 @@ private fun LibraryColumn(
                     action = stringResource(R.string.action_show_songs),
                     onAction = { onTab(LibraryTab.Songs) },
                 )
-                state.tab == LibraryTab.Folders && folders.isEmpty() && !state.scanning && !state.loading -> StatusMessage(
-                    title = stringResource(R.string.empty_folders_title),
-                    body = stringResource(R.string.empty_folders_body),
-                    icon = Icons.Filled.Folder,
-                    modifier = Modifier.fillMaxSize(),
-                    action = stringResource(R.string.action_show_songs),
-                    onAction = { onTab(LibraryTab.Songs) },
-                )
                 state.tab == LibraryTab.Songs -> SongPagingList(
                     songs,
                     onPlay,
@@ -379,9 +410,10 @@ private fun LibraryColumn(
                     onAddToQueue,
                     onPlayAll,
                     state.songSort,
+                    onHideSong,
                 )
                 state.tab == LibraryTab.Albums -> AlbumGrid(albums, onAlbum)
-                state.tab == LibraryTab.Folders -> FolderList(folders, onFolder)
+                state.tab == LibraryTab.Folders -> FolderList(folders, onFolder, onHideFolder)
                 state.tab == LibraryTab.Artists -> ArtistPagingList(artists, onArtist)
                 else -> Unit
             }
@@ -397,6 +429,7 @@ private fun SongPagingList(
     onAddToQueue: (String) -> Unit,
     onPlayAll: (Boolean) -> Unit,
     songSort: SongSort,
+    onHide: (LibraryRow) -> Unit,
 ) {
     val unknownTitle = stringResource(R.string.unknown_title)
     val unknownArtist = stringResource(R.string.unknown_artist)
@@ -432,11 +465,13 @@ private fun SongPagingList(
                     mediaStoreId = row.mediaStoreId,
                     sourceLabel = trackSourceLabel(row.copy.source),
                     onClick = { onPlay(row.copy.id.value) },
+                    onLongClick = { onHide(row) },
                     trailing = {
                         LibrarySongMenu(
                             row = row,
                             onPlayNext = { onPlayNext(row.copy.id.value) },
                             onAddToQueue = { onAddToQueue(row.copy.id.value) },
+                            onHide = { onHide(row) },
                         )
                     },
                 )
@@ -637,22 +672,80 @@ private fun FolderSort.label(): Int = when (this) {
 }
 
 @Composable
-private fun FolderList(folders: List<LibraryFolder>, onFolder: (String) -> Unit) {
+private fun FolderList(
+    folders: List<LibraryFolder>,
+    onFolder: (String) -> Unit,
+    onHide: (String, String) -> Unit,
+) {
     val internal = stringResource(R.string.settings_internal_storage)
     LazyColumn(modifier = Modifier.fillMaxSize()) {
+        item(key = TELEGRAM_SECTION_ID, contentType = "telegram") {
+            TelegramFolderRow(onClick = { onFolder(TELEGRAM_SECTION_ID) })
+        }
         items(folders, key = { it.path }, contentType = { "folder" }) { folder ->
-            FolderRow(folder, folderSecondary(folder.path, internal), onClick = { onFolder(folder.path) })
+            FolderRow(
+                folder,
+                folderSecondary(folder.path, internal),
+                onClick = { onFolder(folder.path) },
+                onHide = { onHide(folder.path, folder.name) },
+            )
+        }
+        if (folders.isEmpty()) {
+            item(key = "folders-empty", contentType = "empty") {
+                Column(modifier = Modifier.padding(NavaSpacing.lg)) {
+                    Text(
+                        text = stringResource(R.string.empty_folders_title),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text = stringResource(R.string.empty_folders_body),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun FolderRow(folder: LibraryFolder, secondary: String, onClick: () -> Unit) {
+private fun TelegramFolderRow(onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = NavaSpacing.touch)
             .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(NavaSpacing.md),
+    ) {
+        Icon(
+            Icons.Filled.Forum,
+            contentDescription = null,
+            modifier = Modifier.size(NavaSpacing.touch),
+            tint = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            text = stringResource(R.string.library_telegram),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun FolderRow(
+    folder: LibraryFolder,
+    secondary: String,
+    onClick: () -> Unit,
+    onHide: () -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = NavaSpacing.touch)
+            .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = { menu = true })
             .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(NavaSpacing.md),
@@ -680,6 +773,18 @@ private fun FolderRow(folder: LibraryFolder, secondary: String, onClick: () -> U
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        IconButton(onClick = { menu = true }) {
+            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_song_menu))
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_hide)) },
+                onClick = {
+                    menu = false
+                    onHide()
+                },
+            )
+        }
     }
 }
 

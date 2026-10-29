@@ -277,6 +277,20 @@ Single row, `id = 1`.
 
 Keys: `mediastore_generation`, `last_local_scan_ms`, `schema_note`.
 
+### hidden_items
+
+Schema version 6. `Migration5To6` creates the table. Existing library rows are not rewritten.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | integer pk | autoincrement |
+| kind | text | `FOLDER` or `SONG` |
+| key | text | normalized folder path, or a stable song key (`ms:<mediaStore id>`, `tg:<file unique id>`, `uri:<content uri>`, `copy:<id>`) |
+| label | text | title or folder name shown in Settings |
+| created_at_ms | integer | |
+
+Unique on `(kind, key)`. A folder key hides that folder and every song whose relative folder is the same path or a path under it. The row stays in `track_copy` and in user playlists. The library repository is the only filter. Unhide deletes the row.
+
 ### search index
 
 If P0-10 proves FTS on the bundled driver, add virtual table `copy_fts` external-content on `track_copy` with columns `title_fold`, `artist_fold`, `album_fold`. Triggers keep it updated. If the spike fails, add ordinary columns `title_fold`, `artist_fold`, `album_fold` on `track_copy` and search with `LIKE` prefix queries. Do not ship both.

@@ -3,6 +3,8 @@
 
 package io.github.sirtypeofficial.nava.ui.playlist
 
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import io.github.sirtypeofficial.nava.R
@@ -17,6 +19,7 @@ fun LibrarySongMenu(
     row: LibraryRow,
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
+    onHide: (() -> Unit)? = null,
 ) {
     LibrarySongMenu(
         clusterKey = row.copy.clusterId?.value ?: row.copy.id.value,
@@ -24,6 +27,7 @@ fun LibrarySongMenu(
         source = if (row.copy.source == SourceKind.Telegram) FavoriteSource.Telegram else FavoriteSource.Local,
         onPlayNext = onPlayNext,
         onAddToQueue = onAddToQueue,
+        onHide = onHide,
     )
 }
 
@@ -34,6 +38,7 @@ fun LibrarySongMenu(
     source: FavoriteSource,
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
+    onHide: (() -> Unit)? = null,
     extra: (@Composable (dismiss: () -> Unit) -> Unit)? = null,
 ) {
     val actions = LocalSongActions.current
@@ -43,7 +48,18 @@ fun LibrarySongMenu(
         favorite = actions?.isFavorite(clusterKey),
         onFavorite = actions?.let { controller -> { controller.toggle(clusterKey, source) } },
         onAddToPlaylist = actions?.let { controller -> { controller.open(copyId) } },
-        extra = extra,
+        extra = { dismiss ->
+            if (onHide != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.action_hide)) },
+                    onClick = {
+                        dismiss()
+                        onHide()
+                    },
+                )
+            }
+            extra?.invoke(dismiss)
+        },
     )
 }
 

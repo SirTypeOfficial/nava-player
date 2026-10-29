@@ -16,6 +16,7 @@ import io.github.sirtypeofficial.nava.database.DuplicateClusterEntity
 import io.github.sirtypeofficial.nava.database.DuplicateEdgeEntity
 import io.github.sirtypeofficial.nava.database.DuplicateExceptionEntity
 import io.github.sirtypeofficial.nava.database.FastHashRow
+import io.github.sirtypeofficial.nava.database.HiddenItemEntity
 import io.github.sirtypeofficial.nava.database.LibraryDao
 import io.github.sirtypeofficial.nava.database.LibraryMetaEntity
 import io.github.sirtypeofficial.nava.database.LibraryMetaKeys
@@ -51,8 +52,11 @@ import io.github.sirtypeofficial.nava.telegram.TelegramAudio
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -64,6 +68,7 @@ data class LibraryQuery(
     val folderPrefix: String? = null,
     val text: String? = null,
     val hideDuplicates: Boolean = false,
+    val telegramGroup: String? = null,
 )
 
 data class LibrarySummary(
@@ -183,6 +188,14 @@ interface LibraryRepository {
     suspend fun telegramFileIds(): Map<String, Int>
     suspend fun linkedLocalCopy(copyId: CopyId): String?
     suspend fun telegramLocalLinks(): Map<String, String>
+    fun observeHidden(): Flow<List<HiddenItem>>
+    suspend fun hideFolder(path: String, label: String)
+    suspend fun hideSong(copyId: String, mediaStoreId: Long?, label: String)
+    suspend fun unhide(kind: String, key: String)
+    suspend fun unhideAll()
+    suspend fun hiddenCopyIds(): Set<String>
+    suspend fun indexedCopyIds(): Set<String>
+    fun observeTelegramGroups(hideDuplicates: Flow<Boolean>): Flow<List<TelegramMusicGroup>>
 }
 
 class LibraryRepositoryImpl(
@@ -201,24 +214,66 @@ class LibraryRepositoryImpl(
     }
 
     override fun observeFolders(): Flow<List<String>> =
-        dao.observeCopies().map { rows ->
+        visibleCopies().map { rows ->
             rows.mapNotNull { row -> row.relativeFolder?.trim()?.takeIf { it.isNotEmpty() } }
                 .distinct()
                 .sortedBy { it.lowercase() }
         }
 
     override fun observeSongs(): Flow<List<LibraryRow>> =
-        dao.observeCopies().map { rows -> rows.map { it.toLibraryRow() } }
+        visibleCopies().map { rows -> rows.map { it.toLibraryRow() } }
 
-    override fun observeAlbums(): Flow<List<Album>> =
-        dao.observeAlbumRows().map { rows -> rows.map { it.toAlbum() } }
+    override fun observeAlbums(): Flow<List<Album>> = combine(
+        dao.observeAlbumRows(),
+        dao.observeHidden(),
+        visibleCopies(),
+    ) { albums, hidden, copies ->
+        if (hidden.isEmpty()) {
+            albums.map { it.toAlbum() }
+        } else {
+            val counts = copies.mapNotNull { it.albumId }.groupingBy { it }.eachCount()
+            albums.mapNotNull { row ->
+                val count = counts[row.id] ?: return@mapNotNull null
+                row.toAlbum().copy(trackCount = count)
+            }
+        }
+    }
 
-    override fun observeArtists(): Flow<List<Artist>> =
-        dao.observeArtistRows().map { rows -> rows.map { it.toArtist() } }
+    override fun observeArtists(): Flow<List<Artist>> = combine(
+        dao.observeArtistRows(),
+        dao.observeHidden(),
+    ) { rows, hidden -> rows to hidden }.flatMapLatest { (rows, hidden) ->
+        if (hidden.isEmpty()) {
+            flowOf(rows.map { it.toArtist() })
+        } else {
+            flow {
+                val copies = visibleSnapshot()
+                val visible = copies.map { it.id }.toSet()
+                val albumOf = copies.associate { it.id to it.albumId }
+                val links = dao.copyArtistLinks().filter { it.copyId in visible }
+                val counts = links.groupBy { it.artistId }.mapValues { (_, members) ->
+                    val albums = members.mapNotNull { albumOf[it.copyId] }.toSet().size
+                    members.size to albums
+                }
+                emit(
+                    rows.mapNotNull { row ->
+                        val counted = counts[row.id] ?: return@mapNotNull null
+                        row.toArtist().copy(trackCount = counted.first, albumCount = counted.second)
+                    },
+                )
+            }
+        }
+    }
 
     override suspend fun songs(query: LibraryQuery, cursor: PageCursor?, limit: Int): Page<LibraryRow> {
-        val filtered = dao.observeCopies().first().filter { it.matches(query) }.map { it.toLibraryRow() }
-        return pageOf(filtered, cursor, limit)
+        val copies = visibleSnapshot()
+        var filtered = copies.filter { it.matches(query) }
+        if (query.telegramGroup != null) {
+            val titles = dao.chatTitles().associate { it.chatId to it.title }
+            val links = localChatIds(dao.observeCopies().first())
+            filtered = filtered.filter { it.telegramGroupOf(links, titles)?.first == query.telegramGroup }
+        }
+        return pageOf(filtered.map { it.toLibraryRow() }, cursor, limit)
     }
 
     override suspend fun albums(query: LibraryQuery, cursor: PageCursor?, limit: Int): Page<Album> {
@@ -275,7 +330,9 @@ class LibraryRepositoryImpl(
     override suspend fun search(text: String, hideDuplicates: Boolean): LibrarySearch {
         val folded = TextFold.fold(text)
         if (folded.isEmpty()) return LibrarySearch(emptyList(), emptyList(), emptyList())
+        val hidden = dao.hiddenItems()
         val songs = dao.searchCopies("$folded%", "%$folded%", if (hideDuplicates) 1 else 0)
+            .filter { hidden.isEmpty() || !it.excludedBy(hidden) }
             .filter { it.localCopyId.isNullOrBlank() || it.sourceKind != "telegram" }
             .map { it.toLibraryRow() }
         val albums = observeAlbums().first().mapNotNull { album ->
@@ -497,10 +554,76 @@ class LibraryRepositoryImpl(
     override suspend fun linkedLocalCopy(copyId: CopyId): String? =
         dao.telegramAudio(copyId.value)?.localCopyId?.takeIf { it.isNotBlank() }
 
-    override suspend fun telegramLocalLinks(): Map<String, String> =
-        dao.telegramLocalLinks().mapNotNull { row ->
+    override suspend fun telegramLocalLinks(): Map<String, String> {
+        val own = dao.telegramOwnPaths().mapNotNull { row ->
+            row.localPath.takeIf { it.isNotBlank() }?.let { row.copyId to it }
+        }.toMap()
+        val linked = dao.telegramLocalLinks().mapNotNull { row ->
             linkedPlaybackUri(row.localCopyId, row.documentUri, row.displayPath)?.let { row.telegramCopyId to it }
         }.toMap()
+        return own + linked
+    }
+
+    override fun observeHidden(): Flow<List<HiddenItem>> = dao.observeHidden().map { rows -> rows.map { it.toItem() } }
+
+    override suspend fun hideFolder(path: String, label: String) {
+        val key = normalizeHiddenFolder(path)
+        if (key.isEmpty()) return
+        dao.insertHidden(
+            HiddenItemEntity(
+                kind = HIDDEN_KIND_FOLDER,
+                key = key,
+                label = label.ifBlank { key },
+                createdAtMs = System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    override suspend fun hideSong(copyId: String, mediaStoreId: Long?, label: String) {
+        val telegram = dao.telegramAudio(copyId)
+        val local = dao.localAudio(copyId)
+        dao.insertHidden(
+            HiddenItemEntity(
+                kind = HIDDEN_KIND_SONG,
+                key = songHiddenKey(
+                    mediaStoreId ?: local?.mediaStoreId,
+                    telegram?.remoteUniqueId,
+                    local?.documentUri,
+                    copyId,
+                ),
+                label = label.ifBlank { copyId },
+                createdAtMs = System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    override suspend fun unhide(kind: String, key: String) {
+        dao.deleteHidden(kind, key)
+    }
+
+    override suspend fun unhideAll() {
+        dao.deleteAllHidden()
+    }
+
+    override suspend fun hiddenCopyIds(): Set<String> {
+        val hidden = dao.hiddenItems()
+        if (hidden.isEmpty()) return emptySet()
+        return dao.observeCopies().first().filter { it.excludedBy(hidden) }.map { it.id }.toSet()
+    }
+
+    override suspend fun indexedCopyIds(): Set<String> = visibleSnapshot().map { it.id }.toSet()
+
+    override fun observeTelegramGroups(hideDuplicates: Flow<Boolean>): Flow<List<TelegramMusicGroup>> = channelFlow {
+        combine(visibleCopies(), hideDuplicates) { rows, hide -> rows to hide }.collect { (rows, hide) ->
+            val shown = if (hide) {
+                rows.filter { it.clusterId == null || it.id == it.preferredCopyId }
+            } else {
+                rows
+            }
+            val titles = dao.chatTitles().associate { it.chatId to it.title }
+            send(telegramGroups(shown, dao.observeCopies().first(), titles))
+        }
+    }
 
     private suspend fun linkLocalCopy(message: TelegramAudio): String? {
         if (message.size <= 0L) return null
@@ -527,7 +650,7 @@ class LibraryRepositoryImpl(
     private fun StoredCopyRow.matches(query: LibraryQuery): Boolean {
         val sourceOk = when (query.filter) {
             SourceFilter.All -> true
-            SourceFilter.Telegram -> sourceKind == "telegram" || sourceKind == "telegram_downloaded"
+            SourceFilter.Telegram -> isTelegramSource(sourceKind, displayPath, relativeFolder)
             SourceFilter.OnDevice -> sourceKind == "mediaStore" || sourceKind == "saf" ||
                 sourceKind == "telegram_downloaded"
             SourceFilter.Downloaded -> sourceKind != "telegram" || downloaded != 0
@@ -546,8 +669,15 @@ class LibraryRepositoryImpl(
         return true
     }
 
+    private fun visibleCopies(): Flow<List<StoredCopyRow>> =
+        combine(dao.observeCopies(), dao.observeHidden()) { rows, hidden ->
+            if (hidden.isEmpty()) rows else rows.filterNot { it.excludedBy(hidden) }
+        }
+
+    private suspend fun visibleSnapshot(): List<StoredCopyRow> = visibleCopies().first()
+
     private suspend fun preferredRows(): List<StoredCopyRow> =
-        dao.observeCopies().first().filter { row -> row.clusterId == null || row.id == row.preferredCopyId }
+        visibleSnapshot().filter { row -> row.clusterId == null || row.id == row.preferredCopyId }
 
     private suspend fun preferredAlbumCounts(): Map<String, Int> =
         preferredRows().mapNotNull { row -> row.albumId }.groupingBy { it }.eachCount()

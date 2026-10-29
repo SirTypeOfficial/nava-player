@@ -50,6 +50,7 @@ import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import io.github.sirtypeofficial.nava.R
+import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
@@ -83,6 +84,7 @@ fun PlaylistDetailRoute(
             queries = RoomSmartPlaylistSource(koin.get()),
             player = koin.get(),
             ioDispatcher = koin.get<NavaDispatchers>().io,
+            hiddenCopyIds = { koin.get<LibraryRepository>().hiddenCopyIds() },
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

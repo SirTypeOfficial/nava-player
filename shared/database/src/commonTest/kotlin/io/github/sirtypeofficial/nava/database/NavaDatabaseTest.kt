@@ -16,7 +16,7 @@ class NavaDatabaseTest {
         val db = openInMemoryNavaDatabase(Dispatchers.IO)
         try {
             val dao = db.libraryDao()
-            assertEquals("v5", dao.meta(LibraryMetaKeys.SCHEMA_NOTE))
+            assertEquals("v6", dao.meta(LibraryMetaKeys.SCHEMA_NOTE))
             dao.upsertCopy(copy("tg:demo:1:2", "telegram"))
             dao.upsertTelegram(
                 TelegramAudioEntity(
@@ -76,6 +76,22 @@ class NavaDatabaseTest {
             // Opening validated the migrated v5 schema against the entities; the new tables are readable and empty.
             // Writes are covered by the in-memory repository tests (file-backed writes are not supported by the host context).
             assertEquals(null, db.playlistDao().playlist("p1"))
+        } finally {
+            db.close()
+            deleteDatabaseFile(path)
+        }
+    }
+
+    @Test
+    fun migrationFromVersion5AddsHiddenItemsAndKeepsRows() = runTest {
+        val path = createVersion5Fixture()
+        val db = openNavaDatabaseFile(path, Dispatchers.IO)
+        try {
+            val dao = db.libraryDao()
+            assertEquals("Kept", dao.track("ms:external:9")?.title)
+            assertEquals("kept", dao.meta(LibraryMetaKeys.SCHEMA_NOTE))
+            assertEquals("Ada", dao.track("ms:external:9")?.artistDisplay)
+            assertEquals(emptyList(), dao.hiddenItems())
         } finally {
             db.close()
             deleteDatabaseFile(path)

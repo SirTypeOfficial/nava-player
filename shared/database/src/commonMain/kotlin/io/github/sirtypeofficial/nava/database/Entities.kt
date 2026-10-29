@@ -320,6 +320,20 @@ data class PlaybackStateEntity(
     @ColumnInfo(name = "updated_at_ms") val updatedAtMs: Long,
 )
 
+@Entity(
+    tableName = "hidden_items",
+    indices = [
+        Index(value = ["kind", "key"], unique = true),
+    ],
+)
+data class HiddenItemEntity(
+    @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "id") val id: Long = 0,
+    @ColumnInfo(name = "kind") val kind: String,
+    @ColumnInfo(name = "key") val key: String,
+    @ColumnInfo(name = "label") val label: String,
+    @ColumnInfo(name = "created_at_ms") val createdAtMs: Long,
+)
+
 @Entity(tableName = "library_meta")
 data class LibraryMetaEntity(
     @PrimaryKey @ColumnInfo(name = "key") val key: String,

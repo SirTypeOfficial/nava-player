@@ -12,7 +12,14 @@ fun libraryModule(): Module = module {
     single<PlaylistRepository> { PlaylistRepositoryImpl(get()) { System.currentTimeMillis() } }
     single<FavoritesRepository> { FavoritesRepositoryImpl(get()) { System.currentTimeMillis() } }
     single<PlayStatsRepository> { PlayStatsRepositoryImpl(get()) }
-    single { SmartPlaylists(get()) { System.currentTimeMillis() } }
+    single {
+        val library = get<LibraryRepository>()
+        SmartPlaylists(
+            dao = get(),
+            clock = { System.currentTimeMillis() },
+            indexedCopyIds = { library.indexedCopyIds() },
+        )
+    }
     single<HomeRepository> {
         HomeRepositoryImpl(
             library = get(),

@@ -355,13 +355,34 @@ internal class FakeLibraryRepository(
     override suspend fun telegramFileIds(): Map<String, Int> = emptyMap()
     override suspend fun linkedLocalCopy(copyId: CopyId): String? = null
     override suspend fun telegramLocalLinks(): Map<String, String> = emptyMap()
+    private val hidden = MutableStateFlow<List<io.github.sirtypeofficial.nava.library.HiddenItem>>(emptyList())
+    override fun observeHidden(): Flow<List<io.github.sirtypeofficial.nava.library.HiddenItem>> = hidden
+    override suspend fun hideFolder(path: String, label: String) {
+        hidden.value = hidden.value + io.github.sirtypeofficial.nava.library.HiddenItem(0, "FOLDER", path, label, 0)
+    }
+    override suspend fun hideSong(copyId: String, mediaStoreId: Long?, label: String) {
+        val key = mediaStoreId?.let { "ms:$it" } ?: "copy:$copyId"
+        hidden.value = hidden.value + io.github.sirtypeofficial.nava.library.HiddenItem(0, "SONG", key, label, 0)
+    }
+    override suspend fun unhide(kind: String, key: String) {
+        hidden.value = hidden.value.filterNot { it.kind == kind && it.key == key }
+    }
+    override suspend fun unhideAll() {
+        hidden.value = emptyList()
+    }
+    override suspend fun hiddenCopyIds(): Set<String> = emptySet()
+    override suspend fun indexedCopyIds(): Set<String> = songsFlow.value.map { it.copy.id.value }.toSet()
+    override fun observeTelegramGroups(hideDuplicates: Flow<Boolean>): Flow<List<io.github.sirtypeofficial.nava.library.TelegramMusicGroup>> =
+        flowOf(emptyList())
 }
 
 private fun List<LibraryRow>.matching(query: LibraryQuery): List<LibraryRow> = filter { row ->
     val sourceOk = when (query.filter) {
         SourceFilter.All -> true
         SourceFilter.Telegram -> row.copy.source == SourceKind.Telegram ||
-            row.copy.source == SourceKind.TelegramDownloaded
+            row.copy.source == SourceKind.TelegramDownloaded ||
+            row.folder.contains("Telegram", ignoreCase = true) ||
+            row.locatorSummary.contains("Telegram", ignoreCase = true)
         SourceFilter.OnDevice -> row.copy.source == SourceKind.MediaStore || row.copy.source == SourceKind.Saf ||
             row.copy.source == SourceKind.TelegramDownloaded
         SourceFilter.Downloaded -> row.copy.source != SourceKind.Telegram

@@ -376,4 +376,22 @@
     <string name="settings_privacy_policy">سیاست حریم خصوصی</string>
     <string name="settings_privacy_policy_web">سیاست حریم خصوصی در وب</string>
     <string name="settings_privacy_policy_body">نوا موسیقی را که از قبل روی این دستگاه است پخش می&#x200c;کند و، اگر وارد شوید، صوت حساب تلگرام شما را هم پخش می&#x200c;کند.\n\nنمایه کتابخانه، فهرست&#x200c;های پخش، علاقه&#x200c;مندی&#x200c;ها، تاریخچه پخش و تنظیمات روی همین دستگاه می&#x200c;مانند. نوا آن&#x200c;ها را بارگذاری نمی&#x200c;کند.\n\nتلگرام با کتابخانه رسمی TDLib کار می&#x200c;کند. api_id و api_hash را خودتان وارد می&#x200c;کنید. نوا آن&#x200c;ها را رمزشده روی این دستگاه نگه می&#x200c;دارد و داخل برنامه قرار نمی&#x200c;دهد. ترافیک تلگرام فقط به تلگرام می&#x200c;رود.\n\nنسخه فروشگاه Play می&#x200c;تواند گزارش خرابی را از راه Firebase Crashlytics بفرستد. این کلید تا وقتی در تنظیمات، حریم خصوصی، روشنش نکنید خاموش است. نسخه&#x200c;ای که کتابخانه گوگل ندارد گزارش خرابی نمی&#x200c;فرستد. تبلیغ، آمارگیری و حساب کاربری نزد نوا وجود ندارد.\n\nپرسش&#x200c;ها از راه مخزن گیت&#x200c;هاب همین پروژه فرستاده می&#x200c;شوند: https://github.com/SirTypeOfficial/nava-player</string>
+    <string name="action_hide">پنهان کردن</string>
+    <string name="action_unhide">نمایش</string>
+    <string name="action_unhide_all">نمایش همه</string>
+    <string name="snackbar_hidden">از کتابخانه پنهان شد</string>
+    <string name="songs_filter_telegram">تلگرام</string>
+    <string name="library_telegram">تلگرام</string>
+    <string name="library_telegram_empty">هنوز موسیقی تلگرام نیست</string>
+    <string name="telegram_folder_audio">Telegram Audio</string>
+    <string name="telegram_folder_documents">Telegram Documents</string>
+    <string name="telegram_folder_files">Telegram Files</string>
+    <string name="telegram_folder_music">Telegram Music</string>
+    <string name="telegram_folder_download">تلگرام</string>
+    <string name="hidden_items_title">موارد پنهان</string>
+    <string name="hidden_items_empty">چیزی پنهان نیست</string>
+    <string name="hidden_unhide_all_title">همه نمایش داده شوند؟</string>
+    <string name="hidden_unhide_all_body">پوشه&#x200c;ها و قطعه&#x200c;های پنهان به کتابخانه برمی&#x200c;گردند.</string>
+    <string name="hidden_kind_folder">پوشه</string>
+    <string name="hidden_kind_song">قطعه</string>
 </resources>

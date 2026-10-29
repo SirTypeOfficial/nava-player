@@ -68,6 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sirtypeofficial.nava.BuildConfig
 import io.github.sirtypeofficial.nava.R
+import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.designsystem.ThemeAccentSwatches
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
@@ -322,6 +323,11 @@ private fun LibrarySettingsPage(
 @Composable
 private fun MusicFoldersRoute(state: SettingsUiState, onBack: () -> Unit, viewModel: SettingsViewModel) {
     val context = LocalContext.current
+    val koin = remember { GlobalContext.get() }
+    val hiddenModel = androidx.lifecycle.viewmodel.compose.viewModel {
+        HiddenItemsViewModel(koin.get<LibraryRepository>())
+    }
+    val hidden by hiddenModel.items.collectAsStateWithLifecycle()
     val addFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         persistTree(context, uri)
         val folder = uri?.let { relativeFolderFromDocumentId(DocumentsContract.getTreeDocumentId(it)) }
@@ -338,6 +344,9 @@ private fun MusicFoldersRoute(state: SettingsUiState, onBack: () -> Unit, viewMo
         onGrantTelegram = { telegramTree.launch(telegramDownloadsInitialUri()) },
         onAddFolder = { addFolder.launch(null) },
         onCycle = { path, current -> viewModel.setFolderInclusion(path, cycleFolderInclusion(current)) },
+        hidden = hidden,
+        onUnhide = hiddenModel::unhide,
+        onUnhideAll = hiddenModel::unhideAll,
     )
 }
 

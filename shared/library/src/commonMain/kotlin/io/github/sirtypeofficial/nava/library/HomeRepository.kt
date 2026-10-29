@@ -32,7 +32,11 @@ class HomeRepositoryImpl(
             .mapValues { (_, rows) -> rows.minBy { it.position }.artistId }
         val stats = playlists.allStats().associateBy { it.clusterKey }
         val favorites = playlists.allFavorites().associateBy { it.clusterKey }
-        val albumRows = library.observeAlbumRows().first().map { row ->
+        val hidden = library.hiddenItems()
+        val copies = library.observeCopies().first().filter { hidden.isEmpty() || !it.excludedBy(hidden) }
+        val visibleAlbums = copies.mapNotNull { it.albumId }.toSet()
+        val albumRows = library.observeAlbumRows().first().mapNotNull { row ->
+            if (hidden.isNotEmpty() && row.id !in visibleAlbums) return@mapNotNull null
             HomeAlbum(
                 id = row.id,
                 title = row.title,
@@ -50,7 +54,7 @@ class HomeRepositoryImpl(
             )
         }
         val tracks = attributeClusterPlayCount(
-            library.observeCopies().first().map { row -> row.toHomeTrack(artistOf, stats, favorites) },
+            copies.map { row -> row.toHomeTrack(artistOf, stats, favorites) },
         )
         val plays = playlists.history().map { HomePlay(it.clusterKey, it.playedAtMs) }
         return HomeInput(

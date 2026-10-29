@@ -35,6 +35,8 @@ data class StoredCopyRow(
     val preferredCopyId: String?,
     val localCopyId: String?,
     val mediaStoreId: Long?,
+    val remoteUniqueId: String? = null,
+    val documentUri: String? = null,
 )
 
 data class AlbumRow(
@@ -147,6 +149,16 @@ data class TelegramLocalLinkRow(
     val documentUri: String?,
 )
 
+data class TelegramOwnPathRow(
+    val copyId: String,
+    val localPath: String,
+)
+
+data class ChatTitleRow(
+    val chatId: Long,
+    val title: String,
+)
+
 @Dao
 abstract class LibraryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -247,6 +259,33 @@ abstract class LibraryDao {
         """,
     )
     abstract suspend fun telegramLocalLinks(): List<TelegramLocalLinkRow>
+
+    @Query(
+        """
+        SELECT copy_id AS copyId, local_path AS localPath
+        FROM telegram_audio
+        WHERE local_path IS NOT NULL AND local_path != ''
+        """,
+    )
+    abstract suspend fun telegramOwnPaths(): List<TelegramOwnPathRow>
+
+    @Query("SELECT chat_id AS chatId, title AS title FROM telegram_chat")
+    abstract suspend fun chatTitles(): List<ChatTitleRow>
+
+    @Query("SELECT * FROM hidden_items ORDER BY created_at_ms, id")
+    abstract fun observeHidden(): Flow<List<HiddenItemEntity>>
+
+    @Query("SELECT * FROM hidden_items ORDER BY created_at_ms, id")
+    abstract suspend fun hiddenItems(): List<HiddenItemEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun insertHidden(row: HiddenItemEntity)
+
+    @Query("DELETE FROM hidden_items WHERE kind = :kind AND `key` = :key")
+    abstract suspend fun deleteHidden(kind: String, key: String)
+
+    @Query("DELETE FROM hidden_items")
+    abstract suspend fun deleteAllHidden()
 
     @Transaction
     open suspend fun upsertTelegramTrack(
@@ -395,7 +434,9 @@ abstract class LibraryDao {
             l.media_store_album_id AS mediaStoreAlbumId,
             d.preferred_copy_id AS preferredCopyId,
             t.local_copy_id AS localCopyId,
-            l.media_store_id AS mediaStoreId
+            l.media_store_id AS mediaStoreId,
+            t.remote_unique_id AS remoteUniqueId,
+            l.document_uri AS documentUri
         FROM track_copy c
         LEFT JOIN local_audio l ON l.copy_id = c.id
         LEFT JOIN telegram_audio t ON t.copy_id = c.id
@@ -546,7 +587,9 @@ abstract class LibraryDao {
             l.media_store_album_id AS mediaStoreAlbumId,
             d.preferred_copy_id AS preferredCopyId,
             t.local_copy_id AS localCopyId,
-            l.media_store_id AS mediaStoreId
+            l.media_store_id AS mediaStoreId,
+            t.remote_unique_id AS remoteUniqueId,
+            l.document_uri AS documentUri
         FROM track_copy c
         LEFT JOIN local_audio l ON l.copy_id = c.id
         LEFT JOIN telegram_audio t ON t.copy_id = c.id

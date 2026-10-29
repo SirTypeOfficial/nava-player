@@ -34,6 +34,36 @@ actual fun createVersion2Fixture(): String {
     return file.absolutePath
 }
 
+actual fun createVersion5Fixture(): String {
+    val file = File(System.getProperty("java.io.tmpdir"), "nava-v5-${System.nanoTime()}.db")
+    if (file.exists()) file.delete()
+    val connection = BundledSQLiteDriver().open(file.absolutePath)
+    try {
+        VERSION_2_SQL.forEach { sql -> exec(connection, sql) }
+        Migration2To3.migrate(connection)
+        Migration3To4.migrate(connection)
+        Migration4To5.migrate(connection)
+        exec(connection, "PRAGMA user_version = 5")
+        exec(
+            connection,
+            "INSERT INTO track_copy (" +
+                "id, account_scope, title, artist_display, album_display, duration_ms, bitrate_bps, codec, " +
+                "lossless, size_bytes, fast_hash, source_kind, cluster_id, manual_preferred, hidden, " +
+                "added_at_ms, updated_at_ms, title_folded, artist_folded, album_folded" +
+                ") VALUES (" +
+                "'ms:external:9', 'device', 'Kept', 'Ada', NULL, 1000, NULL, 'Mp3', " +
+                "0, 10, NULL, 'mediaStore', NULL, 0, 0, 5, 5, 'kept', 'ada', '')",
+        )
+        exec(
+            connection,
+            "INSERT INTO library_meta (key, value) VALUES ('${LibraryMetaKeys.SCHEMA_NOTE}', 'kept')",
+        )
+    } finally {
+        connection.close()
+    }
+    return file.absolutePath
+}
+
 actual fun deleteDatabaseFile(path: String) {
     File(path).delete()
     File("$path-wal").delete()

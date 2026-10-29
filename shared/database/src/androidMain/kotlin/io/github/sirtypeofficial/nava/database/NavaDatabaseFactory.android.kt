@@ -17,7 +17,7 @@ fun openNavaDatabase(context: Context, queryContext: CoroutineContext): NavaData
     )
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(queryContext)
-        .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5)
+        .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6)
         .addCallback(LibraryMetaSeed)
         .build()
 }
@@ -26,7 +26,7 @@ actual fun openInMemoryNavaDatabase(queryContext: CoroutineContext): NavaDatabas
     Room.inMemoryDatabaseBuilder<NavaDatabase>(context = HostMemoryContext())
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(queryContext)
-        .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5)
+        .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6)
         .addCallback(LibraryMetaSeed)
         .build()
 
@@ -34,6 +34,6 @@ actual fun openNavaDatabaseFile(path: String, queryContext: CoroutineContext): N
     Room.databaseBuilder<NavaDatabase>(context = HostMemoryContext(), name = path)
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(queryContext)
-        .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5)
+        .addMigrations(Migration1To2, Migration2To3, Migration3To4, Migration4To5, Migration5To6)
         .addCallback(LibraryMetaSeed)
         .build()

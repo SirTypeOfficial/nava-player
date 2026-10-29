@@ -18,6 +18,7 @@ import io.github.sirtypeofficial.nava.model.CrashReporter
 import io.github.sirtypeofficial.nava.model.ErrorArea
 import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.model.NoopCrashReporter
+import io.github.sirtypeofficial.nava.model.SourceFilter
 import io.github.sirtypeofficial.nava.model.reportSanitized
 import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.player.PlayRequest
@@ -55,6 +56,7 @@ data class LibraryUiState(
     val songSort: SongSort = SongSort(),
     val folderSort: FolderSort = FolderSort.NameAsc,
     val scanFailed: Boolean = false,
+    val telegramOnly: Boolean = false,
 )
 
 class LibraryViewModel(
@@ -70,16 +72,24 @@ class LibraryViewModel(
     private var nextUp = NextUpRule.SameContext
     private var songSort = SongSort()
     private var hideDuplicates = false
+    private val telegramOnly = MutableStateFlow(false)
 
     val songs: Flow<PagingData<LibraryRow>> = combine(
         settings.hideDuplicates,
         settings.songSort,
-    ) { hide, sort ->
+        telegramOnly,
+    ) { hide, sort, telegram ->
         hideDuplicates = hide
         songSort = sort
-        hide to sort
-    }.flatMapLatest { (hide, sort) ->
-        repository.pagedSongs(LibraryQuery(hideDuplicates = hide), ordered = { rows -> sortedSongs(rows, sort) })
+        Triple(hide, sort, telegram)
+    }.flatMapLatest { (hide, sort, telegram) ->
+        repository.pagedSongs(
+            LibraryQuery(
+                hideDuplicates = hide,
+                filter = if (telegram) SourceFilter.Telegram else SourceFilter.All,
+            ),
+            ordered = { rows -> sortedSongs(rows, sort) },
+        )
     }.cachedIn(viewModelScope)
 
     val albums: Flow<PagingData<Album>> = settings.hideDuplicates.flatMapLatest { hide ->
@@ -165,6 +175,21 @@ class LibraryViewModel(
         viewModelScope.launch { settings.setFolderSort(sort) }
     }
 
+    fun setTelegramOnly(enabled: Boolean) {
+        telegramOnly.value = enabled
+        _state.update { it.copy(telegramOnly = enabled) }
+    }
+
+    fun hideSong(row: LibraryRow) {
+        viewModelScope.launch {
+            repository.hideSong(row.copy.id.value, row.mediaStoreId, row.copy.title)
+        }
+    }
+
+    fun hideFolder(path: String, label: String) {
+        viewModelScope.launch { repository.hideFolder(path, label) }
+    }
+
     fun play(copyId: String) {
         viewModelScope.launch {
             val rows = orderedRows()
@@ -225,7 +250,10 @@ class LibraryViewModel(
         }
     }
 
-    private fun libraryQuery() = LibraryQuery(hideDuplicates = hideDuplicates)
+    private fun libraryQuery() = LibraryQuery(
+        hideDuplicates = hideDuplicates,
+        filter = if (telegramOnly.value) SourceFilter.Telegram else SourceFilter.All,
+    )
 
     private suspend fun orderedRows(): List<LibraryRow> =
         sortedSongs(repository.songs(libraryQuery(), null, Int.MAX_VALUE).items, songSort)
