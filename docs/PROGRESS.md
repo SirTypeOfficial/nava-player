@@ -335,3 +335,10 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Files: `NavaTokens` (radii, 4–32 spacing, glass alpha, elevation, type); `ShellChrome` pill (Home, Library, Folders) plus a round Search button; Settings gear on Home and Library; Folders is its own screen; mini player glass fill from artwork (`ArtworkAccentCache`, `miniPlayerFill`) with RTL swipe and spring snap-back. `palette-ktx` was not added: `androidx.palette:palette` 1.0.0 is already on the app. Compose UI test artifacts are `androidx.compose.ui:ui-test-junit4` and `ui-test-manifest` 1.12.0-beta01, the androidx.compose.ui version Compose Multiplatform 1.12.2 already selects.
 - Tests: `ArtworkAccentTest` (palette order, tint fallback, cache key); `MiniPlayerSkipTest` (threshold, RTL); `ShellDestinationTest` (destinations, search, blur API 31); `ShellChromeTest` (3 tabs and Search).
 - Open: operator must run unit tests, lint, and assemble. Gradle was not run. Backdrop blur is the glass fill on API 31; the platform does not sample the pixels behind the pill without another dependency.
+
+### 2026-11-17 — Vendored Superpowers process skills
+- Status: done.
+- Files: .cursor/skills/vendor/superpowers/{systematic-debugging,test-driven-development,verification-before-completion,writing-plans}, NOTICE.md, LICENSE (MIT); docs/SKILLS.md.
+- Why: owner rule — systematic root-cause debugging and TDD for the 0.7.1 bugs and all later work.
+- Tests: none (docs only); gate: check.
+
