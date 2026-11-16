@@ -66,10 +66,17 @@ If the Nava file does not exist yet, the check is "not implemented", not a failu
 | `r8-analyzer` | https://github.com/android/skills/tree/main/performance/r8-analyzer | Apache-2.0 | repo 2026-10-26 | Keep-rule audit (TDLib JNI) |
 | `jetpack-compose-performance` | https://github.com/android/skills/tree/main/jetpack-compose/jetpack-compose-performance | Apache-2.0 | 2026-10-22 | Recomposition/stability/lazy lists |
 | `kotlin-tooling-agp9-migration` | https://github.com/Kotlin/kotlin-agent-skills/tree/main/skills/kotlin-tooling-agp9-migration | Apache-2.0 (JetBrains) | repo 2026-10-20 | KMP + AGP 9 plugin changes |
+| `superpowers/systematic-debugging` | https://github.com/obra/superpowers/tree/main/skills/systematic-debugging | MIT | 2026-11-17 | Mandatory for every bug: reproduce, trace the root cause, then fix |
+| `superpowers/test-driven-development` | https://github.com/obra/superpowers/tree/main/skills/test-driven-development | MIT | 2026-11-17 | Red/green/refactor: failing regression test before the fix |
+| `superpowers/verification-before-completion` | https://github.com/obra/superpowers/tree/main/skills/verification-before-completion | MIT | 2026-11-17 | Evidence before claiming done |
+| `superpowers/writing-plans` | https://github.com/obra/superpowers/tree/main/skills/writing-plans | MIT | 2026-11-17 | Short written plan before multi-file work |
 | `media-playback-footguns` | https://github.com/maxrave-dev/kotlin-footguns/tree/main/skills/media-playback-footguns | GPL-3.0 | 2026-10-18 | 33 Media3 traps mined from SimpMusic (a production KMP music app) |
 | `kmp-architecture-footguns` | https://github.com/maxrave-dev/kotlin-footguns/tree/main/skills/kmp-architecture-footguns | GPL-3.0 | 2026-10-18 | 25 KMP/Koin/module traps from the same app |
 
 Official skills can also be installed/updated on the PC with Android CLI: `android skills add <id> --project=.` / `android skills update --all` (check first whether Android CLI is already installed).
+
+## Process skills (owner rule, 2026-11-17)
+For every bug: follow `.cursor/skills/vendor/superpowers/systematic-debugging/SKILL.md` (root cause first) and `test-driven-development` (failing regression test first). For features touching more than a few files: `writing-plans` first. Before saying done: `verification-before-completion`. UI critique: Impeccable (not vendored; only on request). Model stays grok-4.7-high.
 
 ## Rules & config files
 - `.cursor/rules/00-nava-core.mdc` (always on): short copy of `AGENTS.md` standing rules. Model is grok-4.7-high only (`agent --model grok-4.7-high --trust --force`). No `-fast`, Auto, Claude, GPT, cloud or background agents, or computerUse/browser/explore subagents.

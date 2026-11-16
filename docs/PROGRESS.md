@@ -348,3 +348,10 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Files: `docs/PRODUCT_SPEC.fa.md`; `docs/ROADMAP.md`; `README.md`; `NavaStyle.kt`, `ThemeSettings`, `NavaTheme`; `GlassSurface`, `ShellChrome`, mini player; `docs/ui/design-system.md`, `docs/ui/components.md`, `docs/features/now-playing-ui.md`, `docs/features/settings.md`; `CHANGELOG.md`
 - Tests: `NavaStyleTest` (defaults, scale and intensity clamp, scrim below API 31); `ShellChromeTest` (Home, Library, Folders, Search labels)
 - Open: operator runs `.\gradlew.bat check` and `.\gradlew.bat :android:app:assembleGmsDebug`. DataStore keys for the new theme fields are left for p40. No new strings.
+
+### 2026-11-17 — Vendored Superpowers process skills
+- Status: done.
+- Files: .cursor/skills/vendor/superpowers/{systematic-debugging,test-driven-development,verification-before-completion,writing-plans}, NOTICE.md, LICENSE (MIT); docs/SKILLS.md.
+- Why: owner rule — systematic root-cause debugging and TDD for the real-device bugs and all later work.
+- Tests: none (docs only); gate: check.
+
