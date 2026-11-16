@@ -15,6 +15,10 @@ Standing rules for agents and releases are in [AGENTS.md](AGENTS.md).
 - GPL-3.0-or-later. Inspired by grammusic-ios by @Haskeptic. That project's name, logo, and brand are not used.
 - Release signing keys and Telegram build keys live only in `~/.nava-keys/` outside this repository. Every update uses the same upload key.
 
+## Documentation
+
+Product specification (Persian): [docs/PRODUCT_SPEC.fa.md](docs/PRODUCT_SPEC.fa.md).
+
 ## Start here
 
 | Document | What it is |

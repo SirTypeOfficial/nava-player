@@ -17,8 +17,8 @@ Feature specs for work that is not finished live in `docs/features/`. There is n
 | 0.4.0 | Telegram (official TDLib, Java/JNI) | Done |
 | 0.5.0 | Queue and playback | Done |
 | 0.6.0 | Playlists | Done (shipped in 0.4.0). Test APK planned from master |
-| 0.7.0 | Premium UI | In progress |
-| 0.8.0 | Settings surface | Done (on master, unreleased) |
+| 0.7.0 | Premium UI | Done |
+| 0.8.0 | Octave-style redesign, folders & themes | Next |
 | 0.9.0 | Hardening / RC | In progress |
 | 1.0.0 | Sellable | Later |
 
@@ -112,7 +112,9 @@ Specs: `docs/features/playlists.md`, `docs/features/smart-playlists.md`.
 - Smart playlists: Recently played, Most played, Recently added, Favorites, Never played.
 - A test APK built from current `master` is planned. It is not tagged and it is not a GitHub Release. Signing uses the upload key in `~/.nava-keys/` (`docs/RELEASING.md`, skill `release-build`).
 
-## 0.7.0 — Premium UI — In progress
+## 0.7.0 — Premium UI — Done
+
+Released 2026-10-29.
 
 Spec: `docs/features/now-playing-ui.md`. Home shelves: `docs/features/home.md`.
 
@@ -121,9 +123,29 @@ Spec: `docs/features/now-playing-ui.md`. Home shelves: `docs/features/home.md`.
 - Still open: a device-generated baseline profile.
 - On master in `[Unreleased]`: the baseline profile seed (`docs/performance/baseline-profile.md`) and the Now Playing widget. A device-generated profile is still open.
 
-## 0.8.0 — Settings surface — Done (on master, unreleased)
+## 0.8.0 — Octave-style redesign, folders & themes — Next
 
-Spec: `docs/features/settings.md`.
+Spec: [docs/PRODUCT_SPEC.fa.md](PRODUCT_SPEC.fa.md).
+
+| PR | Work | Status |
+|---|---|---|
+| p31 | Product spec and design tokens | Next |
+| p32 | Adaptive theming from cover art | Next |
+| p33 | Now Playing sheet and synced lyrics | Next |
+| p33b | Lyrics source: offline only, or offline plus LRCLIB | Next |
+| p34 | Queue redesign | Next |
+| p35 | Library and Home redesign | Next |
+| p36 | Track context sheet | Next |
+| p37 | Row swipe actions and card-style Settings | Next |
+| p38 | Go to folder and Jump to now playing | Next |
+| p39 | Pinned folders and home-screen shortcuts | Next |
+| p40 | Theme settings section | Next |
+| p40b | Telegram login with a QR code | Next |
+| p41 | Release 0.8.0 | Next |
+
+### Shipped earlier
+
+The settings surface is already on master. This milestone does not rebuild it.
 
 - Audio: loudness normalization without a ReplayGain tag is done. The first play measures; the next play applies it. Tag ReplayGain, crossfade, the equalizer, skip silence, and speed shipped in 0.5.0.
 - Library folder include and exclude, and minimum duration, shipped in 0.5.0. Playback, appearance, privacy, and About shipped with that release. The privacy policy screen is on master in `[Unreleased]`.

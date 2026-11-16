@@ -105,6 +105,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.sirtypeofficial.nava.R
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaMotion
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaShapes
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.designsystem.NavaTokens
 import io.github.sirtypeofficial.nava.ui.components.GlassSurface
@@ -140,6 +142,8 @@ fun MiniPlayer(
     val progressLabel = stringResource(R.string.cd_progress)
     val direction = LocalLayoutDirection.current
     val haptic = LocalHapticFeedback.current
+    val motion = LocalNavaMotion.current
+    val shapes = LocalNavaShapes.current
     val reduced = reducedMotion()
     val accentColor = rememberMiniPlayerAccent(state.mediaStoreAlbumId)
     val fillTarget = miniPlayerFill(
@@ -149,7 +153,7 @@ fun MiniPlayer(
     )
     val fill by animateColorAsState(
         targetValue = fillTarget,
-        animationSpec = if (reduced) snap() else tween(MotionEmphasizedMs, easing = FastOutSlowInEasing),
+        animationSpec = if (reduced) snap() else tween(motion.emphasizedMs, easing = motion.emphasizedEasing),
         label = "mini-tint",
     )
     val progressColor = readableAccent(
@@ -238,7 +242,7 @@ fun MiniPlayer(
                         .size(NavaSpacing.touch)
                         .playerArtwork(sharedTransitionScope, animatedVisibilityScope, reduced),
                     contentDescription = stringResource(R.string.cd_artwork),
-                    corner = NavaTokens.Radius.artworkSmall,
+                    corner = shapes.medium,
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(

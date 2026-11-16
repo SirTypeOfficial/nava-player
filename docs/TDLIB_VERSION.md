@@ -31,7 +31,7 @@ Defaults: work dir `/mnt/d/Dev/tdlib-build`, output `/mnt/d/Dev/nava-artifacts/t
 2. Environment variable `NAVA_TDLIB_DIR`
 3. `<repo>/../nava-artifacts/tdlib`
 
-If `java/org/drinkless/tdlib/TdApi.java` is present, the module compiles that Java tree, packages `jniLibs`, and compiles `src/tdlib/kotlin` with `BuildConfig.TDLIB_AVAILABLE=true`. Otherwise it compiles `src/notdlib/kotlin` (Telegram reports unavailable) and `TDLIB_AVAILABLE=false`, so a clean checkout still builds. Configuration logs `Nava TDLib: Java/JNI mode` or `Nava TDLib: stub mode` and does not print the directory.
+If `java/org/drinkless/tdlib/TdApi.java` is present, the module copies that Java tree into the build directory and compiles it as generated sources (so Android lint does not parse `TdApi.java`), packages `jniLibs`, and compiles `src/tdlib/kotlin` with `BuildConfig.TDLIB_AVAILABLE=true`. Otherwise it compiles `src/notdlib/kotlin` (Telegram reports unavailable) and `TDLIB_AVAILABLE=false`, so a clean checkout still builds. Configuration logs `Nava TDLib: Java/JNI mode` or `Nava TDLib: stub mode` and does not print the directory.
 
 The 2026-10-27 arm64 build recorded in `SHA256SUMS` (not in git):
 

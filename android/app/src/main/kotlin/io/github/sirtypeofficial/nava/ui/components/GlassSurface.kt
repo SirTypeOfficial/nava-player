@@ -19,41 +19,49 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.dp
+import io.github.sirtypeofficial.nava.designsystem.GlassRender
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaGlass
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaShapes
 import io.github.sirtypeofficial.nava.designsystem.NavaTokens
+import io.github.sirtypeofficial.nava.designsystem.glassLayers
+import io.github.sirtypeofficial.nava.designsystem.glassRender
 
 /** Real backdrop blur needs [android.graphics.RenderEffect], which is API 31. */
-internal fun glassBlurSupported(sdkInt: Int): Boolean = sdkInt >= Build.VERSION_CODES.S
+internal fun glassBlurSupported(sdkInt: Int): Boolean = glassRender(sdkInt) == GlassRender.Blur
 
 @Composable
 fun GlassSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(NavaTokens.Radius.pill),
+    shape: Shape? = null,
     color: Color = MaterialTheme.colorScheme.surface,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val top = color.copy(alpha = NavaTokens.Glass.gradientTopAlpha)
-    val bottom = color.copy(alpha = NavaTokens.Glass.gradientBottomAlpha)
-    val blur = if (glassBlurSupported(Build.VERSION.SDK_INT)) {
-        Modifier.blur(NavaTokens.Glass.blur)
+    val glassShape = shape ?: RoundedCornerShape(LocalNavaShapes.current.pill)
+    val layers = glassLayers(Build.VERSION.SDK_INT, LocalNavaGlass.current)
+    val top = color.copy(alpha = layers.gradientTopAlpha)
+    val bottom = color.copy(alpha = layers.gradientBottomAlpha)
+    val blur = if (layers.render == GlassRender.Blur && layers.blur > 0.dp) {
+        Modifier.blur(layers.blur)
     } else {
         Modifier
     }
     Box(
-        modifier = modifier.shadow(NavaTokens.Elevation.floating, shape, clip = false),
+        modifier = modifier.shadow(NavaTokens.Elevation.floating, glassShape, clip = false),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
                 .matchParentSize()
-                .clip(shape)
+                .clip(glassShape)
                 .then(blur)
                 .background(Brush.verticalGradient(listOf(top, bottom)))
                 .border(
                     NavaTokens.Glass.border,
-                    Color.White.copy(alpha = NavaTokens.Glass.borderAlpha),
-                    shape,
+                    Color.White.copy(alpha = layers.borderAlpha),
+                    glassShape,
                 ),
         )
-        Box(Modifier.clip(shape), content = content)
+        Box(Modifier.clip(glassShape), content = content)
     }
 }

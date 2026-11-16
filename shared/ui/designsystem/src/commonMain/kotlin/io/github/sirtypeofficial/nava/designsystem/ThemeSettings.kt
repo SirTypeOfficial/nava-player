@@ -36,6 +36,9 @@ data class ThemeSettings(
     val mode: ThemeMode = ThemeMode.Dark,
     val amoled: Boolean = false,
     val source: ThemeSource = ThemeSource.Preset(ThemePreset.Nava.id),
+    val cornerScale: Float = NavaCornerScale.DEFAULT,
+    val glassIntensity: Float = NavaGlassIntensity.DEFAULT,
+    val reduceMotion: Boolean = false,
 )
 
 typealias ThemeSpec = ThemeSettings
