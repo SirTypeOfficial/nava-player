@@ -8,7 +8,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import io.github.sirtypeofficial.nava.designsystem.NavaTheme
 import org.junit.Rule
 import org.junit.Test
@@ -36,6 +38,10 @@ class ShellChromeTest {
         }
         compose.onNodeWithTag("shell-nav-pill").assertIsDisplayed()
         compose.onAllNodesWithTag("shell-tab").assertCountEquals(3)
+        compose.onNodeWithText("Home").assertIsDisplayed()
+        compose.onNodeWithText("Library").assertIsDisplayed()
+        compose.onNodeWithText("Folders").assertIsDisplayed()
         compose.onNodeWithTag("shell-search").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Search").assertIsDisplayed()
     }
 }

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Corner radius, glass strength, and motion follow theme tokens. The default navigation pill, Search button, and mini player look the same. On Android 11 and earlier the glass surface stays translucent and is not blurred.
+
 ### Changed
 - The bottom bar is a floating glass pill: Home, Library, and Folders, with a separate Search button. Settings is a gear on the Home and Library top bars. The mini player floats above that pill, tinted from the artwork, and a sideways swipe skips toward the layout end or start. English and Persian.
 - Hide duplicates is on unless you turned it off. A new install, and an install that never stored the switch, hide extra copies. A switch you set to off stays off.

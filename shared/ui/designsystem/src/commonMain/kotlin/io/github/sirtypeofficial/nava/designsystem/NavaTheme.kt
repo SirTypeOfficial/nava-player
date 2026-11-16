@@ -52,6 +52,9 @@ fun NavaTheme(
     CompositionLocalProvider(
         LocalNavaSpacing provides NavaSpacing,
         LocalNavaRadius provides NavaRadius,
+        LocalNavaShapes provides navaShapes(settings.cornerScale),
+        LocalNavaGlass provides navaGlass(settings.glassIntensity),
+        LocalNavaMotion provides NavaMotion(reduceMotion = settings.reduceMotion),
     ) {
         MaterialTheme(colorScheme = scheme, typography = NavaTypography) {
             Surface(modifier = Modifier.fillMaxSize(), color = scheme.background) {

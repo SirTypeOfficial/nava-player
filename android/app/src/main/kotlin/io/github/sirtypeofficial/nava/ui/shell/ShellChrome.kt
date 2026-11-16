@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
@@ -45,6 +44,7 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.sirtypeofficial.nava.R
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaShapes
 import io.github.sirtypeofficial.nava.designsystem.NavaTokens
 import io.github.sirtypeofficial.nava.ui.components.GlassSurface
 
@@ -111,7 +111,7 @@ private fun ShellDestination(
             .fillMaxHeight()
             .defaultMinSize(minWidth = NavaTokens.Space.touch, minHeight = NavaTokens.Space.touch)
             .padding(NavaTokens.Space.s4)
-            .clip(RoundedCornerShape(NavaTokens.Radius.pill))
+            .clip(RoundedCornerShape(LocalNavaShapes.current.pill))
             .background(if (selected) highlight else Color.Transparent)
             .semantics(mergeDescendants = true) {
                 testTag = "shell-tab"
@@ -147,9 +147,10 @@ private fun ShellSearch(
 ) {
     val label = stringResource(R.string.nav_search)
     val highlight = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+    val shape = RoundedCornerShape(LocalNavaShapes.current.pill)
     GlassSurface(
         modifier = Modifier.size(NavaTokens.Space.touch + NavaTokens.Space.s16),
-        shape = CircleShape,
+        shape = shape,
     ) {
         Box(
             modifier = Modifier
@@ -168,7 +169,7 @@ private fun ShellSearch(
                     Modifier
                         .fillMaxSize()
                         .padding(NavaTokens.Space.s4)
-                        .background(highlight, CircleShape),
+                        .background(highlight, shape),
                 )
             }
             Icon(

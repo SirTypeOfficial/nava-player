@@ -335,3 +335,9 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Files: `NavaTokens` (radii, 4–32 spacing, glass alpha, elevation, type); `ShellChrome` pill (Home, Library, Folders) plus a round Search button; Settings gear on Home and Library; Folders is its own screen; mini player glass fill from artwork (`ArtworkAccentCache`, `miniPlayerFill`) with RTL swipe and spring snap-back. `palette-ktx` was not added: `androidx.palette:palette` 1.0.0 is already on the app. Compose UI test artifacts are `androidx.compose.ui:ui-test-junit4` and `ui-test-manifest` 1.12.0-beta01, the androidx.compose.ui version Compose Multiplatform 1.12.2 already selects.
 - Tests: `ArtworkAccentTest` (palette order, tint fallback, cache key); `MiniPlayerSkipTest` (threshold, RTL); `ShellDestinationTest` (destinations, search, blur API 31); `ShellChromeTest` (3 tabs and Search).
 - Open: operator must run unit tests, lint, and assemble. Gradle was not run. Backdrop blur is the glass fill on API 31; the platform does not sample the pixels behind the pill without another dependency.
+
+### 2026-11-17 — p31 Product spec and design tokens
+- Status: implemented, Gradle not run
+- Files: `docs/PRODUCT_SPEC.fa.md`; `docs/ROADMAP.md`; `README.md`; `NavaStyle.kt`, `ThemeSettings`, `NavaTheme`; `GlassSurface`, `ShellChrome`, mini player; `docs/ui/design-system.md`, `docs/ui/components.md`, `docs/features/now-playing-ui.md`, `docs/features/settings.md`; `CHANGELOG.md`
+- Tests: `NavaStyleTest` (defaults, scale and intensity clamp, scrim below API 31); `ShellChromeTest` (Home, Library, Folders, Search labels)
+- Open: operator runs `.\gradlew.bat check` and `.\gradlew.bat :android:app:assembleGmsDebug`. DataStore keys for the new theme fields are left for p40. No new strings.
