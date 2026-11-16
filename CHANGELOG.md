@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Songs list returns to the top when the sort or the Telegram filter changes. Opening the list again keeps the place you had scrolled to.
 
 ### Fixed
+- Debug lint no longer stops on the generated TDLib `TdApi.java` source. That file is compiled as a generated source and is not passed to lint.
 - A settings switch turns on or off when you tap the row, not only the switch itself. A disabled row does not change. TalkBack treats the row as one switch.
 - Hidden items is its own screen, with Unhide and Unhide all. Settings, Music folders, shows a Hidden items row and a count above the folder list. Library, Folders, opens the same screen from the top bar. English and Persian.
 

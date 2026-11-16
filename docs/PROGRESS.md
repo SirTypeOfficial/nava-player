@@ -336,6 +336,13 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Tests: `ArtworkAccentTest` (palette order, tint fallback, cache key); `MiniPlayerSkipTest` (threshold, RTL); `ShellDestinationTest` (destinations, search, blur API 31); `ShellChromeTest` (3 tabs and Search).
 - Open: operator must run unit tests, lint, and assemble. Gradle was not run. Backdrop blur is the glass fill on API 31; the platform does not sample the pixels behind the pill without another dependency.
 
+### 2026-11-17 — lint skips generated TdApi.java
+- Status: implemented, lint not run in this session
+- Files: `build-logic` `nava.android.tdlib.gradle.kts`, `SyncTdlibJavaSources.kt`; `docs/TDLIB_VERSION.md`; `CHANGELOG.md`
+- Tests: `:android:telegram:lintDebug` not run here
+- Open: operator must run lint. TDLib Java is copied under `build/` and compiled as generated sources (`checkGeneratedSources` is false). The artifact directory is an input, not a task output.
+- Operator: `.\gradlew.bat :android:telegram:lintDebug --console=plain`
+
 ### 2026-11-17 — p31 Product spec and design tokens
 - Status: implemented, Gradle not run
 - Files: `docs/PRODUCT_SPEC.fa.md`; `docs/ROADMAP.md`; `README.md`; `NavaStyle.kt`, `ThemeSettings`, `NavaTheme`; `GlassSurface`, `ShellChrome`, mini player; `docs/ui/design-system.md`, `docs/ui/components.md`, `docs/features/now-playing-ui.md`, `docs/features/settings.md`; `CHANGELOG.md`
