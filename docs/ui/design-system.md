@@ -150,15 +150,20 @@ Durations and codes use tabular figures where the font supports them.
 
 ## Shape
 
-| Token | Radius |
+| Token | Radius at scale 1.0 |
 |---|---|
 | `extraSmall` | 4 dp |
 | `small` | 8 dp |
 | `medium` | 12 dp |
 | `large` | 16 dp |
+| `pill` | fully round |
 | `full` | 50% |
 
-Shelf and detail artwork is `small` (8 dp). Other artwork stays `medium` (12 dp). Chips and round play buttons are `full`. The mini player card is `medium`.
+`NavaShapes` scales `small`, `medium`, and `large` by `ThemeSettings.cornerScale` (0.5 to 1.5, default 1.0). Compact is 0.5, default is 1.0, rounded is 1.5. The navigation pill and the Search button use `pill`, which stays fully round. Shelf and detail artwork is `small` (8 dp at the default scale). Mini player artwork is `medium` (12 dp at the default scale). Chips and round play buttons are `full`.
+
+## Glass
+
+`NavaGlass` is blur radius, scrim alpha, and border alpha. `ThemeSettings.glassIntensity` is 0 to 1, default 0.6. At 0.6 the shell matches the shipped fill: scrim 0.70, gradient 0.78 to 0.62, border alpha 0.10, blur 16 dp. `glassLayers` picks the paint: API 31 and later use the blur, and earlier releases keep the same translucent scrim with no blur. `NavaTheme` provides `LocalNavaShapes`, `LocalNavaGlass`, and `LocalNavaMotion`.
 
 ## Spacing
 
@@ -177,11 +182,11 @@ Tonal, not shadowed, in MVP. Level 0 is `surface`. Level 1 is `surfaceContainerL
 | `medium` | 300 ms |
 | `long` | 500 ms |
 
-`MotionPressMs` and `MotionEmphasizedMs` live in `Motion.kt`. Emphasized easing (`FastOutSlowIn`) is used for accent color. Press scale reads the animated float inside `graphicsLayer` so the scroll list does not recompose. Reduce motion: if animator duration scale is 0, durations become 0 and skeleton placeholders stay a flat color (`skeletonShimmers`).
+`NavaMotion` holds these durations, `FastOutSlowIn` as the emphasized easing, and a `reduceMotion` flag from `ThemeSettings` (default off, so the app follows the system). `MotionPressMs` and `MotionEmphasizedMs` in `Motion.kt` stay the same numbers. Emphasized easing is used for accent color. Press scale reads the animated float inside `graphicsLayer` so the scroll list does not recompose. Reduce motion: the flag, or an animator duration scale of 0, makes durations 0 and skeleton placeholders stay a flat color (`skeletonShimmers`).
 
 ## Density and later styles
 
-MVP is comfortable density only. Compact density, blur backgrounds, and gradient themes are Phase 4 and must be additional tokens, not forks of the components.
+MVP is comfortable density only. Corner scale and glass are `NavaShapes` and `NavaGlass`, not separate components.
 
 ## Presets the picker shows
 

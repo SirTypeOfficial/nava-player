@@ -2,7 +2,10 @@
 // Copyright (C) 2026 Nava contributors
 
 import com.android.build.api.dsl.LibraryExtension
+import com.android.build.api.variant.LibraryAndroidComponentsExtension
 import java.io.File
+import java.util.Locale
+import nava.SyncTdlibJavaSources
 import nava.TdlibMarkerValueSource
 
 /*
@@ -33,13 +36,36 @@ extensions.configure<LibraryExtension> {
         consumerProguardFiles("consumer-rules.pro")
         buildConfigField("boolean", "TDLIB_AVAILABLE", tdlibAvailable.toString())
     }
+    // TdApi.java is about 5 MB. As a normal source file, lint's PSI parser reads it as plain
+    // text and fails :lintDebug with LintError. Generated sources are compiled and not linted.
+    lint {
+        checkGeneratedSources = false
+    }
     sourceSets.named("main") {
         if (tdlibAvailable) {
-            java.srcDir(File(resolvedTdlibDir, "java"))
             kotlin.directories += "src/tdlib/kotlin"
             jniLibs.srcDir(File(resolvedTdlibDir, "jniLibs"))
         } else {
             kotlin.directories += "src/notdlib/kotlin"
+        }
+    }
+}
+
+if (tdlibAvailable) {
+    val tdlibJavaDir = objects.directoryProperty().apply {
+        set(File(resolvedTdlibDir, "java"))
+    }
+    extensions.configure<LibraryAndroidComponentsExtension> {
+        onVariants { variant ->
+            val taskName = "syncTdlibJavaSources" + variant.name.replaceFirstChar { char ->
+                if (char.isLowerCase()) char.titlecase(Locale.US) else char.toString()
+            }
+            val syncTdlibJava = tasks.register<SyncTdlibJavaSources>(taskName) {
+                inputDir.set(tdlibJavaDir)
+            }
+            variant.sources.java?.addGeneratedSourceDirectory(syncTdlibJava) { task ->
+                task.outputDir
+            }
         }
     }
 }
