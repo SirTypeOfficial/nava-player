@@ -357,6 +357,14 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: duration is probed only when the store left it empty; a large library pays that cost on the IO dispatcher. Onboarding is remembered for the process, so a denial shows again after the process dies. Rows already stored as “&lt;unknown&gt;” display correctly and are rewritten on the next scan.
 - Operator: `.\gradlew.bat testAndroidHostTest testDebugUnitTest :android:app:testFossDebugUnitTest :android:app:testGmsDebugUnitTest :android:app:assembleFossDebug :android:app:assembleGmsDebug :android:app:lintFossDebug :android:player:lintDebug :android:telegram:lintDebug :android:app:verifyFossGoogleFree --console=plain`
 
+### 2026-11-17 — p42 scan report encode does not compile
+- Root cause: `ScanReport.encode` is an extension in `io.github.sirtypeofficial.nava.local`. `MediaStoreMusicSource` imported the type and not the extension, so `:android:local:compileDebugKotlin` failed with unresolved `encode` when writing `LAST_SCAN_REPORT`.
+- Status: fixed in source. Compile was not re-run here (the shell hook blocked Gradle).
+- Files: `android/local/.../MediaStoreMusicSource.kt`
+- Tests: `ScanPolicyTest` already round-trips `encode` / `decodeScanReport`.
+- Open: operator re-runs `:android:local:compileDebugKotlin`, then the full gate. No user-facing change.
+- Operator: `.\gradlew.bat check` then `.\gradlew.bat :android:app:assembleGmsDebug --console=plain`
+
 ### 2026-11-17 — Vendored Superpowers process skills
 - Status: done.
 - Files: .cursor/skills/vendor/superpowers/{systematic-debugging,test-driven-development,verification-before-completion,writing-plans}, NOTICE.md, LICENSE (MIT); docs/SKILLS.md.

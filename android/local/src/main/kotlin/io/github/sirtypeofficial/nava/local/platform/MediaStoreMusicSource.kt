@@ -27,6 +27,7 @@ import io.github.sirtypeofficial.nava.local.ScanReport
 import io.github.sirtypeofficial.nava.local.TelegramDownloadLocations
 import io.github.sirtypeofficial.nava.local.VOLUME_EXTERNAL
 import io.github.sirtypeofficial.nava.local.dedupeVolumeRows
+import io.github.sirtypeofficial.nava.local.encode
 import io.github.sirtypeofficial.nava.local.fateOf
 import io.github.sirtypeofficial.nava.local.isScannableAudio
 import io.github.sirtypeofficial.nava.local.mediaStoreAudioSelection
