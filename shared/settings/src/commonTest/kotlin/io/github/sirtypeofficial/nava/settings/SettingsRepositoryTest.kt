@@ -255,6 +255,12 @@ class SettingsRepositoryTest {
             repository.libraryScan.first(),
         )
         assertEquals(false, repository.pauseOnBecomingNoisy.first())
+        assertEquals(RowSwipeSettings(), repository.rowSwipe.first())
+        repository.setRowSwipe(RowSwipeSettings(towardEnd = RowSwipeAction.Hide, towardStart = RowSwipeAction.None))
+        assertEquals(
+            RowSwipeSettings(towardEnd = RowSwipeAction.Hide, towardStart = RowSwipeAction.None),
+            repository.rowSwipe.first(),
+        )
         assertEquals(listOf("night", "Day"), repository.searchHistory.first())
         repository.removeSearch("day")
         assertEquals(listOf("night"), repository.searchHistory.first())

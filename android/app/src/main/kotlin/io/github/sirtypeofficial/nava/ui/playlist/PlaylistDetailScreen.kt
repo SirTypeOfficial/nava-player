@@ -66,6 +66,7 @@ import io.github.sirtypeofficial.nava.ui.components.detailTitleVisible
 import io.github.sirtypeofficial.nava.ui.components.TrackContextExtra
 import io.github.sirtypeofficial.nava.ui.components.TrackFileFacts
 import io.github.sirtypeofficial.nava.ui.components.TrackMenuButton
+import io.github.sirtypeofficial.nava.ui.components.SongSwipeTarget
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
 import io.github.sirtypeofficial.nava.ui.components.TrackRowKind
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
@@ -413,6 +414,14 @@ private fun PlaylistSongRow(
             albumId = song.mediaStoreAlbumId,
             mediaStoreId = song.mediaStoreId,
             trailing = { TrackMenuButton(openSong) },
+            swipe = SongSwipeTarget(
+                copyId = song.copyId,
+                clusterKey = song.clusterKey,
+                favoriteSource = song.source,
+                mediaStoreId = song.mediaStoreId,
+                label = song.title,
+                reorderMode = dragHandle != null,
+            ),
         )
     }
 }

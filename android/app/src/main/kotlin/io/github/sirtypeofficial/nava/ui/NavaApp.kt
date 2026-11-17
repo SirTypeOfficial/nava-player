@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -81,6 +82,10 @@ import io.github.sirtypeofficial.nava.ui.player.FileLyricsCache
 import io.github.sirtypeofficial.nava.ui.player.LrcLibHttp
 import java.io.File
 import io.github.sirtypeofficial.nava.model.CopyId
+import io.github.sirtypeofficial.nava.player.PlayerController
+import io.github.sirtypeofficial.nava.settings.RowSwipeAction
+import io.github.sirtypeofficial.nava.settings.RowSwipeSettings
+import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
 import io.github.sirtypeofficial.nava.ui.access.AndroidDevicePermissions
 import io.github.sirtypeofficial.nava.ui.access.AudioAccess
@@ -109,6 +114,8 @@ import io.github.sirtypeofficial.nava.ui.playlist.SongActionsHost
 import io.github.sirtypeofficial.nava.ui.playlist.SongActionsViewModel
 import io.github.sirtypeofficial.nava.ui.playlist.rememberPlaylistSnackbar
 import io.github.sirtypeofficial.nava.ui.components.LocalShizukuPlaybackReady
+import io.github.sirtypeofficial.nava.ui.components.LocalSongSwipe
+import io.github.sirtypeofficial.nava.ui.components.SongSwipeController
 import io.github.sirtypeofficial.nava.ui.components.LocalTrackContext
 import io.github.sirtypeofficial.nava.ui.components.LocalTrackDestinations
 import io.github.sirtypeofficial.nava.ui.components.TrackContextController
@@ -125,11 +132,14 @@ import io.github.sirtypeofficial.nava.ui.settings.HiddenItemsRoute
 import io.github.sirtypeofficial.nava.ui.settings.SettingsDestination
 import io.github.sirtypeofficial.nava.ui.settings.SettingsDestinationRoute
 import io.github.sirtypeofficial.nava.ui.settings.SettingsRootRoute
+import io.github.sirtypeofficial.nava.ui.settings.LocalSettingsAnchor
+import io.github.sirtypeofficial.nava.ui.settings.SettingsAnchorState
 import io.github.sirtypeofficial.nava.ui.settings.settingsViewModel
 import io.github.sirtypeofficial.nava.ui.telegram.TelegramRoute
 import io.github.sirtypeofficial.nava.ui.player.NowPlayingScreen
 import io.github.sirtypeofficial.nava.ui.player.NowPlayingViewModel
 import io.github.sirtypeofficial.nava.ui.player.SleepTimerActions
+import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 
 private const val TELEGRAM_MUSIC = "library/telegram"
@@ -225,8 +235,41 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
     val routes = nav.shellRoutes()
     val reduced = reducedMotion()
     val fade = tween<Float>(if (reduced) 0 else 200)
+    val scope = rememberCoroutineScope()
+    val rowSwipe by remember { koin.get<SettingsRepository>() }
+        .rowSwipe
+        .collectAsStateWithLifecycle(initialValue = RowSwipeSettings())
+    val player = remember { koin.get<PlayerController>() }
+    val likedMessage = stringResource(R.string.snackbar_liked)
+    val unlikedMessage = stringResource(R.string.snackbar_unliked)
+    val queuedMessage = stringResource(R.string.snackbar_added_to_queue)
+    val nextMessage = stringResource(R.string.snackbar_play_next)
+    val settingsAnchor = remember { SettingsAnchorState() }
+    val swipeController = SongSwipeController(rowSwipe) { target, action ->
+        when (action) {
+            RowSwipeAction.None -> Unit
+            RowSwipeAction.Like -> {
+                val was = songController.isFavorite(target.clusterKey)
+                songController.toggle(target.clusterKey, target.favoriteSource)
+                scope.launch {
+                    playlistSnackbar.showSnackbar(if (was) unlikedMessage else likedMessage)
+                }
+            }
+            RowSwipeAction.AddToQueue -> {
+                player.addToQueue(CopyId(target.copyId))
+                scope.launch { playlistSnackbar.showSnackbar(queuedMessage) }
+            }
+            RowSwipeAction.PlayNext -> {
+                player.playNext(CopyId(target.copyId))
+                scope.launch { playlistSnackbar.showSnackbar(nextMessage) }
+            }
+            RowSwipeAction.Hide -> trackHide.hide(target.copyId, target.mediaStoreId, target.label)
+        }
+    }
     CompositionLocalProvider(
         LocalSongActions provides songController,
+        LocalSongSwipe provides swipeController,
+        LocalSettingsAnchor provides settingsAnchor,
         LocalShizukuPlaybackReady provides (shizuku == ShizukuAvailability.Connected),
         LocalTrackContext provides trackContext,
         LocalTrackDestinations provides TrackDestinations(

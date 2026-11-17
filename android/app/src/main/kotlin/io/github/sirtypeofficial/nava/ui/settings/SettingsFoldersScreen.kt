@@ -118,6 +118,7 @@ internal fun MusicFoldersScreen(
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
+                modifier = Modifier.settingsAnchor("add_folder"),
                 onClick = onAddFolder,
                 icon = {
                     Icon(Icons.Filled.CreateNewFolder, contentDescription = null)
@@ -235,6 +236,7 @@ internal fun MusicFoldersScreen(
 private fun HiddenItemsEntry(summary: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
+            .settingsAnchor("hidden_items")
             .fillMaxWidth()
             .heightIn(min = NavaSpacing.touch)
             .clickable(role = Role.Button, onClick = onClick)

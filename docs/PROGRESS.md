@@ -569,3 +569,10 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: not run on a device. Go to folder stays hidden until p38. Home and playlist rows do not carry a file path, so Share on a Home card can no-op, and a Telegram playlist row is treated as remote. Below API 31 the header blur is a scrim.
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-17 — p37 row swipe actions and card settings
+- Status: implemented on `feat/swipe-actions-settings-cards`. Gradle was not run (operator runs the gate).
+- Files: `RowSwipe` in `:shared:settings` (DataStore, defaults end=Like and start=Add to queue); song-row swipe on library, album, artist, playlist, folder, chat, and search; Settings cards, search index, segmented ReplayGain, crossfade, lyrics, and minimum duration. English and Persian.
+- Tests: `RowSwipeTest` (RTL mirror, threshold, reorder/queue off), `SettingsRepositoryTest` swipe round-trip, `SettingsViewModelTest.swipe actions round trip`, `SettingsSearchIndexTest` (English, Persian, folded ي/ی), `SettingsCardsTest` (card button semantics and search field).
+- Open: not run on a device. Home shelf cards stay taps because a sideways swipe would fight the shelf. Queue rows keep swipe-to-remove.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+

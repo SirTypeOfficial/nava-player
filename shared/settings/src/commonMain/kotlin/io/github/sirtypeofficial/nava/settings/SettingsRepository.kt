@@ -86,6 +86,9 @@ interface SettingsRepository {
     val lyricsSource: Flow<LyricsSource>
     suspend fun setLyricsSource(source: LyricsSource)
 
+    val rowSwipe: Flow<RowSwipeSettings>
+    suspend fun setRowSwipe(value: RowSwipeSettings)
+
     val equalizerCatalog: Flow<EqualizerCatalog>
     suspend fun setEqualizerCatalog(value: EqualizerCatalog)
 
@@ -376,6 +379,15 @@ class DataStoreSettingsRepository(
         store.edit { prefs -> prefs[LYRICS_SOURCE] = source.storageKey() }
     }
 
+    override val rowSwipe: Flow<RowSwipeSettings> = store.data.map { prefs -> prefs.toRowSwipe() }
+
+    override suspend fun setRowSwipe(value: RowSwipeSettings) {
+        store.edit { prefs ->
+            prefs[SWIPE_END] = value.towardEnd.storageKey()
+            prefs[SWIPE_START] = value.towardStart.storageKey()
+        }
+    }
+
     override val equalizerCatalog: Flow<EqualizerCatalog> =
         store.data.map { prefs -> prefs.toEqualizerCatalog() }
 
@@ -482,6 +494,13 @@ private val INCLUDE_FOLDERS = stringSetPreferencesKey("library_include_folders")
 private val EXCLUDE_FOLDERS = stringSetPreferencesKey("library_exclude_folders")
 private val PAUSE_NOISY = booleanPreferencesKey("pause_on_becoming_noisy")
 private val LYRICS_SOURCE = stringPreferencesKey("lyrics_source")
+private val SWIPE_END = stringPreferencesKey("row_swipe_end")
+private val SWIPE_START = stringPreferencesKey("row_swipe_start")
+
+private fun Preferences.toRowSwipe(): RowSwipeSettings = RowSwipeSettings(
+    towardEnd = rowSwipeActionOf(this[SWIPE_END], RowSwipeAction.Like),
+    towardStart = rowSwipeActionOf(this[SWIPE_START], RowSwipeAction.AddToQueue),
+)
 private val SEARCH_HISTORY = stringPreferencesKey("search_history")
 private val SEARCH_HISTORY_PREFIXES_DROPPED = booleanPreferencesKey("search_history_prefixes_dropped")
 

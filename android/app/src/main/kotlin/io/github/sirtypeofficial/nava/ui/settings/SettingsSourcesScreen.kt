@@ -93,6 +93,7 @@ internal fun SourcesSettingsScreen(
 ) {
     SettingsPage(title = stringResource(R.string.settings_sources), onBack = onBack, scanning = scanning) {
         SourceCard(
+            anchor = "sources_saved",
             title = stringResource(R.string.sources_saved_title),
             body = stringResource(R.string.sources_saved_body),
             status = stringResource(R.string.sources_saved_status, savedCount),
@@ -118,6 +119,7 @@ internal fun SourcesSettingsScreen(
             }
         }
         SourceCard(
+            anchor = "sources_media",
             title = stringResource(R.string.sources_media_title),
             body = stringResource(R.string.sources_media_body),
             status = stringResource(if (mediaNeedsGrant) R.string.sources_needs_grant else R.string.sources_granted),
@@ -131,6 +133,7 @@ internal fun SourcesSettingsScreen(
             }
         }
         SourceCard(
+            anchor = "sources_shizuku",
             title = stringResource(R.string.sources_shizuku_title),
             body = stringResource(R.string.sources_shizuku_body),
             status = shizukuStatus(shizuku, shizukuSongs),
@@ -173,10 +176,12 @@ private fun SourceCard(
     body: String,
     status: String,
     grantStatus: String,
+    anchor: String? = null,
     actions: @Composable () -> Unit,
 ) {
+    val anchored = if (anchor == null) Modifier else Modifier.settingsAnchor(anchor)
     Card(
-        modifier = Modifier
+        modifier = anchored
             .fillMaxWidth()
             .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm)
             .semantics { contentDescription = "$title. $status. $grantStatus" },

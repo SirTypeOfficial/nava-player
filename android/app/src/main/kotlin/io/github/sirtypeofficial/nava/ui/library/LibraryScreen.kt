@@ -120,6 +120,7 @@ import io.github.sirtypeofficial.nava.ui.components.ArtworkPlaceholder
 import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
+import io.github.sirtypeofficial.nava.ui.components.toSongSwipe
 import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
 import io.github.sirtypeofficial.nava.ui.components.TrackMenuButton
 import io.github.sirtypeofficial.nava.ui.playlist.rememberLibraryTrackOpen
@@ -589,6 +590,7 @@ private fun SongPagingList(
                     onClick = { onPlay(row.copy.id.value) },
                     onLongClick = openSong,
                     trailing = { TrackMenuButton(openSong) },
+                    swipe = row.toSongSwipe(),
                 )
             }
             item(key = "songs-append", contentType = "append") {
