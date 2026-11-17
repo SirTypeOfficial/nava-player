@@ -110,12 +110,15 @@ The mini player is a composable sibling of `NavHost`, not a route. Queue (S15), 
 |---|---|
 | Onboarding steps except Welcome | Previous onboarding step |
 | Welcome | Leave the activity |
-| Library when it is the start destination | Leave the activity |
-| Album, Artist, Chat, Settings and children | Pop |
+| Home when it is the start destination | Leave the activity |
+| Library, Folders, or Search at that root | Home |
+| A screen opened on a tab | Pop within that tab |
 | Now Playing | Pop to the underlying tab. Playback continues |
-| Search opened as a tab | Stay in the app, switch is not a push |
+| Search with the keyboard open | Hide the keyboard first |
 
-After onboarding, the start destination is `Library`. The onboarding graph is removed with `popUpTo` inclusive so Back does not return to the phone screen.
+Home, Library, Folders, and Search each keep their own back stack. Switching uses `popUpTo(startDestination) { saveState = true }`, `launchSingleTop`, and `restoreState = true`. Re-tapping the current tab pops that tab to its root. Re-tapping the root scrolls its list to the top (instant when Reduce motion is on). The highlighted pill item is the tab root still on the stack, including when an album or playlist was opened from Home. Deep links and shortcuts still push onto the current stack; they do not build a new graph.
+
+After onboarding, the start destination is `Home`. The onboarding graph is removed with `popUpTo` inclusive so Back does not return to the phone screen.
 
 ## Deep links
 

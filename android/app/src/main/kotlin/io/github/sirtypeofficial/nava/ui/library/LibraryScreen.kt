@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -120,6 +121,7 @@ import io.github.sirtypeofficial.nava.ui.playlist.PlaylistsPane
 import io.github.sirtypeofficial.nava.ui.playlist.SmartList
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.format.isolate
+import io.github.sirtypeofficial.nava.ui.shell.ApplyShellScroll
 import org.koin.core.context.GlobalContext
 
 @Composable
@@ -331,6 +333,7 @@ private fun LibraryColumn(
     playlistContent: @Composable (report: (String) -> Unit) -> Unit,
 ) {
     val songListState = rememberLazyListState()
+    ApplyShellScroll(songListState)
     var songListFirst by remember { mutableStateOf(true) }
     LaunchedEffect(state.songSort, state.telegramOnly) {
         val target = songListTargetIndex(songListFirst)
@@ -588,7 +591,9 @@ internal fun SongPlayActions(onPlayAll: (Boolean) -> Unit) {
 
 @Composable
 private fun ArtistPagingList(artists: LazyPagingItems<Artist>, onArtist: (String) -> Unit) {
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
+    val listState = rememberLazyListState()
+    ApplyShellScroll(listState)
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
         items(
             count = artists.itemCount,
             key = { index -> artists.peek(index)?.id?.value ?: "artist-$index" },
@@ -610,9 +615,12 @@ private fun ArtistPagingList(artists: LazyPagingItems<Artist>, onArtist: (String
 
 @Composable
 private fun AlbumGrid(albums: LazyPagingItems<Album>, onAlbum: (String) -> Unit) {
+    val gridState = rememberLazyGridState()
+    ApplyShellScroll(gridState)
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val columns = if (maxWidth >= 600.dp) 3 else 2
         LazyVerticalGrid(
+            state = gridState,
             columns = GridCells.Fixed(columns),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(NavaSpacing.lg),
@@ -790,7 +798,9 @@ private fun FolderList(
     onHide: (String, String) -> Unit,
 ) {
     val internal = stringResource(R.string.settings_internal_storage)
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
+    val listState = rememberLazyListState()
+    ApplyShellScroll(listState)
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
         item(key = TELEGRAM_SECTION_ID, contentType = "telegram") {
             TelegramFolderRow(onClick = { onFolder(TELEGRAM_SECTION_ID) })
         }

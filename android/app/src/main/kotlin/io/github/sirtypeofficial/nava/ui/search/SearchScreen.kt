@@ -5,6 +5,7 @@
 
 package io.github.sirtypeofficial.nava.ui.search
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,14 +14,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -35,18 +40,29 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDirection
@@ -68,6 +84,8 @@ import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
 import io.github.sirtypeofficial.nava.ui.playlist.LibrarySongMenu
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.components.songActionReporter
+import io.github.sirtypeofficial.nava.ui.shell.ApplyShellScroll
+import io.github.sirtypeofficial.nava.ui.shell.LocalSearchFocusRequest
 import org.koin.core.context.GlobalContext
 
 @Composable
@@ -94,6 +112,7 @@ fun SearchRoute(
         state = state,
         songs = songs,
         onQuery = viewModel::onQueryChange,
+        onSubmit = viewModel::submitQuery,
         onClear = viewModel::clear,
         onPlay = viewModel::playAt,
         onPlayNext = viewModel::playNextAt,
@@ -115,6 +134,7 @@ fun SearchScreen(
     state: SearchUiState,
     songs: LazyPagingItems<LibraryRow>,
     onQuery: (String) -> Unit,
+    onSubmit: () -> Unit,
     onClear: () -> Unit,
     onPlay: (Int) -> Unit,
     onPlayNext: (Int) -> Unit,
@@ -129,6 +149,22 @@ fun SearchScreen(
     onOpenFolders: () -> Unit,
     onOpenTelegram: () -> Unit,
 ) {
+    val focusRequest = LocalSearchFocusRequest.current
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val density = LocalDensity.current
+    val imeBottom = WindowInsets.ime.getBottom(density)
+    var fieldFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(focusRequest) {
+        withFrameNanos { }
+        focusRequester.requestFocus()
+        keyboard?.show()
+    }
+    BackHandler(enabled = searchBackConsumes(imeBottom, fieldFocused)) {
+        focusManager.clearFocus(force = true)
+        keyboard?.hide()
+    }
     WithSnackbar(Modifier.fillMaxSize()) { report ->
         val (playNext, addToQueue) = songActionReporter(report, onPlayNext, onAddToQueue)
         val count = state.songCount + state.albums.size + state.artists.size
@@ -141,13 +177,17 @@ fun SearchScreen(
             value = state.query,
             onValueChange = onQuery,
             modifier = Modifier
+                .focusRequester(focusRequester)
+                .onFocusChanged { fieldFocused = it.isFocused }
                 .fillMaxWidth()
-                .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
+                .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm)
+                .semantics { testTag = "search-field" },
             singleLine = true,
             shape = RoundedCornerShape(28.dp),
             textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
             placeholder = { Text(stringResource(R.string.search_hint)) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -203,7 +243,10 @@ fun SearchScreen(
                 modifier = Modifier.padding(NavaSpacing.lg),
                 style = MaterialTheme.typography.bodyLarge,
             )
-            else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+            else -> {
+            val listState = rememberLazyListState()
+            ApplyShellScroll(listState)
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                 if (state.songCount > 0 || songs.itemCount > 0) {
                     item(key = "songs-label", contentType = "label") { SectionLabel(R.string.library_tab_songs) }
                     items(
@@ -219,7 +262,10 @@ fun SearchScreen(
                             albumId = row.mediaStoreAlbumId,
                             mediaStoreId = row.mediaStoreId,
                             sourceLabel = trackSourceLabel(row.copy.source),
-                            onClick = { onPlay(index) },
+                            onClick = {
+                                onSubmit()
+                                onPlay(index)
+                            },
                             trailing = {
                                 LibrarySongMenu(
                                     row = row,
@@ -243,7 +289,10 @@ fun SearchScreen(
                             artist = album.artistName.orEmpty().ifBlank { stringResource(R.string.unknown_artist) },
                             durationMs = null,
                             albumId = album.mediaStoreAlbumId,
-                            onClick = { onAlbum(album.id.value) },
+                            onClick = {
+                                onSubmit()
+                                onAlbum(album.id.value)
+                            },
                         )
                     }
                 }
@@ -254,15 +303,22 @@ fun SearchScreen(
                             title = artist.name,
                             artist = "",
                             durationMs = null,
-                            onClick = { onArtist(artist.id.value) },
+                            onClick = {
+                                onSubmit()
+                                onArtist(artist.id.value)
+                            },
                         )
                     }
                 }
+            }
             }
         }
         }
     }
 }
+
+internal fun searchBackConsumes(imeBottomPx: Int, fieldFocused: Boolean): Boolean =
+    imeBottomPx > 0 || fieldFocused
 
 @Composable
 private fun SectionLabel(label: Int) {
@@ -288,7 +344,9 @@ private fun SearchIdle(
 ) {
     val tiles = searchBrowseTiles(hasGenres = false)
     val rows = tiles.chunked(2)
-    LazyColumn(modifier = Modifier.fillMaxSize()) {
+    val listState = rememberLazyListState()
+    ApplyShellScroll(listState)
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
         if (recent.isNotEmpty()) {
             item(key = "recent-label", contentType = "label") {
                 Row(

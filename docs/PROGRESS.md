@@ -387,3 +387,11 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Why: owner rule — systematic root-cause debugging and TDD for the real-device bugs and all later work.
 - Tests: none (docs only); gate: check.
 
+### 2026-11-17 — p45 tab reselect and recent search
+- Root cause: `openTab` always navigated with `restoreState`. Reselect saved the tab’s nested screens and restored them, so the tab never returned to its root. The pill also treated every album route as Library, even when that album was opened from Home. Recent search called `rememberSearch` from the debounced query collector, so each keystroke (`A`, `AL`, `ALZ`) was stored.
+- Status: implemented. Gradle was not run in this session (operator runs the gate).
+- Files: `ShellNavigation`, `NavaApp`, Home/Library/Folders/Search lists, `SearchViewModel`, `LibraryAudioSettings`, `SettingsRepository`, `CHANGELOG.md`, `docs/screens/navigation.md`, `docs/features/search.md`, `docs/features/home.md`. Test dependency `navigation-testing` (same Navigation 2.9.1).
+- Tests: `ShellBackStackTest`, `ShellDestinationTest` stack owner, `SearchViewModelTest` submit, `SearchFieldTest`, `LibraryAudioSettingsTest` prefix and diacritics, `SettingsRepositoryTest.searchPrefixChainIsClearedOnce`. Not run here.
+- Open: keyboard show depends on the IME accepting `keyboardController.show()` after focus. Prefix cleanup runs once; a later short query is kept beside a longer one.
+- Operator: `.\gradlew.bat check` then `.\gradlew.bat :android:app:assembleGmsDebug --console=plain`
+

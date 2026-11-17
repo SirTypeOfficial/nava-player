@@ -31,3 +31,21 @@ fun shellTabFor(route: String?): ShellTab? = when {
 
 fun shellSearchSelected(route: String?): Boolean =
     route == SHELL_SEARCH_ROUTE || route?.startsWith("$SHELL_SEARCH_ROUTE/") == true
+
+fun shellRootRoute(route: String?): Boolean =
+    route == ShellTab.Home.route ||
+        route == ShellTab.Library.route ||
+        route == ShellTab.Folders.route ||
+        route == SHELL_SEARCH_ROUTE
+
+/** Tab or Search root that still sits under [routes], newest entry last. */
+fun shellStackOwner(routes: List<String?>): String {
+    for (index in routes.indices.reversed()) {
+        val route = routes[index]
+        if (route != null && shellRootRoute(route)) return route
+    }
+    return ShellTab.Home.route
+}
+
+fun activeShellTab(routes: List<String?>): ShellTab? =
+    shellTabs().find { it.route == shellStackOwner(routes) }

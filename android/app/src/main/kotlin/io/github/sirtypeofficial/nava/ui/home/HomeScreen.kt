@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Settings
@@ -78,6 +79,7 @@ import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.components.reducedMotion
 import io.github.sirtypeofficial.nava.ui.player.rememberArtworkAccent
 import io.github.sirtypeofficial.nava.ui.playlist.SmartList
+import io.github.sirtypeofficial.nava.ui.shell.ApplyShellScroll
 import kotlinx.coroutines.delay
 import org.koin.core.context.GlobalContext
 
@@ -220,7 +222,11 @@ fun HomeScreen(
                         onAction = onRetry,
                     )
                     state.empty -> EmptyHome(Modifier.weight(1f), onScan, onTelegram)
-                    else -> LazyColumn(
+                    else -> {
+                    val listState = rememberLazyListState()
+                    ApplyShellScroll(listState)
+                    LazyColumn(
+                        state = listState,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxSize(),
@@ -246,6 +252,7 @@ fun HomeScreen(
                                 )
                             }
                         }
+                    }
                     }
                 }
                 }

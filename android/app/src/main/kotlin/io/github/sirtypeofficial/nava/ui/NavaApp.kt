@@ -12,6 +12,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -34,6 +36,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,16 +55,19 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.designsystem.NavaTokens
+import io.github.sirtypeofficial.nava.ui.shell.LocalSearchFocusRequest
+import io.github.sirtypeofficial.nava.ui.shell.LocalTabScrollToTop
 import io.github.sirtypeofficial.nava.ui.shell.SHELL_SEARCH_ROUTE
 import io.github.sirtypeofficial.nava.ui.shell.ShellChrome
+import io.github.sirtypeofficial.nava.ui.shell.ShellSelect
 import io.github.sirtypeofficial.nava.ui.shell.ShellTab
-import io.github.sirtypeofficial.nava.ui.shell.shellSearchSelected
-import io.github.sirtypeofficial.nava.ui.shell.shellTabFor
+import io.github.sirtypeofficial.nava.ui.shell.activeShellTab
+import io.github.sirtypeofficial.nava.ui.shell.selectShellDestination
+import io.github.sirtypeofficial.nava.ui.shell.shellStackOwner
 import io.github.sirtypeofficial.nava.local.platform.localLyricsReader
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
 import io.github.sirtypeofficial.nava.ui.access.AndroidDevicePermissions
@@ -114,6 +120,11 @@ private const val NOW = "now"
 fun NavaApp(openNowPlayingRequest: Int = 0) {
     val context = LocalContext.current
     val nav = rememberNavController()
+    var homeScroll by remember { mutableIntStateOf(0) }
+    var libraryScroll by remember { mutableIntStateOf(0) }
+    var foldersScroll by remember { mutableIntStateOf(0) }
+    var searchScroll by remember { mutableIntStateOf(0) }
+    var searchFocus by remember { mutableIntStateOf(0) }
     LaunchedEffect(openNowPlayingRequest) {
         if (openNowPlayingRequest > 0) {
             nav.navigate(NOW) { launchSingleTop = true }
@@ -179,8 +190,9 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
         androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(activity, audioPermission())
     } == true
     val lyricsState by nowPlaying.lyrics.collectAsStateWithLifecycle()
-    val backStack by nav.currentBackStackEntryAsState()
-    val route = backStack?.destination?.route
+    val entries by nav.currentBackStack.collectAsStateWithLifecycle()
+    val routes = entries.map { it.destination.route }
+    val route = routes.lastOrNull()
     val onNowPlaying = route == NOW
     val reduced = reducedMotion()
     val fade = tween<Float>(if (reduced) 0 else 200)
@@ -223,6 +235,7 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                 .padding(bottom = chromePad),
         ) {
             composable(ShellTab.Home.route) {
+                CompositionLocalProvider(LocalTabScrollToTop provides homeScroll) {
                 HomeRoute(
                     onAlbum = { nav.navigate(albumRoute(it)) },
                     onPlaylist = { nav.navigate(userPlaylistRoute(it)) },
@@ -230,8 +243,10 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                     onTelegram = { nav.navigate(TELEGRAM) { launchSingleTop = true } },
                     onSettings = { nav.openSettings() },
                 )
+                }
             }
             composable(ShellTab.Library.route) {
+                CompositionLocalProvider(LocalTabScrollToTop provides libraryScroll) {
                 LibraryRoute(
                     onAlbum = { nav.navigate(albumRoute(it)) },
                     onArtist = { nav.navigate(artistRoute(it)) },
@@ -241,8 +256,19 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                     onHiddenItems = { nav.navigate(HIDDEN_ITEMS_ROUTE) { launchSingleTop = true } },
                     onSettings = { nav.openSettings() },
                 )
+                }
             }
-            composable(SHELL_SEARCH_ROUTE) {
+            composable(
+                route = SHELL_SEARCH_ROUTE,
+                enterTransition = { EnterTransition.None },
+                exitTransition = { ExitTransition.None },
+                popEnterTransition = { EnterTransition.None },
+                popExitTransition = { ExitTransition.None },
+            ) {
+                CompositionLocalProvider(
+                    LocalTabScrollToTop provides searchScroll,
+                    LocalSearchFocusRequest provides searchFocus,
+                ) {
                 SearchRoute(
                     onAlbum = { nav.navigate(albumRoute(it)) },
                     onArtist = { nav.navigate(artistRoute(it)) },
@@ -252,12 +278,14 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                     onOpenFolders = { nav.openTab(ShellTab.Folders.route) },
                     onOpenTelegram = { nav.navigate(TELEGRAM) { launchSingleTop = true } },
                 )
+                }
             }
             composable(
                 route = "library/tab/{tab}",
                 arguments = listOf(navArgument("tab") { type = NavType.StringType }),
             ) { entry ->
                 val tab = LibraryTab.entries.find { it.name == entry.arguments?.getString("tab") }
+                CompositionLocalProvider(LocalTabScrollToTop provides libraryScroll) {
                 LibraryRoute(
                     startTab = tab,
                     onAlbum = { nav.navigate(albumRoute(it)) },
@@ -268,11 +296,14 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                     onHiddenItems = { nav.navigate(HIDDEN_ITEMS_ROUTE) { launchSingleTop = true } },
                     onSettings = { nav.openSettings() },
                 )
+                }
             }
             composable(ShellTab.Folders.route) {
+                CompositionLocalProvider(LocalTabScrollToTop provides foldersScroll) {
                 FolderListRoute(
                     onFolder = { openFolder(nav, it) },
                 )
+                }
             }
             composable(
                 route = "folder/{path}",
@@ -447,10 +478,22 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                     )
                 }
                 ShellChrome(
-                    selected = shellTabFor(route),
-                    searchSelected = shellSearchSelected(route),
-                    onSelect = { tab -> nav.openTab(tab.route) },
-                    onSearch = { nav.openTab(SHELL_SEARCH_ROUTE) },
+                    selected = activeShellTab(routes),
+                    searchSelected = shellStackOwner(routes) == SHELL_SEARCH_ROUTE,
+                    onSelect = { tab ->
+                        if (nav.selectShellDestination(tab.route) == ShellSelect.AtRoot) {
+                            when (tab) {
+                                ShellTab.Home -> homeScroll++
+                                ShellTab.Library -> libraryScroll++
+                                ShellTab.Folders -> foldersScroll++
+                            }
+                        }
+                    },
+                    onSearch = {
+                        val atRoot = nav.selectShellDestination(SHELL_SEARCH_ROUTE) == ShellSelect.AtRoot
+                        searchFocus++
+                        if (atRoot) searchScroll++
+                    },
                 )
             }
         }
@@ -468,7 +511,11 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
 }
 
 private fun NavHostController.openLibraryTab(tab: LibraryTab) {
-    navigate("library/tab/${tab.name}") { launchSingleTop = true }
+    selectShellDestination(ShellTab.Library.route)
+    val section = "library/tab/${tab.name}"
+    if (currentDestination?.route != section) {
+        navigate(section) { launchSingleTop = true }
+    }
 }
 
 private fun folderRoute(path: String): String = "folder/${Uri.encode(path)}"
@@ -484,11 +531,7 @@ private fun openFolder(nav: NavHostController, path: String) {
 }
 
 private fun NavHostController.openTab(route: String) {
-    navigate(route) {
-        popUpTo(ShellTab.Home.route) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
-    }
+    selectShellDestination(route)
 }
 
 private fun NavHostController.openSettings() {
