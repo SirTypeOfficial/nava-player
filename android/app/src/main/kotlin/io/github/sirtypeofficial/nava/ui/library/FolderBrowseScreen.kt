@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,6 +51,7 @@ import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import io.github.sirtypeofficial.nava.ui.playback.playVisible
 import io.github.sirtypeofficial.nava.ui.playlist.LibrarySongMenu
+import io.github.sirtypeofficial.nava.ui.shell.ApplyShellScroll
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -82,7 +84,9 @@ fun FolderListRoute(
                 style = MaterialTheme.typography.bodyLarge,
             )
         } else {
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
+            val listState = rememberLazyListState()
+            ApplyShellScroll(listState)
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                 items(folders, key = { it }, contentType = { "folder" }) { folder ->
                     TrackRow(
                         title = isolate(folder),

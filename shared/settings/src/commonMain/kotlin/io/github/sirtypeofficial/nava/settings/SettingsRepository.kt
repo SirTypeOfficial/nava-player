@@ -6,6 +6,7 @@ package io.github.sirtypeofficial.nava.settings
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -73,6 +74,7 @@ interface SettingsRepository {
     suspend fun rememberSearch(query: String)
     suspend fun removeSearch(query: String)
     suspend fun clearSearchHistory()
+    suspend fun migrateSearchHistory()
 
     val sleepTimer: Flow<SleepTimerPreference>
     suspend fun setSleepTimer(value: SleepTimerPreference)
@@ -294,10 +296,16 @@ class DataStoreSettingsRepository(
     }
 
     override val searchHistory: Flow<List<String>> =
-        store.data.map { prefs -> decodeSearchHistory(prefs[SEARCH_HISTORY]).take(SEARCH_HISTORY_LIMIT) }
+        store.data.map { prefs ->
+            searchHistoryForDisplay(
+                decodeSearchHistory(prefs[SEARCH_HISTORY]),
+                prefs[SEARCH_HISTORY_PREFIXES_DROPPED] == true,
+            )
+        }
 
     override suspend fun rememberSearch(query: String) {
         store.edit { prefs ->
+            migrateSearchPrefixes(prefs)
             val next = rememberSearchQuery(decodeSearchHistory(prefs[SEARCH_HISTORY]), query)
             prefs[SEARCH_HISTORY] = encodeSearchHistory(next)
         }
@@ -305,13 +313,21 @@ class DataStoreSettingsRepository(
 
     override suspend fun removeSearch(query: String) {
         store.edit { prefs ->
+            migrateSearchPrefixes(prefs)
             val next = removeSearchQuery(decodeSearchHistory(prefs[SEARCH_HISTORY]), query)
             if (next.isEmpty()) prefs.remove(SEARCH_HISTORY) else prefs[SEARCH_HISTORY] = encodeSearchHistory(next)
         }
     }
 
     override suspend fun clearSearchHistory() {
-        store.edit { prefs -> prefs.remove(SEARCH_HISTORY) }
+        store.edit { prefs ->
+            prefs.remove(SEARCH_HISTORY)
+            prefs[SEARCH_HISTORY_PREFIXES_DROPPED] = true
+        }
+    }
+
+    override suspend fun migrateSearchHistory() {
+        store.edit { prefs -> migrateSearchPrefixes(prefs) }
     }
 
     override val sleepTimer: Flow<SleepTimerPreference> = store.data.map { prefs -> prefs.toSleepTimer() }
@@ -362,6 +378,14 @@ private val INCLUDE_FOLDERS = stringSetPreferencesKey("library_include_folders")
 private val EXCLUDE_FOLDERS = stringSetPreferencesKey("library_exclude_folders")
 private val PAUSE_NOISY = booleanPreferencesKey("pause_on_becoming_noisy")
 private val SEARCH_HISTORY = stringPreferencesKey("search_history")
+private val SEARCH_HISTORY_PREFIXES_DROPPED = booleanPreferencesKey("search_history_prefixes_dropped")
+
+private fun migrateSearchPrefixes(prefs: MutablePreferences) {
+    if (prefs[SEARCH_HISTORY_PREFIXES_DROPPED] == true) return
+    val cleaned = dropSearchPrefixesOfNewer(decodeSearchHistory(prefs[SEARCH_HISTORY]))
+    if (cleaned.isEmpty()) prefs.remove(SEARCH_HISTORY) else prefs[SEARCH_HISTORY] = encodeSearchHistory(cleaned)
+    prefs[SEARCH_HISTORY_PREFIXES_DROPPED] = true
+}
 private val CROSSFADE = intPreferencesKey("crossfade_seconds")
 private val SLEEP_MINUTES = intPreferencesKey("sleep_timer_minutes")
 private val SLEEP_END = booleanPreferencesKey("sleep_timer_end_of_track")

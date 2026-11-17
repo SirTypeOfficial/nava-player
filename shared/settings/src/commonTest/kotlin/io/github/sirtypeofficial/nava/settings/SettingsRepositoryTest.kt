@@ -7,6 +7,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
@@ -207,6 +208,26 @@ class SettingsRepositoryTest {
         assertEquals(SleepTimerPreference(minutes = 1, endOfTrack = true, fade = false), repository.sleepTimer.first())
         repository.setSleepTimer(SleepTimerPreference(minutes = 400, endOfTrack = false, fade = true))
         assertEquals(SleepTimerPreference(minutes = 360, fade = true), repository.sleepTimer.first())
+    }
+
+    @Test
+    fun searchPrefixChainIsClearedOnce() = runTest {
+        val store = InMemoryPreferencesStore()
+        val history = stringPreferencesKey("search_history")
+        store.updateData { prefs ->
+            prefs.toMutablePreferences().apply {
+                this[history] = encodeSearchHistory(listOf("ALZ", "AL", "A"))
+            }
+        }
+        val repository = DataStoreSettingsRepository(store)
+        assertEquals(listOf("ALZ"), repository.searchHistory.first())
+        repository.migrateSearchHistory()
+        assertEquals(listOf("ALZ"), repository.searchHistory.first())
+        repository.rememberSearch("AL")
+        assertEquals(listOf("AL", "ALZ"), repository.searchHistory.first())
+        repository.rememberSearch("café")
+        repository.rememberSearch("cafe")
+        assertEquals(listOf("cafe", "AL", "ALZ"), repository.searchHistory.first())
     }
 }
 

@@ -4,7 +4,7 @@ Milestone: 0.7.0. Implemented in p12. Now Playing motion that already shipped st
 
 ## Purpose
 
-Home is the first destination on the floating glass pill (Home, Library, Folders, plus a separate Search button). It greets the listener and shows a short, fixed set of shelves from the on-device library. Nothing is loaded from the network. A gear at the top end opens Settings. The list is padded above the pill and the mini player.
+Home is the first destination on the floating glass pill (Home, Library, Folders, plus a separate Search button). It greets the listener and shows a short, fixed set of shelves from the on-device library. Nothing is loaded from the network. A gear at the top end opens Settings. The list is padded above the pill and the mini player. Each pill destination keeps the screens opened from it. Tapping the current one returns to its root, and tapping that root again scrolls the list to the top.
 
 ## Shelves
 
@@ -39,6 +39,7 @@ Shelf building is one snapshot on the injected IO dispatcher. Lists use stable k
 - `HomeJumpLayoutTest` — pair widths and the spanning odd tile.
 - `HomeRepositoryTest` — a recorded play shows up on the recent shelf.
 - `HomeViewModelTest` — snapshot, play, empty, failure, scan permission.
+- `ShellBackStackTest` — reselect pops to the tab root, switching restores each stack, root reselect counts a scroll, and back leaves Home only from Home.
 - `SearchRepositoryTest.searchPagesPastTheOldCapAndKeepsRankOrder` — more than 100 hits, prefix before infix, paged with the existing cursor source.
 
 ## Still open

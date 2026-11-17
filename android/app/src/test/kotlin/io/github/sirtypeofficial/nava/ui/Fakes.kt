@@ -210,6 +210,8 @@ internal class FakeSettings(initial: Boolean = true) : SettingsRepository {
         searches.value = emptyList()
     }
 
+    override suspend fun migrateSearchHistory() = Unit
+
     internal val savedSleep = MutableStateFlow(SleepTimerPreference())
     override val sleepTimer: Flow<SleepTimerPreference> = savedSleep
     override suspend fun setSleepTimer(value: SleepTimerPreference) {

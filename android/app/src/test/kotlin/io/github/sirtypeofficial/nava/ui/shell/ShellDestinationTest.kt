@@ -37,6 +37,18 @@ class ShellDestinationTest {
     }
 
     @Test
+    fun stackOwnerIsTheTabRootUnderTheCurrentScreen() {
+        assertEquals(ShellTab.Home.route, shellStackOwner(listOf("home", "album/1")))
+        assertEquals(ShellTab.Home, activeShellTab(listOf("home", "album/1")))
+        assertEquals(ShellTab.Library.route, shellStackOwner(listOf("home", "library", "artist/1")))
+        assertEquals(ShellTab.Library, activeShellTab(listOf("home", "library", "artist/1")))
+        assertEquals(ShellTab.Folders.route, shellStackOwner(listOf("home", "folders", "folder/Music")))
+        assertEquals(SHELL_SEARCH_ROUTE, shellStackOwner(listOf("home", "search", "album/1")))
+        assertNull(activeShellTab(listOf("home", "search")))
+        assertEquals(ShellTab.Home.route, shellStackOwner(emptyList()))
+    }
+
+    @Test
     fun searchIsSeparateFromThePill() {
         assertTrue(shellSearchSelected("search"))
         assertTrue(shellSearchSelected("search/recent"))

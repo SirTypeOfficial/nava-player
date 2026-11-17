@@ -3,6 +3,7 @@
 
 package io.github.sirtypeofficial.nava.settings
 
+import io.github.sirtypeofficial.nava.model.TextFold
 import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -224,13 +225,49 @@ const val SEARCH_HISTORY_LIMIT = 10
 fun rememberSearchQuery(history: List<String>, query: String): List<String> {
     val trimmed = query.trim()
     if (trimmed.isEmpty()) return history
-    return (listOf(trimmed) + history.filterNot { it.equals(trimmed, ignoreCase = true) }).take(SEARCH_HISTORY_LIMIT)
+    return (listOf(trimmed) + history.filterNot { sameSearchQuery(it, trimmed) }).take(SEARCH_HISTORY_LIMIT)
 }
 
 fun removeSearchQuery(history: List<String>, query: String): List<String> {
     val trimmed = query.trim()
     if (trimmed.isEmpty()) return history
-    return history.filterNot { it.equals(trimmed, ignoreCase = true) }
+    return history.filterNot { sameSearchQuery(it, trimmed) }
+}
+
+/**
+ * Newest-first history. Drops an entry that is a strict prefix of a newer entry
+ * (case and diacritics ignored), and drops a diacritic-duplicate of a newer entry.
+ * Used once for histories that were saved on every keystroke.
+ */
+fun dropSearchPrefixesOfNewer(history: List<String>): List<String> {
+    val kept = ArrayList<String>(history.size)
+    for (entry in history) {
+        val trimmed = entry.trim()
+        if (trimmed.isEmpty()) continue
+        val duplicate = kept.any { sameSearchQuery(it, trimmed) }
+        val prefixOfNewer = kept.any { isStrictSearchPrefix(trimmed, it) }
+        if (!duplicate && !prefixOfNewer) kept += trimmed
+    }
+    return kept
+}
+
+fun searchHistoryForDisplay(history: List<String>, migrated: Boolean): List<String> {
+    val source = if (migrated) history else dropSearchPrefixesOfNewer(history)
+    return source.take(SEARCH_HISTORY_LIMIT)
+}
+
+internal fun sameSearchQuery(a: String, b: String): Boolean {
+    val left = TextFold.fold(a.trim())
+    val right = TextFold.fold(b.trim())
+    if (left.isEmpty() && right.isEmpty()) return a.trim().equals(b.trim(), ignoreCase = true)
+    return left.isNotEmpty() && left == right
+}
+
+private fun isStrictSearchPrefix(shorter: String, longer: String): Boolean {
+    val small = TextFold.fold(shorter.trim())
+    val big = TextFold.fold(longer.trim())
+    if (small.isEmpty() || big.isEmpty()) return false
+    return big.startsWith(small) && big != small
 }
 
 fun encodeSearchHistory(queries: List<String>): String = queries.joinToString("\u001f")

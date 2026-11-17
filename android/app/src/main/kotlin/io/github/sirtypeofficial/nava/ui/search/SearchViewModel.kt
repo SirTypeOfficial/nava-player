@@ -64,6 +64,7 @@ class SearchViewModel(
     private var librarySongs = emptyList<LibraryRow>()
 
     init {
+        viewModelScope.launch { settings.migrateSearchHistory() }
         viewModelScope.launch {
             settings.searchHistory.collect { history ->
                 _state.update { it.copy(recent = history) }
@@ -92,7 +93,6 @@ class SearchViewModel(
                     }
                     return@collectLatest
                 }
-                settings.rememberSearch(text)
                 val found = repository.search(text, settings.hideDuplicates.first())
                 rankedSongs.value = found.songs
                 _state.update {
@@ -129,6 +129,10 @@ class SearchViewModel(
 
     fun clear() = onQueryChange("")
 
+    fun submitQuery() {
+        viewModelScope.launch { settings.rememberSearch(queries.value) }
+    }
+
     fun removeRecent(query: String) {
         viewModelScope.launch { settings.removeSearch(query) }
     }
@@ -138,6 +142,7 @@ class SearchViewModel(
     }
 
     fun playAt(index: Int) {
+        submitQuery()
         player.playVisible(
             visible = rankedSongs.value,
             index = index,

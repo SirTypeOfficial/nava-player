@@ -11,6 +11,7 @@ import io.github.sirtypeofficial.nava.ui.FakePlayerController
 import io.github.sirtypeofficial.nava.ui.FakeSettings
 import io.github.sirtypeofficial.nava.ui.runVmTest
 import io.github.sirtypeofficial.nava.ui.sampleRow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import org.junit.Assert.assertEquals
@@ -48,5 +49,30 @@ class SearchViewModelTest {
         assertEquals("", viewModel.state.value.query)
         assertEquals(0, viewModel.state.value.songCount)
         assertTrue(viewModel.songs.asSnapshot().isEmpty())
+    }
+
+    @Test
+    fun `keystrokes are not recent searches until submit or a result`() = runVmTest {
+        val repository = FakeLibraryRepository()
+        repository.searchResult = LibrarySearch(songs = listOf(sampleRow("ms:1", "Alz")), albums = emptyList(), artists = emptyList())
+        val settings = FakeSettings(true)
+        val viewModel = SearchViewModel(repository, FakePlayerController(), settings)
+        advanceUntilIdle()
+        viewModel.onQueryChange("A")
+        advanceTimeBy(50)
+        viewModel.onQueryChange("AL")
+        advanceTimeBy(50)
+        viewModel.onQueryChange("ALZ")
+        advanceUntilIdle()
+        assertEquals(listOf("ALZ" to true), repository.searches)
+        assertTrue(settings.searchHistory.first().isEmpty())
+        viewModel.submitQuery()
+        advanceUntilIdle()
+        assertEquals(listOf("ALZ"), settings.searchHistory.first())
+        viewModel.onQueryChange("AL")
+        advanceUntilIdle()
+        viewModel.playAt(0)
+        advanceUntilIdle()
+        assertEquals(listOf("AL", "ALZ"), settings.searchHistory.first())
     }
 }

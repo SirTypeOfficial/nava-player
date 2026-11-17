@@ -387,3 +387,46 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Why: owner rule — systematic root-cause debugging and TDD for the real-device bugs and all later work.
 - Tests: none (docs only); gate: check.
 
+### 2026-11-17 — p45 compile: findStartDestination and saveState
+- Root cause: Navigation 2.9 (KMP) moved `findStartDestination` from a top-level `androidx.navigation` function onto `NavGraph.Companion`. The old import did not resolve, so `popUpTo` never bound `PopUpToBuilder` and `saveState` was resolved on `NavOptionsBuilder`, where that property is private. Popping to the start destination’s route uses `popUpTo(String)`, which takes `PopUpToBuilder`.
+- Status: fixed in source. `:android:app:compileFossDebugKotlin` was not re-run here (the shell hook blocked Gradle).
+- Files: `android/app/src/main/kotlin/io/github/sirtypeofficial/nava/ui/shell/ShellNavigation.kt`
+- Tests: existing `ShellBackStackTest` (reselect, restore, back). No new behavior.
+- Open: operator still runs the full gate.
+- Operator: `.\gradlew.bat :android:app:compileFossDebugKotlin --console=plain`
+
+### 2026-11-17 — p45 tab reselect and recent search
+- Root cause: `openTab` always navigated with `restoreState`. Reselect saved the tab’s nested screens and restored them, so the tab never returned to its root. The pill also treated every album route as Library, even when that album was opened from Home. Recent search called `rememberSearch` from the debounced query collector, so each keystroke (`A`, `AL`, `ALZ`) was stored.
+- Status: implemented. Gradle was not run in this session (operator runs the gate).
+- Files: `ShellNavigation`, `NavaApp`, Home/Library/Folders/Search lists, `SearchViewModel`, `LibraryAudioSettings`, `SettingsRepository`, `CHANGELOG.md`, `docs/screens/navigation.md`, `docs/features/search.md`, `docs/features/home.md`. Test dependency `navigation-testing` (same Navigation 2.9.1).
+- Tests: `ShellBackStackTest`, `ShellDestinationTest` stack owner, `SearchViewModelTest` submit, `SearchFieldTest`, `LibraryAudioSettingsTest` prefix and diacritics, `SettingsRepositoryTest.searchPrefixChainIsClearedOnce`. Not run here.
+- Open: keyboard show depends on the IME accepting `keyboardController.show()` after focus. Prefix cleanup runs once; a later short query is kept beside a longer one.
+- Operator: `.\gradlew.bat check` then `.\gradlew.bat :android:app:assembleGmsDebug --console=plain`
+
+### 2026-11-17 — p45 gate: empty tab save and search debounce test
+- Root cause: Leaving Home with `popUpTo(start) { saveState = true }` while nothing sits above Home stores a null saved stack. The following `popBackStack()` from Home removes Home and still returns false, so back no longer stops on Home. `switchingTabsRestoresEachStack` expected a scroll when reselect popped to the root; scroll is only when that root is already showing (`reselectPopsToRootAndRootRequestsScroll`). `SearchViewModelTest` called `advanceUntilIdle()` between keystrokes, so the 200 ms debounce ran for `A` and `AL` and the final-query assertion failed. History was already saved only on submit or play.
+- Status: fixed in source. Gradle was not run here (shell hook blocked the test command).
+- Files: `ShellNavigation.kt`, `ShellBackStackTest.kt`, `SearchViewModelTest.kt`, `docs/screens/navigation.md`
+- Tests: `ShellBackStackTest`, `SearchViewModelTest.keystrokes are not recent searches until submit or a result`
+- Open: operator must re-run the gate. Keyboard show on Search still depends on the IME.
+- Operator: `.\gradlew.bat :android:app:testFossDebugUnitTest --tests "io.github.sirtypeofficial.nava.ui.shell.ShellBackStackTest" --tests "io.github.sirtypeofficial.nava.ui.search.SearchViewModelTest" --console=plain`
+
+### 2026-11-17 — p45 gate: back from Home removed Home
+- Root cause: `popUpTo(start) { saveState = true }` with nothing above Home stores a null stack for the start destination (`backStackMap[id] = savedState.firstOrNull()?.id`). The next `popBackStack()` removes Home and returns false, so `ShellBackStackTest` line 85 no longer sees `home`. Turning `saveState` off still called `popUpTo` on that empty stack. Switches now pop only screens above Home (`saveState = false`) and keep each tab's routes on Home's saved state.
+- Status: fixed in source. Gradle was blocked by the shell hook, so the test was not re-run here.
+- Files: `ShellNavigation.kt`, `ShellBackStackTest.kt` (ViewModelStore so the saved state exists), `docs/screens/navigation.md`, `CHANGELOG.md`
+- Tests: `ShellBackStackTest.backPopsInsideTheTabThenHomeThenStops`
+- Open: operator re-runs the gate.
+- Operator: `.\gradlew.bat :android:app:testFossDebugUnitTest --tests "io.github.sirtypeofficial.nava.ui.shell.ShellBackStackTest" --console=plain`
+
+
+- Operator note (2026-11-17): root cause of the last red test — it called NavController.popBackStack() at the Home root, which empties the graph; on a device NavHost's back handler is disabled there and the Activity finishes. The test now models system back (pop only when previousBackStackEntry != null). The manual tab-state rewrite was reverted to the standard saveState/restoreState version.
+
+### 2026-11-17 — p45 gate: RestrictedApi on the shell back stack
+- Root cause: Tab ownership and the empty-save check read `NavController.currentBackStack`. Navigation 2.9 marks that StateFlow `@RestrictTo(LIBRARY_GROUP)`. App code is `nava.android`, so `:android:app:lintFossDebug` reports RestrictedApi at `NavaApp` and `selectShellDestination`. The public `visibleEntries` flow lists only the resumed destination (plus floating windows), so an album opened from Home would look like Library. Per-tab save and reselect stay on the real back stack; the two reads are suppressed.
+- Status: fixed. `:android:app:lintFossDebug` and `gradlew.bat check` passed.
+- Files: `ShellNavigation.kt`, `NavaApp.kt` (`shellRoutes`).
+- Tests: existing `ShellBackStackTest` and `ShellDestinationTest`. No behavior change.
+- Open: none for this lint error.
+- Operator: `.\gradlew.bat :android:app:lintFossDebug --console=plain` then `.\gradlew.bat check --console=plain`
+
