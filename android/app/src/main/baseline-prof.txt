@@ -14,6 +14,12 @@ Lio/github/sirtypeofficial/nava/ui/home/HomeScreenKt;
 HSPLio/github/sirtypeofficial/nava/ui/home/HomeScreenKt;->**(**)**
 Lio/github/sirtypeofficial/nava/ui/library/LibraryScreenKt;
 HSPLio/github/sirtypeofficial/nava/ui/library/LibraryScreenKt;->**(**)**
+Lio/github/sirtypeofficial/nava/ui/library/FolderBrowseScreenKt;
+HSPLio/github/sirtypeofficial/nava/ui/library/FolderBrowseScreenKt;->**(**)**
+Lio/github/sirtypeofficial/nava/ui/player/PlayerScreensKt;
+HSPLio/github/sirtypeofficial/nava/ui/player/PlayerScreensKt;->**(**)**
+Lio/github/sirtypeofficial/nava/ui/player/LyricsSheetKt;
+HSPLio/github/sirtypeofficial/nava/ui/player/LyricsSheetKt;->**(**)**
 Lio/github/sirtypeofficial/nava/database/DatabaseStartup;
 HSPLio/github/sirtypeofficial/nava/database/DatabaseStartup;->**(**)**
 Lio/github/sirtypeofficial/nava/database/DispatchersModuleKt;

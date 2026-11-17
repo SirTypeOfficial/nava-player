@@ -8,7 +8,7 @@ Versions: Baseline Profile Gradle plugin `androidx.baselineprofile` 1.5.0 (AGP 9
 
 ## What is committed
 
-- `android/app/src/main/baseline-prof.txt` is a hand-written seed (Application, Activity, Home, Library, Koin modules). It is in every release until a generated file is added.
+- `android/app/src/main/baseline-prof.txt` is a hand-written seed (Application, Activity, Home, Library songs, folder browse, Now Playing, Koin modules). It is in every release until a generated file is added. The operator regenerates it on an emulator with the tasks below; do not replace the seed with an empty file.
 - A device run writes `android/app/src/<variant>/generated/baselineProfiles/` (`baseline-prof.txt` and `startup-prof.txt`). Commit those files. Variant names are `fossRelease` and `gmsRelease`. The seed stays; AGP merges it with the generated rules.
 - Do not commit device output from `build/`.
 

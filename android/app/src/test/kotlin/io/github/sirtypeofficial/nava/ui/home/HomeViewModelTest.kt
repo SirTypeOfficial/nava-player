@@ -128,6 +128,23 @@ class HomeViewModelTest {
         assertEquals(listOf(SyncReason.AfterPermission), scanner.reasons)
         assertFalse(viewModel.state.value.needsPermission)
     }
+
+    @Test
+    fun `first load reports library ready once`() = runVmTest {
+        var reports = 0
+        val viewModel = homeVm(
+            FakeHome(HomeModel(Greeting.Night, emptyList(), null)),
+            FakePlayerController(),
+            FakeScanner(),
+            granted = true,
+            onLibraryReady = { reports++ },
+        )
+        advanceUntilIdle()
+        assertEquals(1, reports)
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertEquals(1, reports)
+    }
 }
 
 private fun track(id: String) = HomeItem.Track(
@@ -146,6 +163,7 @@ private fun TestScope.homeVm(
     scanner: FakeScanner,
     granted: Boolean,
     permissions: FakePermissions = FakePermissions(granted),
+    onLibraryReady: () -> Unit = {},
 ) = HomeViewModel(
     home = home,
     librarySignals = MutableStateFlow(LibrarySummary(0, 0, 0, 0, 0)),
@@ -157,6 +175,7 @@ private fun TestScope.homeVm(
     ioDispatcher = StandardTestDispatcher(testScheduler),
     clock = { 0L },
     zoneOffsetMinutes = { 210 },
+    onLibraryReady = onLibraryReady,
 )
 
 private class FakeHome(var model: HomeModel) : HomeRepository {

@@ -64,9 +64,11 @@ class HomeViewModel(
     private val hideDuplicates: Flow<Boolean> = flowOf(true),
     private val telegramPrompt: Flow<Boolean> = flowOf(false),
     private val settings: SettingsRepository? = null,
+    private val onLibraryReady: () -> Unit = {},
 ) : ViewModel() {
     private val ticks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val mutable = MutableStateFlow(HomeUiState())
+    private var libraryReadyReported = false
     private var hideCopies = true
     val state: StateFlow<HomeUiState> = mutable.asStateFlow()
 
@@ -191,10 +193,18 @@ class HomeViewModel(
                     accentAlbumId = model.accentAlbumId,
                 )
             }
+            reportLibraryReady()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             mutable.update { it.copy(loading = false, failed = true) }
+            reportLibraryReady()
         }
+    }
+
+    private fun reportLibraryReady() {
+        if (libraryReadyReported) return
+        libraryReadyReported = true
+        onLibraryReady()
     }
 }

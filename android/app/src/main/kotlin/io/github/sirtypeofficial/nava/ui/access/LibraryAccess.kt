@@ -37,10 +37,14 @@ class AndroidDevicePermissions(
 
 class MusicSourceScanner(
     private val source: MusicSource,
+    private val awaitColdStart: suspend () -> Unit = {},
 ) : LibraryScanner {
     override val scanProgress: StateFlow<ScanProgress> = source.scanProgress
 
-    override suspend fun scan(reason: SyncReason): SyncReport = source.sync(reason)
+    override suspend fun scan(reason: SyncReason): SyncReport {
+        if (reason == SyncReason.ColdStart) awaitColdStart()
+        return source.sync(reason)
+    }
 }
 
 fun audioPermission(): String = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

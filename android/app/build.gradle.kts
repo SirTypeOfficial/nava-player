@@ -40,6 +40,7 @@ android {
             buildConfigField("String", "TELEGRAM_API_HASH", javaStringLiteral(prefill.apiHash))
         }
         getByName("release") {
+            // R8 full mode is the AGP 8+ default. android.enableR8.fullMode is not set to false.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

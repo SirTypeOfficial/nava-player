@@ -101,10 +101,12 @@ import io.github.sirtypeofficial.nava.settings.FolderSort
 import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.settings.SongSortField
 import io.github.sirtypeofficial.nava.model.Album
+import io.github.sirtypeofficial.nava.model.NavaDispatchers
 import io.github.sirtypeofficial.nava.model.Artist
 import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.model.CrashReporter
 import io.github.sirtypeofficial.nava.model.NoopCrashReporter
+import io.github.sirtypeofficial.nava.startup.FirstFrameGate
 import io.github.sirtypeofficial.nava.ui.access.AndroidDevicePermissions
 import io.github.sirtypeofficial.nava.ui.access.AudioAccessBanner
 import io.github.sirtypeofficial.nava.ui.access.MusicSourceScanner
@@ -142,16 +144,17 @@ fun LibraryRoute(
             repository = koin.get(),
             player = koin.get(),
             permissions = AndroidDevicePermissions(context.applicationContext),
-            scanner = MusicSourceScanner(koin.get()),
+            scanner = MusicSourceScanner(koin.get(), awaitColdStart = koin.get<FirstFrameGate>()::awaitDrawn),
             settings = koin.get(),
             crashReporter = koin.getOrNull<CrashReporter>() ?: NoopCrashReporter,
+            folderContext = koin.get<NavaDispatchers>().io,
         )
     }
     LaunchedEffect(startTab) {
         if (startTab != null) viewModel.selectTab(startTab)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val folders by viewModel.folders.collectAsStateWithLifecycle()
+    val folders = viewModel.folders.collectAsLazyPagingItems()
     val songs = viewModel.songs.collectAsLazyPagingItems()
     val albums = viewModel.albums.collectAsLazyPagingItems()
     val artists = viewModel.artists.collectAsLazyPagingItems()
@@ -239,7 +242,7 @@ fun LibraryScreen(
     onUnknownOnly: (Boolean) -> Unit = {},
     onHideSong: (LibraryRow) -> Unit,
     onHideFolder: (String, String) -> Unit,
-    folders: List<LibraryFolder>,
+    folders: LazyPagingItems<LibraryFolder>,
     onFolder: (String) -> Unit,
     onHiddenItems: () -> Unit,
     onAlbum: (String) -> Unit,
@@ -323,7 +326,7 @@ private fun LibraryColumn(
     onUnknownOnly: (Boolean) -> Unit = {},
     onHideSong: (LibraryRow) -> Unit,
     onHideFolder: (String, String) -> Unit,
-    folders: List<LibraryFolder>,
+    folders: LazyPagingItems<LibraryFolder>,
     onFolder: (String) -> Unit,
     onHiddenItems: () -> Unit,
     onAlbum: (String) -> Unit,
@@ -815,7 +818,7 @@ private fun FolderSort.label(): Int = when (this) {
 
 @Composable
 private fun FolderList(
-    folders: List<LibraryFolder>,
+    folders: LazyPagingItems<LibraryFolder>,
     onFolder: (String) -> Unit,
     onHide: (String, String) -> Unit,
 ) {
@@ -826,7 +829,12 @@ private fun FolderList(
         item(key = TELEGRAM_SECTION_ID, contentType = "telegram") {
             TelegramFolderRow(onClick = { onFolder(TELEGRAM_SECTION_ID) })
         }
-        items(folders, key = { it.path }, contentType = { "folder" }) { folder ->
+        items(
+            count = folders.itemCount,
+            key = { index -> folders.peek(index)?.path ?: "folder-$index" },
+            contentType = { "folder" },
+        ) { index ->
+            val folder = folders[index] ?: return@items
             FolderRow(
                 folder,
                 folderSecondary(folder.path, internal),
@@ -834,7 +842,7 @@ private fun FolderList(
                 onHide = { onHide(folder.path, folder.name) },
             )
         }
-        if (folders.isEmpty()) {
+        if (folders.itemCount == 0 && folders.loadState.refresh is LoadState.NotLoading) {
             item(key = "folders-empty", contentType = "empty") {
                 Column(modifier = Modifier.padding(NavaSpacing.lg)) {
                     Text(

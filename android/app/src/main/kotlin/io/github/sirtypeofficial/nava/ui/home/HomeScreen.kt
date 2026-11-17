@@ -73,6 +73,8 @@ import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.ui.access.AndroidDevicePermissions
 import io.github.sirtypeofficial.nava.ui.access.AudioAccess
 import io.github.sirtypeofficial.nava.ui.access.AudioAccessBanner
+import io.github.sirtypeofficial.nava.startup.FirstFrameGate
+import io.github.sirtypeofficial.nava.startup.NavaPerf
 import io.github.sirtypeofficial.nava.ui.access.MusicSourceScanner
 import io.github.sirtypeofficial.nava.ui.access.applicationSettingsIntent
 import io.github.sirtypeofficial.nava.ui.access.audioAccess
@@ -107,7 +109,8 @@ fun HomeRoute(
             playlistSignals = koin.get<PlaylistRepository>().observeAll(),
             favoriteSignals = koin.get<FavoritesRepository>().observe(),
             player = koin.get(),
-            scanner = MusicSourceScanner(koin.get()),
+            scanner = MusicSourceScanner(koin.get(), awaitColdStart = koin.get<FirstFrameGate>()::awaitDrawn),
+            onLibraryReady = { NavaPerf.libraryReady() },
             permissions = AndroidDevicePermissions(context.applicationContext),
             ioDispatcher = koin.get<NavaDispatchers>().io,
             hideDuplicates = koin.get<SettingsRepository>().hideDuplicates,

@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Songs list returns to the top when the sort or the Telegram filter changes. Opening the list again keeps the place you had scrolled to.
 
 ### Fixed
+- The Library Folders tab lists each paged music folder.
+- Cold start keeps the library database, the settings file, and Telegram off the main thread until the first frame is on screen. The first music scan waits for that frame. Folder lists are paged, and song durations are reused while a list scrolls. Debug builds log `time-to-first-frame` and `time-to-library-ready` under the logcat tag `NavaPerf`.
 - A selected Telegram chat or channel lists its songs. Audio sent as a file is included when its type is audio, or when the type is missing and the name is an audio file. A photo or PDF is not listed as a song. A file already on the device, including one Telegram has finished downloading, plays from that file. Each source shows Syncing, Synced N songs, or an error with Retry. English and Persian.
 - An artist credit that uses a Persian comma, including one with no space before the comma, is split into the main artist and the featured artists.
 - Tapping the current Home, Library, or Folders tab returns to that tab’s start. Tapping it again scrolls that list to the top. Each tab keeps the screens opened there. Back moves inside the tab, then to Home, then leaves the app. The Search button opens the field with the keyboard up. Back hides the keyboard before leaving Search. A recent search is saved when the query is submitted or a result is opened, not on each letter.

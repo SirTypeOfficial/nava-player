@@ -14,7 +14,7 @@ The mini player is a floating glass pill just above the navigation pill. Glass b
 
 The queue is one list: long-press the handle to drag, swipe a row to remove it, and open the song menu for play next, add to playlist, favorite, and remove. Move up and down stay in that menu and as accessibility actions. Playlist detail uses the same handle and persists with `PlaylistRepository.move`.
 
-Home shipped in p12 (`docs/features/home.md`). Lyrics on Now Playing shipped in p15 (`docs/features/lyrics.md`). The baseline profile below is still open. Library songs, albums, and artists use Paging 3 (p10). Search songs are paged the same way and are no longer capped at 100. Playlist detail stays one list so drag-to-reorder can see every row. Dragging does not auto-scroll a long list.
+Home shipped in p12 (`docs/features/home.md`). Lyrics on Now Playing shipped in p15 (`docs/features/lyrics.md`). The checked-in baseline seed covers startup, Home, Library songs, and Now Playing (`docs/performance/baseline-profile.md`). A device-generated profile is still open. Library songs, albums, artists, and folders use Paging 3. Search songs are paged the same way and are no longer capped at 100. Playlist detail stays one list so drag-to-reorder can see every row. Dragging does not auto-scroll a long list. List artwork is decoded at thumbnail size, off the main thread, with crossfade off.
 
 ## Screens
 
