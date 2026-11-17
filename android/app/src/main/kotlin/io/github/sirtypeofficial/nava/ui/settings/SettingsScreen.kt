@@ -52,7 +52,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -315,7 +317,7 @@ private fun LibrarySettingsPage(
             )
         }
         MinDurationSetting(scan = state.libraryScan, onMinDuration = viewModel::setMinDuration)
-        var found by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
+        var found by remember { mutableStateOf<Int?>(null) }
         androidx.compose.runtime.LaunchedEffect(viewModel) {
             viewModel.foundSongs.collect { found = it }
         }

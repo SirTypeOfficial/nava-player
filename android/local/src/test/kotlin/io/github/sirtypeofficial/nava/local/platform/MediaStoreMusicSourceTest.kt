@@ -91,10 +91,10 @@ class MediaStoreMusicSourceTest {
                 now = { 42L },
             )
             source.sync(SyncReason.ColdStart)
-            val songs = repository.observeSongs().first()
-            assertEquals(listOf("Saved", "Clip"), songs.map { it.copy.title })
-            assertEquals(SourceKind.TelegramDownloaded, songs.first().copy.source)
-            assertEquals(SourceKind.MediaStore, songs.last().copy.source)
+            val songs = repository.observeSongs().first().associateBy { it.copy.title }
+            assertEquals(setOf("Saved", "Clip"), songs.keys)
+            assertEquals(SourceKind.TelegramDownloaded, songs.getValue("Saved").copy.source)
+            assertEquals(SourceKind.MediaStore, songs.getValue("Clip").copy.source)
         } finally {
             db.close()
         }
@@ -208,7 +208,6 @@ class MediaStoreMusicSourceTest {
         val context = RuntimeEnvironment.getApplication()
         insert(context, "Zero", 0, artist = "<unknown>", album = "<unknown>")
         insert(context, "Book", 60_000, isMusic = 0, isAudiobook = 1, relativePath = "Download/")
-        insert(context, "Picture", 60_000, isMusic = 0, mime = "image/jpeg", relativePath = "Download/")
         val db = openInMemoryNavaDatabase(Dispatchers.IO)
         try {
             val repository = LibraryRepositoryImpl(db.libraryDao())

@@ -365,6 +365,14 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: operator re-runs `:android:local:compileDebugKotlin`, then the full gate. No user-facing change.
 - Operator: `.\gradlew.bat check` then `.\gradlew.bat :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-17 — p42 gate: rescan delegate and MediaStore scan tests
+- Root cause: `LibrarySettingsPage` stored the rescan count in `var found by remember { mutableStateOf<Int?>(null) }` without importing `setValue`, so both app flavors failed to compile. `observeSongs` orders by title, so the Telegram-folder test expected insertion order (`Saved`, `Clip`) and failed the equality check. Robolectric's media provider rejects `image/jpeg` inserted into the audio collection (`Invalid mimeType`), which aborted the null-duration test before the scan. Non-audio MIME rejection stays in `ScanPolicyTest`. `ObserverDebounceTest` called experimental coroutine test APIs without opt-in.
+- Status: fixed in source. The failing Gradle task was not re-run here when the shell hook blocked it.
+- Files: `SettingsScreen.kt`; `MediaStoreMusicSourceTest.kt`; `ObserverDebounceTest.kt`
+- Tests: `MediaStoreMusicSourceTest` looks songs up by title. The JPEG insert is gone because that collection cannot store it. `ScanPolicyTest` still covers `isScannableAudio`.
+- Open: operator re-runs the gate. No user-facing change.
+- Operator: `.\gradlew.bat :android:local:testDebugUnitTest --tests "io.github.sirtypeofficial.nava.local.platform.MediaStoreMusicSourceTest" --console=plain` then `.\gradlew.bat check` and `.\gradlew.bat :android:app:assembleGmsDebug --console=plain`
+
 ### 2026-11-17 — Vendored Superpowers process skills
 - Status: done.
 - Files: .cursor/skills/vendor/superpowers/{systematic-debugging,test-driven-development,verification-before-completion,writing-plans}, NOTICE.md, LICENSE (MIT); docs/SKILLS.md.
