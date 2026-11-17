@@ -155,7 +155,9 @@ class ShellBackStackTest {
 
     private fun pop(): Boolean {
         var popped = false
-        compose.runOnIdle { popped = nav.popBackStack() }
+        // Models system back: NavHost disables its back handler when nothing sits under the
+        // current entry, so the Activity finishes instead of popping the start destination.
+        compose.runOnIdle { popped = nav.previousBackStackEntry != null && nav.popBackStack() }
         compose.waitForIdle()
         return popped
     }

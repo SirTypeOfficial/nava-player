@@ -419,3 +419,6 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: operator re-runs the gate.
 - Operator: `.\gradlew.bat :android:app:testFossDebugUnitTest --tests "io.github.sirtypeofficial.nava.ui.shell.ShellBackStackTest" --console=plain`
 
+
+- Operator note (2026-11-17): root cause of the last red test — it called NavController.popBackStack() at the Home root, which empties the graph; on a device NavHost's back handler is disabled there and the Activity finishes. The test now models system back (pop only when previousBackStackEntry != null). The manual tab-state rewrite was reverted to the standard saveState/restoreState version.
+
