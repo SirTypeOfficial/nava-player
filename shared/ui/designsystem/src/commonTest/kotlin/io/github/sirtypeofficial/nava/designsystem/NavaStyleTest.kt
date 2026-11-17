@@ -44,6 +44,15 @@ class NavaStyleTest {
     }
 
     @Test
+    fun artworkBlurFollowsTheSliderAndDropsBelowApi31() {
+        assertEquals(0f, artworkBlurRadius(0f))
+        assertEquals(0.6f * ARTWORK_BLUR_MAX_DP, artworkBlurRadius(0.6f))
+        assertEquals(ARTWORK_BLUR_MAX_DP, artworkBlurRadius(2f))
+        assertEquals(0f, artworkBackdropBlur(0.6f, 30))
+        assertEquals(0.6f * ARTWORK_BLUR_MAX_DP, artworkBackdropBlur(0.6f, 31))
+    }
+
+    @Test
     fun cornerScaleAndGlassIntensityClamp() {
         assertEquals(NavaCornerScale.MIN, NavaCornerScale.clamp(0f))
         assertEquals(NavaCornerScale.MAX, NavaCornerScale.clamp(4f))

@@ -10,6 +10,7 @@ import io.github.sirtypeofficial.nava.library.PlayStatsRepository
 import io.github.sirtypeofficial.nava.local.SyncReason
 import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.settings.MinTrackDuration
+import io.github.sirtypeofficial.nava.settings.ReduceMotionMode
 import io.github.sirtypeofficial.nava.settings.ReplayGainMode
 import io.github.sirtypeofficial.nava.ui.FakeLibraryRepository
 import io.github.sirtypeofficial.nava.ui.FakeScanner
@@ -30,17 +31,26 @@ class SettingsViewModelTest {
         assertEquals(ThemeMode.Dark, viewModel.state.value.themeMode)
         assertEquals(false, viewModel.state.value.amoled)
         assertEquals(ThemeSource.Preset(ThemePreset.Nava.id), viewModel.state.value.themeSource)
-        assertEquals(false, viewModel.state.value.artworkColors)
+        assertEquals(true, viewModel.state.value.artworkColors)
+        assertEquals(0.6f, viewModel.state.value.artworkBlur, 0.001f)
+        assertEquals(ReduceMotionMode.FollowSystem, viewModel.state.value.reduceMotion)
 
         viewModel.setThemeMode(ThemeMode.Dark)
         viewModel.setAmoled(true)
         viewModel.setThemeSource(ThemeSource.Accent(0xFF6750A4.toInt()))
-        viewModel.setArtworkColors(true)
+        viewModel.setArtworkColors(false)
+        viewModel.setArtworkBlur(0.25f)
+        viewModel.setReduceMotion(ReduceMotionMode.Off)
         advanceUntilIdle()
 
         assertEquals(ThemeMode.Dark, viewModel.state.value.themeMode)
         assertEquals(true, viewModel.state.value.amoled)
         assertEquals(ThemeSource.Accent(0xFF6750A4.toInt()), viewModel.state.value.themeSource)
+        assertEquals(false, viewModel.state.value.artworkColors)
+        assertEquals(0.25f, viewModel.state.value.artworkBlur, 0.001f)
+        assertEquals(ReduceMotionMode.Off, viewModel.state.value.reduceMotion)
+        viewModel.setArtworkColors(true)
+        advanceUntilIdle()
         assertEquals(true, viewModel.state.value.artworkColors)
         assertEquals(true, viewModel.state.value.hideDuplicates)
         collector.cancel()

@@ -84,6 +84,7 @@ import io.github.sirtypeofficial.nava.model.CrashReporter
 import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.player.platform.EqualizerStatus
 import io.github.sirtypeofficial.nava.player.platform.EqualizerSupport
+import io.github.sirtypeofficial.nava.settings.ReduceMotionMode
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.relativeFolderFromDocumentId
 import io.github.sirtypeofficial.nava.settings.resolvedEqualizerCatalog
@@ -543,6 +544,48 @@ private fun AppearanceSettingsPage(state: SettingsUiState, onBack: () -> Unit, v
             checked = state.artworkColors,
             onCheckedChange = viewModel::setArtworkColors,
         )
+        LabeledSlider(
+            title = stringResource(R.string.settings_artwork_blur),
+            value = state.artworkBlur,
+            range = 0f..1f,
+            steps = 0,
+            description = stringResource(R.string.settings_artwork_blur_body),
+            onChange = viewModel::setArtworkBlur,
+        )
+        SectionTitle(stringResource(R.string.settings_reduce_motion))
+        Text(
+            text = stringResource(R.string.settings_reduce_motion_body),
+            modifier = Modifier.padding(horizontal = NavaSpacing.lg),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        val reduceMotionDescription = stringResource(R.string.settings_reduce_motion)
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = NavaSpacing.lg)
+                .semantics { contentDescription = reduceMotionDescription },
+        ) {
+            ReduceMotionMode.entries.forEachIndexed { index, mode ->
+                SegmentedButton(
+                    selected = state.reduceMotion == mode,
+                    onClick = { viewModel.setReduceMotion(mode) },
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = ReduceMotionMode.entries.size),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = MaterialTheme.colorScheme.primary,
+                        activeContentColor = MaterialTheme.colorScheme.onPrimary,
+                        activeBorderColor = MaterialTheme.colorScheme.primary,
+                    ),
+                    modifier = Modifier.heightIn(min = NavaSpacing.touch),
+                ) {
+                    Text(
+                        text = stringResource(mode.label()),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -641,6 +684,12 @@ private fun NextUpRule.label(): Int = when (this) {
     NextUpRule.SameAlbum -> R.string.next_up_same_album
     NextUpRule.FileNameOrder -> R.string.next_up_file_name
     NextUpRule.WholeLibrary -> R.string.next_up_whole_library
+}
+
+private fun ReduceMotionMode.label(): Int = when (this) {
+    ReduceMotionMode.FollowSystem -> R.string.settings_reduce_motion_system
+    ReduceMotionMode.On -> R.string.settings_reduce_motion_on
+    ReduceMotionMode.Off -> R.string.settings_reduce_motion_off
 }
 
 private fun ThemeMode.label(): Int = when (this) {

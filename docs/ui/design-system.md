@@ -114,7 +114,7 @@ Dark-first preset. Light mode stays a light surface with the same green, darkene
 
 ### Artwork color
 
-When Colors from artwork is on, palette (vibrant, then dominant, then muted) tints the mini player, the Now Playing gradient, and album, artist, and playlist headers. When it is off, those player surfaces use the theme accent. `tintKeepingContrast` mixes the accent into the surface only as far as `onSurface` still meets WCAG AA (4.5:1). `readableAccent` keeps the accent for a foreground only when it meets the minimum against the color behind it; otherwise the preset primary is used. The optional artwork-color theme still replaces `primary` through `ThemeSource.Accent`, which mixes toward white in dark mode.
+When Colors from artwork is on (the default), palette (vibrant, then dominant, then muted) tints the mini player, the Now Playing gradient, and album, artist, playlist, folder, and chat headers. The colour is cached per album id or artwork key. A blurred, darkened cover sits behind those headers; the blur strength is the Artwork blur slider (0..1, default 0.6). Below API 31 the blur is omitted and the dark or light scrim stays. When the switch is off, or there is no artwork, those surfaces stay on the theme surface. `headerContrast` picks the title colour and darkens the gradient until that colour meets WCAG AA (4.5:1) on both the gradient top and the theme surface. `tintKeepingContrast` still mixes the accent into the mini player only as far as `onSurface` meets AA. `readableAccent` keeps the accent for a foreground only when it meets the minimum against the color behind it; otherwise the preset primary is used. Reduce motion is Follow system (default), On, or Off. Follow system is reduced when the animator scale is 0.
 
 ## Contrast test
 

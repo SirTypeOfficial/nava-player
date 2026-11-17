@@ -102,6 +102,16 @@ enum class GlassRender {
 fun glassRender(sdkInt: Int): GlassRender =
     if (sdkInt >= GLASS_BLUR_MIN_SDK) GlassRender.Blur else GlassRender.Scrim
 
+/** Largest artwork backdrop blur, in dp. The settings slider is 0..1. */
+const val ARTWORK_BLUR_MAX_DP = 48f
+
+fun artworkBlurRadius(fraction: Float): Float =
+    fraction.coerceIn(0f, 1f) * ARTWORK_BLUR_MAX_DP
+
+/** Below API 31 the backdrop keeps the scrim and the blur radius is zero. */
+fun artworkBackdropBlur(fraction: Float, sdkInt: Int): Float =
+    if (glassRender(sdkInt) == GlassRender.Blur) artworkBlurRadius(fraction) else 0f
+
 /**
  * What the shell should paint. Below API 31 the blur radius is zero and the scrim stays.
  */

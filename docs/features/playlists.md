@@ -13,7 +13,7 @@ Let the user keep ordered lists, mark favorites, import and export M3U, and reco
 - Add-to-playlist sheet, opened from the track menu (S25), album, artist, search, queue, Now Playing, and a chat's audio list
 - History list (new; can be a smart playlist row plus a full list)
 
-Playlist detail loads user playlists with a Room `PagingSource` ordered by `position` (Paging 3, same page size as library songs). Smart playlists (Recently played, Most played, Recently added, Favorites, Never played) are paged in the list too, but not from Room. Each row is a preferred copy chosen in Kotlin from the cluster, play stats, and favorites, so there is no single SQL query to page. Recently played, most played, recently added, and never played are also capped at 100 rows before that paging. Favorites is not capped.
+Playlist detail, including a smart playlist, loads with a header gradient from the first track's cover and a blurred cover behind that header. Colors from artwork off, or a list with no art, stays on the theme surface. User playlists load with a Room `PagingSource` ordered by `position` (Paging 3, same page size as library songs). Smart playlists (Recently played, Most played, Recently added, Favorites, Never played) are paged in the list too, but not from Room. Each row is a preferred copy chosen in Kotlin from the cluster, play stats, and favorites, so there is no single SQL query to page. Recently played, most played, recently added, and never played are also capped at 100 rows before that paging. Favorites is not capped.
 
 ## User flows
 

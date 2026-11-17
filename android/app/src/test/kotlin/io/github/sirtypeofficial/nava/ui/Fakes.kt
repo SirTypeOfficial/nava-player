@@ -43,6 +43,7 @@ import io.github.sirtypeofficial.nava.settings.FolderSort
 import io.github.sirtypeofficial.nava.settings.AudioSettings
 import io.github.sirtypeofficial.nava.settings.EqualizerCatalog
 import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
+import io.github.sirtypeofficial.nava.settings.ReduceMotionMode
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.SleepTimerPreference
 import io.github.sirtypeofficial.nava.settings.SongSort
@@ -92,7 +93,9 @@ internal class FakeSettings(initial: Boolean = true) : SettingsRepository {
     private val amoledValues = MutableStateFlow(false)
     private val source = MutableStateFlow<ThemeSource>(ThemeSource.Preset(ThemePreset.Nava.id))
     private val preset = MutableStateFlow(ThemePreset.Nava.id)
-    private val artwork = MutableStateFlow(false)
+    private val artwork = MutableStateFlow(true)
+    private val blur = MutableStateFlow(0.6f)
+    private val motion = MutableStateFlow(ReduceMotionMode.FollowSystem)
 
     override val hideDuplicates: Flow<Boolean> = values
     override suspend fun setHideDuplicates(enabled: Boolean) {
@@ -119,6 +122,16 @@ internal class FakeSettings(initial: Boolean = true) : SettingsRepository {
     override val artworkColors: Flow<Boolean> = artwork
     override suspend fun setArtworkColors(enabled: Boolean) {
         artwork.value = enabled
+    }
+
+    override val artworkBlur: Flow<Float> = blur
+    override suspend fun setArtworkBlur(amount: Float) {
+        blur.value = amount.coerceIn(0f, 1f)
+    }
+
+    override val reduceMotion: Flow<ReduceMotionMode> = motion
+    override suspend fun setReduceMotion(mode: ReduceMotionMode) {
+        motion.value = mode
     }
 
     private val crashReports = MutableStateFlow(false)

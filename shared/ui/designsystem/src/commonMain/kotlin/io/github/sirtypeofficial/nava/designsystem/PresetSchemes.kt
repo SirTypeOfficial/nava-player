@@ -330,6 +330,49 @@ fun readableAccent(accent: Color, behind: Color, fallback: Color, minimum: Doubl
 fun lerpColor(start: Color, stop: Color, fraction: Float): Color =
     mix(start, stop, fraction.coerceIn(0f, 1f))
 
+data class HeaderContrast(val top: Color, val onTop: Color)
+
+/**
+ * Gradient top and the title colour for a cover-art header.
+ * The on-colour must clear WCAG AA on both [top] and [surface], because the
+ * gradient fades into the theme surface. A null accent keeps [surface].
+ * The top is pulled toward [surface] (and slightly darker) until a pair passes.
+ */
+fun headerContrast(
+    accent: Color?,
+    surface: Color,
+    onSurface: Color,
+    minimum: Double = 4.5,
+): HeaderContrast {
+    // Color is a value class. A smart-cast of accent is not part of the stable
+    // type of a var that this loop reassigns, so top must be declared non-null.
+    val seed = accent ?: return HeaderContrast(surface, onColorFor(surface, onSurface, minimum))
+    var top: Color = seed
+    repeat(16) {
+        val on = onColorForBoth(top, surface, onSurface, minimum)
+        if (on != null) return HeaderContrast(top, on)
+        top = mix(mix(top, surface, 0.22f), Color.Black, 0.06f)
+    }
+    return HeaderContrast(surface, onColorFor(surface, onSurface, minimum))
+}
+
+private fun onColorForBoth(top: Color, surface: Color, onSurface: Color, minimum: Double): Color? {
+    val passing = listOf(onSurface, Color.White, Color.Black).filter { color ->
+        clearsContrast(color, top, minimum) && clearsContrast(color, surface, minimum)
+    }
+    return passing.maxByOrNull { contrastRatio(it, top) }
+}
+
+private fun onColorFor(background: Color, preferred: Color, minimum: Double): Color {
+    if (clearsContrast(preferred, background, minimum)) return preferred
+    val white = contrastRatio(Color.White, background)
+    val black = contrastRatio(Color.Black, background)
+    return if (white >= black) Color.White else Color.Black
+}
+
+private fun clearsContrast(foreground: Color, background: Color, minimum: Double): Boolean =
+    contrastRatio(foreground, background) + 0.001 >= minimum
+
 fun tintKeepingContrast(
     base: Color,
     tint: Color,

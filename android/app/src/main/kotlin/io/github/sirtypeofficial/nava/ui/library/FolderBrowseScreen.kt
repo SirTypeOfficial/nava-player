@@ -19,6 +19,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -43,6 +44,7 @@ import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueContext
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
+import io.github.sirtypeofficial.nava.ui.components.AdaptiveHeader
 import io.github.sirtypeofficial.nava.ui.components.DetailTopBar
 import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
@@ -144,7 +146,16 @@ fun FolderSongsRoute(
                         style = MaterialTheme.typography.bodyLarge,
                     )
                 else -> {
-                    if (songs.itemCount > 0) SongPlayActions(viewModel::playAll)
+                    val coverAlbum = songs.peek(0)?.mediaStoreAlbumId
+                    AdaptiveHeader(albumId = coverAlbum) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.headlineMedium.copy(textDirection = TextDirection.Content),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (songs.itemCount > 0) SongPlayActions(viewModel::playAll)
+                    }
                     LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         items(
                             count = songs.itemCount,

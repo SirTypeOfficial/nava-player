@@ -26,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -40,7 +39,7 @@ import io.github.sirtypeofficial.nava.designsystem.NavaRadius
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.model.AlbumId
 import io.github.sirtypeofficial.nava.model.ArtistId
-import io.github.sirtypeofficial.nava.ui.components.AccentHeader
+import io.github.sirtypeofficial.nava.ui.components.AdaptiveHeader
 import io.github.sirtypeofficial.nava.ui.components.AlbumArt
 import io.github.sirtypeofficial.nava.ui.components.DetailTopBar
 import io.github.sirtypeofficial.nava.ui.components.RoundPlayShuffle
@@ -52,7 +51,6 @@ import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.components.detailTitleVisible
 import io.github.sirtypeofficial.nava.ui.components.songActionReporter
-import io.github.sirtypeofficial.nava.ui.player.rememberArtworkAccent
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import org.koin.core.context.GlobalContext
 
@@ -110,7 +108,6 @@ private fun AlbumBody(
     )
     val listState = rememberLazyListState()
     val showingList = !state.loading && !state.missing
-    val accent = rememberArtworkAccent(state.mediaStoreAlbumId)?.let { Color(it) }
     Column(modifier = Modifier.fillMaxSize()) {
         DetailTopBar(
             title = title,
@@ -127,7 +124,7 @@ private fun AlbumBody(
             )
             else -> LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                 item(key = "header", contentType = "header") {
-                    AccentHeader(accent = accent) {
+                    AdaptiveHeader(albumId = state.mediaStoreAlbumId) {
                         AlbumArt(
                             albumId = state.mediaStoreAlbumId,
                             modifier = Modifier.size(200.dp),
@@ -253,7 +250,8 @@ private fun ArtistBody(
     )
     val listState = rememberLazyListState()
     val showingList = !state.loading && !state.missing
-    val accent = rememberArtworkAccent(state.albums.firstOrNull()?.mediaStoreAlbumId)?.let { Color(it) }
+    val coverAlbum = state.albums.firstOrNull()?.mediaStoreAlbumId
+        ?: state.tracks.firstOrNull()?.mediaStoreAlbumId
     Column(modifier = Modifier.fillMaxSize()) {
         DetailTopBar(
             title = title,
@@ -270,7 +268,7 @@ private fun ArtistBody(
             )
             else -> LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                 item(key = "header", contentType = "header") {
-                    AccentHeader(accent = accent) {
+                    AdaptiveHeader(albumId = coverAlbum) {
                         Text(
                             text = title,
                             style = MaterialTheme.typography.headlineMedium.copy(textDirection = TextDirection.Content),

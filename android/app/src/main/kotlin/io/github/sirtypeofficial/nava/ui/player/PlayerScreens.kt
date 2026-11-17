@@ -14,6 +14,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.animateColorAsState
@@ -65,11 +66,13 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -81,6 +84,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerInputScope
@@ -112,9 +116,10 @@ import io.github.sirtypeofficial.nava.designsystem.NavaTokens
 import io.github.sirtypeofficial.nava.ui.components.GlassSurface
 import io.github.sirtypeofficial.nava.ui.library.creditLabel
 import io.github.sirtypeofficial.nava.designsystem.readableAccent
-import io.github.sirtypeofficial.nava.designsystem.tintKeepingContrast
+import io.github.sirtypeofficial.nava.designsystem.headerContrast
 import io.github.sirtypeofficial.nava.player.RepeatMode
 import io.github.sirtypeofficial.nava.ui.components.AlbumArt
+import io.github.sirtypeofficial.nava.ui.components.ArtworkBackdrop
 import io.github.sirtypeofficial.nava.ui.components.MotionEmphasizedMs
 import io.github.sirtypeofficial.nava.ui.components.reducedMotion
 import io.github.sirtypeofficial.nava.ui.format.formatClock
@@ -327,24 +332,29 @@ fun NowPlayingScreen(
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
     val reduced = reducedMotion()
+    val blur = rememberArtworkBlur()
     ArtworkColorTheme(albumId = state.mediaStoreAlbumId) {
         val accent = LocalArtworkAccent.current
         val background = MaterialTheme.colorScheme.background
-        val topTarget = if (accent == null) {
-            background
-        } else {
-            tintKeepingContrast(background, accent, MaterialTheme.colorScheme.onSurface, 0.72f)
-        }
-        val top by animateColorAsState(
-            targetValue = topTarget,
-            animationSpec = if (reduced) snap() else tween(MotionEmphasizedMs, easing = FastOutSlowInEasing),
-            label = "np-accent",
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(top, background))),
-        ) {
+        val contrast = headerContrast(accent, background, MaterialTheme.colorScheme.onSurface)
+        val spec: AnimationSpec<Color> =
+            if (reduced) snap() else tween(MotionEmphasizedMs, easing = FastOutSlowInEasing)
+        val top by animateColorAsState(targetValue = contrast.top, animationSpec = spec, label = "np-accent")
+        val onTop by animateColorAsState(targetValue = contrast.onTop, animationSpec = spec, label = "np-on")
+        val wash = if (accent == null) top else top.copy(alpha = 0.88f)
+        Box(modifier = Modifier.fillMaxSize()) {
+            ArtworkBackdrop(
+                albumId = state.mediaStoreAlbumId,
+                accent = accent,
+                onTop = onTop,
+                fraction = blur,
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Brush.verticalGradient(listOf(wash, background))),
+            ) {
+                CompositionLocalProvider(LocalContentColor provides onTop) {
             NowPlayingLayout(
                 state = state,
                 reduced = reduced,
@@ -369,6 +379,8 @@ fun NowPlayingScreen(
                 onShowLyrics = onShowLyrics,
                 onHideLyrics = onHideLyrics,
             )
+                }
+            }
         }
     }
 }
@@ -448,7 +460,7 @@ private fun NowPlayingLayout(
                             contentDescription = stringResource(
                                 if (state.favorite) R.string.action_unfavorite else R.string.action_favorite,
                             ),
-                            tint = if (state.favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            tint = if (state.favorite) MaterialTheme.colorScheme.primary else LocalContentColor.current,
                         )
                     }
                 }
@@ -480,7 +492,6 @@ private fun NowPlayingLayout(
                     ),
                 ),
                 style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

@@ -15,7 +15,7 @@ Each row shows:
 
 The sort menu is Name A–Z (the default), Name Z–A, Song count (most songs first), and Recently added (newest song in the folder first). Comparison is locale-aware and case-insensitive. The choice is stored in settings.
 
-Tapping a folder opens its songs, sorted by file name so that 2 comes before 10. Play and Shuffle start that list. Each row has the usual song actions.
+Tapping a folder opens its songs, sorted by file name so that 2 comes before 10. Play and Shuffle start that list. The header takes a gradient from the first cover, with that cover blurred behind it, unless Colors from artwork is off or the folder has no art. Each row has the usual song actions. A Telegram group uses the same header.
 
 ## Song sort
 

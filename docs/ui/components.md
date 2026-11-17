@@ -125,7 +125,7 @@ Title, body, two actions. Used for the duplicate hint. Not modal.
 
 ## AccentHeader and RoundPlayShuffle
 
-`AccentHeader` paints a vertical gradient from the artwork accent (or the preset primary) down to `background`. The top stop is `tintKeepingContrast` against `onSurface`. `DetailTopBar` keeps the back button pinned; the large title scrolls with the list and returns to the bar after the header leaves. `RoundPlayShuffle` is a 56 dp primary circle and a shuffle circle, both at least 48 dp. Play does not mirror. Back uses `AutoMirrored`.
+`AdaptiveHeader` paints a vertical gradient from the cover colour down to `background`, with a blurred cover and a scrim behind it. No cover, or Colors from artwork off, leaves a flat theme surface. `headerContrast` chooses the title colour and darkens the top until that colour meets WCAG AA on the top and on the surface. Below API 31 the blur is a scrim only. `DetailTopBar` keeps the back button pinned; the large title scrolls with the list and returns to the bar after the header leaves. `RoundPlayShuffle` is a 56 dp primary circle and a shuffle circle, both at least 48 dp. Play does not mirror. Back uses `AutoMirrored`.
 
 ## Jump-back tile and search browse
 

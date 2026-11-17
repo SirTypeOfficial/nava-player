@@ -13,6 +13,8 @@ import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -56,7 +58,7 @@ class SettingsRepositoryTest {
         assertEquals(false, repository.amoled.first())
         assertEquals(ThemeSource.Preset(ThemePreset.Nava.id), repository.themeSource.first())
         assertEquals(ThemePreset.Nava.id, repository.themePresetId.first())
-        assertEquals(false, repository.artworkColors.first())
+        assertEquals(true, repository.artworkColors.first())
 
         repository.setThemeMode(ThemeMode.Dark)
         repository.setAmoled(true)
@@ -83,6 +85,25 @@ class SettingsRepositoryTest {
         assertEquals(ThemeMode.Light, repository.themeMode.first())
         assertEquals(false, repository.amoled.first())
         assertEquals(false, repository.artworkColors.first())
+    }
+
+    @Test
+    fun artworkBlurAndReduceMotionRoundTrip() = runTest {
+        val repository = DataStoreSettingsRepository(InMemoryPreferencesStore())
+        assertEquals(0.6f, repository.artworkBlur.first())
+        assertEquals(ReduceMotionMode.FollowSystem, repository.reduceMotion.first())
+        repository.setArtworkBlur(1.4f)
+        repository.setReduceMotion(ReduceMotionMode.On)
+        assertEquals(1f, repository.artworkBlur.first())
+        assertEquals(ReduceMotionMode.On, repository.reduceMotion.first())
+        repository.setArtworkBlur(-0.2f)
+        repository.setReduceMotion(ReduceMotionMode.Off)
+        assertEquals(0f, repository.artworkBlur.first())
+        assertEquals(ReduceMotionMode.Off, repository.reduceMotion.first())
+        assertTrue(resolveReduceMotion(ReduceMotionMode.FollowSystem, 0f))
+        assertFalse(resolveReduceMotion(ReduceMotionMode.FollowSystem, 1f))
+        assertTrue(resolveReduceMotion(ReduceMotionMode.On, 1f))
+        assertFalse(resolveReduceMotion(ReduceMotionMode.Off, 0f))
     }
 
     @Test
