@@ -403,3 +403,11 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: keyboard show depends on the IME accepting `keyboardController.show()` after focus. Prefix cleanup runs once; a later short query is kept beside a longer one.
 - Operator: `.\gradlew.bat check` then `.\gradlew.bat :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-17 — p45 gate: empty tab save and search debounce test
+- Root cause: Leaving Home with `popUpTo(start) { saveState = true }` while nothing sits above Home stores a null saved stack. The following `popBackStack()` from Home removes Home and still returns false, so back no longer stops on Home. `switchingTabsRestoresEachStack` expected a scroll when reselect popped to the root; scroll is only when that root is already showing (`reselectPopsToRootAndRootRequestsScroll`). `SearchViewModelTest` called `advanceUntilIdle()` between keystrokes, so the 200 ms debounce ran for `A` and `AL` and the final-query assertion failed. History was already saved only on submit or play.
+- Status: fixed in source. Gradle was not run here (shell hook blocked the test command).
+- Files: `ShellNavigation.kt`, `ShellBackStackTest.kt`, `SearchViewModelTest.kt`, `docs/screens/navigation.md`
+- Tests: `ShellBackStackTest`, `SearchViewModelTest.keystrokes are not recent searches until submit or a result`
+- Open: operator must re-run the gate. Keyboard show on Search still depends on the IME.
+- Operator: `.\gradlew.bat :android:app:testFossDebugUnitTest --tests "io.github.sirtypeofficial.nava.ui.shell.ShellBackStackTest" --tests "io.github.sirtypeofficial.nava.ui.search.SearchViewModelTest" --console=plain`
+

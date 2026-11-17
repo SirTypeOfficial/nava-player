@@ -3,6 +3,7 @@
 
 package io.github.sirtypeofficial.nava.ui.shell
 
+import androidx.navigation.NavGraph
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 
@@ -15,13 +16,26 @@ enum class ShellSelect {
 /**
  * Switches tabs with a saved back stack. Re-tapping the tab that already owns
  * the stack pops to that tab's root instead of restoring the screens just saved.
+ *
+ * An empty save (nothing above the start destination) records a null stack for
+ * Home. The next [popBackStack] then drops Home and still returns false.
+ * Save only when another screen actually sits above the start destination.
  */
 fun NavHostController.selectShellDestination(route: String): ShellSelect {
-    val routes = currentBackStack.value.map { it.destination.route }
-    if (shellStackOwner(routes) != route) {
-        val startRoute = graph.findStartDestination().route ?: ShellTab.Home.route
+    val entries = currentBackStack.value
+    if (shellStackOwner(entries.map { it.destination.route }) != route) {
+        val start = graph.findStartDestination()
+        val startRoute = start.route ?: ShellTab.Home.route
+        val save = entries.any { entry ->
+            val destination = entry.destination
+            destination !is NavGraph && destination.id != start.id
+        }
         navigate(route) {
-            popUpTo(startRoute) { saveState = true }
+            if (save) {
+                popUpTo(startRoute) { saveState = true }
+            } else {
+                popUpTo(startRoute)
+            }
             launchSingleTop = true
             restoreState = true
         }
