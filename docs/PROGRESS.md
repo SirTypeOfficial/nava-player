@@ -643,3 +643,11 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: not run on a device. Old pins of `folder-chat:` or `chat:` ids no longer match. A scan walks once per refresh; later pages reuse that walk. `Android/data` still needs Shizuku or an existing folder grant. No all-files permission.
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-17 — q4 test compile for the Telegram file gate
+- Root cause: `TelegramDownloadLocationsTest` passed the path first. `kotlin.test` takes the message last, so `assertEquals` bound to the `Double` tolerance overload and the file did not compile. `ShizukuAudioTest` treated `org.telegram.plus` as a foreign package; `isAllowedTelegramDataPath` accepts Plus, so the opener ran `error("opened")` and threw `IllegalStateException`. `SourcesShizukuCardTest` imported `assertDoesNotExist` as a top-level function. In Compose UI 1.12 it is a method on `SemanticsNodeInteraction`.
+- Status: done on `fix/telegram-local-files`. `.\gradlew.bat check --console=plain` passed.
+- Files: `TelegramDownloadLocationsTest.kt`, `ShizukuAudioTest.kt`, `SourcesShizukuCardTest.kt`.
+- Tests: `TelegramDownloadLocationsTest`, `ShizukuAudioTest.openerRejectsTraversalSymlinksOtherPackagesAndADeadBinder`, then `check` (unit tests and lint).
+- Open: not run on a device.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+

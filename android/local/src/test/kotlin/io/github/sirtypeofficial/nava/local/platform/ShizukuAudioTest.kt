@@ -56,9 +56,17 @@ class ShizukuAudioTest {
         ok!!.close()
         assertNull(openTelegramDownload("$root/../../org.telegram.plus/x.mp3", true, ::canonical) { error("opened") })
         assertNull(openTelegramDownload(link, true, ::canonical) { error("opened") })
+        val plus = "/storage/emulated/0/Android/data/org.telegram.plus/files/Telegram/a.mp3"
+        val plusOpened = openTelegramDownload(plus, true, ::canonical) { openedPath ->
+            opened = openedPath
+            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+        }
+        assertNotNull(plusOpened)
+        assertEquals(plus, opened)
+        plusOpened!!.close()
         assertNull(
             openTelegramDownload(
-                "/storage/emulated/0/Android/data/org.telegram.plus/files/Telegram/a.mp3",
+                "/storage/emulated/0/Android/data/org.telegram.messenger.evil/files/Telegram/a.mp3",
                 true,
                 ::canonical,
             ) { error("opened") },

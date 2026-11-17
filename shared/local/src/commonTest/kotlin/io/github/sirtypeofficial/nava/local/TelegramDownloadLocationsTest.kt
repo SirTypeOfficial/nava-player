@@ -136,8 +136,8 @@ class TelegramDownloadLocationsTest {
         )
         for ((path, kind) in trees) {
             val source = TelegramDownloadLocations.classify(path)
-            assertEquals(path, kind, source?.folder)
-            assertTrue(path, source?.clientPackage != null)
+            assertEquals(kind, source?.folder, path)
+            assertTrue(source?.clientPackage != null, path)
         }
         assertTrue(
             TelegramDownloadLocations.isAlwaysIndexedTelegramPath(
@@ -165,7 +165,7 @@ class TelegramDownloadLocationsTest {
             "/storage/emulated/0/Android/media/com.example.player/Telegram/Telegram Audio/a.mp3",
         )
         for (path in rejected) {
-            assertNull(path, TelegramDownloadLocations.classify(path))
+            assertNull(TelegramDownloadLocations.classify(path), path)
         }
     }
 
