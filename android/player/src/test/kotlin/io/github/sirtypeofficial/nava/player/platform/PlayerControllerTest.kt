@@ -291,7 +291,7 @@ private class FakePlayerClient : PlayerClient {
         items: List<ClientItem>,
         startIndex: Int,
         playWhenReady: Boolean,
-        startPositionMs: Long = 0L,
+        startPositionMs: Long,
     ) {
         this.items.clear()
         this.items += items

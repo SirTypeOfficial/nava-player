@@ -690,6 +690,14 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: not run on a device. No user-facing change.
 - Operator: `.\gradlew.bat check --console=plain`
 
+### 2026-11-17 — q6 gate: override defaults do not compile
+- Root cause: Kotlin forbids default arguments on an overriding function. `PlayerController.restorePaused` and `PlayerClient.setQueue` already declare the defaults (`shuffle = false`, `repeat = Off`, `startPositionMs = 0`). `AndroidPlayerController`, `MediaControllerPlayerClient`, and the test `FakePlayerClient` repeated those defaults, so `:android:player:compileDebugKotlin` failed.
+- Status: fixed. Defaults stay on the interfaces; overrides list the parameters only. `.\gradlew.bat check --console=plain` passed (foss and gms unit tests, lint).
+- Files: `AndroidPlayerController.kt`, `MediaControllerPlayerClient.kt`, `PlayerControllerTest.kt`.
+- Tests: no new tests. Existing player and app unit tests ran inside `check`.
+- Open: not run on a device. No user-facing change.
+- Operator: `.\gradlew.bat check --console=plain`
+
 ### 2026-11-17 — q6 queue swipe, like animation, lyrics overlap, resume
 - Status: implemented on `fix/ui-polish`. Gradle was not run (operator runs the gate).
 - Root cause: Queue `SwipeToDismissBox` always painted the red Remove layer behind a transparent row, so the label covered the title at rest. Song-row Like used `fillMaxSize` for the pink reveal, so the heart grew to the list viewport and a cancelled pointer left the offset in place. Lyrics were drawn on top of Now Playing with no background, so "No lyrics found" sat on the song title. Resume prepared the playlist at 0 and then seeked; ExoPlayer dropped that seek. Pause also saved `state.positionMs`, which stays at the last listener update (often 0), and the service never flushed the file in `onTaskRemoved` or `onDestroy`. Shuffle and repeat were not in the snapshot.

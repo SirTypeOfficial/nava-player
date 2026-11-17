@@ -180,8 +180,8 @@ class AndroidPlayerController(
         ids: List<CopyId>,
         index: Int,
         positionMs: Long,
-        shuffle: Boolean = false,
-        repeat: RepeatMode = RepeatMode.Off,
+        shuffle: Boolean,
+        repeat: RepeatMode,
     ) {
         if (ids.isEmpty()) return
         val start = index.coerceIn(0, ids.lastIndex)

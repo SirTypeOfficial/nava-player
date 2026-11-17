@@ -80,7 +80,7 @@ class MediaControllerPlayerClient(
         items: List<ClientItem>,
         startIndex: Int,
         playWhenReady: Boolean,
-        startPositionMs: Long = 0L,
+        startPositionMs: Long,
     ) {
         positionMs = startPositionMs.coerceAtLeast(0L)
         isPlaying = playWhenReady
