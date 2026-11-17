@@ -105,8 +105,8 @@ internal fun HomeShelfBlock(
                             onAddToQueue = { onAddToQueue(item.copyId) },
                         )
                         is HomeItem.Album -> ArtCard(
-                            title = item.title,
-                            subtitle = item.subtitle,
+                            title = item.title.ifBlank { stringResource(R.string.unknown_album) },
+                            subtitle = item.subtitle.orEmpty().ifBlank { stringResource(R.string.unknown_artist) },
                             albumId = item.mediaStoreAlbumId,
                             reduced = reduced,
                             description = stringResource(R.string.home_open_cd, item.title),
@@ -221,15 +221,13 @@ private fun TrackCard(
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.titleMedium,
         )
-        if (item.subtitle.isNotBlank()) {
-            Text(
-                text = isolate(item.subtitle),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(
+            text = isolate(item.subtitle.ifBlank { stringResource(R.string.unknown_artist) }),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.action_play_next)) },
@@ -296,9 +294,9 @@ private fun ArtCard(
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.titleMedium,
         )
-        if (!subtitle.isNullOrBlank()) {
+        if (subtitle != null) {
             Text(
-                text = isolate(subtitle),
+                text = isolate(subtitle.ifBlank { stringResource(R.string.unknown_artist) }),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall,
@@ -336,7 +334,7 @@ private fun MixCard(
     val description = stringResource(R.string.home_daily_mix_cd, item.artistName)
     ArtCard(
         title = daily,
-        subtitle = item.artistName,
+        subtitle = item.artistName.ifBlank { stringResource(R.string.unknown_artist) },
         albumId = item.mediaStoreAlbumId,
         reduced = reduced,
         description = description,

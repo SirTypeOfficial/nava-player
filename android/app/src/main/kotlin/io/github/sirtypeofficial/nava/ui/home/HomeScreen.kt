@@ -7,6 +7,7 @@ package io.github.sirtypeofficial.nava.ui.home
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.ActivityCompat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -63,8 +64,13 @@ import io.github.sirtypeofficial.nava.library.PlaylistRepository
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.ui.access.AndroidDevicePermissions
+import io.github.sirtypeofficial.nava.ui.access.AudioAccess
+import io.github.sirtypeofficial.nava.ui.access.AudioAccessBanner
 import io.github.sirtypeofficial.nava.ui.access.MusicSourceScanner
+import io.github.sirtypeofficial.nava.ui.access.applicationSettingsIntent
+import io.github.sirtypeofficial.nava.ui.access.audioAccess
 import io.github.sirtypeofficial.nava.ui.access.audioPermission
+import io.github.sirtypeofficial.nava.ui.access.findActivity
 import io.github.sirtypeofficial.nava.ui.components.HomeSkeleton
 import io.github.sirtypeofficial.nava.ui.components.MotionEmphasizedMs
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
@@ -102,18 +108,24 @@ fun HomeRoute(
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) viewModel.refresh()
+            if (event == Lifecycle.Event.ON_RESUME) viewModel.onResume()
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        viewModel.onPermissionResult(result[audioPermission()] == true)
+    var asked by remember { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        asked = true
+        viewModel.onPermissionResult(granted)
     }
-    LaunchedEffect(state.needsPermission) {
-        if (state.needsPermission) {
-            launcher.launch(arrayOf(audioPermission()))
-            viewModel.consumePermissionRequest()
+    val requestAccess = {
+        val activity = context.findActivity()
+        val showRationale = activity != null &&
+            ActivityCompat.shouldShowRequestPermissionRationale(activity, audioPermission())
+        if (audioAccess(false, asked, showRationale) == AudioAccess.PermanentlyDenied) {
+            context.startActivity(context.applicationSettingsIntent())
+        } else {
+            launcher.launch(audioPermission())
         }
     }
     HomeScreen(
@@ -129,6 +141,7 @@ fun HomeRoute(
         onPlayMix = viewModel::playMix,
         onPlayNext = viewModel::playNext,
         onAddToQueue = viewModel::addToQueue,
+        onGrant = requestAccess,
     )
 }
 
@@ -146,6 +159,7 @@ fun HomeScreen(
     onPlayMix: (String) -> Unit,
     onPlayNext: (String) -> Unit,
     onAddToQueue: (String) -> Unit,
+    onGrant: () -> Unit,
 ) {
     val reduced = reducedMotion()
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -189,23 +203,27 @@ fun HomeScreen(
                     )
                 },
             ) { padding ->
+                Column(Modifier.fillMaxSize().padding(padding)) {
+                if (state.needsPermission) {
+                    AudioAccessBanner(onAllow = onGrant)
+                }
                 when {
                     state.loading && state.shelves.isEmpty() -> HomeSkeleton(
-                        modifier = Modifier.padding(padding),
+                        modifier = Modifier.weight(1f),
                     )
                     state.failed && state.shelves.isEmpty() -> StatusMessage(
                         title = stringResource(R.string.home_failed_title),
                         body = stringResource(R.string.home_failed_body),
                         icon = Icons.Filled.MusicNote,
-                        modifier = Modifier.padding(padding),
+                        modifier = Modifier.weight(1f),
                         action = stringResource(R.string.action_retry),
                         onAction = onRetry,
                     )
-                    state.empty -> EmptyHome(Modifier.padding(padding), onScan, onTelegram)
+                    state.empty -> EmptyHome(Modifier.weight(1f), onScan, onTelegram)
                     else -> LazyColumn(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(padding),
+                            .weight(1f)
+                            .fillMaxSize(),
                     ) {
                         itemsIndexed(state.shelves, key = { _, shelf -> shelf.key }, contentType = { _, _ -> "shelf" }) { index, shelf ->
                             ShelfEnter(index, reduced) {
@@ -229,6 +247,7 @@ fun HomeScreen(
                             }
                         }
                     }
+                }
                 }
             }
         }

@@ -10,6 +10,7 @@ import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.library.PlayStatsRepository
+import io.github.sirtypeofficial.nava.local.RescanLibrary
 import io.github.sirtypeofficial.nava.local.ScanProgress
 import io.github.sirtypeofficial.nava.local.SyncReason
 import io.github.sirtypeofficial.nava.player.NextUpRule
@@ -23,7 +24,9 @@ import io.github.sirtypeofficial.nava.settings.normalizeFolder
 import io.github.sirtypeofficial.nava.settings.parentFolder
 import io.github.sirtypeofficial.nava.telegram.AuthState
 import io.github.sirtypeofficial.nava.ui.access.LibraryScanner
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.SharingStarted
@@ -74,6 +77,12 @@ class SettingsViewModel(
 ) : ViewModel() {
     private val audioGate = Mutex()
     private val scanGate = Mutex()
+    private val found = MutableSharedFlow<Int>(extraBufferCapacity = 1)
+    val foundSongs: Flow<Int> = found
+    private var scanJob: Job? = null
+    private val rescanLibrary = RescanLibrary { reason ->
+        scanner?.scan(reason) ?: io.github.sirtypeofficial.nava.local.SyncReport(0, 0, failed = 1, kept = 0)
+    }
     private val appearance = combine(
         settings.themeMode,
         settings.amoled,
@@ -197,6 +206,24 @@ class SettingsViewModel(
     fun setCrossfadeSeconds(seconds: Int) = updateAudio { it.copy(crossfadeSeconds = seconds) }
 
     fun setMinDuration(duration: MinTrackDuration) = updateScan { it.copy(minDuration = duration) }
+
+    fun rescan() {
+        scanJob?.cancel()
+        scanJob = viewModelScope.launch {
+            try {
+                val report = rescanLibrary.rescan()
+                found.tryEmit(report.kept)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                found.tryEmit(0)
+            }
+        }
+    }
+
+    fun cancelScan() {
+        scanJob?.cancel()
+    }
 
     fun setFolderInclusion(folder: String, inclusion: FolderInclusion) = updateScan { current ->
         applyFolderInclusion(current, folder, inclusion)

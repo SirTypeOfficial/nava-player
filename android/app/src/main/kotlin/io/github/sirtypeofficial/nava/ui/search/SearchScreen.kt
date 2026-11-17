@@ -239,7 +239,7 @@ fun SearchScreen(
                     item(key = "albums-label", contentType = "label") { SectionLabel(R.string.library_tab_albums) }
                     itemsIndexed(state.albums, key = { _, album -> "al-${album.id.value}" }, contentType = { _, _ -> "album" }) { _, album ->
                         TrackRow(
-                            title = album.title.ifBlank { stringResource(R.string.unknown_title) },
+                            title = album.title.ifBlank { stringResource(R.string.unknown_album) },
                             artist = album.artistName.orEmpty().ifBlank { stringResource(R.string.unknown_artist) },
                             durationMs = null,
                             albumId = album.mediaStoreAlbumId,

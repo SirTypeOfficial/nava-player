@@ -60,6 +60,8 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
@@ -88,6 +90,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
+import kotlinx.coroutines.flow.Flow
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaRadius
@@ -101,10 +104,10 @@ import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.model.CrashReporter
 import io.github.sirtypeofficial.nava.model.NoopCrashReporter
 import io.github.sirtypeofficial.nava.ui.access.AndroidDevicePermissions
+import io.github.sirtypeofficial.nava.ui.access.AudioAccessBanner
 import io.github.sirtypeofficial.nava.ui.access.MusicSourceScanner
 import io.github.sirtypeofficial.nava.ui.access.audioPermission
 import io.github.sirtypeofficial.nava.ui.access.findActivity
-import io.github.sirtypeofficial.nava.ui.access.playbackPermissions
 import io.github.sirtypeofficial.nava.ui.components.AlbumArt
 import io.github.sirtypeofficial.nava.ui.components.ArtworkPlaceholder
 import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
@@ -193,6 +196,9 @@ fun LibraryRoute(
             )
         },
         onRetry = viewModel::retryScan,
+        onRescan = viewModel::rescan,
+        onCancelScan = viewModel::cancelScan,
+        foundSongs = viewModel.foundSongs,
         onGrant = {
             val activity = context.findActivity()
             val permission = audioPermission()
@@ -206,7 +212,7 @@ fun LibraryRoute(
                     ),
                 )
             } else {
-                launcher.launch(playbackPermissions())
+                launcher.launch(arrayOf(audioPermission()))
             }
         },
     )
@@ -236,12 +242,21 @@ fun LibraryScreen(
     playlistContent: @Composable (report: (String) -> Unit) -> Unit,
     onGrant: () -> Unit,
     onRetry: () -> Unit,
+    onRescan: () -> Unit,
+    onCancelScan: () -> Unit,
+    foundSongs: Flow<Int>,
     onSettings: () -> Unit,
 ) {
     val playNextMessage = stringResource(R.string.snackbar_play_next)
     val queuedMessage = stringResource(R.string.snackbar_added_to_queue)
     val hiddenMessage = stringResource(R.string.snackbar_hidden)
+    val context = LocalContext.current
     WithSnackbar(Modifier.fillMaxSize()) { report ->
+        LaunchedEffect(foundSongs) {
+            foundSongs.collect { count ->
+                report(context.getString(R.string.library_scan_found, count))
+            }
+        }
         LibraryColumn(
             state = state,
             songs = songs,
@@ -276,6 +291,8 @@ fun LibraryScreen(
             onArtist = onArtist,
             onGrant = onGrant,
             onRetry = onRetry,
+            onRescan = onRescan,
+            onCancelScan = onCancelScan,
             onSettings = onSettings,
             report = report,
             playlistContent = playlistContent,
@@ -306,6 +323,8 @@ private fun LibraryColumn(
     onArtist: (String) -> Unit,
     onGrant: () -> Unit,
     onRetry: () -> Unit,
+    onRescan: () -> Unit,
+    onCancelScan: () -> Unit,
     onSettings: () -> Unit,
     report: (String) -> Unit,
     playlistContent: @Composable (report: (String) -> Unit) -> Unit,
@@ -326,7 +345,13 @@ private fun LibraryColumn(
                 }
                 if (state.tab == LibraryTab.Folders && state.access == AccessState.Ready) {
                     FolderSortMenu(state.folderSort, onFolderSort)
-                    HiddenItemsMenu(onHiddenItems)
+                }
+                if (state.access == AccessState.Ready) {
+                    LibraryMenu(
+                        showHidden = state.tab == LibraryTab.Folders,
+                        onHidden = onHiddenItems,
+                        onRescan = onRescan,
+                    )
                 }
                 IconButton(onClick = onSettings) {
                     Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.nav_settings))
@@ -349,11 +374,31 @@ private fun LibraryColumn(
             } else {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
-            Text(
-                text = stringResource(R.string.library_scanning, state.scanDone, state.scanTotal),
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = NavaSpacing.lg),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (state.scanTotal > 0) {
+                        stringResource(R.string.library_scanning_songs, state.scanTotal)
+                    } else {
+                        stringResource(R.string.library_scanning_start)
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    onClick = onCancelScan,
+                    modifier = Modifier.heightIn(min = NavaSpacing.touch),
+                ) {
+                    Text(stringResource(R.string.library_scan_cancel))
+                }
+            }
+        }
+        if (state.access == AccessState.NeedsPermission) {
+            AudioAccessBanner(onAllow = onGrant)
         }
         if (state.tab == LibraryTab.Songs && state.access == AccessState.Ready) {
             FilterChip(
@@ -405,12 +450,18 @@ private fun LibraryColumn(
                     onAction = page::retry,
                 )
                 waiting && !state.scanning -> SkeletonLines(modifier = Modifier.fillMaxSize())
-                state.tab == LibraryTab.Songs && idleEmpty && !state.scanning -> StatusMessage(
-                    title = stringResource(R.string.empty_library_title),
-                    body = stringResource(R.string.empty_library_body),
-                    icon = Icons.Filled.MusicNote,
+                state.tab == LibraryTab.Songs && idleEmpty && !state.scanning -> PullToRefreshBox(
+                    isRefreshing = state.scanning,
+                    onRefresh = onRetry,
                     modifier = Modifier.fillMaxSize(),
-                )
+                ) {
+                    StatusMessage(
+                        title = stringResource(R.string.empty_library_title),
+                        body = stringResource(R.string.empty_library_body),
+                        icon = Icons.Filled.MusicNote,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
                 state.tab == LibraryTab.Albums && idleEmpty && !state.scanning -> StatusMessage(
                     title = stringResource(R.string.empty_albums_title),
                     body = stringResource(R.string.empty_albums_body),
@@ -427,7 +478,12 @@ private fun LibraryColumn(
                     action = stringResource(R.string.action_show_songs),
                     onAction = { onTab(LibraryTab.Songs) },
                 )
-                state.tab == LibraryTab.Songs -> SongPagingList(
+                state.tab == LibraryTab.Songs -> PullToRefreshBox(
+                    isRefreshing = state.scanning,
+                    onRefresh = onRetry,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    SongPagingList(
                     songs,
                     onPlay,
                     onPlayNext,
@@ -436,7 +492,8 @@ private fun LibraryColumn(
                     state.songSort,
                     onHideSong,
                     songListState,
-                )
+                    )
+                }
                 state.tab == LibraryTab.Albums -> AlbumGrid(albums, onAlbum)
                 state.tab == LibraryTab.Folders -> FolderList(folders, onFolder, onHideFolder)
                 state.tab == LibraryTab.Artists -> ArtistPagingList(artists, onArtist)
@@ -538,7 +595,7 @@ private fun ArtistPagingList(artists: LazyPagingItems<Artist>, onArtist: (String
         ) { index ->
             val artist = artists[index] ?: return@items
             TrackRow(
-                title = artist.name,
+                title = artist.name.ifBlank { stringResource(R.string.unknown_artist) },
                 artist = pluralStringResource(R.plurals.song_count, artist.trackCount, artist.trackCount),
                 durationMs = null,
                 onClick = { onArtist(artist.id.value) },
@@ -579,13 +636,13 @@ private fun AlbumGrid(albums: LazyPagingItems<Album>, onAlbum: (String) -> Unit)
                         corner = NavaRadius.small,
                     )
                     Text(
-                        text = isolate(album.title),
+                        text = isolate(album.title.ifBlank { stringResource(R.string.unknown_album) }),
                         style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Content),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = isolate(album.artistName.orEmpty()),
+                        text = isolate(album.artistName.orEmpty().ifBlank { stringResource(R.string.unknown_artist) }),
                         style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -691,20 +748,29 @@ private fun FolderSortMenu(sort: FolderSort, onSort: (FolderSort) -> Unit) {
 }
 
 @Composable
-private fun HiddenItemsMenu(onHiddenItems: () -> Unit) {
+private fun LibraryMenu(showHidden: Boolean, onHidden: () -> Unit, onRescan: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
-            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.hidden_items_title))
+            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.library_menu))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.hidden_items_title)) },
+                text = { Text(stringResource(R.string.library_rescan)) },
                 onClick = {
                     open = false
-                    onHiddenItems()
+                    onRescan()
                 },
             )
+            if (showHidden) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.hidden_items_title)) },
+                    onClick = {
+                        open = false
+                        onHidden()
+                    },
+                )
+            }
         }
     }
 }

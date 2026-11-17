@@ -349,6 +349,14 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Tests: `NavaStyleTest` (defaults, scale and intensity clamp, scrim below API 31); `ShellChromeTest` (Home, Library, Folders, Search labels)
 - Open: operator runs `.\gradlew.bat check` and `.\gradlew.bat :android:app:assembleGmsDebug`. DataStore keys for the new theme fields are left for p40. No new strings.
 
+### 2026-11-17 — p42 local scan on Android 13+ and manual rescan
+- Root cause: Home never asked for audio on first launch, and a grant made in system Settings did not start a scan. The MediaStore query dropped null and zero durations, dropped public-folder audio that was not flagged as music, and skipped a later scan after an empty one had stored its generation. “&lt;unknown&gt;” was stored and shown as the artist or album.
+- Status: implemented. Gradle was not run in this session.
+- Files: `MediaStoreMusicSource`, `ScanPolicy`, `LibraryAccess`, `MusicAccessScreen`, Home and Library screens, Settings scan report, credit mapping, en + fa strings.
+- Tests: `ScanPolicyTest`, `MediaStoreMusicSourceTest`, `MediaCreditTest`, `AudioAccessTest`, `HomeViewModelTest`, `LibraryViewModelTest`, `ScanReportViewModelTest`. Not run here.
+- Open: duration is probed only when the store left it empty; a large library pays that cost on the IO dispatcher. Onboarding is remembered for the process, so a denial shows again after the process dies. Rows already stored as “&lt;unknown&gt;” display correctly and are rewritten on the next scan.
+- Operator: `.\gradlew.bat testAndroidHostTest testDebugUnitTest :android:app:testFossDebugUnitTest :android:app:testGmsDebugUnitTest :android:app:assembleFossDebug :android:app:assembleGmsDebug :android:app:lintFossDebug :android:player:lintDebug :android:telegram:lintDebug :android:app:verifyFossGoogleFree --console=plain`
+
 ### 2026-11-17 — Vendored Superpowers process skills
 - Status: done.
 - Files: .cursor/skills/vendor/superpowers/{systematic-debugging,test-driven-development,verification-before-completion,writing-plans}, NOTICE.md, LICENSE (MIT); docs/SKILLS.md.

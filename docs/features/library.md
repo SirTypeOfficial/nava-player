@@ -35,6 +35,16 @@ Settings, Music folders, opens that screen from a Hidden items row above the fol
 
 The Folders tab pins Telegram at the top. It opens groups. A file with a known chat or channel title is grouped under that title. Otherwise the group is the Telegram download folder (Telegram Audio, Documents, Files, Music, or the Telegram download folder). Each group shows a count and opens Play and Shuffle. The Songs tab has a Telegram chip for those songs, including files Telegram already saved on the device. A second copy of the same file stays hidden by the usual duplicate rule.
 
+## On-device scan
+
+The first launch asks for music access before Home. Allow opens the system dialog for `READ_MEDIA_AUDIO` on Android 13 and newer, and `READ_EXTERNAL_STORAGE` on older versions. Notification permission is asked on the first play, and it does not block the library. If access was refused for good, Allow opens the app’s system settings. Home and Library keep a banner until access is granted. Returning from Settings with access granted starts a scan.
+
+The scan reads each volume name Android reports, and the merged external volume when no single volume returned rows. Pending and trashed rows are skipped. A row is audio when it is music, an audiobook, or an `audio/*` type. A missing or zero duration is kept. A duration that can be read, and is shorter than the minimum, is dropped. Folder rules, hidden rows, unreadable rows, and duplicates are counted. The last counts are stored as library meta (`last_scan_report`) and shown under Settings, Library & folders, Scan report.
+
+Library’s overflow and Settings, Library & folders, can rescan. The scan runs off the main thread and can be cancelled. While it runs the label is “Scanning… N songs”. When it finishes, a snackbar says “Found N songs”. Songs can be pulled down to start the same rescan.
+
+A blank artist or album, and the MediaStore text “&lt;unknown&gt;”, is shown as Unknown artist or Unknown album in lists, Home, the mini player, and the notification.
+
 ## Tests
 
 - `LibraryFoldersTest` — counts, newest song, distinct covers, include/exclude, name and count sorts, natural file-name order, group headers.

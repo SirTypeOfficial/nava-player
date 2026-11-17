@@ -142,6 +142,7 @@ Spec: [docs/PRODUCT_SPEC.fa.md](PRODUCT_SPEC.fa.md).
 | p40 | Theme settings section | Next |
 | p40b | Telegram login with a QR code | Next |
 | p41 | Release 0.8.0 | Next |
+| p42 | Local music scan on Android 13+ and a manual rescan | This branch |
 
 ### Shipped earlier
 
