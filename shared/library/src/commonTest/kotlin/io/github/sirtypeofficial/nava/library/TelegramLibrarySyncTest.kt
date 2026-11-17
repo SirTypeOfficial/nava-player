@@ -13,6 +13,7 @@ import io.github.sirtypeofficial.nava.telegram.AuthErrorType
 import io.github.sirtypeofficial.nava.telegram.AuthState
 import io.github.sirtypeofficial.nava.telegram.DownloadProgress
 import io.github.sirtypeofficial.nava.telegram.TelegramAudio
+import io.github.sirtypeofficial.nava.telegram.TelegramAudioPage
 import io.github.sirtypeofficial.nava.telegram.TelegramChat
 import io.github.sirtypeofficial.nava.telegram.TelegramClient
 import io.github.sirtypeofficial.nava.telegram.TelegramRequestException
@@ -268,6 +269,114 @@ class TelegramLibrarySyncTest {
             release.send(Unit)
             job.join()
             assertEquals(0, inFlight)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun errorMidwayDoesNotAdvanceTheCursor() = runTest {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val library = LibraryRepositoryImpl(db.libraryDao())
+            library.upsertTelegramTracks(listOf(audio(1, 4, title = "Kept")), 1L)
+            val store = MemoryImportStore()
+            store.setSelectedChatIds(setOf(1L))
+            store.setCursor(1L, 4L)
+            var calls = 0
+            val client = object : PagingClient(emptyList()) {
+                override suspend fun audioPage(chatId: Long, fromMessageId: Long, limit: Int): TelegramAudioPage {
+                    calls++
+                    if (calls == 1) {
+                        return TelegramAudioPage(
+                            messages = listOf(audio(1, 8, title = "Newer")),
+                            totalCount = 3,
+                            nextFromMessageId = 8L,
+                        )
+                    }
+                    return TelegramAudioPage(emptyList(), totalCount = 3, nextFromMessageId = 0L, failed = true)
+                }
+            }
+            val status = TelegramLibrarySync(client, library, store, nowMs = { 20L }, pageSize = 10).sync()
+            assertEquals(4L, store.cursor(1))
+            assertEquals(setOf(4L, 8L), messageIds(library, 1))
+            assertEquals(true, status.single().failed)
+            assertEquals(2, calls)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun unknownErrorDoesNotMarkTheChatDone() = runTest {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val library = LibraryRepositoryImpl(db.libraryDao())
+            library.upsertTelegramTracks(listOf(audio(1, 4, title = "Kept")), 1L)
+            val store = MemoryImportStore()
+            store.setSelectedChatIds(setOf(1L))
+            store.setCursor(1L, 4L)
+            val client = HookClient { _, _, _ -> throw TelegramRequestException(AuthErrorType.Unknown) }
+            val status = TelegramLibrarySync(client, library, store, nowMs = { 20L }).sync()
+            assertEquals(4L, store.cursor(1))
+            assertEquals(setOf(4L), messageIds(library, 1))
+            assertEquals(true, status.single().failed)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun stopsWhenTheReportedTotalIsReached() = runTest {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val library = LibraryRepositoryImpl(db.libraryDao())
+            val store = MemoryImportStore()
+            store.setSelectedChatIds(setOf(1L))
+            var calls = 0
+            val client = object : PagingClient(emptyList()) {
+                override suspend fun audioPage(chatId: Long, fromMessageId: Long, limit: Int): TelegramAudioPage {
+                    calls++
+                    if (calls > 1) error("should stop after the total")
+                    return TelegramAudioPage(
+                        messages = listOf(audio(1, 2), audio(1, 1)),
+                        totalCount = 2,
+                        nextFromMessageId = 1L,
+                    )
+                }
+            }
+            val status = TelegramLibrarySync(client, library, store, nowMs = { 20L }, pageSize = 10).sync()
+            assertEquals(1, calls)
+            assertEquals(2L, store.cursor(1))
+            assertEquals(setOf(1L, 2L), messageIds(library, 1))
+            assertEquals(false, status.single().failed)
+            assertEquals(2, status.single().songs)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun completedTdlibFileIsStoredAndNotScheduled() = runTest {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val library = LibraryRepositoryImpl(db.libraryDao())
+            val store = MemoryImportStore()
+            store.setSelectedChatIds(setOf(1L))
+            val path = "/storage/emulated/0/Telegram/Telegram Audio/Night.mp3"
+            var scheduled = 0
+            val client = object : PagingClient(listOf(audio(1, 1, title = "Night", fileId = 70, size = 5_000))) {
+                override suspend fun completedLocalPath(fileId: Int): String? = if (fileId == 70) path else null
+            }
+            TelegramLibrarySync(
+                client,
+                library,
+                store,
+                nowMs = { 20L },
+                downloads = TelegramDownloadScheduler { scheduled++ },
+            ).sync()
+            assertEquals(0, scheduled)
+            assertEquals(path, library.telegramLocalLinks()[CopyIds.telegram(AccountIds.device, 1, 1).value])
         } finally {
             db.close()
         }
@@ -544,7 +653,7 @@ private class MemoryImportStore : TelegramImportStore {
     suspend fun cursor(chatId: Long): Long = cursorMap[chatId] ?: 0L
 }
 
-private class PagingClient(private val items: List<TelegramAudio>) : TelegramClient {
+private open class PagingClient(private val items: List<TelegramAudio>) : TelegramClient {
     override val authState: StateFlow<AuthState> = MutableStateFlow(AuthState.Ready)
     override suspend fun setCredentials(apiId: Int, apiHash: String) = Unit
     override suspend fun submitPhone(phone: String) = Unit

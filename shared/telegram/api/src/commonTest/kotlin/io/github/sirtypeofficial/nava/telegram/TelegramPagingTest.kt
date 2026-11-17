@@ -58,9 +58,27 @@ class TelegramPagingTest {
         assertFalse(isTelegramAudioMime("application/pdf"))
         assertFalse(isTelegramAudioMime("audio/"))
     }
+
+    @Test
+    fun documentWithAnAudioExtensionIsKeptWhenTheMimeIsGeneric() {
+        assertTrue(isTelegramAudioFile("application/octet-stream", "Night.mp3"))
+        assertTrue(isTelegramAudioFile("", "Song.FLAC"))
+        assertFalse(isTelegramAudioFile("application/octet-stream", "cover.jpg"))
+        assertFalse(isTelegramAudioFile("application/pdf", "notes.pdf"))
+        assertFalse(isTelegramAudioFile("application/pdf", "song.mp3"))
+        assertFalse(isTelegramAudioFile("image/jpeg", "song.mp3"))
+        val merged = mergeTelegramAudioPage(
+            emptyList(),
+            listOf(
+                track(4, mime = "application/octet-stream", file = "Night.mp3"),
+                track(8, mime = "application/octet-stream", file = "cover.jpg"),
+            ),
+        )
+        assertEquals(listOf(4L), merged.map { it.messageId })
+    }
 }
 
-private fun track(id: Long, mime: String = "audio/mpeg") = TelegramAudio(
+private fun track(id: Long, mime: String = "audio/mpeg", file: String = "song.mp3") = TelegramAudio(
     chatId = 1,
     messageId = id,
     fileId = id.toInt(),
@@ -70,5 +88,5 @@ private fun track(id: Long, mime: String = "audio/mpeg") = TelegramAudio(
     durationSec = 1,
     size = 10,
     mimeType = mime,
-    fileName = "song.mp3",
+    fileName = file,
 )

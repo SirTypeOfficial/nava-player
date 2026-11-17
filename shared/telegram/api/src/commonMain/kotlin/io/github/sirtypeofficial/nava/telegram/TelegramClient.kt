@@ -24,7 +24,27 @@ interface TelegramClient {
 
     suspend fun chats(): List<TelegramChat>
 
+    /** Loads the chat and opens it so a later search is not "Chat not found". */
+    suspend fun prepareChat(chatId: Long) {}
+
+    /** Pairs with [prepareChat]. A no-op client ignores it. */
+    suspend fun releaseChat(chatId: Long) {}
+
     suspend fun audioMessages(chatId: Long, fromMessageId: Long, limit: Int): List<TelegramAudio>
+
+    /**
+     * One search page. The default walks [audioMessages] and treats a non-empty page as continuing
+     * from its oldest id. A real client fills [TelegramAudioPage.totalCount] and [TelegramAudioPage.nextFromMessageId].
+     */
+    suspend fun audioPage(chatId: Long, fromMessageId: Long, limit: Int): TelegramAudioPage {
+        val messages = audioMessages(chatId, fromMessageId, limit)
+        val oldest = messages.minOfOrNull { it.messageId } ?: 0L
+        return TelegramAudioPage(
+            messages = messages,
+            totalCount = -1,
+            nextFromMessageId = if (messages.isEmpty()) 0L else oldest,
+        )
+    }
 
     suspend fun downloadedPrefixSize(fileId: Int, offset: Long): Long
 

@@ -374,6 +374,9 @@ abstract class LibraryDao {
     @Query("SELECT value FROM library_meta WHERE key = :key")
     abstract suspend fun meta(key: String): String?
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun upsertTelegramChat(chat: TelegramChatEntity)
+
     @Query("UPDATE telegram_chat SET imported = 0 WHERE account_id = :accountId")
     abstract suspend fun clearImported(accountId: String)
 

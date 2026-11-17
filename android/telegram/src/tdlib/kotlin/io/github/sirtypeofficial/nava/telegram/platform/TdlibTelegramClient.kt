@@ -12,6 +12,7 @@ import io.github.sirtypeofficial.nava.telegram.AuthSignal
 import io.github.sirtypeofficial.nava.telegram.AuthState
 import io.github.sirtypeofficial.nava.telegram.DownloadProgress
 import io.github.sirtypeofficial.nava.telegram.TelegramAudio
+import io.github.sirtypeofficial.nava.telegram.TelegramAudioPage
 import io.github.sirtypeofficial.nava.telegram.TelegramChat
 import io.github.sirtypeofficial.nava.telegram.TelegramClient
 import io.github.sirtypeofficial.nava.telegram.TelegramRequestException
@@ -127,17 +128,38 @@ class TdlibTelegramClient(
         mergeTelegramChats(listOf(loaded))
     }
 
-    override suspend fun audioMessages(chatId: Long, fromMessageId: Long, limit: Int): List<TelegramAudio> {
+    override suspend fun prepareChat(chatId: Long) {
+        start()
+        withContext(Dispatchers.IO) {
+            ensureChat(chatId)
+            send(TdApi.OpenChat(chatId), TdApi.Ok::class.java)
+        }
+    }
+
+    override suspend fun releaseChat(chatId: Long) {
+        if (!started) return
+        withContext(Dispatchers.IO) {
+            runCatching { send(TdApi.CloseChat(chatId), TdApi.Ok::class.java) }
+        }
+    }
+
+    override suspend fun audioMessages(chatId: Long, fromMessageId: Long, limit: Int): List<TelegramAudio> =
+        audioPage(chatId, fromMessageId, limit).messages
+
+    override suspend fun audioPage(chatId: Long, fromMessageId: Long, limit: Int): TelegramAudioPage {
         start()
         val capped = limit.coerceIn(1, 100)
-        val audio = searchAudio(chatId, fromMessageId, capped, TdApi.SearchMessagesFilterAudio())
-        val documents = try {
-            searchAudio(chatId, fromMessageId, capped, TdApi.SearchMessagesFilterDocument())
-        } catch (error: TelegramRequestException) {
-            if (error.type == AuthErrorType.FloodWait) throw error
-            emptyList()
+        return withContext(Dispatchers.IO) {
+            val chat = ensureChat(chatId)
+            val primary = searchTopic(chatId, null, fromMessageId, capped)
+            if (primary.messages.isNotEmpty()) return@withContext primary
+            val topics = forumTopicIds(chat, chatId)
+            if (topics.isEmpty()) return@withContext primary
+            val pages = topics.map { topic ->
+                searchTopic(chatId, TdApi.MessageTopicForum(topic), fromMessageId, capped)
+            }
+            mergeTopicPages(pages, capped)
         }
-        return mergeTelegramAudioPage(audio, documents)
     }
 
     override suspend fun downloadedPrefixSize(fileId: Int, offset: Long): Long {
@@ -338,18 +360,81 @@ class TdlibTelegramClient(
         }
     }
 
-    private suspend fun searchAudio(
+    private suspend fun ensureChat(chatId: Long): TdApi.Chat {
+        try {
+            return send(TdApi.GetChat(chatId), TdApi.Chat::class.java)
+        } catch (error: TelegramRequestException) {
+            if (error.code != NOT_FOUND) throw error
+        }
+        loadChatsUntilSettled(TdApi.ChatListMain())
+        return send(TdApi.GetChat(chatId), TdApi.Chat::class.java)
+    }
+
+    private suspend fun forumTopicIds(chat: TdApi.Chat, chatId: Long): List<Int> {
+        val type = chat.type as? TdApi.ChatTypeSupergroup ?: return emptyList()
+        val group = try {
+            send(TdApi.GetSupergroup(type.supergroupId), TdApi.Supergroup::class.java)
+        } catch (error: TelegramRequestException) {
+            if (error.type == AuthErrorType.FloodWait) throw error
+            return emptyList()
+        }
+        if (!group.isForum) return emptyList()
+        val found = send(
+            TdApi.GetForumTopics(chatId, "", 0, 0L, 0, 100),
+            TdApi.ForumTopics::class.java,
+        )
+        return found.topics.orEmpty().mapNotNull { it?.info?.forumTopicId }
+    }
+
+    private suspend fun searchTopic(
         chatId: Long,
+        topic: TdApi.MessageTopic?,
+        fromMessageId: Long,
+        limit: Int,
+    ): TelegramAudioPage {
+        val audio = foundMessages(chatId, topic, fromMessageId, limit, TdApi.SearchMessagesFilterAudio())
+        val documents = foundMessages(chatId, topic, fromMessageId, limit, TdApi.SearchMessagesFilterDocument())
+        val messages = mergeTelegramAudioPage(
+            audio.messages.orEmpty().mapNotNull { it?.toAudioOrNull() },
+            documents.messages.orEmpty().mapNotNull { it?.toAudioOrNull() },
+        )
+        val next = when {
+            messages.isEmpty() -> 0L
+            audio.nextFromMessageId != 0L -> audio.nextFromMessageId
+            else -> messages.minOf { it.messageId }
+        }
+        return TelegramAudioPage(
+            messages = messages,
+            totalCount = audio.totalCount,
+            nextFromMessageId = next,
+        )
+    }
+
+    private fun mergeTopicPages(pages: List<TelegramAudioPage>, limit: Int): TelegramAudioPage {
+        val messages = pages.flatMap { it.messages }
+            .distinctBy { it.messageId }
+            .sortedByDescending { it.messageId }
+            .take(limit)
+        val knownTotals = pages.map { it.totalCount }.filter { it >= 0 }
+        val total = if (knownTotals.isEmpty()) -1 else knownTotals.sum()
+        val next = when {
+            messages.isEmpty() -> 0L
+            pages.any { it.nextFromMessageId != 0L } -> messages.minOf { it.messageId }
+            else -> 0L
+        }
+        return TelegramAudioPage(messages, total, next)
+    }
+
+    private suspend fun foundMessages(
+        chatId: Long,
+        topic: TdApi.MessageTopic?,
         fromMessageId: Long,
         limit: Int,
         filter: TdApi.SearchMessagesFilter,
-    ): List<TelegramAudio> {
-        val found = send(
-            TdApi.SearchChatMessages(chatId, null, "", null, fromMessageId, 0, limit, filter),
-            TdApi.FoundChatMessages::class.java,
-        )
-        return found.messages.orEmpty().mapNotNull { it?.toAudioOrNull() }
-    }
+    ): TdApi.FoundChatMessages = send(
+        TdApi.SearchChatMessages(chatId, topic, "", null, fromMessageId, 0, limit, filter),
+        TdApi.FoundChatMessages::class.java,
+    )
 
     private fun databaseDir(): File = File(appContext.noBackupFilesDir, "tdlib").apply { mkdirs() }
 

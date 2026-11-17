@@ -8,7 +8,7 @@ import io.github.sirtypeofficial.nava.telegram.CodeInfo
 import io.github.sirtypeofficial.nava.telegram.DownloadProgress
 import io.github.sirtypeofficial.nava.telegram.TelegramAudio
 import io.github.sirtypeofficial.nava.telegram.TelegramChatKind
-import io.github.sirtypeofficial.nava.telegram.isTelegramAudioMime
+import io.github.sirtypeofficial.nava.telegram.isTelegramAudioFile
 import org.drinkless.tdlib.TdApi
 
 internal fun TdApi.AuthenticationCodeInfo.toCodeInfo(): CodeInfo = CodeInfo(
@@ -91,7 +91,7 @@ private fun TdApi.MessageAudio.toTelegramAudio(chatId: Long, messageId: Long): T
 
 private fun TdApi.MessageDocument.toTelegramAudio(chatId: Long, messageId: Long): TelegramAudio? {
     val description = document ?: return null
-    if (!isTelegramAudioMime(description.mimeType.orEmpty())) return null
+    if (!isTelegramAudioFile(description.mimeType.orEmpty(), description.fileName.orEmpty())) return null
     val file = description.document ?: return null
     val name = description.fileName.orEmpty()
     return TelegramAudio(

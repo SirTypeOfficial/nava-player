@@ -3,6 +3,7 @@
 
 package io.github.sirtypeofficial.nava.ui.telegram
 
+import io.github.sirtypeofficial.nava.library.ChatSyncStatus
 import io.github.sirtypeofficial.nava.telegram.TelegramChat
 import io.github.sirtypeofficial.nava.telegram.TelegramChatKind
 import io.github.sirtypeofficial.nava.ui.runVmTest
@@ -30,7 +31,10 @@ class TelegramSourcesViewModelTest {
                 selected.clear()
                 selected += ids
             },
-            syncTracks = { syncs++ },
+            syncTracks = {
+                syncs++
+                emptyList()
+            },
             ioDispatcher = StandardTestDispatcher(testScheduler),
         )
         viewModel.refresh()
@@ -67,7 +71,10 @@ class TelegramSourcesViewModelTest {
             },
             readSelected = { emptySet() },
             writeSelected = {},
-            syncTracks = { syncs++ },
+            syncTracks = {
+                syncs++
+                emptyList()
+            },
             ioDispatcher = StandardTestDispatcher(testScheduler),
         )
         viewModel.refresh()
@@ -83,5 +90,30 @@ class TelegramSourcesViewModelTest {
         viewModel.setQuery("ada")
         assertEquals(listOf(5L), viewModel.state.value.rows.matchingTitle(viewModel.state.value.query).map { it.id })
         assertEquals(1, syncs)
+    }
+
+    @Test
+    fun selectedChatShowsSyncErrorThenSyncedCount() = runVmTest {
+        var fail = true
+        val viewModel = TelegramSourcesViewModel(
+            loadChats = { listOf(TelegramChat(4, "Jazz", TelegramChatKind.Channel)) },
+            readSelected = { setOf(4L) },
+            writeSelected = {},
+            syncTracks = {
+                if (fail) listOf(ChatSyncStatus(4L, songs = 0, failed = true))
+                else listOf(ChatSyncStatus(4L, songs = 3, failed = false))
+            },
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertEquals(TelegramSourceSync.Error, viewModel.state.value.rows.single().sync)
+
+        fail = false
+        viewModel.retry(4L)
+        advanceUntilIdle()
+        val row = viewModel.state.value.rows.single()
+        assertEquals(TelegramSourceSync.Synced, row.sync)
+        assertEquals(3, row.songCount)
     }
 }

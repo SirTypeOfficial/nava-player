@@ -24,6 +24,20 @@ class TelegramMusicGroupsTest {
     }
 
     @Test
+    fun chatIdGroupsASongWhenTheTitleWasNeverSaved() {
+        val local = row(
+            id = "ms:1",
+            source = "telegram_downloaded",
+            folder = "Android/media/org.telegram.messenger/Telegram/Telegram Audio",
+            path = "/storage/emulated/0/Android/media/org.telegram.messenger/Telegram/Telegram Audio/a.mp3",
+        )
+        val cloud = row(id = "tg:1", source = "telegram", chatId = 9, localCopyId = "ms:1", remote = "unique")
+        val groups = telegramGroups(listOf(local, cloud), listOf(local, cloud), emptyMap())
+        assertEquals("chat:9", groups.single().id)
+        assertEquals(1, groups.single().count)
+    }
+
+    @Test
     fun missingChatMetadataUsesTheDownloadSubfolder() {
         val file = row(
             id = "ms:2",

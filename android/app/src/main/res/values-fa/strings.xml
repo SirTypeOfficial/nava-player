@@ -218,6 +218,13 @@
     <string name="telegram_chat_unknown">گفتگو</string>
     <string name="telegram_chat_untitled">بدون عنوان</string>
     <string name="telegram_source_toggle">افزودن %1$s</string>
+    <string name="telegram_source_syncing">در حال همگام&#x200c;سازی…</string>
+    <string name="telegram_source_sync_error">همگام&#x200c;سازی نشد.</string>
+    <string name="telegram_source_retry">تلاش دوباره برای همگام&#x200c;سازی %1$s</string>
+    <plurals name="telegram_source_synced">
+        <item quantity="one">%1$d قطعه همگام شد</item>
+        <item quantity="other">%1$d قطعه همگام شد</item>
+    </plurals>
     <string name="err_auth_phone">این شماره پذیرفته نشد.</string>
     <string name="err_auth_code">این کد پذیرفته نشد.</string>
     <string name="err_auth_password">این گذرواژه پذیرفته نشد.</string>

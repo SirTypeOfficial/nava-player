@@ -339,6 +339,10 @@ internal class FakeLibraryRepository(
     override suspend fun copiesInCluster(id: ClusterId): List<TrackCopy> = emptyList()
     override fun observeCopy(id: CopyId): Flow<TrackCopy?> = flowOf(null)
     override suspend fun setImportedChats(accountId: AccountId, chatIds: Set<Long>) = Unit
+    override suspend fun rememberTelegramChats(
+        chats: List<io.github.sirtypeofficial.nava.telegram.TelegramChat>,
+        selected: Set<Long>,
+    ) = Unit
     override suspend fun syncAll(reason: SyncReason): SyncReport = SyncReport(0, 0, 0)
     override suspend fun setManualPreferred(clusterId: ClusterId, copyId: CopyId) = Unit
     override suspend fun clearManualPreferred(clusterId: ClusterId) = Unit

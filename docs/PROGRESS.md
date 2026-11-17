@@ -478,3 +478,19 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: a device with Shizuku running still has to confirm playback of a real `Android/data` file. The user service is kept by name in ProGuard; a release build should be checked once.
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-17 — p44 document filter keeps a stated non-audio type out
+- Root cause: `isTelegramAudioFile` treated any file name with an audio extension as audio. `mergeTelegramAudioPage` therefore imported `image/jpeg` and `application/pdf` documents whose names were `song.mp3` (the paging-test default, and a real misnamed file). Those rows sat inside the audio id window, so `audioPageKeepsDocumentsInTheWindow` and `emptyAudioPageStillImportsAudioDocuments` failed. A missing type or `application/octet-stream` plus an audio extension is still audio.
+- Status: fixed on `fix/telegram-chat-audio`. `:shared:telegram:api:allTests` and `.\gradlew.bat check --console=plain` passed.
+- Files: `TelegramModels.kt` (`isTelegramAudioFile`), `TelegramPagingTest.kt`, `docs/features/telegram.md`, `CHANGELOG.md`.
+- Tests: `:shared:telegram:api:allTests` (pass), `.\gradlew.bat check --console=plain` (pass, 1m 26s).
+- Open: not run on a device.
+- Operator: `.\gradlew.bat check --console=plain`
+
+### 2026-11-17 — p44 selected chats and channels show their songs
+- Root cause: `searchChatMessages` ran without `getChat` / `openChat`, so TDLib answers 400 "Chat not found" until that chat is in memory. `importChatResilient` treated every error except flood-wait and network as a finished sync, and a later empty page still saved the cursor, so older songs were never requested again. Documents were kept only for `audio/*`, so a file named `.mp3` with a generic MIME was dropped. Forum topics were never searched when the unscoped search was empty. `telegram_chat` titles were never inserted, and a song was grouped under its chat only when that title was non-empty, so imported rows fell through to a download folder or "other" and the selected chat looked empty. A completed TDLib path was not stored, so playback could start a download for a file already on disk.
+- Status: implemented on `fix/telegram-chat-audio`. Gradle was not run (operator runs the gate).
+- Files: `TelegramLibrarySync`, `TdlibTelegramClient`, `TdlibMapping`, `TelegramMusicGroups`, source-list UI, `telegram_chat` upsert. English and Persian sync strings.
+- Tests: `errorMidwayDoesNotAdvanceTheCursor`, `unknownErrorDoesNotMarkTheChatDone`, `stopsWhenTheReportedTotalIsReached`, `completedTdlibFileIsStoredAndNotScheduled`, `documentWithAnAudioExtensionIsKeptWhenTheMimeIsGeneric`, `chatIdGroupsASongWhenTheTitleWasNeverSaved`, `selectedChatShowsSyncErrorThenSyncedCount`.
+- Open: not run on a device. A forum with more than 100 topics only searches the first page of topics. Streaming stays out of scope.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+
