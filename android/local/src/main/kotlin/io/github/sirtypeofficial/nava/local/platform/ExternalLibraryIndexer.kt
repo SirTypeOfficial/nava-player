@@ -100,8 +100,12 @@ class ExternalLibraryIndexer(
 private fun ExternalKnown.fingerprint() = ExternalFingerprint(documentUri, sizeBytes, lastModifiedMs)
 
 private fun FileEntry.toDraft(tags: EmbeddedTags): LocalCopyDraft {
-    val path = relativePath.ifBlank { displayName }
-    val folder = path.substringBeforeLast('/', "")
+    val path = when {
+        documentId.startsWith("/") -> documentId
+        relativePath.isNotBlank() -> relativePath
+        else -> displayName
+    }
+    val folder = path.substringBeforeLast('/', "").ifBlank { relativePath.substringBeforeLast('/', path) }
     return LocalCopyDraft(
         volumeName = "external",
         mediaStoreId = 0,

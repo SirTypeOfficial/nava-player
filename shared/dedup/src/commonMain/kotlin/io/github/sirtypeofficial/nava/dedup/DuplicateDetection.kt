@@ -41,6 +41,7 @@ data class DedupCopy(
     val clusterId: String? = null,
     val linkedCopyId: String? = null,
     val album: String? = null,
+    val telegramLocal: Boolean = false,
 )
 
 data class DedupEdge(val lo: String, val hi: String, val level: EdgeLevel)
@@ -339,6 +340,9 @@ private fun choosePreferred(members: List<DedupCopy>, rules: PreferenceRules, pi
 }
 
 private fun prefers(left: DedupCopy, right: DedupCopy, rules: PreferenceRules): Boolean {
+    if (left.downloadedOrLocal && right.downloadedOrLocal && left.telegramLocal != right.telegramLocal) {
+        return left.telegramLocal
+    }
     for (rule in rules.order) {
         val diff = compareRule(rule, left, right, rules.preferNewestOnTie)
         if (diff > 0) return true

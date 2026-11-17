@@ -21,6 +21,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -86,6 +87,19 @@ class ShizukuAudioTest {
         assertEquals(listOf("a0", "a1", "a2"), listed.map { it.displayName })
         assertTrue(listed.all { it.mimeType == null && it.sourceId == "shizuku" })
         assertEquals("Telegram Audio/a0", listed.first().relativePath)
+    }
+
+    @Test
+    fun unboundServiceDoesNotList() {
+        val bridge = object : TelegramAudioBridge {
+            override val alive: Boolean = false
+            override fun list(roots: List<String>, sinceMillis: Long, offset: Int, limit: Int): List<AudioCandidateRecord> =
+                error("listed")
+            override fun open(path: String): ParcelFileDescriptor = error("opened")
+        }
+        assertThrows(DeadObjectException::class.java) {
+            ShizukuTelegramSource(bridge).listFiles(0L).toList()
+        }
     }
 
     @Test

@@ -62,7 +62,7 @@ internal fun coverAlbumIds(
     val matched = visible.filter { row ->
         when (pin.kind) {
             PinnedFolderKind.Local -> normalizePinKey(row.relativeFolder) == pin.key
-            PinnedFolderKind.TelegramGroup -> row.telegramGroupOf(links, emptyMap())?.first == pin.key
+            PinnedFolderKind.TelegramGroup -> row.telegramGroupOf(links, emptyMap())?.id == pin.key
         }
     }
     val seen = LinkedHashSet<Long>()

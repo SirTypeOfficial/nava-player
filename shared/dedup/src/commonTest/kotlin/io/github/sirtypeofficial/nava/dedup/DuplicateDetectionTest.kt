@@ -64,6 +64,26 @@ class DuplicateDetectionTest {
     }
 
     @Test
+    fun sameSongPrefersTheTelegramDownloadOverTheMusicFolderCopy() {
+        val result = detect(
+            input(
+                copy("disk", title = "Night", artists = listOf("Ada"), size = 8_000, local = true, duration = 180_000, album = "Hits"),
+                copy(
+                    "tg-file",
+                    title = "Night",
+                    artists = listOf("Ada"),
+                    size = 8_000,
+                    local = true,
+                    duration = 180_000,
+                    album = "Hits",
+                    telegramLocal = true,
+                ),
+            ),
+        )
+        assertEquals("tg-file", result.clusters.single().preferredId)
+    }
+
+    @Test
     fun differentSizeDoesNotMergeTelegramWithLocalWhenArtistsDiffer() {
         val result = detect(
             input(
@@ -455,6 +475,7 @@ private fun copy(
     clusterId: String? = null,
     linked: String? = null,
     album: String? = null,
+    telegramLocal: Boolean = false,
 ) = DedupCopy(
     id = id,
     remoteUniqueId = remote,
@@ -472,4 +493,5 @@ private fun copy(
     clusterId = clusterId,
     linkedCopyId = linked,
     album = album,
+    telegramLocal = telegramLocal,
 )

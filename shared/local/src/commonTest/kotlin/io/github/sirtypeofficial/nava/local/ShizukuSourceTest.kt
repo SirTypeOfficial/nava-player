@@ -35,7 +35,21 @@ class ShizukuSourceTest {
         assertTrue(isAllowedTelegramDataPath(song))
         assertTrue(isAllowedTelegramDataPath("/storage/emulated/10/Android/data/org.telegram.messenger.web/files/Telegram"))
         assertTrue(isAllowedTelegramDataPath("/data/media/0/Android/data/org.telegram.messenger.beta/files/Telegram/a"))
-        assertFalse(isAllowedTelegramDataPath("/storage/emulated/0/Android/data/org.telegram.plus/files/Telegram/a.mp3"))
+        assertTrue(isAllowedTelegramDataPath("/storage/emulated/0/Android/data/org.telegram.plus/files/Telegram/a.mp3"))
+        assertTrue(
+            isAllowedTelegramDataPath(
+                "/storage/emulated/0/Android/media/org.telegram.messenger/Telegram/Telegram Audio/a.mp3",
+            ),
+        )
+        assertTrue(
+            isAllowedTelegramDataPath(
+                "/storage/ABCD-1234/Android/data/org.thunderdog.challegram/files/Telegram/a.ogg",
+            ),
+        )
+        assertTrue(isAllowedTelegramDataPath("/storage/emulated/0/Android/data/org.telegram.messenger/cache/a.ogg"))
+        assertTrue(isAllowedTelegramDataPath("/mnt/media_rw/ABCD-1234/Music/Telegram/a.mp3"))
+        assertFalse(isAllowedTelegramDataPath("/storage/emulated/0/Music/Amir Tataloo/a.mp3"))
+        assertFalse(isAllowedTelegramDataPath("/storage/emulated/0/Music/CD 1/a.mp3"))
         assertFalse(isAllowedTelegramDataPath("/storage/emulated/0/Android/data/org.telegram.messenger.evil/files/Telegram/a.mp3"))
         assertFalse(isAllowedTelegramDataPath("/storage/emulated/0/Android/data/org.telegram.messenger/files/TelegramExtra/a.mp3"))
         assertFalse(isAllowedTelegramDataPath("/tmp/Android/data/org.telegram.messenger/files/Telegram/a.mp3"))

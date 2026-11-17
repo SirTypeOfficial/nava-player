@@ -4,6 +4,7 @@
 package io.github.sirtypeofficial.nava.ui.settings
 
 import android.app.Application
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -43,6 +44,14 @@ class SourcesShizukuCardTest {
         compose.onNodeWithText("Permission needed").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("shizuku_grant").performScrollTo().performClick()
         assertEquals(1, granted)
+    }
+
+    @Test
+    fun permissionNeededDoesNotClaimItIsConnected() {
+        show(ShizukuAvailability.PermissionNeeded, songs = 12)
+        compose.onNodeWithText("Permission needed").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Connected", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("cannot list those folders", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test

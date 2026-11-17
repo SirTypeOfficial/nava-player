@@ -45,12 +45,10 @@ object TelegramDownloadLocations {
         val segments = pathSegments(relativePathOrAbsolutePath)
         if (segments.isEmpty()) return null
         val lower = segments.map { it.lowercase() }
-        if (underAndroidData(lower)) return null
         mediaPackage(lower)?.let { return it }
+        dataPackage(lower)?.let { return it }
         downloadRoot(lower)?.let { return it }
-        legacyTelegram(lower)?.let { return it }
-        sharedStorageTelegram(lower)?.let { return it }
-        return genericFolder(lower)
+        return sharedStorageTelegram(lower)
     }
 
     /**
@@ -73,10 +71,31 @@ object TelegramDownloadLocations {
         for (index in 0 until lower.size - 3) {
             if (lower[index] != "android" || lower[index + 1] != "media") continue
             if (lower[index + 3] != "telegram") continue
-            val kind = folderKind(lower.getOrNull(index + 4)) ?: TelegramFolderKind.Download
             val pkg = lower[index + 2]
-            val client = pkg.takeIf { '.' in it }
-            return TelegramDownloadSource(client, kind)
+            if (pkg !in clientPackages) continue
+            val kind = folderKind(lower.getOrNull(index + 4)) ?: TelegramFolderKind.Download
+            return TelegramDownloadSource(pkg, kind)
+        }
+        return null
+    }
+
+    /**
+     * Private trees: `files/Telegram` (and its audio subfolders) and `cache`.
+     * The rest of `Android/data/<pkg>` (databases, `files/TelegramExtra`) is not music.
+     */
+    private fun dataPackage(lower: List<String>): TelegramDownloadSource? {
+        for (index in 0 until lower.size - 3) {
+            if (lower[index] != "android" || lower[index + 1] != "data") continue
+            val pkg = lower[index + 2]
+            if (pkg !in clientPackages) continue
+            when (lower[index + 3]) {
+                "cache" -> return TelegramDownloadSource(pkg, TelegramFolderKind.Files)
+                "files" -> {
+                    if (lower.getOrNull(index + 4) != "telegram") continue
+                    val kind = folderKind(lower.getOrNull(index + 5)) ?: TelegramFolderKind.Download
+                    return TelegramDownloadSource(pkg, kind)
+                }
+            }
         }
         return null
     }
@@ -86,11 +105,13 @@ object TelegramDownloadLocations {
         for (index in lower.indices) {
             if (lower[index] != "telegram") continue
             val parent = lower.getOrNull(index - 1)
-            val kind = when (parent) {
-                "music" -> TelegramFolderKind.Music
-                "download", "downloads" -> TelegramFolderKind.Download
-                else -> folderKind(lower.getOrNull(index + 1)) ?: TelegramFolderKind.Download
-            }
+            val kind = when {
+                parent == "music" -> TelegramFolderKind.Music
+                parent == "download" || parent == "downloads" -> TelegramFolderKind.Download
+                parent == null || isVolumeSegment(parent) ->
+                    folderKind(lower.getOrNull(index + 1)) ?: TelegramFolderKind.Download
+                else -> null
+            } ?: continue
             return TelegramDownloadSource("org.telegram.messenger", kind)
         }
         return null
@@ -111,7 +132,7 @@ object TelegramDownloadLocations {
         for (index in 0 until lower.size - 1) {
             if (lower[index] != "download" && lower[index] != "downloads") continue
             val client = when (lower[index + 1]) {
-                "telegram" -> "org.telegram.messenger"
+                "telegram", "telegram desktop" -> "org.telegram.messenger"
                 "nekogram" -> "tw.nekomimi.nekogram"
                 "telegram x" -> "org.thunderdog.challegram"
                 else -> null
@@ -121,21 +142,11 @@ object TelegramDownloadLocations {
         return null
     }
 
-    private fun legacyTelegram(lower: List<String>): TelegramDownloadSource? {
-        for (index in 0 until lower.size - 1) {
-            if (lower[index] != "telegram") continue
-            val kind = folderKind(lower[index + 1]) ?: continue
-            return TelegramDownloadSource("org.telegram.messenger", kind)
-        }
-        return null
-    }
-
-    private fun genericFolder(lower: List<String>): TelegramDownloadSource? {
-        for (segment in lower) {
-            val kind = folderKind(segment) ?: continue
-            return TelegramDownloadSource(clientPackage = null, folder = kind)
-        }
-        return null
+    private fun isVolumeSegment(segment: String): Boolean {
+        if (segment.all { it.isDigit() }) return true
+        if (segment == "sdcard" || segment == "emulated" || segment == "storage" || segment == "mnt") return true
+        if (segment == "media_rw" || segment == "self") return true
+        return VOLUME_UUID.matches(segment)
     }
 
     private fun folderKind(segment: String?): TelegramFolderKind? = when (segment) {
@@ -145,6 +156,8 @@ object TelegramDownloadLocations {
         "telegram music" -> TelegramFolderKind.Music
         else -> null
     }
+
+    private val VOLUME_UUID = Regex("""[0-9a-f]{4}-[0-9a-f]{4}""")
 
     private fun pathSegments(raw: String): List<String> {
         var value = raw.trim().replace('\\', '/')

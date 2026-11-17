@@ -62,8 +62,10 @@ class ExternalAudioIndexTest {
             ),
         )
         assertEquals(
-            null,
-            TelegramDownloadLocations.classify("Android/data/org.telegram.messenger/files/Telegram/Telegram Audio/a.mp3"),
+            TelegramFolderKind.Audio,
+            TelegramDownloadLocations.classify(
+                "Android/data/org.telegram.messenger/files/Telegram/Telegram Audio/a.mp3",
+            )?.folder,
         )
         assertFalse(
             TelegramDownloadLocations.isAlwaysIndexedTelegramPath(
