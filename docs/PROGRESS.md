@@ -525,3 +525,11 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: not run on a device. Go to folder is only the `PlayerMenuAction.GoToFolder` hook for p38. Online lyrics stay in p33b. Below API 31 lyric blur is omitted.
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-17 — p33 gate: sheet composition and back test
+- Root cause: `NavaApp` had one extra closing brace, so both debug flavors failed with "Expecting a top level declaration" at line 527. `NowPlayingSheetTest` then called `activity` on `ComposeContentTestRule`, which does not expose it, and the title assertion required an exact string while the title is wrapped in bidi isolates.
+- Status: fixed on `feat/now-playing-sheet`. `.\gradlew.bat check --console=plain` passed.
+- Files: `NavaApp.kt`, `NowPlayingSheetTest.kt`.
+- Tests: `NowPlayingSheetTest` (sheet opens from the mini player, back closes it, font scale 2 keeps the title and controls).
+- Open: not run on a device. Same p33 follow-ups as above.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+

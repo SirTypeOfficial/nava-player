@@ -4,6 +4,7 @@
 package io.github.sirtypeofficial.nava.ui.player
 
 import android.app.Application
+import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -19,7 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -45,7 +46,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [30], qualifiers = "en-w480dp-h2000dp", application = Application::class)
 class NowPlayingSheetTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Before
     fun setUp() {
@@ -110,7 +111,7 @@ class NowPlayingSheetTest {
                 }
             }
         }
-        compose.onNodeWithText("Night Drive").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Night Drive", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Lyrics").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Audio output").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Queue").performScrollTo().assertIsDisplayed()

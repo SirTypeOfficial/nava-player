@@ -523,7 +523,6 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
         }
     }
     }
-    }
 }
 
 // Library-group API. visibleEntries is only the resumed destination, so the pill
