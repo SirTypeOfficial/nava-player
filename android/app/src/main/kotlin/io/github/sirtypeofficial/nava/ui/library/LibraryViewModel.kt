@@ -5,10 +5,13 @@ package io.github.sirtypeofficial.nava.ui.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.paging.Pager
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import io.github.sirtypeofficial.nava.library.LibraryPaging
 import io.github.sirtypeofficial.nava.library.LibraryQuery
 import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.library.libraryListPagingSource
 import io.github.sirtypeofficial.nava.local.RescanLibrary
 import io.github.sirtypeofficial.nava.local.ScanProgress
 import io.github.sirtypeofficial.nava.local.SyncReason
@@ -32,16 +35,17 @@ import io.github.sirtypeofficial.nava.ui.playback.playVisible
 import io.github.sirtypeofficial.nava.ui.playback.sortedSongs
 import io.github.sirtypeofficial.nava.ui.access.DevicePermissions
 import io.github.sirtypeofficial.nava.ui.access.LibraryScanner
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -70,6 +74,7 @@ class LibraryViewModel(
     private val scanner: LibraryScanner,
     private val settings: SettingsRepository,
     private val crashReporter: CrashReporter = NoopCrashReporter,
+    private val folderContext: CoroutineContext = EmptyCoroutineContext,
 ) : ViewModel() {
     private val _state = MutableStateFlow(LibraryUiState())
     val state: StateFlow<LibraryUiState> = _state.asStateFlow()
@@ -113,7 +118,7 @@ class LibraryViewModel(
         repository.pagedArtists(LibraryQuery(hideDuplicates = hide))
     }.cachedIn(viewModelScope)
 
-    val folders: StateFlow<List<LibraryFolder>> = combine(
+    val folders: Flow<PagingData<LibraryFolder>> = combine(
         repository.observeSongs(),
         settings.libraryScan,
         settings.folderSort,
@@ -121,7 +126,12 @@ class LibraryViewModel(
     ) { rows, filter, sort, hide ->
         val visible = if (hide) rows.filter { it.isPreferred } else rows
         sortFolders(aggregateFolders(visible, filter), sort, folderCollator())
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    }.flowOn(folderContext).flatMapLatest { rows ->
+        Pager(
+            config = LibraryPaging.config,
+            pagingSourceFactory = { libraryListPagingSource(rows) },
+        ).flow
+    }.cachedIn(viewModelScope)
 
     init {
         if (permissions.audioGranted()) {

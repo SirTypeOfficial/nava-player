@@ -19,6 +19,9 @@ import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.settings.SongSortField
 import io.github.sirtypeofficial.nava.ui.sampleRow
 import androidx.paging.testing.asSnapshot
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -202,14 +205,14 @@ class LibraryViewModelTest {
         advanceUntilIdle()
         viewModel.selectTab(LibraryTab.Folders)
         assertEquals(LibraryTab.Folders, viewModel.state.value.tab)
-        assertEquals(listOf("Music/A", "Music/B", "Podcasts"), viewModel.folders.value.map { it.path })
+        assertEquals(listOf("Music/A", "Music/B", "Podcasts"), viewModel.folders.asSnapshot().map { it.path })
         settings.setLibraryScan(LibraryScanFilter(excludeFolders = setOf("Podcasts")))
         advanceUntilIdle()
-        assertEquals(listOf("A", "B"), viewModel.folders.value.map { it.name })
+        assertEquals(listOf("A", "B"), viewModel.folders.asSnapshot().map { it.name })
         viewModel.setFolderSort(FolderSort.RecentlyAdded)
         advanceUntilIdle()
         assertEquals(FolderSort.RecentlyAdded, viewModel.state.value.folderSort)
-        assertEquals(listOf("B", "A"), viewModel.folders.value.map { it.name })
+        assertEquals(listOf("B", "A"), viewModel.folders.asSnapshot().map { it.name })
     }
 
     @Test
@@ -230,5 +233,29 @@ class LibraryViewModelTest {
         advanceUntilIdle()
         assertEquals(sort, viewModel.state.value.songSort)
         assertEquals(listOf("Two", "Ten"), viewModel.songs.asSnapshot().map { it.copy.title })
+    }
+
+    @Test
+    fun `folder aggregation runs on the injected dispatcher`() = runVmTest {
+        val seen = mutableListOf<String>()
+        val io = object : CoroutineDispatcher() {
+            override fun isDispatchNeeded(context: CoroutineContext): Boolean = true
+
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                seen += "aggregate"
+                block.run()
+            }
+        }
+        val viewModel = LibraryViewModel(
+            FakeLibraryRepository(MutableStateFlow(listOf(sampleRow("a", "A", folder = "Music/A")))),
+            FakePlayerController(),
+            FakePermissions(true),
+            FakeScanner(),
+            FakeSettings(),
+            folderContext = io,
+        )
+        advanceUntilIdle()
+        assertEquals(listOf("Music/A"), viewModel.folders.asSnapshot().map { it.path })
+        assertTrue(seen.isNotEmpty())
     }
 }

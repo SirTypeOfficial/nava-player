@@ -25,6 +25,7 @@ import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
+import coil3.request.crossfade
 import io.github.sirtypeofficial.nava.designsystem.NavaTheme
 import io.github.sirtypeofficial.nava.designsystem.tintKeepingContrast
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
@@ -37,6 +38,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koin.core.context.GlobalContext
+
+private const val ACCENT_SAMPLE_PX = 128
 
 internal val LocalArtworkAccent = staticCompositionLocalOf<Color?> { null }
 
@@ -130,7 +133,9 @@ private suspend fun loadArtworkAccent(context: Context, albumId: Long): Int? {
         val uri = ContentUris.withAppendedId(Uri.parse("content://media/external/audio/albumart"), albumId)
         val request = ImageRequest.Builder(context)
             .data(uri)
+            .size(ACCENT_SAMPLE_PX)
             .allowHardware(false)
+            .crossfade(false)
             .build()
         val result = SingletonImageLoader.get(context).execute(request)
         val success = result as? SuccessResult ?: return null

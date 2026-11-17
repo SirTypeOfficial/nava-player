@@ -81,6 +81,7 @@ class NavaPlaybackService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
+        GlobalContext.getOrNull()?.getOrNull<PlayerStartup>()?.start()
         // One ExoPlayer playlist. Crossfade off leaves Media3 gapless as it is.
         // Crossfade on ramps this player's volume. A second player is not used.
         val client = GlobalContext.getOrNull()?.getOrNull<TelegramClient>()

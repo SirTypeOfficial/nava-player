@@ -11,6 +11,7 @@ import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueManager
 import io.github.sirtypeofficial.nava.player.ResumeState
 import io.github.sirtypeofficial.nava.player.SleepTimer
+import io.github.sirtypeofficial.nava.player.ArmedSleep
 import io.github.sirtypeofficial.nava.player.LoudnessStore
 import io.github.sirtypeofficial.nava.player.SleepTimerStore
 import io.github.sirtypeofficial.nava.local.isShizukuPlaybackUri
@@ -18,6 +19,7 @@ import io.github.sirtypeofficial.nava.local.platform.ShizukuAudioGate
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.resolvedEqualizerCatalog
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,13 +32,13 @@ import kotlinx.coroutines.sync.withLock
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
-internal fun playbackMetadata(dao: LibraryDao, copyId: String): PlaybackMetadata? = runBlocking(Dispatchers.IO) {
-    val track = dao.track(copyId) ?: return@runBlocking null
+internal suspend fun playbackMetadata(dao: LibraryDao, copyId: String): PlaybackMetadata? {
+    val track = dao.track(copyId) ?: return null
     val local = dao.localAudio(copyId)
     val telegram = dao.telegramAudio(copyId)
     val artist = mediaCreditOrNull(track.artistDisplay)
     val album = mediaCreditOrNull(track.albumDisplay)
-    PlaybackMetadata(
+    return PlaybackMetadata(
         title = track.title.takeIf { it.isNotBlank() },
         artist = artist,
         albumTitle = album,
@@ -55,25 +57,28 @@ private fun imageFileUri(path: String?): String? {
 
 fun playerModule(context: Context): Module = module {
     single { EqualizerStatus() }
-    single(createdAtStart = true) {
-        val status = get<EqualizerStatus>()
+    single {
         val koin = getKoin()
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        scope.launch {
-            val settings = koin.get<SettingsRepository>()
-            val cached = settings.equalizerCatalog.first()
-            val live = probeEqualizer(0)
-            val resolved = resolvedEqualizerCatalog(cached, live)
-            if (resolved != null) {
-                status.show(resolved)
-                if (live != null && (live.presets.isNotEmpty() || live.bandCount > 0)) {
-                    settings.setEqualizerCatalog(live)
+        PlayerStartup(
+            startResume = { koin.get<PlaybackResume>().start() },
+            startEqualizer = { scope ->
+                scope.launch {
+                    val settings = koin.get<SettingsRepository>()
+                    val status = koin.get<EqualizerStatus>()
+                    val cached = settings.equalizerCatalog.first()
+                    val live = probeEqualizer(0)
+                    val resolved = resolvedEqualizerCatalog(cached, live)
+                    if (resolved != null) {
+                        status.show(resolved)
+                        if (live != null && (live.presets.isNotEmpty() || live.bandCount > 0)) {
+                            settings.setEqualizerCatalog(live)
+                        }
+                    } else {
+                        status.support.value = EqualizerSupport.Missing
+                    }
                 }
-            } else {
-                status.support.value = EqualizerSupport.Missing
-            }
-        }
-        scope
+            },
+        )
     }
     single<LoudnessStore> {
         val appContext = context.applicationContext
@@ -81,7 +86,11 @@ fun playerModule(context: Context): Module = module {
     }
     single<SleepTimerStore> {
         val appContext = context.applicationContext
-        FileSleepTimerStore(File(appContext.noBackupFilesDir, SLEEP_TIMER_FILE_NAME))
+        val file = lazy { FileSleepTimerStore(File(appContext.noBackupFilesDir, SLEEP_TIMER_FILE_NAME)) }
+        object : SleepTimerStore {
+            override fun read(): ArmedSleep? = file.value.read()
+            override fun write(armed: ArmedSleep?) = file.value.write(armed)
+        }
     }
     single {
         val store = get<SleepTimerStore>()
@@ -107,18 +116,22 @@ fun playerModule(context: Context): Module = module {
     single { TelegramPlaybackIndex() }
     single {
         val index = get<TelegramPlaybackIndex>()
-        val dao = get<LibraryDao>()
+        val koin = getKoin()
         AndroidPlayerController(
             queue = get(),
             client = get(),
             sleep = get(),
             uriOf = { copyId -> playbackUri(copyId, index.fileId(copyId), index.linkedPath(copyId)) },
-            metaOf = { copyId -> playbackMetadata(dao, copyId.value) },
+            metaOf = { copyId ->
+                runBlocking(Dispatchers.IO) {
+                    playbackMetadata(koin.get(), copyId.value)
+                }
+            },
             blocked = { uri -> isShizukuPlaybackUri(uri) && !ShizukuAudioGate.canPlay() },
         )
     }
     single<PlayerController> { get<AndroidPlayerController>() }
-    single(createdAtStart = true) {
+    single {
         val appContext = context.applicationContext
         val store = object : ResumeStore {
             private val delegate by lazy {
@@ -135,6 +148,25 @@ fun playerModule(context: Context): Module = module {
             sleep = get(),
             sleepStore = get(),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-        ).also { it.start() }
+        )
+    }
+}
+
+/**
+ * Playback resume and the equalizer probe. Created only when [start] is called,
+ * after the first frame, so Room and the settings file stay off the main thread
+ * during [android.app.Application.onCreate].
+ */
+class PlayerStartup(
+    private val startResume: () -> Unit,
+    private val startEqualizer: (CoroutineScope) -> Unit,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val started = AtomicBoolean(false)
+
+    fun start() {
+        if (!started.compareAndSet(false, true)) return
+        startResume()
+        startEqualizer(scope)
     }
 }

@@ -6,6 +6,8 @@ package io.github.sirtypeofficial.nava
 import android.app.Application
 import android.content.pm.ApplicationInfo
 import android.os.StrictMode
+import android.os.SystemClock
+import android.util.Log
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -33,6 +35,11 @@ import io.github.sirtypeofficial.nava.local.platform.localModule
 import io.github.sirtypeofficial.nava.model.DefaultNavaDispatchers
 import io.github.sirtypeofficial.nava.player.platform.AndroidPlayerController
 import io.github.sirtypeofficial.nava.player.platform.PauseOnNoisy
+import io.github.sirtypeofficial.nava.player.platform.PlayerStartup
+import io.github.sirtypeofficial.nava.startup.FirstFrameGate
+import io.github.sirtypeofficial.nava.startup.NavaPerf
+import io.github.sirtypeofficial.nava.startup.firstFrameModule
+import io.github.sirtypeofficial.nava.startup.installFirstFrameHook
 import io.github.sirtypeofficial.nava.player.platform.TelegramPlaybackIndex
 import io.github.sirtypeofficial.nava.player.platform.playerModule
 import io.github.sirtypeofficial.nava.widget.widgetModule
@@ -58,7 +65,8 @@ class NavaApplication : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
-        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+        val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        if (debuggable) {
             StrictMode.setThreadPolicy(
                 StrictMode.ThreadPolicy.Builder()
                     .detectDiskReads()
@@ -73,6 +81,8 @@ class NavaApplication : Application(), SingletonImageLoader.Factory {
                     .penaltyLog()
                     .build(),
             )
+            NavaPerf.enable(clock = SystemClock::elapsedRealtime) { line -> Log.i("NavaPerf", line) }
+            NavaPerf.markStart()
         }
         val crashReporter = createCrashReporter(this)
         val dispatchers = DefaultNavaDispatchers()
@@ -89,19 +99,10 @@ class NavaApplication : Application(), SingletonImageLoader.Factory {
                 widgetModule(this@NavaApplication),
                 telegramModule(this@NavaApplication, BuildConfig.VERSION_NAME),
                 telegramSyncModule(),
+                firstFrameModule(),
             )
         }.koin
-        applicationScope.launch {
-            koin.get<SettingsRepository>().crashReportsEnabled.collect { enabled ->
-                crashReporter.setCollectionEnabled(enabled)
-            }
-        }
-        applicationScope.launch(dispatchers.io) {
-            koin.get<SettingsRepository>().pauseOnBecomingNoisy.collect { enabled ->
-                PauseOnNoisy.enabled.set(enabled)
-            }
-        }
-        DatabaseStartup(dispatchers.io) {
+        val startup = DatabaseStartup(dispatchers.io) {
             koin.get<NavaDatabase>()
             val settings = koin.get<SettingsRepository>()
             val credentials = koin.get<TelegramCredentialStore>()
@@ -146,6 +147,22 @@ class NavaApplication : Application(), SingletonImageLoader.Factory {
                 setHadSession = { had -> settings.setTelegramHadSession(had) },
                 credentialsStored = { credentials.hasCredentials() },
             ).start()
-        }.warmUp(applicationScope)
+        }
+        installFirstFrameHook {
+            NavaPerf.firstFrame()
+            koin.get<FirstFrameGate>().markDrawn()
+            koin.get<PlayerStartup>().start()
+            startup.warmUp(applicationScope)
+            applicationScope.launch {
+                koin.get<SettingsRepository>().crashReportsEnabled.collect { enabled ->
+                    crashReporter.setCollectionEnabled(enabled)
+                }
+            }
+            applicationScope.launch(dispatchers.io) {
+                koin.get<SettingsRepository>().pauseOnBecomingNoisy.collect { enabled ->
+                    PauseOnNoisy.enabled.set(enabled)
+                }
+            }
+        }
     }
 }

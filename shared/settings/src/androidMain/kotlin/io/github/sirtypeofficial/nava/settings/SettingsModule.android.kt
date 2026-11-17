@@ -9,11 +9,13 @@ import okio.Path.Companion.toPath
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
+internal const val SETTINGS_FILE_NAME = "nava.settings.preferences_pb"
+
 fun settingsModule(context: Context): Module = module {
     single {
-        val file = context.applicationContext.filesDir.resolve("nava.settings.preferences_pb")
+        val appContext = context.applicationContext
         PreferenceDataStoreFactory.createWithPath(
-            produceFile = { file.absolutePath.toPath() },
+            produceFile = { appContext.filesDir.resolve(SETTINGS_FILE_NAME).absolutePath.toPath() },
         )
     }
     single<SettingsRepository> { DataStoreSettingsRepository(get()) }

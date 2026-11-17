@@ -6,6 +6,10 @@
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
 
+# TDLib JNI looks these classes up by name. Room, Media3, Coil, Koin, and DataStore
+# ship consumer rules. This app does not put kotlinx.serialization on the classpath.
+-keep class org.drinkless.tdlib.** { *; }
+
 # Shizuku loads the user service by name in its own process.
 -keep class io.github.sirtypeofficial.nava.local.platform.TelegramDataUserService { *; }
 -keep class io.github.sirtypeofficial.nava.local.platform.AudioCandidate { *; }

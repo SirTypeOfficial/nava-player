@@ -42,6 +42,7 @@ import coil3.compose.AsyncImagePainter
 import coil3.compose.SubcomposeAsyncImage
 import coil3.compose.SubcomposeAsyncImageContent
 import coil3.request.ImageRequest
+import coil3.request.crossfade
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaRadius
 import io.github.sirtypeofficial.nava.local.shizukuPlaybackBlocked
@@ -104,6 +105,7 @@ fun AlbumArt(
             .data(SongArtwork(media, album))
             .size(ARTWORK_THUMB_PX)
             .memoryCacheKey(songArtworkCacheKey(media, album))
+            .crossfade(false)
             .build()
     }
     SubcomposeAsyncImage(
@@ -192,8 +194,9 @@ fun TrackRow(
             }
         }
         if (durationMs != null) {
+            val durationLabel = remember(durationMs) { formatClock(durationMs) }
             Text(
-                text = formatClock(durationMs),
+                text = durationLabel,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

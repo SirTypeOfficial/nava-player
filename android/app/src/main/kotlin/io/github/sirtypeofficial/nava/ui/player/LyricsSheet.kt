@@ -131,7 +131,14 @@ internal fun LyricsSheet(
                             .heightIn(min = 200.dp, max = 420.dp),
                         verticalArrangement = Arrangement.spacedBy(NavaSpacing.xs),
                     ) {
-                        items(count = lyrics.lines.size, key = { it }) { index ->
+                        items(
+                            count = lyrics.lines.size,
+                            key = { index ->
+                                val line = lyrics.lines[index]
+                                "${line.timeMs ?: -1}-$index"
+                            },
+                            contentType = { "lyric" },
+                        ) { index ->
                             val line = lyrics.lines[index]
                             val time = line.timeMs
                             val canSeek = lyrics.synced && time != null
