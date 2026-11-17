@@ -55,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,6 +86,8 @@ import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.player.platform.EqualizerStatus
 import io.github.sirtypeofficial.nava.player.platform.EqualizerSupport
 import io.github.sirtypeofficial.nava.settings.ReduceMotionMode
+import io.github.sirtypeofficial.nava.settings.RowSwipeAction
+import io.github.sirtypeofficial.nava.settings.RowSwipeSettings
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.relativeFolderFromDocumentId
 import io.github.sirtypeofficial.nava.settings.resolvedEqualizerCatalog
@@ -176,62 +179,112 @@ fun SettingsRootRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val version = BuildConfig.VERSION_NAME
+    val anchor = LocalSettingsAnchor.current
+    var query by remember { mutableStateOf("") }
+    val hits = remember(query) { settingsSearchHits(query) }
+    val scheme = MaterialTheme.colorScheme
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(title = { Text(stringResource(R.string.nav_settings)) })
+        SettingsSearchField(
+            query = query,
+            onQuery = { query = it },
+            modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
+        )
         Column(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = NavaSpacing.lg),
+            verticalArrangement = Arrangement.spacedBy(NavaSpacing.xs),
         ) {
-            SettingsCategoryRow(
-                icon = Icons.Filled.PlayArrow,
-                title = stringResource(R.string.settings_playback),
-                summary = stringResource(state.nextUpRule.label()),
-                onClick = { onOpen(SettingsDestination.Playback) },
-                showDivider = true,
-            )
-            SettingsCategoryRow(
-                icon = Icons.Filled.Folder,
-                title = stringResource(R.string.settings_library_and_folders),
-                summary = stringResource(R.string.settings_folders_summary, state.knownFolders.size),
-                onClick = { onOpen(SettingsDestination.Library) },
-                showDivider = true,
-            )
-            SettingsCategoryRow(
-                icon = Icons.Filled.Palette,
-                title = stringResource(R.string.settings_appearance),
-                summary = appearanceSummary(state),
-                onClick = { onOpen(SettingsDestination.Appearance) },
-                showDivider = true,
-            )
-            SettingsCategoryRow(
-                icon = Icons.Filled.Folder,
-                title = stringResource(R.string.settings_sources),
-                summary = stringResource(R.string.settings_sources_summary),
-                onClick = { onOpen(SettingsDestination.Sources) },
-                showDivider = true,
-            )
-            SettingsCategoryRow(
-                icon = Icons.Filled.Forum,
-                title = stringResource(R.string.settings_telegram),
-                summary = telegramStatus(state.telegram),
-                onClick = onTelegram,
-                showDivider = true,
-            )
-            SettingsCategoryRow(
-                icon = Icons.Filled.Shield,
-                title = stringResource(R.string.settings_privacy),
-                summary = privacySummary(state),
-                onClick = { onOpen(SettingsDestination.Privacy) },
-                showDivider = true,
-            )
-            SettingsCategoryRow(
-                icon = Icons.Filled.Info,
-                title = stringResource(R.string.settings_about),
-                summary = stringResource(R.string.settings_version, version),
-                onClick = { onOpen(SettingsDestination.About) },
-                showDivider = false,
-            )
+            if (query.isBlank()) {
+                SettingsSectionCard(
+                    icon = Icons.Filled.PlayArrow,
+                    title = stringResource(R.string.settings_playback),
+                    summary = stringResource(state.nextUpRule.label()),
+                    iconBackground = scheme.primary,
+                    iconTint = scheme.onPrimary,
+                    onClick = { onOpen(SettingsDestination.Playback) },
+                    tag = "settings-card-playback",
+                )
+                SettingsSectionCard(
+                    icon = Icons.Filled.Folder,
+                    title = stringResource(R.string.settings_library_and_folders),
+                    summary = stringResource(R.string.settings_folders_summary, state.knownFolders.size),
+                    iconBackground = scheme.tertiary,
+                    iconTint = scheme.onTertiary,
+                    onClick = { onOpen(SettingsDestination.Library) },
+                    tag = "settings-card-library",
+                )
+                SettingsSectionCard(
+                    icon = Icons.Filled.Palette,
+                    title = stringResource(R.string.settings_appearance),
+                    summary = appearanceSummary(state),
+                    iconBackground = scheme.secondary,
+                    iconTint = scheme.onSecondary,
+                    onClick = { onOpen(SettingsDestination.Appearance) },
+                    tag = "settings-card-appearance",
+                )
+                SettingsSectionCard(
+                    icon = Icons.Filled.Folder,
+                    title = stringResource(R.string.settings_sources),
+                    summary = stringResource(R.string.settings_sources_summary),
+                    iconBackground = scheme.primaryContainer,
+                    iconTint = scheme.onPrimaryContainer,
+                    onClick = { onOpen(SettingsDestination.Sources) },
+                    tag = "settings-card-sources",
+                )
+                SettingsSectionCard(
+                    icon = Icons.Filled.Forum,
+                    title = stringResource(R.string.settings_telegram),
+                    summary = telegramStatus(state.telegram),
+                    iconBackground = scheme.tertiaryContainer,
+                    iconTint = scheme.onTertiaryContainer,
+                    onClick = onTelegram,
+                    tag = "settings-card-telegram",
+                )
+                SettingsSectionCard(
+                    icon = Icons.Filled.Shield,
+                    title = stringResource(R.string.settings_privacy),
+                    summary = privacySummary(state),
+                    iconBackground = scheme.error,
+                    iconTint = scheme.onError,
+                    onClick = { onOpen(SettingsDestination.Privacy) },
+                    tag = "settings-card-privacy",
+                )
+                SettingsSectionCard(
+                    icon = Icons.Filled.Info,
+                    title = stringResource(R.string.settings_about),
+                    summary = stringResource(R.string.settings_version, version),
+                    iconBackground = scheme.secondaryContainer,
+                    iconTint = scheme.onSecondaryContainer,
+                    onClick = { onOpen(SettingsDestination.About) },
+                    tag = "settings-card-about",
+                )
+            } else if (hits.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.settings_search_empty),
+                    modifier = Modifier.padding(NavaSpacing.lg),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            } else {
+                hits.forEach { entry ->
+                    Text(
+                        text = stringResource(entry.title),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = NavaSpacing.touch)
+                            .clickable(role = Role.Button) {
+                                anchor.highlight = entry.id
+                                when (val target = entry.target) {
+                                    is SettingsSearchTarget.Screen -> onOpen(target.destination)
+                                    SettingsSearchTarget.Telegram -> onTelegram()
+                                }
+                            }
+                            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
+            }
         }
     }
 }
@@ -267,6 +320,7 @@ fun SettingsDestinationRoute(
 private fun PlaybackSettingsPage(state: SettingsUiState, onBack: () -> Unit, viewModel: SettingsViewModel) {
     SettingsPage(title = stringResource(R.string.settings_playback), onBack = onBack) {
         SectionTitle(stringResource(R.string.settings_next_up))
+        Column(Modifier.settingsAnchor("next_up")) {
         NextUpRule.entries.forEach { rule ->
             Row(
                 modifier = Modifier
@@ -284,6 +338,8 @@ private fun PlaybackSettingsPage(state: SettingsUiState, onBack: () -> Unit, vie
                 Text(text = stringResource(rule.label()), style = MaterialTheme.typography.bodyLarge)
             }
         }
+        }
+        SwipeActionsSection(state.rowSwipe, viewModel::setSwipeTowardEnd, viewModel::setSwipeTowardStart)
         LyricsSourceSection(
             source = state.lyricsSource,
             onSelect = viewModel::setLyricsSource,
@@ -329,6 +385,7 @@ private fun LibrarySettingsPage(
             body = stringResource(R.string.settings_hide_duplicates_body),
             checked = state.hideDuplicates,
             onCheckedChange = viewModel::setHideDuplicates,
+            anchor = "hide_duplicates",
         )
         if (state.duplicateGroups > 0) {
             Text(
@@ -353,6 +410,7 @@ private fun LibrarySettingsPage(
             },
             onClick = viewModel::rescan,
             showDivider = true,
+            anchor = "rescan",
         )
         if (state.scanning) {
             androidx.compose.material3.TextButton(
@@ -371,6 +429,7 @@ private fun LibrarySettingsPage(
             summary = stringResource(R.string.settings_scan_report_summary),
             onClick = onOpenScanReport,
             showDivider = true,
+            anchor = "scan_report",
         )
         SectionTitle(stringResource(R.string.settings_music_folders))
         SettingsCategoryRow(
@@ -379,6 +438,7 @@ private fun LibrarySettingsPage(
             summary = stringResource(R.string.settings_folders_summary, state.knownFolders.size),
             onClick = onOpenFolders,
             showDivider = false,
+            anchor = "music_folders",
         )
     }
 }
@@ -426,6 +486,7 @@ private fun AppearanceSettingsPage(state: SettingsUiState, onBack: () -> Unit, v
         SectionTitle(stringResource(R.string.settings_theme_mode))
         SingleChoiceSegmentedButtonRow(
             modifier = Modifier
+                .settingsAnchor("theme_mode")
                 .fillMaxWidth()
                 .padding(horizontal = NavaSpacing.lg),
         ) {
@@ -451,10 +512,12 @@ private fun AppearanceSettingsPage(state: SettingsUiState, onBack: () -> Unit, v
             checked = state.amoled,
             onCheckedChange = viewModel::setAmoled,
             enabled = darkPossible,
+            anchor = "amoled",
         )
         SectionTitle(stringResource(R.string.settings_presets))
         Row(
             modifier = Modifier
+                .settingsAnchor("presets")
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = NavaSpacing.lg),
@@ -491,6 +554,7 @@ private fun AppearanceSettingsPage(state: SettingsUiState, onBack: () -> Unit, v
         SectionTitle(stringResource(R.string.settings_accent))
         Row(
             modifier = Modifier
+                .settingsAnchor("accent")
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = NavaSpacing.lg),
@@ -531,6 +595,7 @@ private fun AppearanceSettingsPage(state: SettingsUiState, onBack: () -> Unit, v
                 title = stringResource(R.string.settings_dynamic),
                 body = stringResource(R.string.settings_dynamic_body),
                 checked = state.themeSource is ThemeSource.Dynamic,
+                anchor = "dynamic",
                 onCheckedChange = { enabled ->
                     viewModel.setThemeSource(
                         if (enabled) {
@@ -547,6 +612,7 @@ private fun AppearanceSettingsPage(state: SettingsUiState, onBack: () -> Unit, v
             body = stringResource(R.string.settings_artwork_colors_body),
             checked = state.artworkColors,
             onCheckedChange = viewModel::setArtworkColors,
+            anchor = "artwork_colors",
         )
         LabeledSlider(
             title = stringResource(R.string.settings_artwork_blur),
@@ -555,6 +621,7 @@ private fun AppearanceSettingsPage(state: SettingsUiState, onBack: () -> Unit, v
             steps = 0,
             description = stringResource(R.string.settings_artwork_blur_body),
             onChange = viewModel::setArtworkBlur,
+            anchor = "artwork_blur",
         )
         SectionTitle(stringResource(R.string.settings_reduce_motion))
         Text(
@@ -567,6 +634,7 @@ private fun AppearanceSettingsPage(state: SettingsUiState, onBack: () -> Unit, v
         SingleChoiceSegmentedButtonRow(
             modifier = Modifier
                 .fillMaxWidth()
+                .settingsAnchor("reduce_motion")
                 .padding(horizontal = NavaSpacing.lg)
                 .semantics { contentDescription = reduceMotionDescription },
         ) {
@@ -602,6 +670,7 @@ private fun PrivacySettingsPage(state: SettingsUiState, onBack: () -> Unit, view
                 body = stringResource(R.string.settings_crash_reports_body),
                 checked = state.crashReportsEnabled,
                 onCheckedChange = viewModel::setCrashReportsEnabled,
+                anchor = "crash_reports",
             )
         }
         PrivacyExtraSection(
@@ -680,6 +749,38 @@ private fun telegramStatus(auth: AuthState): String = when (auth) {
     is AuthState.Error -> stringResource(R.string.err_auth_unknown)
     AuthState.NeedsCredentials, AuthState.Closed -> stringResource(R.string.settings_telegram_signed_out)
     AuthState.WaitPhone, is AuthState.WaitCode, is AuthState.WaitPassword -> stringResource(R.string.settings_telegram_sign_in)
+}
+
+@Composable
+private fun SwipeActionsSection(
+    settings: RowSwipeSettings,
+    onEnd: (RowSwipeAction) -> Unit,
+    onStart: (RowSwipeAction) -> Unit,
+) {
+    SectionTitle(stringResource(R.string.settings_swipe_actions))
+    val options = RowSwipeAction.entries.map { action -> action to stringResource(action.label()) }
+    SettingSegments(
+        title = stringResource(R.string.settings_swipe_toward_end),
+        options = options,
+        selected = settings.towardEnd,
+        onSelect = onEnd,
+        anchor = "swipe_end",
+    )
+    SettingSegments(
+        title = stringResource(R.string.settings_swipe_toward_start),
+        options = options,
+        selected = settings.towardStart,
+        onSelect = onStart,
+        anchor = "swipe_start",
+    )
+}
+
+private fun RowSwipeAction.label(): Int = when (this) {
+    RowSwipeAction.None -> R.string.settings_swipe_none
+    RowSwipeAction.Like -> R.string.settings_swipe_like
+    RowSwipeAction.AddToQueue -> R.string.settings_swipe_queue
+    RowSwipeAction.PlayNext -> R.string.settings_swipe_next
+    RowSwipeAction.Hide -> R.string.settings_swipe_hide
 }
 
 private fun NextUpRule.label(): Int = when (this) {

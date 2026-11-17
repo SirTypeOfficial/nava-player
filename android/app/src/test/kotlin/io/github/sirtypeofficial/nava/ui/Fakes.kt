@@ -45,6 +45,7 @@ import io.github.sirtypeofficial.nava.settings.EqualizerCatalog
 import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
 import io.github.sirtypeofficial.nava.settings.LyricsSource
 import io.github.sirtypeofficial.nava.settings.ReduceMotionMode
+import io.github.sirtypeofficial.nava.settings.RowSwipeSettings
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.SleepTimerPreference
 import io.github.sirtypeofficial.nava.settings.SongSort
@@ -242,6 +243,12 @@ internal class FakeSettings(initial: Boolean = true) : SettingsRepository {
     override val lyricsSource: Flow<LyricsSource> = lyrics
     override suspend fun setLyricsSource(source: LyricsSource) {
         lyrics.value = source
+    }
+
+    private val swipe = MutableStateFlow(RowSwipeSettings())
+    override val rowSwipe: Flow<RowSwipeSettings> = swipe
+    override suspend fun setRowSwipe(value: RowSwipeSettings) {
+        swipe.value = value
     }
 
     internal val savedSleep = MutableStateFlow(SleepTimerPreference())

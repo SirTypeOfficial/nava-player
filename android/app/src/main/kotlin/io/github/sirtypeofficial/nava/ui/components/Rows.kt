@@ -32,7 +32,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import io.github.sirtypeofficial.nava.settings.accessibilitySwipeActions
+import io.github.sirtypeofficial.nava.settings.rowSwipeActive
+import io.github.sirtypeofficial.nava.settings.songSwipeGesturesEnabled
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextDirection
@@ -136,6 +142,73 @@ fun TrackRow(
     sourceLabel: String? = null,
     mediaStoreId: Long? = null,
     onLongClick: (() -> Unit)? = null,
+    swipe: SongSwipeTarget? = null,
+) {
+    val controller = LocalSongSwipe.current
+    val gestures = swipe != null && controller != null &&
+        songSwipeGesturesEnabled(swipe.reorderMode, swipe.inQueue) &&
+        rowSwipeActive(controller.settings)
+    val swipeActions = if (gestures && swipe != null && controller != null) {
+        accessibilitySwipeActions(controller.settings).map { action ->
+            CustomAccessibilityAction(swipeActionLabel(action)) {
+                controller.perform(swipe, action)
+                true
+            }
+        }
+    } else {
+        emptyList()
+    }
+    if (gestures && swipe != null && controller != null) {
+        SongSwipeBox(
+            settings = controller.settings,
+            onAction = { controller.perform(swipe, it) },
+            modifier = modifier,
+        ) {
+            TrackRowContent(
+                title = title,
+                artist = artist,
+                durationMs = durationMs,
+                onClick = onClick,
+                trackNumber = trackNumber,
+                trailing = trailing,
+                albumId = albumId,
+                sourceLabel = sourceLabel,
+                mediaStoreId = mediaStoreId,
+                onLongClick = onLongClick,
+                extraActions = swipeActions,
+            )
+        }
+    } else {
+        TrackRowContent(
+            title = title,
+            artist = artist,
+            durationMs = durationMs,
+            onClick = onClick,
+            modifier = modifier,
+            trackNumber = trackNumber,
+            trailing = trailing,
+            albumId = albumId,
+            sourceLabel = sourceLabel,
+            mediaStoreId = mediaStoreId,
+            onLongClick = onLongClick,
+        )
+    }
+}
+
+@Composable
+private fun TrackRowContent(
+    title: String,
+    artist: String,
+    durationMs: Long?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    trackNumber: Int? = null,
+    trailing: @Composable (() -> Unit)? = null,
+    albumId: Long? = null,
+    sourceLabel: String? = null,
+    mediaStoreId: Long? = null,
+    onLongClick: (() -> Unit)? = null,
+    extraActions: List<CustomAccessibilityAction> = emptyList(),
 ) {
     Row(
         modifier = modifier
@@ -155,7 +228,13 @@ fun TrackRow(
                             onClick = onClick,
                             onLongClick = onLongClick,
                         )
-                    },
+                    }.then(
+                        if (extraActions.isEmpty()) {
+                            Modifier
+                        } else {
+                            Modifier.semantics { customActions = extraActions }
+                        },
+                    ),
                 )
                 .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
             verticalAlignment = Alignment.CenterVertically,

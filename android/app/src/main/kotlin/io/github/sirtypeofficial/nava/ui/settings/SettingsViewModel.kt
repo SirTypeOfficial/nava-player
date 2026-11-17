@@ -24,6 +24,8 @@ import io.github.sirtypeofficial.nava.settings.LyricsSource
 import io.github.sirtypeofficial.nava.settings.MinTrackDuration
 import io.github.sirtypeofficial.nava.settings.ReduceMotionMode
 import io.github.sirtypeofficial.nava.settings.ReplayGainMode
+import io.github.sirtypeofficial.nava.settings.RowSwipeAction
+import io.github.sirtypeofficial.nava.settings.RowSwipeSettings
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.normalizeFolder
 import io.github.sirtypeofficial.nava.settings.parentFolder
@@ -75,6 +77,7 @@ data class SettingsUiState(
     val shizuku: ShizukuAvailability = ShizukuAvailability.NotInstalled,
     val shizukuSongs: Int = 0,
     val lyricsSource: LyricsSource = LyricsSource.OfflineOnly,
+    val rowSwipe: RowSwipeSettings = RowSwipeSettings(),
 )
 
 class SettingsViewModel(
@@ -88,6 +91,7 @@ class SettingsViewModel(
     shizukuAvailability: Flow<ShizukuAvailability> = flowOf(ShizukuAvailability.NotInstalled),
 ) : ViewModel() {
     private val audioGate = Mutex()
+    private val swipeGate = Mutex()
     private val scanGate = Mutex()
     private val found = MutableSharedFlow<Int>(extraBufferCapacity = 1)
     val foundSongs: Flow<Int> = found
@@ -168,8 +172,8 @@ class SettingsViewModel(
     }
 
     val state: StateFlow<SettingsUiState> = combine(
-        combine(base, telegramAuth, settings.lyricsSource) { ui, auth, lyrics ->
-            ui.copy(telegram = auth, lyricsSource = lyrics)
+        combine(base, telegramAuth, settings.lyricsSource, settings.rowSwipe) { ui, auth, lyrics, swipe ->
+            ui.copy(telegram = auth, lyricsSource = lyrics, rowSwipe = swipe)
         },
         settings.audioSettings,
         settings.libraryScan,
@@ -250,6 +254,18 @@ class SettingsViewModel(
     fun setPitch(pitch: Float) = updateAudio { it.copy(pitch = pitch) }
 
     fun setCrossfadeSeconds(seconds: Int) = updateAudio { it.copy(crossfadeSeconds = seconds) }
+
+    fun setSwipeTowardEnd(action: RowSwipeAction) = updateSwipe { it.copy(towardEnd = action) }
+
+    fun setSwipeTowardStart(action: RowSwipeAction) = updateSwipe { it.copy(towardStart = action) }
+
+    private fun updateSwipe(block: (RowSwipeSettings) -> RowSwipeSettings) {
+        viewModelScope.launch {
+            swipeGate.withLock {
+                settings.setRowSwipe(block(settings.rowSwipe.first()))
+            }
+        }
+    }
 
     fun setMinDuration(duration: MinTrackDuration) = updateScan { it.copy(minDuration = duration) }
 

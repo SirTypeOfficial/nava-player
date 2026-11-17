@@ -48,6 +48,7 @@ import io.github.sirtypeofficial.nava.ui.components.StatusMessage
 import io.github.sirtypeofficial.nava.ui.components.TrackMenuButton
 import io.github.sirtypeofficial.nava.ui.playlist.rememberLibraryTrackOpen
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
+import io.github.sirtypeofficial.nava.ui.components.toSongSwipe
 import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.components.detailTitleVisible
@@ -190,6 +191,7 @@ private fun AlbumBody(
                         onClick = { onPlayFrom(index) },
                         onLongClick = openSong,
                         trailing = { TrackMenuButton(openSong) },
+                        swipe = row.toSongSwipe(),
                     )
                 }
             }
@@ -353,6 +355,7 @@ private fun ArtistBody(
                         onClick = { onPlayFrom(index) },
                         onLongClick = openSong,
                         trailing = { TrackMenuButton(openSong) },
+                        swipe = row.toSongSwipe(),
                     )
                 }
             }

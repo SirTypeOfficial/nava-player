@@ -80,6 +80,7 @@ import io.github.sirtypeofficial.nava.designsystem.ThemeAccentSwatches
 import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
+import io.github.sirtypeofficial.nava.ui.components.toSongSwipe
 import io.github.sirtypeofficial.nava.ui.library.creditLabel
 import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
 import io.github.sirtypeofficial.nava.ui.components.TrackMenuButton
@@ -279,6 +280,7 @@ fun SearchScreen(
                             },
                             onLongClick = openSong,
                             trailing = { TrackMenuButton(openSong) },
+                            swipe = row.toSongSwipe(),
                         )
                     }
                     if (songs.loadState.append is LoadState.Loading) {

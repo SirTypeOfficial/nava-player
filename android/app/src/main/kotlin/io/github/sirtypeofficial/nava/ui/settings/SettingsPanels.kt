@@ -36,6 +36,7 @@ import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.player.platform.EqualizerSupport
 import io.github.sirtypeofficial.nava.settings.AudioSettings
+import io.github.sirtypeofficial.nava.settings.crossfadeSecondsFor
 import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
 import io.github.sirtypeofficial.nava.settings.LyricsSource
 import io.github.sirtypeofficial.nava.settings.MinTrackDuration
@@ -63,14 +64,8 @@ internal fun AudioSettingsSection(
     val gainOff = stringResource(R.string.settings_rg_off)
     val gainTrack = stringResource(R.string.settings_rg_track)
     val gainAlbum = stringResource(R.string.settings_rg_album)
-    val gainLabel = when (audio.replayGain) {
-        ReplayGainMode.Off -> gainOff
-        ReplayGainMode.Track -> gainTrack
-        ReplayGainMode.Album -> gainAlbum
-    }
-    ChoiceRow(
+    SettingSegments(
         title = stringResource(R.string.settings_replay_gain),
-        valueLabel = gainLabel,
         options = listOf(
             ReplayGainMode.Off to gainOff,
             ReplayGainMode.Track to gainTrack,
@@ -78,6 +73,7 @@ internal fun AudioSettingsSection(
         ),
         selected = audio.replayGain,
         onSelect = onReplayGain,
+        anchor = "replay_gain",
     )
     Text(
         text = stringResource(R.string.settings_replay_gain_body),
@@ -97,6 +93,7 @@ internal fun AudioSettingsSection(
         checked = audio.normalizeUntagged,
         onCheckedChange = onNormalizeUntagged,
         enabled = audio.replayGain != ReplayGainMode.Off,
+        anchor = "normalize",
     )
     val preampCd = stringResource(R.string.settings_preamp_cd, audio.preampDb)
     LabeledSlider(
@@ -106,12 +103,14 @@ internal fun AudioSettingsSection(
         steps = 23,
         description = preampCd,
         onChange = onPreamp,
+        anchor = "preamp",
     )
     SettingSwitch(
         title = stringResource(R.string.settings_prevent_clipping),
         body = stringResource(R.string.settings_prevent_clipping_body),
         checked = audio.preventClipping,
         onCheckedChange = onPreventClipping,
+        anchor = "clipping",
     )
     val equalizerReady = equalizer.support != EqualizerSupport.Missing
     SettingSwitch(
@@ -126,6 +125,7 @@ internal fun AudioSettingsSection(
         checked = audio.equalizerEnabled && equalizerReady,
         onCheckedChange = onEqualizerEnabled,
         enabled = equalizerReady,
+        anchor = "equalizer",
     )
     if (equalizer.support == EqualizerSupport.Unknown && equalizer.presets.isEmpty() && equalizer.bandCount == 0) {
         Text(
@@ -162,6 +162,7 @@ internal fun AudioSettingsSection(
         body = stringResource(R.string.settings_skip_silence_body),
         checked = audio.skipSilence,
         onCheckedChange = onSkipSilence,
+        anchor = "skip_silence",
     )
     val speedCd = stringResource(R.string.settings_speed_cd, audio.speed)
     LabeledSlider(
@@ -171,6 +172,7 @@ internal fun AudioSettingsSection(
         steps = 29,
         description = speedCd,
         onChange = onSpeed,
+        anchor = "speed",
     )
     val pitchCd = stringResource(R.string.settings_pitch_cd, audio.pitch)
     LabeledSlider(
@@ -180,6 +182,7 @@ internal fun AudioSettingsSection(
         steps = 29,
         description = pitchCd,
         onChange = onPitch,
+        anchor = "pitch",
     )
     Text(
         text = stringResource(R.string.settings_crossfade_body),
@@ -187,19 +190,28 @@ internal fun AudioSettingsSection(
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    val crossfadeCd = if (audio.crossfadeSeconds == 0) {
-        stringResource(R.string.settings_crossfade_off_cd)
-    } else {
-        stringResource(R.string.settings_crossfade_cd, audio.crossfadeSeconds)
-    }
-    LabeledSlider(
+    val crossfadeOn = audio.crossfadeSeconds > 0
+    SettingSegments(
         title = stringResource(R.string.settings_crossfade),
-        value = audio.crossfadeSeconds.toFloat(),
-        range = 0f..12f,
-        steps = 11,
-        description = crossfadeCd,
-        onChange = { onCrossfade(kotlin.math.round(it).toInt()) },
+        options = listOf(
+            false to stringResource(R.string.settings_crossfade_off),
+            true to stringResource(R.string.settings_crossfade_on),
+        ),
+        selected = crossfadeOn,
+        onSelect = { enabled -> onCrossfade(crossfadeSecondsFor(enabled, audio.crossfadeSeconds)) },
+        anchor = "crossfade",
     )
+    if (crossfadeOn) {
+        val crossfadeCd = stringResource(R.string.settings_crossfade_cd, audio.crossfadeSeconds)
+        LabeledSlider(
+            title = stringResource(R.string.settings_crossfade),
+            value = audio.crossfadeSeconds.toFloat(),
+            range = 1f..12f,
+            steps = 10,
+            description = crossfadeCd,
+            onChange = { onCrossfade(kotlin.math.round(it).toInt().coerceIn(1, 12)) },
+        )
+    }
 }
 
 @Composable
@@ -211,15 +223,8 @@ internal fun MinDurationSetting(
     val min10 = stringResource(R.string.settings_min_10)
     val min30 = stringResource(R.string.settings_min_30)
     val min60 = stringResource(R.string.settings_min_60)
-    val durationLabel = when (scan.minDuration) {
-        MinTrackDuration.Off -> minOff
-        MinTrackDuration.Sec10 -> min10
-        MinTrackDuration.Sec30 -> min30
-        MinTrackDuration.Sec60 -> min60
-    }
-    ChoiceRow(
+    SettingSegments(
         title = stringResource(R.string.settings_min_duration),
-        valueLabel = durationLabel,
         options = listOf(
             MinTrackDuration.Off to minOff,
             MinTrackDuration.Sec10 to min10,
@@ -228,6 +233,7 @@ internal fun MinDurationSetting(
         ),
         selected = scan.minDuration,
         onSelect = onMinDuration,
+        anchor = "min_duration",
     )
 }
 
@@ -236,31 +242,20 @@ internal fun LyricsSourceSection(
     source: LyricsSource,
     onSelect: (LyricsSource) -> Unit,
 ) {
-    SectionTitle(stringResource(R.string.settings_lyrics_source))
-    LyricsSource.entries.forEach { option ->
-        val label = stringResource(
-            when (option) {
-                LyricsSource.OfflineOnly -> R.string.settings_lyrics_offline
-                LyricsSource.OfflineAndOnline -> R.string.settings_lyrics_online
-            },
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = NavaSpacing.touch)
-                .clickable { onSelect(option) }
-                .semantics { contentDescription = label }
-                .padding(horizontal = NavaSpacing.lg),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RadioButton(
-                selected = source == option,
-                onClick = { onSelect(option) },
-                colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colorScheme.primary),
+    SettingSegments(
+        title = stringResource(R.string.settings_lyrics_source),
+        options = LyricsSource.entries.map { option ->
+            option to stringResource(
+                when (option) {
+                    LyricsSource.OfflineOnly -> R.string.settings_lyrics_offline
+                    LyricsSource.OfflineAndOnline -> R.string.settings_lyrics_online
+                },
             )
-            Text(text = label, style = MaterialTheme.typography.bodyLarge)
-        }
-    }
+        },
+        selected = source,
+        onSelect = onSelect,
+        anchor = "lyrics_source",
+    )
     Text(
         text = stringResource(R.string.settings_lyrics_online_body),
         modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
@@ -279,6 +274,7 @@ internal fun PlaybackExtraSection(
         body = stringResource(R.string.settings_pause_noisy_body),
         checked = pauseOnNoisy,
         onCheckedChange = onPauseOnNoisy,
+        anchor = "pause_noisy",
     )
     Text(
         text = stringResource(R.string.settings_gapless_note),
@@ -297,11 +293,13 @@ internal fun PrivacyExtraSection(
         title = stringResource(R.string.settings_clear_search),
         body = stringResource(R.string.settings_clear_search_body),
         onConfirm = onClearSearch,
+        anchor = "clear_search",
     )
     ConfirmAction(
         title = stringResource(R.string.settings_clear_plays),
         body = stringResource(R.string.settings_clear_plays_body),
         onConfirm = onClearPlays,
+        anchor = "clear_plays",
     )
 }
 
@@ -313,6 +311,7 @@ internal fun PrivacyPolicyBlock() {
     Text(
         text = privacyLabel,
         modifier = Modifier
+            .settingsAnchor("privacy_policy")
             .fillMaxWidth()
             .heightIn(min = NavaSpacing.touch)
             .clickable(role = Role.Button) { privacy = true }
@@ -357,7 +356,9 @@ internal fun AboutSection(versionName: String) {
     val version = stringResource(R.string.settings_version, versionName)
     Text(
         text = version,
-        modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
+        modifier = Modifier
+            .settingsAnchor("about_version")
+            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
         style = MaterialTheme.typography.bodyLarge,
     )
     Text(
@@ -377,6 +378,7 @@ internal fun AboutSection(versionName: String) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = NavaSpacing.touch)
+            .settingsAnchor("about_source")
             .clickable(role = Role.Button) { uriHandler.openUri(SOURCE_URL) }
             .semantics { contentDescription = sourceCd }
             .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
@@ -390,6 +392,7 @@ internal fun AboutSection(versionName: String) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = NavaSpacing.touch)
+            .settingsAnchor("about_oss")
             .clickable(role = Role.Button) { licences = true }
             .semantics { contentDescription = oss }
             .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
@@ -412,10 +415,12 @@ private fun ConfirmAction(
     title: String,
     body: String,
     onConfirm: () -> Unit,
+    anchor: String? = null,
 ) {
     var open by remember { mutableStateOf(false) }
+    val anchored = if (anchor == null) Modifier else Modifier.settingsAnchor(anchor)
     Column(
-        modifier = Modifier
+        modifier = anchored
             .fillMaxWidth()
             .heightIn(min = NavaSpacing.touch)
             .clickable(role = Role.Button) { open = true }
@@ -508,8 +513,10 @@ internal fun LabeledSlider(
     steps: Int,
     description: String,
     onChange: (Float) -> Unit,
+    anchor: String? = null,
 ) {
-    Column(modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs)) {
+    val anchored = if (anchor == null) Modifier else Modifier.settingsAnchor(anchor)
+    Column(modifier = anchored.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs)) {
         Text(text = title, style = MaterialTheme.typography.bodyLarge)
         Text(text = description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Slider(

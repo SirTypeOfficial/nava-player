@@ -39,6 +39,8 @@ The navigation pill uses the same glass tokens: Home, Library, and Folders, with
 
 States: default, pressed, selected (multi-select is Phase 2, leave the parameter off until then). `clusterCount > 1` shows badge `×{count}`. Duration is `m:ss` under one hour and `h:mm:ss` at or above one hour.
 
+A song row can take a swipe target. Swipe toward the layout end and toward the layout start run the actions saved in Settings (defaults: Like, and Add to queue). The reveal is coloured, the icon is labelled, and the threshold ticks a haptic. The row springs back. Reorder mode and the queue do not use this swipe. The same actions are custom accessibility actions. The whole row stays a button.
+
 ## AlbumCard
 
 | Prop | Type |
@@ -103,11 +105,13 @@ Selected and unselected. Used for source and chats.
 
 ## SettingsCategoryRow
 
-Settings root and the Music folders entry. Leading icon in a 40 dp rounded square (`primaryContainer` / `onPrimaryContainer`), bold title, one-line summary, trailing auto-mirrored chevron. Minimum height 72 dp. Horizontal padding 16 dp. The row is the button. A divider sits under every row except the last, inset to the title.
+Music folders and other nested entries. Leading icon in a 40 dp rounded square (`primaryContainer` / `onPrimaryContainer`), bold title, one-line summary, trailing auto-mirrored chevron. Minimum height 72 dp. Horizontal padding 16 dp. The row is the button. A divider sits under every row except the last, inset to the title.
+
+The settings root uses `SettingsSectionCard` instead: a rounded card, a coloured icon heading, the same title and summary, and a chevron. Minimum height 72 dp. The card is the button. A search field sits above the cards.
 
 ## SettingSwitch
 
-Title, supporting text, trailing switch. Checked track is `colorScheme.primary` and the checked thumb is `onPrimary`. Minimum height 48 dp. The switch carries the content description and the on/off state.
+Title, supporting text, trailing pill switch. Checked track is `colorScheme.primary` and the checked thumb is `onPrimary`. Minimum height 48 dp. The row is one switch: a tap on the title toggles it. A disabled row does not. A choice with two to four options uses a segmented button row instead of a dialog.
 
 ## SectionHeader
 

@@ -50,6 +50,7 @@ import io.github.sirtypeofficial.nava.ui.components.AdaptiveHeader
 import io.github.sirtypeofficial.nava.ui.components.DetailTopBar
 import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
+import io.github.sirtypeofficial.nava.ui.components.toSongSwipe
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
 import io.github.sirtypeofficial.nava.ui.format.isolate
@@ -154,6 +155,7 @@ fun TelegramGroupSongsRoute(
                                 onClick = { viewModel.play(row.copy.id.value) },
                                 onLongClick = openSong,
                                 trailing = { TrackMenuButton(openSong) },
+                                swipe = row.toSongSwipe(),
                             )
                         }
                     }

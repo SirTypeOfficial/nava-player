@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Song rows swipe toward the layout end to like the song and toward the start to add it to the queue. Right-to-left layouts mirror that. Settings, Playback, Swipe actions can set each direction to None, Like, Add to queue, Play next, or Hide. The row shows a coloured icon, ticks at the threshold, confirms with a snackbar, and springs back. Reorder mode and the queue do not use these swipes. TalkBack offers the same actions. English and Persian.
+- Settings opens as rounded cards with a coloured icon for Playback, Library & folders, Appearance, Sources, Telegram, Privacy, and About. A search field at the top finds a setting by its English or Persian title, including ي and ی, and opens that screen with the row highlighted. Choices with a few options use segmented buttons, and switches stay on the whole row. English and Persian.
 - A song’s more button, and a long-press on the song, opens one bottom sheet: cover, title, artist, and a blurred cover on Android 12 and later. The actions are Play next, Add to queue, Add to playlist, Favorite, Go to album, Go to artist, Hide from library with Undo, Share for a file on the phone, and File info. Go to folder stays hidden until that screen exists. From the queue the sheet also has Remove, Move up, and Move down. A Telegram song that is not on the phone has no Share. English and Persian.
 - Library opens with a Liked Songs tile that shows how many songs you have liked, then a list for Playlists, Artists, Albums, Songs, Folders, Telegram, and Recently played. The top of that screen is reserved for pinned folders. English and Persian.
 - The queue has Shuffle, Repeat, Autoplay, and Stop at end of queue. Autoplay is on until you turn it off. Off stops when this list ends. Stop at end of queue stops after the last queued song, even if Repeat is set to all, and then turns itself off. The queue shows Now playing, Next in queue, and Continuing from the album, playlist, or folder you started, with Save and Clear. Save makes a playlist in the order you see; Clear drops the rest of that list and keeps the current song. English and Persian.
@@ -26,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Songs list returns to the top when the sort or the Telegram filter changes. Opening the list again keeps the place you had scrolled to.
 
 ### Fixed
+- Settings section cards are buttons for TalkBack, so each section is announced with its title and can be activated from the card.
 - TalkBack on/off state for queue pills, shuffle, sleep-timer fade, Telegram sources, and crash reports says On or Off (روشن or خاموش). Those labels no longer pick up Compose’s English pseudolocale text. English and Persian.
 - The Library Folders tab lists each paged music folder.
 - Cold start keeps the library database, the settings file, and Telegram off the main thread until the first frame is on screen. The first music scan waits for that frame. Folder lists are paged, and song durations are reused while a list scrolls. Debug builds log `time-to-first-frame` and `time-to-library-ready` under the logcat tag `NavaPerf`.

@@ -12,6 +12,8 @@ import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.settings.MinTrackDuration
 import io.github.sirtypeofficial.nava.settings.ReduceMotionMode
 import io.github.sirtypeofficial.nava.settings.ReplayGainMode
+import io.github.sirtypeofficial.nava.settings.RowSwipeAction
+import io.github.sirtypeofficial.nava.settings.RowSwipeSettings
 import io.github.sirtypeofficial.nava.ui.FakeLibraryRepository
 import io.github.sirtypeofficial.nava.ui.FakeScanner
 import io.github.sirtypeofficial.nava.ui.FakeSettings
@@ -159,6 +161,24 @@ class SettingsViewModelTest {
         assertEquals(emptySet<String>(), viewModel.state.value.libraryScan.includeFolders)
         assertEquals(setOf("Music/Live"), viewModel.state.value.libraryScan.excludeFolders)
         assertEquals(listOf(SyncReason.UserRefresh, SyncReason.UserRefresh), scanner.reasons)
+        collector.cancel()
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `swipe actions round trip`() = runVmTest {
+        val settings = FakeSettings()
+        val viewModel = SettingsViewModel(settings, FakeLibraryRepository())
+        val collector = launch { viewModel.state.collect {} }
+        advanceUntilIdle()
+        assertEquals(RowSwipeSettings(), viewModel.state.value.rowSwipe)
+        viewModel.setSwipeTowardEnd(RowSwipeAction.PlayNext)
+        viewModel.setSwipeTowardStart(RowSwipeAction.Hide)
+        advanceUntilIdle()
+        assertEquals(
+            RowSwipeSettings(towardEnd = RowSwipeAction.PlayNext, towardStart = RowSwipeAction.Hide),
+            viewModel.state.value.rowSwipe,
+        )
         collector.cancel()
         advanceUntilIdle()
     }
