@@ -26,7 +26,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
@@ -154,8 +154,9 @@ fun FolderSongsRoute(
         }
     }
     val pinsRepo = remember { koin.get<PinnedFolderRepository>() }
-    val pinned by pinsRepo.observe().map { rows -> rows.any { it.key == folder } }
-        .collectAsStateWithLifecycle(false)
+    val pinned by remember(pinsRepo, folder) {
+        pinsRepo.observe().map { rows -> rows.any { it.key == folder } }
+    }.collectAsStateWithLifecycle(false)
     val unknownTitle = stringResource(R.string.unknown_title)
     val unknownArtist = stringResource(R.string.unknown_artist)
     val playNextMessage = stringResource(R.string.snackbar_play_next)

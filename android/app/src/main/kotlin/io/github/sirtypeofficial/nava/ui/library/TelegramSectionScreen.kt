@@ -28,7 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -98,8 +98,9 @@ fun TelegramGroupsRoute(
     }
     val groups by viewModel.groups.collectAsStateWithLifecycle()
     val pinsRepo = remember { koin.get<PinnedFolderRepository>() }
-    val pinned by pinsRepo.observe().map { rows -> rows.associateBy { it.key } }
-        .collectAsStateWithLifecycle(emptyMap())
+    val pinned by remember(pinsRepo) {
+        pinsRepo.observe().map { rows -> rows.associateBy { it.key } }
+    }.collectAsStateWithLifecycle(emptyMap())
     val scope = rememberCoroutineScope()
     WithSnackbar(Modifier.fillMaxSize()) { report ->
     val pinShortcut = rememberPinShortcut(report)
@@ -157,8 +158,9 @@ fun TelegramGroupSongsRoute(
         }
     }
     val pinsRepo = remember { koin.get<PinnedFolderRepository>() }
-    val pinned by pinsRepo.observe().map { rows -> rows.any { it.key == groupId } }
-        .collectAsStateWithLifecycle(false)
+    val pinned by remember(pinsRepo, groupId) {
+        pinsRepo.observe().map { rows -> rows.any { it.key == groupId } }
+    }.collectAsStateWithLifecycle(false)
     val scope = rememberCoroutineScope()
     val unknownTitle = stringResource(R.string.unknown_title)
     val unknownArtist = stringResource(R.string.unknown_artist)

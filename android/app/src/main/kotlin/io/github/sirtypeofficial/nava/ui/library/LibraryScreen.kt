@@ -830,8 +830,9 @@ private fun FolderList(
 ) {
     val koin = remember { GlobalContext.get() }
     val pinsRepo = remember { koin.get<PinnedFolderRepository>() }
-    val pinned by pinsRepo.observe().map { rows -> rows.associateBy { it.key } }
-        .collectAsStateWithLifecycle(emptyMap())
+    val pinned by remember(pinsRepo) {
+        pinsRepo.observe().map { rows -> rows.associateBy { it.key } }
+    }.collectAsStateWithLifecycle(emptyMap())
     val scope = rememberCoroutineScope()
     val pinShortcut = rememberPinShortcut(onMessage)
     val internal = stringResource(R.string.settings_internal_storage)
