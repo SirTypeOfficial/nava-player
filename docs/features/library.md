@@ -4,7 +4,7 @@ Milestone: 0.7.0. The Folders tab and folder sort landed in p29. Song, album, an
 
 ## Tabs
 
-The library tab row is Songs, Albums, Artists, Folders, and Playlists. The bottom pill also has a Folders destination that opens the folder list as its own screen. A gear at the top end of Library opens Settings. Folders lists each folder that contains songs and is still allowed by the Music folders include and exclude rules. An empty include list keeps every folder that is not excluded. A folder in both lists is excluded.
+The library tab row is Songs, Albums, Artists, Folders, and Playlists. The bottom pill also has a Folders destination that opens the folder list as its own screen. A gear at the top end of Library opens Settings. Folders lists each folder that contains songs and is still allowed by the Music folders include and exclude rules. The tab reads that list as pages, the same way Songs does. An empty include list keeps every folder that is not excluded. A folder in both lists is excluded.
 
 Each row shows:
 
@@ -48,6 +48,7 @@ A blank artist or album, and the MediaStore text “&lt;unknown&gt;”, is shown
 ## Tests
 
 - `LibraryFoldersTest` — counts, newest song, distinct covers, include/exclude, name and count sorts, natural file-name order, group headers.
+- `LibraryFoldersPagingTest` — the Folders tab shows a folder supplied as a page.
 - `LibraryViewModelTest` — the Folders tab, excluded folders, and saved folder and song sorts.
 - `SettingsRepositoryTest.nextUpAndSongSortRoundTrip` — folder sort and the Folder song sort survive a restart.
 - `HiddenLibraryTest` — hide, unhide, a folder covering subfolders, search, Home, smart playlists, and a playlist row that stays stored.

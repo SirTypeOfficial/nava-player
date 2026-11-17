@@ -503,3 +503,11 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: song/album/artist paging still materializes the filtered snapshot before the first page. Baseline profile is still a hand-written seed until the operator runs `generateFossReleaseBaselineProfile` on an emulator. Measure on the POCO with `am start -W` and `adb logcat -s NavaPerf`.
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-17 — p46 gate: folder paging type mismatch
+- Root cause: `LibraryRoute` collects `viewModel.folders` as `LazyPagingItems<LibraryFolder>` and `FolderList` already takes that type, but `LibraryScreen` and `LibraryColumn` still declared `List<LibraryFolder>`. The page was passed where a list was required, and the list was passed where a page was required, so both debug flavors failed to compile.
+- Status: fixed on `perf/startup-scroll`.
+- Files: `LibraryScreen.kt`.
+- Tests: `LibraryFoldersPagingTest.foldersTabShowsAPagedFolder`.
+- Open: none for this compile break.
+- Operator: `.\gradlew.bat check --console=plain`
+
