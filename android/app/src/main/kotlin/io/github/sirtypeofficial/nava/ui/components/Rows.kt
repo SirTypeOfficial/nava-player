@@ -235,13 +235,11 @@ private fun TrackRowContent(
                             onLongClick = onLongClick,
                         )
                     }.then(
-                        if (extraActions.isEmpty()) {
-                            Modifier
-                        } else {
-                            Modifier.semantics { customActions = extraActions }
+                        Modifier.semantics {
+                            if (extraActions.isNotEmpty()) customActions = extraActions
+                            // Absent means "not selectable". Neighbours must report false.
+                            this.selected = selected
                         },
-                    ).then(
-                        if (selected) Modifier.semantics { this.selected = true } else Modifier,
                     ),
                 )
                 .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),

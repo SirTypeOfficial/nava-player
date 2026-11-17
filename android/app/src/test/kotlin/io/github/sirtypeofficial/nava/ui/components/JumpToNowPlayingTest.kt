@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -113,13 +114,10 @@ class JumpToNowPlayingTest {
 
     @Test
     fun jumpButtonSitsFullyInsideTheHostInLtrAndRtl() {
-        assertJumpButtonInset(LayoutDirection.Ltr)
-        assertJumpButtonInset(LayoutDirection.Rtl)
-    }
-
-    private fun assertJumpButtonInset(direction: LayoutDirection) {
+        // createAndroidComposeRule allows setContent once per activity.
+        val direction = mutableStateOf(LayoutDirection.Ltr)
         compose.setContent {
-            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+            CompositionLocalProvider(LocalLayoutDirection provides direction.value) {
                 val listState = rememberLazyListState()
                 MaterialTheme {
                     Box(
@@ -143,6 +141,13 @@ class JumpToNowPlayingTest {
                 }
             }
         }
+        assertJumpButtonInset(direction.value)
+        direction.value = LayoutDirection.Rtl
+        compose.waitForIdle()
+        assertJumpButtonInset(direction.value)
+    }
+
+    private fun assertJumpButtonInset(direction: LayoutDirection) {
         val host = compose.onNodeWithTag("jump-host").fetchSemanticsNode().boundsInRoot
         val button = compose.onNodeWithContentDescription("Jump to now playing").fetchSemanticsNode().boundsInRoot
         val minTouch = with(compose.density) { 48.dp.toPx() }
