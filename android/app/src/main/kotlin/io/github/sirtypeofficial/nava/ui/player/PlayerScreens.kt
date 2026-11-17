@@ -110,6 +110,7 @@ import io.github.sirtypeofficial.nava.designsystem.LocalNavaShapes
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.designsystem.NavaTokens
 import io.github.sirtypeofficial.nava.ui.components.GlassSurface
+import io.github.sirtypeofficial.nava.ui.library.creditLabel
 import io.github.sirtypeofficial.nava.designsystem.readableAccent
 import io.github.sirtypeofficial.nava.designsystem.tintKeepingContrast
 import io.github.sirtypeofficial.nava.player.RepeatMode
@@ -252,7 +253,13 @@ fun MiniPlayer(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = isolate(state.artist.ifBlank { stringResource(R.string.unknown_artist) }),
+                        text = isolate(
+                            creditLabel(
+                                state.artist,
+                                stringResource(R.string.credits_unknown),
+                                stringResource(R.string.unknown_artist),
+                            ),
+                        ),
                         style = NavaTokens.Type.listCompact.copy(textDirection = TextDirection.Content),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -465,7 +472,13 @@ private fun NowPlayingLayout(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = isolate(state.artist.ifBlank { stringResource(R.string.unknown_artist) }),
+                text = isolate(
+                    creditLabel(
+                        state.artist,
+                        stringResource(R.string.credits_unknown),
+                        stringResource(R.string.unknown_artist),
+                    ),
+                ),
                 style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

@@ -128,7 +128,7 @@ fun TelegramGroupSongsRoute(
                             val row = songs[index] ?: return@items
                             TrackRow(
                                 title = row.copy.title.ifBlank { unknownTitle },
-                                artist = row.copy.artists.joinToString().ifBlank { unknownArtist },
+                                artist = creditLabel(row.copy.artists.joinToString(), stringResource(R.string.credits_unknown), unknownArtist),
                                 durationMs = row.copy.durationMs,
                                 albumId = row.mediaStoreAlbumId,
                                 mediaStoreId = row.mediaStoreId,

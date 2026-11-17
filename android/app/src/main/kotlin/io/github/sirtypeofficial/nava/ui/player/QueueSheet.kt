@@ -49,6 +49,7 @@ import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.ui.components.ReorderableLazyList
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
 import io.github.sirtypeofficial.nava.ui.format.isolate
+import io.github.sirtypeofficial.nava.ui.library.creditLabel
 import io.github.sirtypeofficial.nava.ui.playlist.LibrarySongMenu
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -164,7 +165,9 @@ private fun QueueRow(
                     )
                     if (item.artist.isNotBlank()) {
                         Text(
-                            text = isolate(item.artist),
+                            text = isolate(
+                                creditLabel(item.artist, stringResource(R.string.credits_unknown), item.artist),
+                            ),
                             style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,

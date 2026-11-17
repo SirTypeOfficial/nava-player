@@ -13,6 +13,7 @@ import io.github.sirtypeofficial.nava.library.PlayStatsRepository
 import io.github.sirtypeofficial.nava.local.RescanLibrary
 import io.github.sirtypeofficial.nava.local.ScanProgress
 import io.github.sirtypeofficial.nava.local.SyncReason
+import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.player.platform.EqualizerSupport
 import io.github.sirtypeofficial.nava.settings.AudioSettings
@@ -64,6 +65,7 @@ data class SettingsUiState(
     val pauseOnBecomingNoisy: Boolean = true,
     val equalizer: EqualizerUi = EqualizerUi(),
     val scanning: Boolean = false,
+    val telegramSavedCount: Int = 0,
 )
 
 class SettingsViewModel(
@@ -115,11 +117,13 @@ class SettingsViewModel(
     }
 
     private val folders = repository.observeSongs().map { rows ->
-        rows.groupingBy { parentFolder(it.locatorSummary) }
+        val known = rows.groupingBy { parentFolder(it.locatorSummary) }
             .eachCount()
             .filterKeys { it.isNotEmpty() }
             .map { (path, count) -> KnownFolder(path, count) }
             .sortedBy { it.path }
+        val saved = rows.count { it.copy.source == SourceKind.TelegramDownloaded }
+        known to saved
     }
 
     private val scanningFlow: Flow<Boolean> =
@@ -130,8 +134,8 @@ class SettingsViewModel(
         folders,
         equalizer,
         scanningFlow,
-    ) { noisy, known, eq, scanning ->
-        Extras(noisy, known, eq, scanning)
+    ) { noisy, folderState, eq, scanning ->
+        Extras(noisy, folderState.first, folderState.second, eq, scanning)
     }
 
     val state: StateFlow<SettingsUiState> = combine(
@@ -145,6 +149,7 @@ class SettingsViewModel(
             libraryScan = scan,
             pauseOnBecomingNoisy = extra.pauseOnNoisy,
             knownFolders = extra.knownFolders,
+            telegramSavedCount = extra.telegramSavedCount,
             equalizer = extra.equalizer,
             scanning = extra.scanning,
         )
@@ -278,6 +283,7 @@ class SettingsViewModel(
 private data class Extras(
     val pauseOnNoisy: Boolean,
     val knownFolders: List<KnownFolder>,
+    val telegramSavedCount: Int,
     val equalizer: EqualizerUi,
     val scanning: Boolean,
 )

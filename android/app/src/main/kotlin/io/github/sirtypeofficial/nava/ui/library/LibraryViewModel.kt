@@ -60,6 +60,7 @@ data class LibraryUiState(
     val folderSort: FolderSort = FolderSort.NameAsc,
     val scanFailed: Boolean = false,
     val telegramOnly: Boolean = false,
+    val unknownOnly: Boolean = false,
 )
 
 class LibraryViewModel(
@@ -80,22 +81,27 @@ class LibraryViewModel(
     private var songSort = SongSort()
     private var hideDuplicates = true
     private val telegramOnly = MutableStateFlow(false)
+    private val unknownOnly = MutableStateFlow(false)
+    private var unknownCredits = false
 
     val songs: Flow<PagingData<LibraryRow>> = combine(
         settings.hideDuplicates,
         settings.songSort,
         telegramOnly,
-    ) { hide, sort, telegram ->
+        unknownOnly,
+    ) { hide, sort, telegram, unknown ->
         hideDuplicates = hide
         songSort = sort
-        Triple(hide, sort, telegram)
-    }.flatMapLatest { (hide, sort, telegram) ->
+        unknownCredits = unknown
+        LibraryQuery(
+            hideDuplicates = hide,
+            filter = if (telegram) SourceFilter.Telegram else SourceFilter.All,
+            unknownCredits = unknown,
+        )
+    }.flatMapLatest { query ->
         repository.pagedSongs(
-            LibraryQuery(
-                hideDuplicates = hide,
-                filter = if (telegram) SourceFilter.Telegram else SourceFilter.All,
-            ),
-            ordered = { rows -> sortedSongs(rows, sort) },
+            query,
+            ordered = { rows -> sortedSongs(rows, songSort) },
         )
     }.cachedIn(viewModelScope)
 
@@ -193,6 +199,11 @@ class LibraryViewModel(
         _state.update { it.copy(telegramOnly = enabled) }
     }
 
+    fun setUnknownOnly(enabled: Boolean) {
+        unknownOnly.value = enabled
+        _state.update { it.copy(unknownOnly = enabled) }
+    }
+
     fun hideSong(row: LibraryRow) {
         viewModelScope.launch {
             repository.hideSong(row.copy.id.value, row.mediaStoreId, row.copy.title)
@@ -272,6 +283,7 @@ class LibraryViewModel(
     private fun libraryQuery() = LibraryQuery(
         hideDuplicates = hideDuplicates,
         filter = if (telegramOnly.value) SourceFilter.Telegram else SourceFilter.All,
+        unknownCredits = unknownCredits,
     )
 
     private suspend fun orderedRows(): List<LibraryRow> =

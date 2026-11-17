@@ -183,6 +183,7 @@ fun LibraryRoute(
         onSort = viewModel::setSongSort,
         onFolderSort = viewModel::setFolderSort,
         onTelegramOnly = viewModel::setTelegramOnly,
+        onUnknownOnly = viewModel::setUnknownOnly,
         onHideSong = viewModel::hideSong,
         onHideFolder = viewModel::hideFolder,
         folders = folders,
@@ -235,6 +236,7 @@ fun LibraryScreen(
     onSort: (SongSort) -> Unit,
     onFolderSort: (FolderSort) -> Unit,
     onTelegramOnly: (Boolean) -> Unit,
+    onUnknownOnly: (Boolean) -> Unit = {},
     onHideSong: (LibraryRow) -> Unit,
     onHideFolder: (String, String) -> Unit,
     folders: List<LibraryFolder>,
@@ -279,6 +281,7 @@ fun LibraryScreen(
             onSort = onSort,
             onFolderSort = onFolderSort,
             onTelegramOnly = onTelegramOnly,
+            onUnknownOnly = onUnknownOnly,
             onHideSong = { row ->
                 onHideSong(row)
                 report(hiddenMessage)
@@ -317,6 +320,7 @@ private fun LibraryColumn(
     onSort: (SongSort) -> Unit,
     onFolderSort: (FolderSort) -> Unit,
     onTelegramOnly: (Boolean) -> Unit,
+    onUnknownOnly: (Boolean) -> Unit = {},
     onHideSong: (LibraryRow) -> Unit,
     onHideFolder: (String, String) -> Unit,
     folders: List<LibraryFolder>,
@@ -405,16 +409,27 @@ private fun LibraryColumn(
             AudioAccessBanner(onAllow = onGrant)
         }
         if (state.tab == LibraryTab.Songs && state.access == AccessState.Ready) {
-            FilterChip(
-                selected = state.telegramOnly,
-                onClick = { onTelegramOnly(!state.telegramOnly) },
-                label = { Text(stringResource(R.string.songs_filter_telegram)) },
-                modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-            )
+            Row(modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs)) {
+                FilterChip(
+                    selected = state.telegramOnly,
+                    onClick = { onTelegramOnly(!state.telegramOnly) },
+                    label = { Text(stringResource(R.string.songs_filter_telegram)) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                )
+                FilterChip(
+                    selected = state.unknownOnly,
+                    onClick = { onUnknownOnly(!state.unknownOnly) },
+                    label = { Text(stringResource(R.string.songs_filter_unknown)) },
+                    modifier = Modifier.padding(start = NavaSpacing.sm),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                )
+            }
         }
         Box(modifier = Modifier.weight(1f)) {
             val page = when (state.tab) {
@@ -520,6 +535,7 @@ private fun SongPagingList(
 ) {
     val unknownTitle = stringResource(R.string.unknown_title)
     val unknownArtist = stringResource(R.string.unknown_artist)
+    val unknownCredit = stringResource(R.string.credits_unknown)
     val unknownFolder = stringResource(R.string.folder_unknown)
     val internal = stringResource(R.string.settings_internal_storage)
     val grouped = songSort.field == SongSortField.Folder
@@ -546,7 +562,7 @@ private fun SongPagingList(
                 }
                 TrackRow(
                     title = row.copy.title.ifBlank { unknownTitle },
-                    artist = row.copy.artists.joinToString().ifBlank { unknownArtist },
+                    artist = creditLabel(row.copy.artists.joinToString(), unknownCredit, unknownArtist),
                     durationMs = row.copy.durationMs,
                     albumId = row.mediaStoreAlbumId,
                     mediaStoreId = row.mediaStoreId,
@@ -601,7 +617,7 @@ private fun ArtistPagingList(artists: LazyPagingItems<Artist>, onArtist: (String
         ) { index ->
             val artist = artists[index] ?: return@items
             TrackRow(
-                title = artist.name.ifBlank { stringResource(R.string.unknown_artist) },
+                title = creditLabel(artist.name, stringResource(R.string.credits_unknown), stringResource(R.string.unknown_artist)),
                 artist = pluralStringResource(R.plurals.song_count, artist.trackCount, artist.trackCount),
                 durationMs = null,
                 onClick = { onArtist(artist.id.value) },
@@ -645,13 +661,19 @@ private fun AlbumGrid(albums: LazyPagingItems<Album>, onAlbum: (String) -> Unit)
                         corner = NavaRadius.small,
                     )
                     Text(
-                        text = isolate(album.title.ifBlank { stringResource(R.string.unknown_album) }),
+                        text = isolate(creditLabel(album.title, stringResource(R.string.credits_unknown), stringResource(R.string.unknown_album))),
                         style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Content),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = isolate(album.artistName.orEmpty().ifBlank { stringResource(R.string.unknown_artist) }),
+                        text = isolate(
+                            creditLabel(
+                                album.artistName,
+                                stringResource(R.string.credits_unknown),
+                                stringResource(R.string.unknown_artist),
+                            ),
+                        ),
                         style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

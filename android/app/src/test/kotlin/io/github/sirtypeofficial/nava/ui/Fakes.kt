@@ -172,6 +172,12 @@ internal class FakeSettings(initial: Boolean = true) : SettingsRepository {
         telegramSession.value = had
     }
 
+    private val telegramPrompt = MutableStateFlow(true)
+    override val showTelegramSourcesPrompt: Flow<Boolean> = telegramPrompt
+    override suspend fun setShowTelegramSourcesPrompt(show: Boolean) {
+        telegramPrompt.value = show
+    }
+
     private val audio = MutableStateFlow(AudioSettings())
     override val audioSettings: Flow<AudioSettings> = audio
     override suspend fun setAudioSettings(value: AudioSettings) {
@@ -363,6 +369,15 @@ internal class FakeLibraryRepository(
     override suspend fun telegramFileIds(): Map<String, Int> = emptyMap()
     override suspend fun linkedLocalCopy(copyId: CopyId): String? = null
     override suspend fun telegramLocalLinks(): Map<String, String> = emptyMap()
+    override suspend fun externalKnown(sourceId: String): List<io.github.sirtypeofficial.nava.library.ExternalKnown> =
+        emptyList()
+    override suspend fun replaceExternalScan(
+        sourceId: String,
+        presentDocumentUris: Set<String>,
+        changed: List<LocalCopyDraft>,
+        nowEpochMs: Long,
+    ): SyncReport = SyncReport(0, 0, 0)
+    override suspend fun retainExternalSources(prefix: String, keepSourceIds: Set<String>) = Unit
     private val hidden = MutableStateFlow<List<io.github.sirtypeofficial.nava.library.HiddenItem>>(emptyList())
     override fun observeHidden(): Flow<List<io.github.sirtypeofficial.nava.library.HiddenItem>> = hidden
     override suspend fun hideFolder(path: String, label: String) {

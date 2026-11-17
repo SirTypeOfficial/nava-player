@@ -23,6 +23,9 @@ class SettingsRepositoryTest {
     fun hideDuplicatesAbsentIsOnAndExplicitValuesStay() = runTest {
         val absent = DataStoreSettingsRepository(InMemoryPreferencesStore())
         assertEquals(true, absent.hideDuplicates.first())
+        assertEquals(true, absent.showTelegramSourcesPrompt.first())
+        absent.setShowTelegramSourcesPrompt(false)
+        assertEquals(false, absent.showTelegramSourcesPrompt.first())
         absent.setHideDuplicates(false)
         assertEquals(false, absent.hideDuplicates.first())
         absent.setHideDuplicates(true)

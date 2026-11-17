@@ -105,7 +105,9 @@ private fun AlbumBody(
     onAddToQueue: (Int) -> Unit,
 ) {
     val playLabel = stringResource(R.string.album_play_cd, state.title)
-    val title = isolate(state.title.ifBlank { stringResource(R.string.unknown_album) })
+    val title = isolate(
+        creditLabel(state.title, stringResource(R.string.credits_unknown), stringResource(R.string.unknown_album)),
+    )
     val listState = rememberLazyListState()
     val showingList = !state.loading && !state.missing
     val accent = rememberArtworkAccent(state.mediaStoreAlbumId)?.let { Color(it) }
@@ -137,7 +139,9 @@ private fun AlbumBody(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        val artist = state.artistName
+                        val artist = state.artistName?.let {
+                            creditLabel(it, stringResource(R.string.credits_unknown), stringResource(R.string.unknown_artist))
+                        }
                         if (!artist.isNullOrBlank()) {
                             val artistId = state.artistId
                             if (artistId == null) {
@@ -170,7 +174,11 @@ private fun AlbumBody(
                 itemsIndexed(state.tracks, key = { _, row -> row.copy.id.value }, contentType = { _, _ -> "song" }) { index, row ->
                     TrackRow(
                         title = row.copy.title.ifBlank { stringResource(R.string.unknown_title) },
-                        artist = row.copy.artists.joinToString().ifBlank { stringResource(R.string.unknown_artist) },
+                        artist = creditLabel(
+                            row.copy.artists.joinToString(),
+                            stringResource(R.string.credits_unknown),
+                            stringResource(R.string.unknown_artist),
+                        ),
                         durationMs = row.copy.durationMs,
                         trackNumber = index + 1,
                         albumId = row.mediaStoreAlbumId,
@@ -240,7 +248,9 @@ private fun ArtistBody(
     onAddToQueue: (Int) -> Unit,
 ) {
     val playLabel = stringResource(R.string.artist_play_all_cd, state.name)
-    val title = isolate(state.name.ifBlank { stringResource(R.string.unknown_artist) })
+    val title = isolate(
+        creditLabel(state.name, stringResource(R.string.credits_unknown), stringResource(R.string.unknown_artist)),
+    )
     val listState = rememberLazyListState()
     val showingList = !state.loading && !state.missing
     val accent = rememberArtworkAccent(state.albums.firstOrNull()?.mediaStoreAlbumId)?.let { Color(it) }
@@ -301,7 +311,13 @@ private fun ArtistBody(
                                         corner = NavaRadius.small,
                                     )
                                     Text(
-                                        text = isolate(album.title),
+                                        text = isolate(
+                                            creditLabel(
+                                                album.title,
+                                                stringResource(R.string.credits_unknown),
+                                                stringResource(R.string.unknown_album),
+                                            ),
+                                        ),
                                         style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Content),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -321,7 +337,11 @@ private fun ArtistBody(
                 itemsIndexed(state.tracks, key = { _, row -> row.copy.id.value }, contentType = { _, _ -> "song" }) { index, row ->
                     TrackRow(
                         title = row.copy.title.ifBlank { stringResource(R.string.unknown_title) },
-                        artist = row.copy.artists.joinToString().ifBlank { stringResource(R.string.unknown_artist) },
+                        artist = creditLabel(
+                            row.copy.artists.joinToString(),
+                            stringResource(R.string.credits_unknown),
+                            stringResource(R.string.unknown_artist),
+                        ),
                         durationMs = row.copy.durationMs,
                         albumId = row.mediaStoreAlbumId,
                         mediaStoreId = row.mediaStoreId,

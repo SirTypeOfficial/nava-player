@@ -13,6 +13,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +27,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
@@ -47,6 +49,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -90,6 +96,7 @@ fun HomeRoute(
     onSmartPlaylist: (SmartList) -> Unit,
     onTelegram: () -> Unit,
     onSettings: () -> Unit,
+    onOpenSources: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val koin = remember { GlobalContext.get() }
@@ -104,6 +111,8 @@ fun HomeRoute(
             permissions = AndroidDevicePermissions(context.applicationContext),
             ioDispatcher = koin.get<NavaDispatchers>().io,
             hideDuplicates = koin.get<SettingsRepository>().hideDuplicates,
+            telegramPrompt = koin.get<SettingsRepository>().showTelegramSourcesPrompt,
+            settings = koin.get<SettingsRepository>(),
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -144,6 +153,11 @@ fun HomeRoute(
         onPlayNext = viewModel::playNext,
         onAddToQueue = viewModel::addToQueue,
         onGrant = requestAccess,
+        onOpenSources = {
+            viewModel.dismissTelegramMusic()
+            onOpenSources()
+        },
+        onDismissTelegram = viewModel::dismissTelegramMusic,
     )
 }
 
@@ -162,6 +176,8 @@ fun HomeScreen(
     onPlayNext: (String) -> Unit,
     onAddToQueue: (String) -> Unit,
     onGrant: () -> Unit,
+    onOpenSources: () -> Unit = {},
+    onDismissTelegram: () -> Unit = {},
 ) {
     val reduced = reducedMotion()
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -208,6 +224,9 @@ fun HomeScreen(
                 Column(Modifier.fillMaxSize().padding(padding)) {
                 if (state.needsPermission) {
                     AudioAccessBanner(onAllow = onGrant)
+                }
+                if (state.showTelegramMusic) {
+                    TelegramMusicCard(onOpen = onOpenSources, onDismiss = onDismissTelegram)
                 }
                 when {
                     state.loading && state.shelves.isEmpty() -> HomeSkeleton(
@@ -279,6 +298,40 @@ private fun EmptyHome(modifier: Modifier, onScan: () -> Unit, onTelegram: () -> 
                 .padding(horizontal = NavaSpacing.lg),
         ) {
             Text(stringResource(R.string.home_action_telegram))
+        }
+    }
+}
+
+@Composable
+private fun TelegramMusicCard(onOpen: () -> Unit, onDismiss: () -> Unit) {
+    val title = stringResource(R.string.home_telegram_music_title)
+    val body = stringResource(R.string.home_telegram_music_body)
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm)
+            .semantics {
+                role = Role.Button
+                contentDescription = "$title. $body"
+            }
+            .clickable(onClick = onOpen),
+    ) {
+        Column(Modifier.padding(NavaSpacing.lg)) {
+            Text(text = title, style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = NavaSpacing.xs),
+            )
+            TextButton(
+                onClick = onOpen,
+                modifier = Modifier.heightIn(min = NavaSpacing.touch),
+            ) { Text(stringResource(R.string.home_telegram_music_action)) }
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = NavaSpacing.touch),
+            ) { Text(stringResource(R.string.home_telegram_music_dismiss)) }
         }
     }
 }

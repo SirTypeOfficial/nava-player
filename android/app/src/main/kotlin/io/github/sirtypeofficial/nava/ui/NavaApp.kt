@@ -242,6 +242,7 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                     onSmartPlaylist = { nav.navigate(smartPlaylistRoute(it)) },
                     onTelegram = { nav.navigate(TELEGRAM) { launchSingleTop = true } },
                     onSettings = { nav.openSettings() },
+                    onOpenSources = { nav.navigate(SettingsDestination.Sources.route) { launchSingleTop = true } },
                 )
                 }
             }
