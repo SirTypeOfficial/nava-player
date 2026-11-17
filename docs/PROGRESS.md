@@ -563,7 +563,7 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
 ### 2026-11-17 — p36 track context bottom sheet
-- Status: implemented on `feat/track-context-sheet`. Gradle was not run (operator runs the gate).
+- Status: implemented on `feat/track-context-sheet`. `.\gradlew.bat check --console=plain` passed on 2026-11-17.
 - Files: `TrackContextSheet` replaces song overflow menus on songs, album, artist, playlist, folder, chat, search, Home long-press, and the queue. Hide returns the stored key so Undo can restore it. Share uses a content URI or FileProvider. English and Persian.
 - Tests: `TrackContextActionsTest` (local, Telegram downloaded, Telegram remote, queue), `TrackHideViewModelTest` (hide then undo), `TrackContextSheetTest` (long-press opens the sheet and each action is labelled).
 - Open: not run on a device. Go to folder stays hidden until p38. Home and playlist rows do not carry a file path, so Share on a Home card can no-op, and a Telegram playlist row is treated as remote. Below API 31 the header blur is a scrim.

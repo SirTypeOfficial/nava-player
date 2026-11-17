@@ -9,14 +9,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performLongClick
+import androidx.compose.ui.test.performTouchInput
 import io.github.sirtypeofficial.nava.designsystem.NavaTheme
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -26,7 +26,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [30], qualifiers = "en", application = Application::class)
+@Config(sdk = [30], qualifiers = "en-w480dp-h2000dp", application = Application::class)
 class TrackContextSheetTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
@@ -66,7 +66,8 @@ class TrackContextSheetTest {
                 }
             }
         }
-        compose.onNode(hasText("Night Drive") and hasClickAction()).performLongClick()
+        compose.onNode(hasText("Night Drive", substring = true) and hasClickAction())
+            .performTouchInput { longClick() }
         compose.waitForIdle()
         listOf(
             "Play next",
