@@ -130,7 +130,13 @@ class PlaybackWidgetBridge(
             return true
         }
         val saved = withContext(Dispatchers.IO) { readResumeFile() } ?: return false
-        controller.restorePaused(saved.mediaIds.map(::CopyId), saved.index, saved.positionMs)
+        controller.restorePaused(
+            saved.mediaIds.map(::CopyId),
+            saved.index,
+            saved.positionMs,
+            saved.shuffle,
+            saved.repeat,
+        )
         controller.toggle()
         return true
     }

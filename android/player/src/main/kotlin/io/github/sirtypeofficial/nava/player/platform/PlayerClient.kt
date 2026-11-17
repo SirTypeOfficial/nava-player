@@ -25,7 +25,12 @@ interface PlayerClient {
     var onEnded: (() -> Unit)?
 
     fun setTrack(mediaId: String, uri: String, playWhenReady: Boolean)
-    fun setQueue(items: List<ClientItem>, startIndex: Int, playWhenReady: Boolean)
+    fun setQueue(
+        items: List<ClientItem>,
+        startIndex: Int,
+        playWhenReady: Boolean,
+        startPositionMs: Long = 0L,
+    )
 
     /**
      * Item to prepare after the current one, or null when playback should end

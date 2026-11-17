@@ -131,6 +131,7 @@ fun playerModule(context: Context): Module = module {
                 }
             },
             blocked = { uri -> isShizukuPlaybackUri(uri) && !ShizukuAudioGate.canPlay() },
+            present = { uri -> uriStillPresent(context, uri) },
         )
     }
     single<PlayerController> { get<AndroidPlayerController>() }

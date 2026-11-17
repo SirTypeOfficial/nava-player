@@ -12,9 +12,17 @@ import kotlin.test.assertTrue
 class ResumeTest {
     @Test
     fun roundTripKeepsIndexAndPosition() {
-        val state = ResumeState(listOf("a", "b", "c"), 1, 12_500)
+        val state = ResumeState(listOf("a", "b", "c"), 1, 12_500, shuffle = true, repeat = RepeatMode.One)
         val decoded = ResumeCodec.decode(ResumeCodec.encode(state))
         assertEquals(state, decoded)
+    }
+
+    @Test
+    fun versionOneFilesStillRestoreWithoutShuffle() {
+        val decoded = ResumeCodec.decode("1\n1\n12500\na\nb\n")
+        assertEquals(ResumeState(listOf("a", "b"), 1, 12_500), decoded)
+        assertEquals(false, decoded!!.shuffle)
+        assertEquals(RepeatMode.Off, decoded.repeat)
     }
 
     @Test

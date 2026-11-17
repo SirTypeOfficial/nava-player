@@ -6,10 +6,16 @@ package io.github.sirtypeofficial.nava.player.platform
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.CopyIds
 import io.github.sirtypeofficial.nava.model.NavaError
+import io.github.sirtypeofficial.nava.player.ArmedSleep
 import io.github.sirtypeofficial.nava.player.DefaultQueueManager
 import io.github.sirtypeofficial.nava.player.PlayRequest
+import io.github.sirtypeofficial.nava.player.RepeatMode
 import io.github.sirtypeofficial.nava.player.SleepTimer
 import io.github.sirtypeofficial.nava.player.SleepTimerMode
+import io.github.sirtypeofficial.nava.player.SleepTimerStore
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -138,11 +144,88 @@ class PlayerControllerTest {
     fun restoreStaysPausedAtTheSavedPosition() {
         val fake = FakePlayerClient()
         val controller = AndroidPlayerController(DefaultQueueManager(), fake)
-        controller.restorePaused(listOf(CopyId("ms:external:1"), CopyId("ms:external:2")), 1, 12_000)
+        controller.restorePaused(
+            listOf(CopyId("ms:external:1"), CopyId("ms:external:2")),
+            1,
+            12_000,
+            shuffle = true,
+            repeat = RepeatMode.All,
+        )
         assertFalse(controller.state.value.isPlaying)
         assertEquals(1, controller.state.value.currentIndex)
         assertEquals(12_000L, controller.state.value.positionMs)
+        assertEquals(12_000L, fake.positionMs)
         assertEquals(listOf("ms:external:1", "ms:external:2"), fake.items.map { it.mediaId })
+        assertTrue(controller.state.value.shuffle)
+        assertEquals(RepeatMode.All, controller.state.value.repeat)
+    }
+
+    @Test
+    fun restoreSkipsAMissingFileAndKeepsThePosition() {
+        val fake = FakePlayerClient()
+        val controller = AndroidPlayerController(
+            DefaultQueueManager(),
+            fake,
+            uriOf = { id -> if (id.value == "gone") null else "content://media/external/audio/media/${id.value}" },
+            present = { uri -> !uri.endsWith("later") },
+        )
+        controller.restorePaused(
+            listOf(CopyId("gone"), CopyId("keep"), CopyId("later")),
+            0,
+            9_500,
+            shuffle = true,
+            repeat = RepeatMode.One,
+        )
+        assertEquals(listOf("keep"), fake.items.map { it.mediaId })
+        assertEquals(9_500L, fake.positionMs)
+        assertFalse(controller.state.value.isPlaying)
+        assertEquals(0, controller.state.value.currentIndex)
+        assertTrue(controller.state.value.shuffle)
+        assertEquals(RepeatMode.One, controller.state.value.repeat)
+        assertEquals(listOf("keep"), controller.state.value.queue.map { it.copyId.value })
+    }
+
+    @Test
+    fun restoreDoesNothingWhenEveryFileIsGone() {
+        val fake = FakePlayerClient()
+        val controller = AndroidPlayerController(
+            DefaultQueueManager(),
+            fake,
+            uriOf = { null },
+        )
+        controller.restorePaused(listOf(CopyId("gone")), 0, 4_000)
+        assertTrue(fake.items.isEmpty())
+        assertTrue(controller.state.value.queue.isEmpty())
+        assertFalse(controller.state.value.isPlaying)
+    }
+
+    @Test
+    fun flushSavesThePolledPositionShuffleAndRepeat() {
+        val fake = FakePlayerClient()
+        val controller = AndroidPlayerController(DefaultQueueManager(), fake)
+        controller.play(PlayRequest(listOf(CopyId("ms:external:1"), CopyId("ms:external:2")), 0, null, false))
+        controller.setShuffle(true)
+        controller.cycleRepeat()
+        fake.positionMs = 42_000
+        val file = File.createTempFile("nava-resume", ".txt")
+        file.deleteOnExit()
+        val resume = PlaybackResume(
+            controller = controller,
+            store = FileResumeStore(file),
+            sleep = SleepTimer(clock = { 0L }),
+            sleepStore = object : SleepTimerStore {
+                override fun read(): ArmedSleep? = null
+                override fun write(armed: ArmedSleep?) = Unit
+            },
+            scope = CoroutineScope(Dispatchers.Unconfined),
+        )
+        resume.flush()
+        val saved = FileResumeStore(file).read()
+        assertEquals(42_000L, saved!!.positionMs)
+        assertEquals(listOf("ms:external:1", "ms:external:2"), saved.mediaIds)
+        assertEquals(0, saved.index)
+        assertTrue(saved.shuffle)
+        assertEquals(RepeatMode.All, saved.repeat)
     }
 
     @Test
@@ -204,14 +287,19 @@ private class FakePlayerClient : PlayerClient {
         nextItem = item
     }
 
-    override fun setQueue(items: List<ClientItem>, startIndex: Int, playWhenReady: Boolean) {
+    override fun setQueue(
+        items: List<ClientItem>,
+        startIndex: Int,
+        playWhenReady: Boolean,
+        startPositionMs: Long,
+    ) {
         this.items.clear()
         this.items += items
         nextItem = null
         val current = items.getOrNull(startIndex)
         mediaId = current?.mediaId
         uri = current?.uri
-        positionMs = 0
+        positionMs = startPositionMs.coerceAtLeast(0L)
         isPlaying = playWhenReady
         listener?.invoke(this)
     }
