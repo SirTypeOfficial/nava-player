@@ -67,7 +67,6 @@ fun NavHostController.selectShellDestination(route: String): ShellSelect {
         return ShellSelect.Switched
     }
     if (currentDestination?.route == route) return ShellSelect.AtRoot
-    val routes = entries.map { it.destination.route }
     if (!routeOnBackStack(routes, route)) {
         navigate(route) {
             launchSingleTop = true

@@ -482,8 +482,6 @@
     <string name="home_open_cd">باز کردن %1$s</string>
     <string name="home_play_cd">پخش %1$s</string>
     <string name="home_loading">قفسه&#x200c;ها آماده می&#x200c;شوند</string>
-    <string name="home_empty_title">موسیقی&#x200c;ات این&#x200c;جا می&#x200c;آید</string>
-    <string name="home_empty_body">موسیقی این گوشی را بررسی کن. آنچه تلگرام روی همین گوشی ذخیره کرده در کتابخانه می&#x200c;ماند.</string>
     <string name="home_action_scan">بررسی موسیقی</string>
     <string name="home_action_telegram">باز کردن تلگرام</string>
     <string name="home_failed_title">خانه بار نشد</string>

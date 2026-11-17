@@ -714,3 +714,11 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: not run on a device. Search still focuses the field and shows the keyboard from the round button.
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-18 — q7 gate: Home shelf order, brace, and shell routes
+- Root cause: `HomeShelfBlock` had one extra `}` after the LazyRow, so the next `}` was illegal at the top level. `selectShellDestination` declared `routes` twice. `ordersLimitsAndHidesEmptyShelves` still expected Most played before Recently added; `buildHome` already uses the approved order. `HomeShelfVisibilityTest` imported the removed top-level `assertDoesNotExist`. Shelf titles that go through `isolate()` are not an exact `onNodeWithText` match, and a folder row's parent line is only on the unmerged semantics tree. The empty-home sign-in test still looked for the old empty copy; the screen now shows the onboarding card.
+- Status: fixed. `.\gradlew.bat check --console=plain` passed (foss and gms unit tests, lint).
+- Files: `HomeCards.kt`, `ShellNavigation.kt`, `HomeShelvesTest.kt`, `HomeShelfVisibilityTest.kt`, `TelegramSignInHiddenTest.kt`, `values/strings.xml`, `values-fa/strings.xml`.
+- Tests: `HomeShelvesTest`, `HomeShelfVisibilityTest`, `TelegramSignInHiddenTest`, `TelegramSignInHiddenFaTest`. Full `check` after the fix.
+- Open: not run on a device.
+- Operator: `.\gradlew.bat check --console=plain`
+

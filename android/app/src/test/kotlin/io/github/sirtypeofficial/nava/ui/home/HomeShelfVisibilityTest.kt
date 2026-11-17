@@ -4,7 +4,6 @@
 package io.github.sirtypeofficial.nava.ui.home
 
 import android.app.Application
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.assertCountEquals
@@ -13,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import io.github.sirtypeofficial.nava.designsystem.NavaTheme
+import io.github.sirtypeofficial.nava.designsystem.ThemeSettings
 import io.github.sirtypeofficial.nava.library.HomeItem
 import io.github.sirtypeofficial.nava.library.HomeShelf
 import io.github.sirtypeofficial.nava.library.HomeShelfKind
@@ -26,7 +26,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [30], qualifiers = "en", application = Application::class)
+@Config(sdk = [30], qualifiers = "en-w600dp-h2000dp", application = Application::class)
 class HomeShelfVisibilityTest {
     @get:Rule
     val compose = createComposeRule()
@@ -141,13 +141,13 @@ class HomeShelfVisibilityTest {
             ),
         )
         compose.onNodeWithText("New from Telegram").assertIsDisplayed()
-        compose.onNodeWithText("From chat").assertIsDisplayed()
+        compose.onNodeWithText("From chat", substring = true).assertIsDisplayed()
     }
 
     @Test
     fun twoMusicFoldersShowDifferentParents() {
         compose.setContent {
-            NavaTheme {
+            NavaTheme(settings = ThemeSettings(reduceMotion = true)) {
                 androidx.compose.foundation.layout.Column {
                     FolderTreeRow(
                         folder = LibraryFolder("SD card/Songs/Music", "Music", 2, 0, emptyList()),
@@ -166,17 +166,17 @@ class HomeShelfVisibilityTest {
                 }
             }
         }
-        compose.onNodeWithTag("folder_parent_SD card/Songs/Music").assertIsDisplayed()
-        compose.onNodeWithTag("folder_parent_Telegram/Music").assertIsDisplayed()
-        compose.onNodeWithText("SD card/Songs").assertIsDisplayed()
-        compose.onNodeWithText("Telegram").assertIsDisplayed()
+        compose.onNodeWithTag("folder_parent_SD card/Songs/Music", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("folder_parent_Telegram/Music", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("SD card/Songs", substring = true, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Telegram", substring = true, useUnmergedTree = true).assertIsDisplayed()
         compose.onAllNodesWithContentDescription("Play Music").assertCountEquals(2)
         compose.onAllNodesWithContentDescription("Shuffle Music").assertCountEquals(2)
     }
 
     private fun show(state: HomeUiState) {
         compose.setContent {
-            NavaTheme {
+            NavaTheme(settings = ThemeSettings(reduceMotion = true)) {
                 HomeScreen(
                     state = state,
                     onAlbum = {},

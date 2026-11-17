@@ -81,7 +81,7 @@ class TelegramSignInHiddenTest {
     @Test
     fun emptyHomeHasNoOpenTelegramAction() {
         showEmptyHome()
-        compose.onNodeWithText("Scan this phone. Music Telegram already saved on it stays in your library.").assertExists()
+        compose.onNodeWithText("Allow access to the music on this phone. If Telegram saved songs in a private folder, Shizuku can read that folder too.").assertExists()
         compose.onNodeWithText("Scan music").assertExists()
         compose.onNodeWithText("Open Telegram").assertDoesNotExist()
         compose.onNodeWithText("Sign in").assertDoesNotExist()
@@ -172,7 +172,7 @@ class TelegramSignInHiddenFaTest {
             }
         }
         compose.onNodeWithText(
-            "موسیقی این گوشی را بررسی کن. آنچه تلگرام روی همین گوشی ذخیره کرده در کتابخانه می\u200cماند.",
+            "اجازه بده موسیقی این گوشی بررسی شود. اگر تلگرام آهنگ‌ها را در پوشهٔ خصوصی ذخیره کرده، شیزوکو می‌تواند همان پوشه را بخواند.",
         ).assertExists()
         compose.onNodeWithText("باز کردن تلگرام").assertDoesNotExist()
         compose.onNodeWithText("ورود").assertDoesNotExist()

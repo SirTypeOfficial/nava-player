@@ -153,7 +153,6 @@ internal fun HomeShelfBlock(
             }
         }
     }
-}
 
 @Composable
 private fun JumpGrid(

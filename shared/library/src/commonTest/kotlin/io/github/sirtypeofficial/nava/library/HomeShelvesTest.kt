@@ -81,8 +81,8 @@ class HomeShelvesTest {
             listOf(
                 HomeShelfKind.ContinueListening,
                 HomeShelfKind.RecentlyPlayed,
-                HomeShelfKind.MostPlayed,
                 HomeShelfKind.RecentlyAdded,
+                HomeShelfKind.MostPlayed,
                 HomeShelfKind.Mixes,
             ),
             model.shelves.map { it.kind },

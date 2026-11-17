@@ -500,8 +500,6 @@
     <string name="home_open_cd">Open %1$s</string>
     <string name="home_play_cd">Play %1$s</string>
     <string name="home_loading">Gathering your shelves</string>
-    <string name="home_empty_title">Your music will land here</string>
-    <string name="home_empty_body">Scan this phone. Music Telegram already saved on it stays in your library.</string>
     <string name="home_action_scan">Scan music</string>
     <string name="home_action_telegram">Open Telegram</string>
     <string name="home_failed_title">Home did not load</string>
