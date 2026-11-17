@@ -3,6 +3,7 @@
 
 package io.github.sirtypeofficial.nava.ui.library
 
+import android.app.Application
 import io.github.sirtypeofficial.nava.library.LibraryQuery
 import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
@@ -22,7 +23,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [30])
+@Config(sdk = [30], application = Application::class)
 class FolderJumpTest {
     @Test
     fun navigationArgumentRoundTripsPersianAndSpecialCharacters() {
