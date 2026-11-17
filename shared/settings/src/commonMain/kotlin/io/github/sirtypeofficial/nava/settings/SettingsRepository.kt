@@ -49,6 +49,10 @@ interface SettingsRepository {
     val nextUpRule: Flow<String>
     suspend fun setNextUpRule(value: String)
 
+    /** When the queue ends, follow the next-up rule. Default on. */
+    val autoplay: Flow<Boolean>
+    suspend fun setAutoplay(enabled: Boolean)
+
     val songSort: Flow<SongSort>
     suspend fun setSongSort(sort: SongSort)
 
@@ -243,6 +247,12 @@ class DataStoreSettingsRepository(
         store.edit { prefs -> prefs[NEXT_UP] = value }
     }
 
+    override val autoplay: Flow<Boolean> = store.data.map { prefs -> prefs[AUTOPLAY] ?: true }
+
+    override suspend fun setAutoplay(enabled: Boolean) {
+        store.edit { prefs -> prefs[AUTOPLAY] = enabled }
+    }
+
     override val songSort: Flow<SongSort> = store.data.map { prefs ->
         SongSort(songSortFieldOf(prefs[SONG_SORT]), prefs[SONG_SORT_DESC] ?: false)
     }
@@ -435,6 +445,7 @@ private fun artworkBlurOf(value: Float?): Float {
 
 private val CRASH_REPORTS = booleanPreferencesKey("crash_reports_enabled")
 private val NEXT_UP = stringPreferencesKey("next_up_rule")
+private val AUTOPLAY = booleanPreferencesKey("autoplay")
 private val SONG_SORT = stringPreferencesKey("song_sort")
 private val SONG_SORT_DESC = booleanPreferencesKey("song_sort_desc")
 private val FOLDER_SORT = stringPreferencesKey("folder_sort")

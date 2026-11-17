@@ -344,6 +344,10 @@ fun NowPlayingScreen(
     onAudioOutput: () -> Unit = {},
     onSpeed: (Float) -> Unit = {},
     onPitch: (Float) -> Unit = {},
+    onAutoplay: (Boolean) -> Unit = {},
+    onStopAtEnd: (Boolean) -> Unit = {},
+    onSaveQueue: () -> Unit = {},
+    onClearQueue: () -> Unit = {},
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
@@ -403,6 +407,10 @@ fun NowPlayingScreen(
                 onAudioOutput = onAudioOutput,
                 onSpeed = onSpeed,
                 onPitch = onPitch,
+                onAutoplay = onAutoplay,
+                onStopAtEnd = onStopAtEnd,
+                onSaveQueue = onSaveQueue,
+                onClearQueue = onClearQueue,
             )
                 }
             }
@@ -441,6 +449,10 @@ private fun NowPlayingLayout(
     onAudioOutput: () -> Unit,
     onSpeed: (Float) -> Unit,
     onPitch: (Float) -> Unit,
+    onAutoplay: (Boolean) -> Unit,
+    onStopAtEnd: (Boolean) -> Unit,
+    onSaveQueue: () -> Unit,
+    onClearQueue: () -> Unit,
 ) {
     var queueOpen by remember { mutableStateOf(false) }
     var sleepOpen by remember { mutableStateOf(false) }
@@ -650,6 +662,12 @@ private fun NowPlayingLayout(
             onRemove = onRemove,
             onPlayNext = onPlayNext,
             onAddToQueue = onAddToQueue,
+            onShuffle = onShuffle,
+            onRepeat = onRepeat,
+            onAutoplay = onAutoplay,
+            onStopAtEnd = onStopAtEnd,
+            onSave = onSaveQueue,
+            onClear = onClearQueue,
         )
     }
     if (sleepOpen) {

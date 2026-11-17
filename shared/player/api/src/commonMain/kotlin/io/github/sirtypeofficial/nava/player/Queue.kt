@@ -40,6 +40,9 @@ data class PlayerState(
     val repeat: RepeatMode,
     val speed: Float,
     val error: NavaError?,
+    val autoplay: Boolean = true,
+    val stopAtEnd: Boolean = false,
+    val contextLabel: String? = null,
 )
 
 data class QueueSnapshot(
@@ -50,6 +53,8 @@ data class QueueSnapshot(
     val repeat: RepeatMode,
     val contextLabel: String?,
     val context: QueueContext? = null,
+    val autoplay: Boolean = true,
+    val stopAtEnd: Boolean = false,
 )
 
 interface QueueManager {
@@ -62,7 +67,11 @@ interface QueueManager {
     fun jump(index: Int)
     fun setShuffle(enabled: Boolean)
     fun cycleRepeat()
-    fun onTrackEnded()
+    fun setAutoplay(enabled: Boolean)
+    fun setStopAtEnd(enabled: Boolean)
+    fun clearUpcomingContext()
+    fun upcomingCopyIds(): List<CopyId>
+    fun onTrackEnded(): QueueEndDecision
     fun skipNext(): Int?
     fun skipPrevious(positionMs: Long): Int?
 }
@@ -82,6 +91,9 @@ interface PlayerController {
     fun removeAt(index: Int)
     fun setShuffle(enabled: Boolean)
     fun cycleRepeat()
+    fun setAutoplay(enabled: Boolean)
+    fun setStopAtEnd(enabled: Boolean)
+    fun clearUpcomingContext()
     fun stop()
     fun restorePaused(ids: List<CopyId>, index: Int, positionMs: Long)
 }
@@ -117,6 +129,8 @@ class DefaultQueueManager(
             repeat = current.repeat,
             contextLabel = request.contextLabel,
             context = request.context,
+            autoplay = current.autoplay,
+            stopAtEnd = current.stopAtEnd,
         )
         resetListen()
     }
@@ -217,30 +231,62 @@ class DefaultQueueManager(
         _snapshot.value = snap.copy(repeat = next)
     }
 
-    override fun onTrackEnded() {
+    override fun setAutoplay(enabled: Boolean) {
         val snap = _snapshot.value
-        if (snap.entries.isEmpty() || snap.currentIndex < 0) return
-        if (snap.repeat == RepeatMode.One) return
-        val next = snap.currentIndex + 1
-        val index = when {
-            next <= snap.entries.lastIndex -> next
-            snap.repeat == RepeatMode.All -> 0
-            else -> snap.currentIndex
-        }
-        _snapshot.value = snap.copy(currentIndex = index)
+        if (snap.autoplay == enabled) return
+        _snapshot.value = snap.copy(autoplay = enabled)
     }
 
-    override fun skipNext(): Int? {
+    override fun setStopAtEnd(enabled: Boolean) {
         val snap = _snapshot.value
-        if (snap.entries.isEmpty() || snap.currentIndex < 0) return null
-        val next = snap.currentIndex + 1
-        val index = when {
-            next <= snap.entries.lastIndex -> next
-            snap.repeat == RepeatMode.All -> 0
-            else -> return null
+        if (snap.stopAtEnd == enabled) return
+        _snapshot.value = snap.copy(stopAtEnd = enabled)
+    }
+
+    override fun clearUpcomingContext() {
+        val snap = _snapshot.value
+        val current = snap.entries.getOrNull(snap.currentIndex)
+        val entries = withoutUpcomingContext(snap.entries, snap.currentIndex)
+        val kept = entries.map { it.entryId }.toSet()
+        val index = if (current == null) -1 else entries.indexOfFirst { it.entryId == current.entryId }
+        _snapshot.value = snap.copy(
+            entries = entries,
+            unshuffled = snap.unshuffled.filter { it.entryId in kept },
+            currentIndex = index,
+        )
+    }
+
+    override fun upcomingCopyIds(): List<CopyId> = upcomingPlaylistIds(_snapshot.value.entries, _snapshot.value.currentIndex)
+
+    override fun onTrackEnded(): QueueEndDecision = applyEnd(skipping = false)
+
+    override fun skipNext(): Int? {
+        val decision = applyEnd(skipping = true)
+        return when (decision.kind) {
+            QueueEndKind.Advance, QueueEndKind.Wrap -> decision.index
+            else -> null
         }
-        _snapshot.value = snap.copy(currentIndex = index)
-        return index
+    }
+
+    private fun applyEnd(skipping: Boolean): QueueEndDecision {
+        val snap = _snapshot.value
+        val decision = decideTrackEnd(
+            currentIndex = snap.currentIndex,
+            lastIndex = snap.entries.lastIndex,
+            repeat = snap.repeat,
+            autoplay = snap.autoplay,
+            stopAtEnd = snap.stopAtEnd,
+            skipping = skipping,
+        )
+        val index = when (decision.kind) {
+            QueueEndKind.Advance, QueueEndKind.Wrap -> decision.index
+            else -> snap.currentIndex
+        }
+        val stopAtEnd = if (decision.clearStopAtEnd) false else snap.stopAtEnd
+        if (index != snap.currentIndex || stopAtEnd != snap.stopAtEnd) {
+            _snapshot.value = snap.copy(currentIndex = index, stopAtEnd = stopAtEnd)
+        }
+        return decision
     }
 
     override fun skipPrevious(positionMs: Long): Int? {

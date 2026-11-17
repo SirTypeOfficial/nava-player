@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -72,6 +73,8 @@ import io.github.sirtypeofficial.nava.ui.shell.shellStackOwner
 import io.github.sirtypeofficial.nava.local.ShizukuAvailability
 import io.github.sirtypeofficial.nava.local.platform.ShizukuAudioGate
 import io.github.sirtypeofficial.nava.BuildConfig
+import io.github.sirtypeofficial.nava.R
+import io.github.sirtypeofficial.nava.library.PlaylistRepository
 import io.github.sirtypeofficial.nava.local.platform.localLyricsReader
 import io.github.sirtypeofficial.nava.settings.lrcLibUserAgent
 import io.github.sirtypeofficial.nava.ui.player.FileLyricsCache
@@ -148,6 +151,7 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
             favorites = koin.get(),
             sleep = koin.get(),
             settings = koin.get(),
+            playlists = koin.get<PlaylistRepository>(),
             ioDispatcher = koin.get<NavaDispatchers>().io,
             lyricsReader = localLyricsReader(context.contentResolver),
             lyricsOnline = LrcLibHttp(lrcLibUserAgent(BuildConfig.VERSION_NAME))::lookup,
@@ -203,6 +207,7 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
         androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(activity, audioPermission())
     } == true
     val lyricsState by nowPlaying.lyrics.collectAsStateWithLifecycle()
+    val savedQueueName = stringResource(R.string.queue_saved_name)
     val routes = nav.shellRoutes()
     val reduced = reducedMotion()
     val fade = tween<Float>(if (reduced) 0 else 200)
@@ -516,6 +521,10 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                 onAudioOutput = { context.openAudioOutput() },
                 onSpeed = nowPlaying::setSpeed,
                 onPitch = nowPlaying::setPitch,
+                onAutoplay = nowPlaying::setAutoplay,
+                onStopAtEnd = nowPlaying::setStopAtEnd,
+                onSaveQueue = { nowPlaying.saveUpcoming(savedQueueName) },
+                onClearQueue = nowPlaying::clearContinuing,
                 sharedTransitionScope = sharedScope,
                 animatedVisibilityScope = this,
             )

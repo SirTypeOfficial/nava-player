@@ -6,11 +6,14 @@ package io.github.sirtypeofficial.nava.player.platform
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.NavaError
 import io.github.sirtypeofficial.nava.player.DefaultQueueManager
+import io.github.sirtypeofficial.nava.player.GaplessSuccessor
 import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.PlayerState
+import io.github.sirtypeofficial.nava.player.QueueEndKind
 import io.github.sirtypeofficial.nava.player.QueueEntry
-import io.github.sirtypeofficial.nava.player.RepeatMode
+import io.github.sirtypeofficial.nava.player.decideTrackEnd
+import io.github.sirtypeofficial.nava.player.gaplessSuccessor
 import io.github.sirtypeofficial.nava.player.SleepTick
 import io.github.sirtypeofficial.nava.player.SleepTimer
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,8 +58,22 @@ class AndroidPlayerController(
     }
 
     override fun next() {
+        val before = queue.snapshot.value
+        val decision = decideTrackEnd(
+            currentIndex = before.currentIndex,
+            lastIndex = before.entries.lastIndex,
+            repeat = before.repeat,
+            autoplay = before.autoplay,
+            stopAtEnd = before.stopAtEnd,
+            skipping = true,
+        )
         val index = queue.skipNext()
-        if (index == null) client.pause() else show(index, play = true)
+        if ((decision.kind == QueueEndKind.Advance || decision.kind == QueueEndKind.Wrap) && index != null) {
+            show(index, play = true)
+        } else {
+            client.pause()
+            applyGapless(queue.snapshot.value.currentIndex)
+        }
         publish()
     }
 
@@ -119,13 +136,40 @@ class AndroidPlayerController(
 
     override fun cycleRepeat() {
         queue.cycleRepeat()
+        applyGapless(queue.snapshot.value.currentIndex)
         publish()
+    }
+
+    override fun setAutoplay(enabled: Boolean) {
+        queue.setAutoplay(enabled)
+        applyGapless(queue.snapshot.value.currentIndex)
+        publish()
+    }
+
+    override fun setStopAtEnd(enabled: Boolean) {
+        queue.setStopAtEnd(enabled)
+        applyGapless(queue.snapshot.value.currentIndex)
+        publish()
+    }
+
+    override fun clearUpcomingContext() {
+        queue.clearUpcomingContext()
+        val after = queue.snapshot.value
+        if (after.entries.isEmpty() || after.currentIndex < 0) {
+            loadedIds = emptyList()
+            client.setNext(null)
+            client.stop()
+            publish()
+        } else {
+            show(after.currentIndex, client.isPlaying)
+        }
     }
 
     override fun stop() {
         sleep.onStop()
         queue.stop()
         loadedIds = emptyList()
+        client.setNext(null)
         client.stop()
         publish()
     }
@@ -153,17 +197,27 @@ class AndroidPlayerController(
             return
         }
         val before = queue.snapshot.value
+        val decision = decideTrackEnd(
+            currentIndex = before.currentIndex,
+            lastIndex = before.entries.lastIndex,
+            repeat = before.repeat,
+            autoplay = before.autoplay,
+            stopAtEnd = before.stopAtEnd,
+            skipping = false,
+        )
         queue.onTrackEnded()
         val after = queue.snapshot.value
-        when {
-            before.repeat == RepeatMode.One -> {
+        when (decision.kind) {
+            QueueEndKind.RepeatCurrent -> {
                 client.seekTo(0)
                 client.play()
+                applyGapless(after.currentIndex)
             }
-            after.currentIndex != before.currentIndex ||
-                (before.repeat == RepeatMode.All && before.currentIndex == before.entries.lastIndex) ->
-                show(after.currentIndex, play = true)
-            else -> client.pause()
+            QueueEndKind.Advance, QueueEndKind.Wrap -> show(after.currentIndex, play = true)
+            QueueEndKind.FillNextUp, QueueEndKind.Stop -> {
+                client.pause()
+                applyGapless(after.currentIndex)
+            }
         }
         publish()
     }
@@ -235,6 +289,7 @@ class AndroidPlayerController(
             loadedIds = ids
             client.setQueue(items, index, play)
         }
+        applyGapless(index)
         publish()
     }
 
@@ -261,6 +316,7 @@ class AndroidPlayerController(
         client.error = null
         loadedIds = listOf(entry.copyId.value)
         client.setQueue(listOf(itemFor(entry.copyId, uri)), 0, play)
+        applyGapless(0)
         publish()
     }
 
@@ -294,6 +350,29 @@ class AndroidPlayerController(
             repeat = snap.repeat,
             speed = 1f,
             error = client.error,
+            autoplay = snap.autoplay,
+            stopAtEnd = snap.stopAtEnd,
+            contextLabel = snap.contextLabel,
         )
+    }
+
+    private fun applyGapless(index: Int) {
+        val snap = queue.snapshot.value
+        val successor = gaplessSuccessor(
+            currentIndex = index,
+            lastIndex = snap.entries.lastIndex,
+            repeat = snap.repeat,
+            autoplay = snap.autoplay,
+            stopAtEnd = snap.stopAtEnd,
+        )
+        val item = when (successor) {
+            is GaplessSuccessor.Index -> {
+                val entry = snap.entries.getOrNull(successor.index)
+                val uri = entry?.let { uriOf(it.copyId) }
+                if (entry == null || uri == null) null else itemFor(entry.copyId, uri)
+            }
+            GaplessSuccessor.NextUp, GaplessSuccessor.None -> null
+        }
+        client.setNext(item)
     }
 }

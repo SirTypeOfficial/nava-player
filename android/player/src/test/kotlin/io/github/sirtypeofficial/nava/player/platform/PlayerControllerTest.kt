@@ -45,6 +45,26 @@ class PlayerControllerTest {
     }
 
     @Test
+    fun gaplessSetNextRespectsAutoplayAndStopAtEnd() {
+        val fake = FakePlayerClient()
+        val controller = AndroidPlayerController(DefaultQueueManager(), fake)
+        val first = CopyIds.mediaStore("external", 1)
+        val second = CopyIds.mediaStore("external", 2)
+        controller.play(PlayRequest(listOf(first, second), 0, "Album", false))
+        assertEquals(second.value, fake.next?.mediaId)
+        controller.setStopAtEnd(true)
+        assertEquals(second.value, fake.next?.mediaId)
+        controller.jumpTo(1)
+        assertEquals(null, fake.next?.mediaId)
+        controller.setStopAtEnd(false)
+        assertEquals(null, fake.next?.mediaId)
+        controller.cycleRepeat()
+        assertEquals(first.value, fake.next?.mediaId)
+        controller.setStopAtEnd(true)
+        assertEquals(null, fake.next?.mediaId)
+    }
+
+    @Test
     fun playReachesIsPlaying() {
         val fake = FakePlayerClient()
         val controller = AndroidPlayerController(DefaultQueueManager(), fake)
@@ -178,9 +198,16 @@ private class FakePlayerClient : PlayerClient {
         setQueue(listOf(ClientItem(mediaId, uri)), 0, playWhenReady)
     }
 
+    var next: ClientItem? = null
+
+    override fun setNext(item: ClientItem?) {
+        next = item
+    }
+
     override fun setQueue(items: List<ClientItem>, startIndex: Int, playWhenReady: Boolean) {
         this.items.clear()
         this.items += items
+        next = null
         val current = items.getOrNull(startIndex)
         mediaId = current?.mediaId
         uri = current?.uri

@@ -147,6 +147,12 @@ internal class FakeSettings(initial: Boolean = true) : SettingsRepository {
         nextUp.value = value
     }
 
+    private val autoplayValues = MutableStateFlow(true)
+    override val autoplay: Flow<Boolean> = autoplayValues
+    override suspend fun setAutoplay(enabled: Boolean) {
+        autoplayValues.value = enabled
+    }
+
     private val sort = MutableStateFlow(SongSort())
     override val songSort: Flow<SongSort> = sort
     override suspend fun setSongSort(value: SongSort) {
@@ -313,6 +319,17 @@ internal class FakePlayerController : PlayerController {
     }
 
     override fun cycleRepeat() = Unit
+
+    override fun setAutoplay(enabled: Boolean) {
+        stateFlow.value = stateFlow.value.copy(autoplay = enabled)
+    }
+
+    override fun setStopAtEnd(enabled: Boolean) {
+        stateFlow.value = stateFlow.value.copy(stopAtEnd = enabled)
+    }
+
+    override fun clearUpcomingContext() = Unit
+
     override fun stop() = Unit
     override fun restorePaused(ids: List<CopyId>, index: Int, positionMs: Long) = Unit
 }
