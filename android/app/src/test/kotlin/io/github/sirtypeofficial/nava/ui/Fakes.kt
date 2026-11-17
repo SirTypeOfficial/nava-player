@@ -224,10 +224,12 @@ internal class FakePermissions(var granted: Boolean) : DevicePermissions {
 internal class FakeScanner : LibraryScanner {
     val reasons = mutableListOf<SyncReason>()
     var failure: Exception? = null
+    var report = io.github.sirtypeofficial.nava.local.SyncReport(0, 0, 0)
     override val scanProgress: StateFlow<ScanProgress> = MutableStateFlow(ScanProgress.Idle)
-    override suspend fun scan(reason: SyncReason) {
+    override suspend fun scan(reason: SyncReason): io.github.sirtypeofficial.nava.local.SyncReport {
         reasons += reason
         failure?.let { throw it }
+        return report
     }
 }
 
@@ -347,7 +349,11 @@ internal class FakeLibraryRepository(
     ): SyncReport = SyncReport(0, 0, 0)
     override suspend fun updateMediaStoreHashes(updates: List<MediaStoreHashUpdate>, nowEpochMs: Long) = Unit
     override suspend fun finishMediaStoreScan(generation: String, nowEpochMs: Long) = Unit
-    override suspend fun readMeta(key: String): String? = null
+    val meta = mutableMapOf<String, String>()
+    override suspend fun readMeta(key: String): String? = meta[key]
+    override suspend fun writeMeta(key: String, value: String) {
+        meta[key] = value
+    }
     override suspend fun upsertTelegramTracks(messages: List<TelegramAudio>, nowEpochMs: Long) = Unit
     override suspend fun removeTelegramExcept(keepChatIds: Set<Long>) = Unit
     override suspend fun removeAllTelegram() = Unit

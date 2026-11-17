@@ -15,6 +15,7 @@ data class SyncReport(
     val upserted: Int,
     val removed: Int,
     val failed: Int,
+    val kept: Int = upserted,
 )
 
 enum class SourceAvailability { Available, PermissionMissing, Empty, Failed }

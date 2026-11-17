@@ -5,7 +5,12 @@
 
 package io.github.sirtypeofficial.nava.ui
 
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
@@ -26,11 +31,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
@@ -55,6 +64,14 @@ import io.github.sirtypeofficial.nava.ui.shell.shellSearchSelected
 import io.github.sirtypeofficial.nava.ui.shell.shellTabFor
 import io.github.sirtypeofficial.nava.local.platform.localLyricsReader
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
+import io.github.sirtypeofficial.nava.ui.access.AndroidDevicePermissions
+import io.github.sirtypeofficial.nava.ui.access.AudioAccess
+import io.github.sirtypeofficial.nava.ui.access.MusicAccessScreen
+import io.github.sirtypeofficial.nava.ui.access.applicationSettingsIntent
+import io.github.sirtypeofficial.nava.ui.access.audioAccess
+import io.github.sirtypeofficial.nava.ui.access.audioPermission
+import io.github.sirtypeofficial.nava.ui.access.findActivity
+import io.github.sirtypeofficial.nava.ui.access.notificationPermission
 import io.github.sirtypeofficial.nava.ui.home.HomeRoute
 import io.github.sirtypeofficial.nava.ui.library.AlbumRoute
 import io.github.sirtypeofficial.nava.ui.library.ArtistRoute
@@ -127,6 +144,40 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
     }
     val playlistSnackbar = rememberPlaylistSnackbar()
     val playerState by nowPlaying.state.collectAsStateWithLifecycle()
+    val audioPermissions = remember { AndroidDevicePermissions(context.applicationContext) }
+    var audioGranted by remember { mutableStateOf(audioPermissions.audioGranted()) }
+    var askedAudio by remember { mutableStateOf(false) }
+    var onboardingDone by remember { mutableStateOf(audioGranted) }
+    val audioLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        askedAudio = true
+        audioGranted = granted
+        onboardingDone = true
+    }
+    val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    var askedNotification by remember { mutableStateOf(false) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                audioGranted = audioPermissions.audioGranted()
+                if (audioGranted) onboardingDone = true
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(playerState.isPlaying) {
+        val permission = notificationPermission() ?: return@LaunchedEffect
+        if (!playerState.isPlaying || askedNotification) return@LaunchedEffect
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@LaunchedEffect
+        askedNotification = true
+        val allowed = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+        if (!allowed) notificationLauncher.launch(permission)
+    }
+    val showOnboarding = !audioGranted && !onboardingDone
+    val showRationale = context.findActivity()?.let { activity ->
+        androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(activity, audioPermission())
+    } == true
     val lyricsState by nowPlaying.lyrics.collectAsStateWithLifecycle()
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
@@ -152,6 +203,18 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
             .background(MaterialTheme.colorScheme.background)
             .consumeWindowInsets(WindowInsets.navigationBars),
     ) {
+        if (showOnboarding) {
+            MusicAccessScreen(
+                permanentlyDenied = audioAccess(false, askedAudio, showRationale) == AudioAccess.PermanentlyDenied,
+                onAllow = {
+                    if (audioAccess(false, askedAudio, showRationale) == AudioAccess.PermanentlyDenied) {
+                        context.startActivity(context.applicationSettingsIntent())
+                    } else {
+                        audioLauncher.launch(audioPermission())
+                    }
+                },
+            )
+        } else {
         NavHost(
             navController = nav,
             startDestination = ShellTab.Home.route,
@@ -259,6 +322,9 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                         },
                         onOpenHidden = {
                             nav.navigate(HIDDEN_ITEMS_ROUTE) { launchSingleTop = true }
+                        },
+                        onOpenScanReport = {
+                            nav.navigate(SettingsDestination.ScanReport.route) { launchSingleTop = true }
                         },
                         viewModel = settingsViewModel(parent),
                     )
@@ -395,6 +461,7 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                 .align(Alignment.BottomCenter)
                 .padding(bottom = if (onNowPlaying) NavaSpacing.lg else chromePad + NavaTokens.Space.s8),
         )
+        }
     }
     }
     }

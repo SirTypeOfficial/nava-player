@@ -349,6 +349,38 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Tests: `NavaStyleTest` (defaults, scale and intensity clamp, scrim below API 31); `ShellChromeTest` (Home, Library, Folders, Search labels)
 - Open: operator runs `.\gradlew.bat check` and `.\gradlew.bat :android:app:assembleGmsDebug`. DataStore keys for the new theme fields are left for p40. No new strings.
 
+### 2026-11-17 — p42 local scan on Android 13+ and manual rescan
+- Root cause: Home never asked for audio on first launch, and a grant made in system Settings did not start a scan. The MediaStore query dropped null and zero durations, dropped public-folder audio that was not flagged as music, and skipped a later scan after an empty one had stored its generation. “&lt;unknown&gt;” was stored and shown as the artist or album.
+- Status: implemented. Gradle was not run in this session.
+- Files: `MediaStoreMusicSource`, `ScanPolicy`, `LibraryAccess`, `MusicAccessScreen`, Home and Library screens, Settings scan report, credit mapping, en + fa strings.
+- Tests: `ScanPolicyTest`, `MediaStoreMusicSourceTest`, `MediaCreditTest`, `AudioAccessTest`, `HomeViewModelTest`, `LibraryViewModelTest`, `ScanReportViewModelTest`. Not run here.
+- Open: duration is probed only when the store left it empty; a large library pays that cost on the IO dispatcher. Onboarding is remembered for the process, so a denial shows again after the process dies. Rows already stored as “&lt;unknown&gt;” display correctly and are rewritten on the next scan.
+- Operator: `.\gradlew.bat testAndroidHostTest testDebugUnitTest :android:app:testFossDebugUnitTest :android:app:testGmsDebugUnitTest :android:app:assembleFossDebug :android:app:assembleGmsDebug :android:app:lintFossDebug :android:player:lintDebug :android:telegram:lintDebug :android:app:verifyFossGoogleFree --console=plain`
+
+### 2026-11-17 — p42 scan report encode does not compile
+- Root cause: `ScanReport.encode` is an extension in `io.github.sirtypeofficial.nava.local`. `MediaStoreMusicSource` imported the type and not the extension, so `:android:local:compileDebugKotlin` failed with unresolved `encode` when writing `LAST_SCAN_REPORT`.
+- Status: fixed in source. Compile was not re-run here (the shell hook blocked Gradle).
+- Files: `android/local/.../MediaStoreMusicSource.kt`
+- Tests: `ScanPolicyTest` already round-trips `encode` / `decodeScanReport`.
+- Open: operator re-runs `:android:local:compileDebugKotlin`, then the full gate. No user-facing change.
+- Operator: `.\gradlew.bat check` then `.\gradlew.bat :android:app:assembleGmsDebug --console=plain`
+
+### 2026-11-17 — p42 gate: rescan delegate and MediaStore scan tests
+- Root cause: `LibrarySettingsPage` stored the rescan count in `var found by remember { mutableStateOf<Int?>(null) }` without importing `setValue`, so both app flavors failed to compile. `observeSongs` orders by title, so the Telegram-folder test expected insertion order (`Saved`, `Clip`) and failed the equality check. Robolectric's media provider rejects `image/jpeg` inserted into the audio collection (`Invalid mimeType`), which aborted the null-duration test before the scan. Non-audio MIME rejection stays in `ScanPolicyTest`. `ObserverDebounceTest` called experimental coroutine test APIs without opt-in.
+- Status: fixed in source. The failing Gradle task was not re-run here when the shell hook blocked it.
+- Files: `SettingsScreen.kt`; `MediaStoreMusicSourceTest.kt`; `ObserverDebounceTest.kt`
+- Tests: `MediaStoreMusicSourceTest` looks songs up by title. The JPEG insert is gone because that collection cannot store it. `ScanPolicyTest` still covers `isScannableAudio`.
+- Open: operator re-runs the gate. No user-facing change.
+- Operator: `.\gradlew.bat :android:local:testDebugUnitTest --tests "io.github.sirtypeofficial.nava.local.platform.MediaStoreMusicSourceTest" --console=plain` then `.\gradlew.bat check` and `.\gradlew.bat :android:app:assembleGmsDebug --console=plain`
+
+### 2026-11-17 — p42 NewApi on MediaStore volume names
+- Root cause: `MediaStore.getExternalVolumeNames` is API 29. The call sat in an if-expression whose condition was a local copy of `SDK_INT` (`api >= R`). Lint's NewApi check does not treat that copy as a version guard, so the call was checked against minSdk 26 and `:android:local:lintDebug` failed. Runtime was already API 30+; `volumesToQuery` still ignores reported names below 30.
+- Status: fixed in source. `:android:local:lintDebug` was blocked by the shell hook, so it was not re-run here.
+- Files: `android/local/.../MediaStoreMusicSource.kt` (`externalVolumeNames` uses a direct `SDK_INT` check, same shape as `generation()`).
+- Tests: no new unit test; the failure is lint, not scan behavior. `ScanPolicyTest` still covers `volumesToQuery`.
+- Open: operator re-runs the gate. No user-facing change.
+- Operator: `.\gradlew.bat :android:local:lintDebug --console=plain`
+
 ### 2026-11-17 — Vendored Superpowers process skills
 - Status: done.
 - Files: .cursor/skills/vendor/superpowers/{systematic-debugging,test-driven-development,verification-before-completion,writing-plans}, NOTICE.md, LICENSE (MIT); docs/SKILLS.md.

@@ -10,4 +10,6 @@
     <string name="auto_artists">هنرمندها</string>
     <string name="auto_songs">قطعه&#x200c;ها</string>
     <string name="auto_favorites">علاقه&#x200c;مندی&#x200c;ها</string>
+    <string name="player_unknown_artist">هنرمند ناشناس</string>
+    <string name="player_unknown_album">آلبوم ناشناس</string>
 </resources>

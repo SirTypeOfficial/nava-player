@@ -18,6 +18,7 @@ import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueContext
 import io.github.sirtypeofficial.nava.ui.access.DevicePermissions
 import io.github.sirtypeofficial.nava.ui.access.LibraryScanner
+import io.github.sirtypeofficial.nava.ui.access.scanAfterResume
 import java.util.TimeZone
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CancellationException
@@ -68,6 +69,8 @@ class HomeViewModel(
     init {
         if (permissions.audioGranted()) {
             viewModelScope.launch { scanner.scan(SyncReason.ColdStart) }
+        } else {
+            mutable.update { it.copy(needsPermission = true) }
         }
         viewModelScope.launch {
             combine(
@@ -88,12 +91,27 @@ class HomeViewModel(
         ticks.tryEmit(Unit)
     }
 
+    /** Re-check audio access. A grant made in system Settings starts a scan. */
+    fun onResume() {
+        val granted = permissions.audioGranted()
+        val wasGranted = !mutable.value.needsPermission
+        mutable.update { it.copy(needsPermission = !granted) }
+        if (scanAfterResume(wasGranted, granted)) {
+            viewModelScope.launch {
+                scanner.scan(SyncReason.AfterPermission)
+                refresh()
+            }
+        } else {
+            refresh()
+        }
+    }
+
     fun consumePermissionRequest() {
         mutable.update { it.copy(needsPermission = false) }
     }
 
     fun onPermissionResult(granted: Boolean) {
-        mutable.update { it.copy(needsPermission = false) }
+        mutable.update { it.copy(needsPermission = !granted) }
         if (!granted) return
         viewModelScope.launch {
             scanner.scan(SyncReason.AfterPermission)

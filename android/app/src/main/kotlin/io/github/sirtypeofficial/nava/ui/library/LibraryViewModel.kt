@@ -9,6 +9,7 @@ import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import io.github.sirtypeofficial.nava.library.LibraryQuery
 import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.local.RescanLibrary
 import io.github.sirtypeofficial.nava.local.ScanProgress
 import io.github.sirtypeofficial.nava.local.SyncReason
 import io.github.sirtypeofficial.nava.model.Album
@@ -31,7 +32,9 @@ import io.github.sirtypeofficial.nava.ui.playback.playVisible
 import io.github.sirtypeofficial.nava.ui.playback.sortedSongs
 import io.github.sirtypeofficial.nava.ui.access.DevicePermissions
 import io.github.sirtypeofficial.nava.ui.access.LibraryScanner
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -69,6 +72,10 @@ class LibraryViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(LibraryUiState())
     val state: StateFlow<LibraryUiState> = _state.asStateFlow()
+    private val found = MutableSharedFlow<Int>(extraBufferCapacity = 1)
+    val foundSongs: Flow<Int> = found
+    private var scanJob: Job? = null
+    private val rescanLibrary = RescanLibrary { scanner.scan(it) }
     private var nextUp = NextUpRule.SameContext
     private var songSort = SongSort()
     private var hideDuplicates = true
@@ -125,7 +132,7 @@ class LibraryViewModel(
                         is ScanProgress.Scanning -> current.copy(
                             scanning = true,
                             scanDone = progress.done,
-                            scanTotal = progress.total,
+                            scanTotal = if (progress.phase == 1) progress.total else current.scanTotal,
                             loading = false,
                         )
                     }
@@ -166,6 +173,12 @@ class LibraryViewModel(
     }
 
     fun retryScan() = refresh(SyncReason.UserRefresh)
+
+    fun rescan() = refresh(SyncReason.UserRefresh)
+
+    fun cancelScan() {
+        scanJob?.cancel()
+    }
 
     fun setSongSort(sort: SongSort) {
         viewModelScope.launch { settings.setSongSort(sort) }
@@ -236,10 +249,16 @@ class LibraryViewModel(
     }
 
     private fun refresh(reason: SyncReason) {
-        viewModelScope.launch {
+        scanJob?.cancel()
+        scanJob = viewModelScope.launch {
             _state.update { it.copy(loading = false, scanFailed = false) }
             try {
-                scanner.scan(reason)
+                val report = if (reason == SyncReason.UserRefresh) {
+                    rescanLibrary.rescan()
+                } else {
+                    scanner.scan(reason)
+                }
+                if (reason == SyncReason.UserRefresh) found.tryEmit(report.kept)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -98,8 +98,32 @@ class HomeViewModelTest {
         viewModel.scan()
         assertTrue(viewModel.state.value.needsPermission)
         assertTrue(scanner.reasons.isEmpty())
+        viewModel.onPermissionResult(false)
+        assertTrue(viewModel.state.value.needsPermission)
+        assertTrue(scanner.reasons.isEmpty())
         permissions.granted = true
         viewModel.onPermissionResult(true)
+        advanceUntilIdle()
+        assertEquals(listOf(SyncReason.AfterPermission), scanner.reasons)
+        assertFalse(viewModel.state.value.needsPermission)
+    }
+
+    @Test
+    fun `resume after a settings grant scans`() = runVmTest {
+        val scanner = FakeScanner()
+        val permissions = FakePermissions(false)
+        val viewModel = homeVm(
+            FakeHome(HomeModel(Greeting.Morning, emptyList(), null)),
+            FakePlayerController(),
+            scanner,
+            granted = false,
+            permissions = permissions,
+        )
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value.needsPermission)
+        assertTrue(scanner.reasons.isEmpty())
+        permissions.granted = true
+        viewModel.onResume()
         advanceUntilIdle()
         assertEquals(listOf(SyncReason.AfterPermission), scanner.reasons)
         assertFalse(viewModel.state.value.needsPermission)

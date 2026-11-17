@@ -4,6 +4,7 @@
 package io.github.sirtypeofficial.nava.ui.library
 
 import io.github.sirtypeofficial.nava.local.SyncReason
+import io.github.sirtypeofficial.nava.local.SyncReport
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.ui.FakeLibraryRepository
 import io.github.sirtypeofficial.nava.ui.FakePermissions
@@ -19,6 +20,7 @@ import io.github.sirtypeofficial.nava.settings.SongSortField
 import io.github.sirtypeofficial.nava.ui.sampleRow
 import androidx.paging.testing.asSnapshot
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -157,6 +159,27 @@ class LibraryViewModelTest {
         advanceUntilIdle()
         assertFalse(viewModel.state.value.scanFailed)
         assertEquals(listOf(SyncReason.ColdStart, SyncReason.UserRefresh), scanner.reasons)
+    }
+
+    @Test
+    fun `rescan asks for a full refresh and reports how many songs were kept`() = runVmTest {
+        val scanner = FakeScanner()
+        scanner.report = SyncReport(upserted = 4, removed = 0, failed = 0, kept = 3)
+        val viewModel = LibraryViewModel(
+            FakeLibraryRepository(),
+            FakePlayerController(),
+            FakePermissions(true),
+            scanner,
+            FakeSettings(),
+        )
+        val found = mutableListOf<Int>()
+        val collector = launch { viewModel.foundSongs.collect { found += it } }
+        advanceUntilIdle()
+        viewModel.rescan()
+        advanceUntilIdle()
+        assertEquals(listOf(SyncReason.ColdStart, SyncReason.UserRefresh), scanner.reasons)
+        assertEquals(listOf(3), found)
+        collector.cancel()
     }
 
     @Test

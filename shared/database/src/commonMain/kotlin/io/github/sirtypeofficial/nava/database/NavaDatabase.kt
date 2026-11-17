@@ -14,6 +14,7 @@ import kotlin.coroutines.CoroutineContext
 object LibraryMetaKeys {
     const val MEDIASTORE_GENERATION: String = "mediastore_generation"
     const val LAST_LOCAL_SCAN_MS: String = "last_local_scan_ms"
+    const val LAST_SCAN_REPORT: String = "last_scan_report"
     const val SCHEMA_NOTE: String = "schema_note"
 }
 

@@ -23,6 +23,8 @@ class MediaControllerPlayerClient(
     context: Context,
 ) : PlayerClient {
     private val appContext = context.applicationContext
+    private val unknownArtist = appContext.getString(R.string.player_unknown_artist)
+    private val unknownAlbum = appContext.getString(R.string.player_unknown_album)
     private val mainExecutor = Executor { command -> Handler(Looper.getMainLooper()).post(command) }
     private val future = MediaController.Builder(
         appContext,
@@ -185,7 +187,7 @@ class MediaControllerPlayerClient(
         isPlaying = connected.isPlaying
     }
 
-    private fun ClientItem.toMediaItem(): MediaItem = toPlaybackItem()
+    private fun ClientItem.toMediaItem(): MediaItem = toPlaybackItem(unknownArtist, unknownAlbum)
 
     private sealed interface Command {
         data class Replace(

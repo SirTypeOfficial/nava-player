@@ -3,6 +3,8 @@
 
 package io.github.sirtypeofficial.nava.player.platform
 
+import io.github.sirtypeofficial.nava.model.mediaCreditOrNull
+
 const val ACTION_WIDGET_RESUME = "io.github.sirtypeofficial.nava.widget.RESUME"
 const val ACTION_WIDGET_REFRESH = "io.github.sirtypeofficial.nava.widget.REFRESH"
 const val EXTRA_OPEN_NOW_PLAYING = "io.github.sirtypeofficial.nava.OPEN_NOW_PLAYING"
@@ -56,9 +58,8 @@ fun widgetTitle(libraryTitle: String?, metadataTitle: String?, mediaId: String):
 }
 
 fun widgetArtist(libraryArtist: String?, metadataArtist: String?): String {
-    val library = libraryArtist?.trim().orEmpty()
-    if (library.isNotEmpty()) return library
-    return metadataArtist?.trim().orEmpty()
+    mediaCreditOrNull(libraryArtist)?.let { return it }
+    return mediaCreditOrNull(metadataArtist).orEmpty()
 }
 
 fun albumArtKey(albumId: Long?): String? {

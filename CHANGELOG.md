@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The first launch asks for music access before Home: “Nava needs access to your music”, then one Allow button. If access is still missing, Home and Library show the same request. A full rescan is in the Library menu and in Settings, Library & folders, with Cancel, “Scanning… N songs”, and “Found N songs”. Settings, Library & folders, Scan report shows the last scan time and how many rows were seen, dropped, and kept. Pull down on Songs to scan again. English and Persian.
 - Corner radius, glass strength, and motion follow theme tokens. The default navigation pill, Search button, and mini player look the same. On Android 11 and earlier the glass surface stays translucent and is not blurred.
 
 ### Changed
@@ -16,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Songs list returns to the top when the sort or the Telegram filter changes. Opening the list again keeps the place you had scrolled to.
 
 ### Fixed
+- On-device music on Android 13, 14, and 15 (including HyperOS) is indexed after music access is granted. The scan reads every storage volume, keeps audio whose duration is missing or still zero, and keeps audio in public folders even when the store did not mark it as music. A blank artist or album, and the store’s “&lt;unknown&gt;”, show as Unknown artist and Unknown album. English and Persian.
 - Debug lint no longer stops on the generated TDLib `TdApi.java` source. That file is compiled as a generated source and is not passed to lint.
 - A settings switch turns on or off when you tap the row, not only the switch itself. A disabled row does not change. TalkBack treats the row as one switch.
 - Hidden items is its own screen, with Unhide and Unhide all. Settings, Music folders, shows a Hidden items row and a count above the folder list. Library, Folders, opens the same screen from the top bar. English and Persian.

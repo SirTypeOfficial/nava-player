@@ -52,7 +52,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -94,6 +96,7 @@ enum class SettingsDestination {
     Playback,
     Library,
     Folders,
+    ScanReport,
     Appearance,
     Privacy,
     About,
@@ -104,6 +107,7 @@ enum class SettingsDestination {
             Playback -> "settings/playback"
             Library -> "settings/library"
             Folders -> "settings/folders"
+            ScanReport -> "settings/library/report"
             Appearance -> "settings/appearance"
             Privacy -> "settings/privacy"
             About -> "settings/about"
@@ -226,13 +230,15 @@ fun SettingsDestinationRoute(
     onBack: () -> Unit,
     onOpenFolders: () -> Unit,
     onOpenHidden: () -> Unit,
+    onOpenScanReport: () -> Unit,
     viewModel: SettingsViewModel,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     when (destination) {
         SettingsDestination.Playback -> PlaybackSettingsPage(state, onBack, viewModel)
-        SettingsDestination.Library -> LibrarySettingsPage(state, onBack, onOpenFolders, viewModel)
+        SettingsDestination.Library -> LibrarySettingsPage(state, onBack, onOpenFolders, onOpenScanReport, viewModel)
         SettingsDestination.Folders -> MusicFoldersRoute(state, onBack, onOpenHidden, viewModel)
+        SettingsDestination.ScanReport -> ScanReportRoute(onBack)
         SettingsDestination.Appearance -> AppearanceSettingsPage(state, onBack, viewModel)
         SettingsDestination.Privacy -> PrivacySettingsPage(state, onBack, viewModel)
         SettingsDestination.About -> AboutSettingsPage(onBack)
@@ -287,6 +293,7 @@ private fun LibrarySettingsPage(
     state: SettingsUiState,
     onBack: () -> Unit,
     onOpenFolders: () -> Unit,
+    onOpenScanReport: () -> Unit,
     viewModel: SettingsViewModel,
 ) {
     SettingsPage(
@@ -310,6 +317,39 @@ private fun LibrarySettingsPage(
             )
         }
         MinDurationSetting(scan = state.libraryScan, onMinDuration = viewModel::setMinDuration)
+        var found by remember { mutableStateOf<Int?>(null) }
+        androidx.compose.runtime.LaunchedEffect(viewModel) {
+            viewModel.foundSongs.collect { found = it }
+        }
+        SettingsCategoryRow(
+            icon = Icons.Filled.Folder,
+            title = stringResource(R.string.library_rescan),
+            summary = when {
+                state.scanning -> stringResource(R.string.library_scanning_start)
+                found != null -> stringResource(R.string.library_scan_found, found ?: 0)
+                else -> ""
+            },
+            onClick = viewModel::rescan,
+            showDivider = true,
+        )
+        if (state.scanning) {
+            androidx.compose.material3.TextButton(
+                onClick = viewModel::cancelScan,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = NavaSpacing.touch)
+                    .padding(horizontal = NavaSpacing.lg),
+            ) {
+                Text(stringResource(R.string.library_scan_cancel))
+            }
+        }
+        SettingsCategoryRow(
+            icon = Icons.Filled.Folder,
+            title = stringResource(R.string.settings_scan_report),
+            summary = stringResource(R.string.settings_scan_report_summary),
+            onClick = onOpenScanReport,
+            showDivider = true,
+        )
         SectionTitle(stringResource(R.string.settings_music_folders))
         SettingsCategoryRow(
             icon = Icons.Filled.Folder,

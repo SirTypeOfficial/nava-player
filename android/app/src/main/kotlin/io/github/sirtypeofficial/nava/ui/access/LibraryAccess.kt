@@ -7,12 +7,16 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.core.content.ContextCompat
 import io.github.sirtypeofficial.nava.local.MusicSource
 import io.github.sirtypeofficial.nava.local.ScanProgress
 import io.github.sirtypeofficial.nava.local.SyncReason
+import io.github.sirtypeofficial.nava.local.SyncReport
 import kotlinx.coroutines.flow.StateFlow
 
 interface DevicePermissions {
@@ -21,7 +25,7 @@ interface DevicePermissions {
 
 interface LibraryScanner {
     val scanProgress: StateFlow<ScanProgress>
-    suspend fun scan(reason: SyncReason)
+    suspend fun scan(reason: SyncReason): SyncReport
 }
 
 class AndroidDevicePermissions(
@@ -36,9 +40,7 @@ class MusicSourceScanner(
 ) : LibraryScanner {
     override val scanProgress: StateFlow<ScanProgress> = source.scanProgress
 
-    override suspend fun scan(reason: SyncReason) {
-        source.sync(reason)
-    }
+    override suspend fun scan(reason: SyncReason): SyncReport = source.sync(reason)
 }
 
 fun audioPermission(): String = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -47,11 +49,35 @@ fun audioPermission(): String = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES
     Manifest.permission.READ_EXTERNAL_STORAGE
 }
 
-fun playbackPermissions(): Array<String> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-    arrayOf(Manifest.permission.READ_MEDIA_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+/** Audio only. Notification permission is requested on the first playback, not with this grant. */
+fun playbackPermissions(): Array<String> = arrayOf(audioPermission())
+
+fun notificationPermission(): String? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    Manifest.permission.POST_NOTIFICATIONS
 } else {
-    arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+    null
 }
+
+enum class AudioAccess { Granted, Denied, PermanentlyDenied }
+
+/**
+ * Before the first request, Android also reports that the rationale should not be shown.
+ * That is [Denied], not [PermanentlyDenied]. Permanent denial is only after a request
+ * that the system will not show again.
+ */
+fun audioAccess(granted: Boolean, hasRequested: Boolean, shouldShowRationale: Boolean): AudioAccess {
+    if (granted) return AudioAccess.Granted
+    if (hasRequested && !shouldShowRationale) return AudioAccess.PermanentlyDenied
+    return AudioAccess.Denied
+}
+
+/** Granting audio in system Settings, then returning to the app, must start a scan. */
+fun scanAfterResume(wasGranted: Boolean, nowGranted: Boolean): Boolean = nowGranted && !wasGranted
+
+fun Context.applicationSettingsIntent(): Intent = Intent(
+    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+    Uri.fromParts("package", packageName, null),
+)
 
 tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this

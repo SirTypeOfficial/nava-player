@@ -105,7 +105,7 @@ private fun AlbumBody(
     onAddToQueue: (Int) -> Unit,
 ) {
     val playLabel = stringResource(R.string.album_play_cd, state.title)
-    val title = isolate(state.title.ifBlank { stringResource(R.string.unknown_title) })
+    val title = isolate(state.title.ifBlank { stringResource(R.string.unknown_album) })
     val listState = rememberLazyListState()
     val showingList = !state.loading && !state.missing
     val accent = rememberArtworkAccent(state.mediaStoreAlbumId)?.let { Color(it) }

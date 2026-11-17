@@ -91,9 +91,10 @@ class MediaStoreMusicSourceTest {
                 now = { 42L },
             )
             source.sync(SyncReason.ColdStart)
-            val songs = repository.observeSongs().first()
-            assertEquals(listOf("Saved"), songs.map { it.copy.title })
-            assertEquals(SourceKind.TelegramDownloaded, songs.single().copy.source)
+            val songs = repository.observeSongs().first().associateBy { it.copy.title }
+            assertEquals(setOf("Saved", "Clip"), songs.keys)
+            assertEquals(SourceKind.TelegramDownloaded, songs.getValue("Saved").copy.source)
+            assertEquals(SourceKind.MediaStore, songs.getValue("Clip").copy.source)
         } finally {
             db.close()
         }
@@ -203,6 +204,76 @@ class MediaStoreMusicSourceTest {
     }
 
     @Test
+    fun nullDurationAndPublicAudioAreKeptAndUnknownCreditsAreBlank() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        insert(context, "Zero", 0, artist = "<unknown>", album = "<unknown>")
+        insert(context, "Book", 60_000, isMusic = 0, isAudiobook = 1, relativePath = "Download/")
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val repository = LibraryRepositoryImpl(db.libraryDao())
+            val source = MediaStoreMusicSource(
+                context = context,
+                repository = repository,
+                scope = CoroutineScope(Dispatchers.IO),
+                now = { 42L },
+                readDuration = { _, _ -> 0L },
+            )
+            source.sync(SyncReason.ColdStart)
+            val songs = repository.observeSongs().first()
+            assertEquals(listOf("Book", "Zero"), songs.map { it.copy.title })
+            val zero = songs.single { it.copy.title == "Zero" }
+            assertTrue(zero.copy.artists.isEmpty())
+            assertEquals(null, zero.copy.album)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun probedShortDurationIsDroppedAndAFailedProbeWithNoSizeIsUnreadable() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        insert(context, "Ringtone", 0, size = 2_000)
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val repository = LibraryRepositoryImpl(db.libraryDao())
+            val source = MediaStoreMusicSource(
+                context = context,
+                repository = repository,
+                scope = CoroutineScope(Dispatchers.IO),
+                now = { 42L },
+                readDuration = { _, _ -> 1_000L },
+            )
+            source.sync(SyncReason.ColdStart)
+            assertTrue(repository.observeSongs().first().isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun coldStartAfterAnEmptyScanStillIndexesNewMusic() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val repository = LibraryRepositoryImpl(db.libraryDao())
+            val source = MediaStoreMusicSource(
+                context = context,
+                repository = repository,
+                scope = CoroutineScope(Dispatchers.IO),
+                now = { 42L },
+                generationOverride = { "stable" },
+            )
+            source.sync(SyncReason.ColdStart)
+            assertTrue(repository.observeSongs().first().isEmpty())
+            insert(context, "Later", 60_000)
+            source.sync(SyncReason.ColdStart)
+            assertEquals(listOf("Later"), repository.observeSongs().first().map { it.copy.title })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun unchangedFileKeepsReplayGainAndAChangedFileClearsIt() {
         val previous = MediaStoreCopy(
             mediaStoreId = 1,
@@ -281,17 +352,23 @@ private fun insert(
     title: String,
     durationMs: Long,
     isMusic: Int = 1,
+    isAudiobook: Int = 0,
+    mime: String = "audio/mpeg",
     relativePath: String = "Music/",
+    artist: String = "Ada",
+    album: String = "Ones",
+    size: Long = 1_000L,
 ): Uri {
     val values = ContentValues().apply {
         put(MediaStore.Audio.Media.DISPLAY_NAME, "$title.mp3")
         put(MediaStore.Audio.Media.TITLE, title)
-        put(MediaStore.Audio.Media.ARTIST, "Ada")
-        put(MediaStore.Audio.Media.ALBUM, "Ones")
+        put(MediaStore.Audio.Media.ARTIST, artist)
+        put(MediaStore.Audio.Media.ALBUM, album)
         put(MediaStore.Audio.Media.DURATION, durationMs)
         put(MediaStore.Audio.Media.IS_MUSIC, isMusic)
-        put(MediaStore.Audio.Media.MIME_TYPE, "audio/mpeg")
-        put(MediaStore.Audio.Media.SIZE, 1_000L)
+        put(MediaStore.Audio.Media.IS_AUDIOBOOK, isAudiobook)
+        put(MediaStore.Audio.Media.MIME_TYPE, mime)
+        put(MediaStore.Audio.Media.SIZE, size)
         put(MediaStore.Audio.Media.RELATIVE_PATH, relativePath)
         put(MediaStore.Audio.Media.DATE_MODIFIED, 10L)
     }
