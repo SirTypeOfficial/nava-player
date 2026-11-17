@@ -675,3 +675,10 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: search reads the cleaned text, so a site name should already miss. Not run on a device. Audio files are not modified.
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-17 — q5 hide Telegram sign-in
+- Status: implemented on `chore/telegram-signin-disabled`. Gradle was not run (operator runs the gate).
+- Files: `TelegramSignIn.kt` (`ENABLE_TELEGRAM_SIGN_IN = false`), Settings card and search, Home “Open Telegram”, search browse route, `TelegramRoute` parked screen, TDLib `ensureStarted` and logout cleanup. Login, QR, API key, and chat-selection code is still in the repo.
+- Tests: `TelegramSignInGateTest`, `TelegramSignInHiddenTest`, `TelegramSignInHiddenFaTest`. Existing login screen and ViewModel tests stay so the parked code still compiles. Not run here.
+- Open: not run on a device. A restored `settings/telegram` route shows the parked message and a Back button, not a login form.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+

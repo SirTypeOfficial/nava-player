@@ -57,6 +57,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import io.github.sirtypeofficial.nava.BuildConfig
+import io.github.sirtypeofficial.nava.ENABLE_TELEGRAM_SIGN_IN
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.telegram.AuthErrorType
@@ -65,12 +66,20 @@ import io.github.sirtypeofficial.nava.telegram.CredentialPrefill
 import io.github.sirtypeofficial.nava.telegram.platform.TelegramCredentialStore
 import org.koin.core.context.GlobalContext
 
+/**
+ * Phone, QR, custom API keys, and chat selection.
+ * Temporarily hidden for 0.8.1+. The implementation below stays in the repo. Do not delete it.
+ */
 @Composable
 fun TelegramRoute(
     onBack: () -> Unit,
     credentialOverride: Boolean = false,
     onOpenAdvanced: () -> Unit = {},
 ) {
+    if (!ENABLE_TELEGRAM_SIGN_IN) {
+        TelegramSignInParked(onBack)
+        return
+    }
     val koin = remember { GlobalContext.get() }
     val builtIn = CredentialPrefill.hasBuildKeys(BuildConfig.TELEGRAM_API_ID, BuildConfig.TELEGRAM_API_HASH)
     val viewModel = viewModel(key = if (credentialOverride) "telegram-keys" else "telegram") {
@@ -114,6 +123,32 @@ fun TelegramRoute(
     )
 }
 
+@Composable
+private fun TelegramSignInParked(onBack: () -> Unit) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        TopAppBar(
+            title = { Text(stringResource(R.string.settings_telegram)) },
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.action_back),
+                    )
+                }
+            },
+        )
+        Text(
+            text = stringResource(R.string.telegram_sign_in_parked_body),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(NavaSpacing.lg),
+        )
+    }
+}
+
+/**
+ * Login steps for phone, QR, password, and custom API keys.
+ * Not shown while [ENABLE_TELEGRAM_SIGN_IN] is false. Do not delete this screen.
+ */
 @Composable
 fun TelegramLoginScreen(
     state: TelegramLoginUiState,

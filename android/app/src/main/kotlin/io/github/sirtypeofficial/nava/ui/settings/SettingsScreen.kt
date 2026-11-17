@@ -76,6 +76,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sirtypeofficial.nava.BuildConfig
+import io.github.sirtypeofficial.nava.ENABLE_TELEGRAM_SIGN_IN
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
@@ -238,15 +239,18 @@ fun SettingsRootRoute(
                     onClick = { onOpen(SettingsDestination.Sources) },
                     tag = "settings-card-sources",
                 )
-                SettingsSectionCard(
-                    icon = Icons.Filled.Forum,
-                    title = stringResource(R.string.settings_telegram),
-                    summary = telegramStatus(state.telegram),
-                    iconBackground = scheme.tertiaryContainer,
-                    iconTint = scheme.onTertiaryContainer,
-                    onClick = onTelegram,
-                    tag = "settings-card-telegram",
-                )
+                // TDLib account card (sign-in, QR, API keys, chats). Parked for 0.8.1+. Do not delete it.
+                if (ENABLE_TELEGRAM_SIGN_IN) {
+                    SettingsSectionCard(
+                        icon = Icons.Filled.Forum,
+                        title = stringResource(R.string.settings_telegram),
+                        summary = telegramStatus(state.telegram),
+                        iconBackground = scheme.tertiaryContainer,
+                        iconTint = scheme.onTertiaryContainer,
+                        onClick = onTelegram,
+                        tag = "settings-card-telegram",
+                    )
+                }
                 SettingsSectionCard(
                     icon = Icons.Filled.Shield,
                     title = stringResource(R.string.settings_privacy),
@@ -282,7 +286,7 @@ fun SettingsRootRoute(
                                 anchor.highlight = entry.id
                                 when (val target = entry.target) {
                                     is SettingsSearchTarget.Screen -> onOpen(target.destination)
-                                    SettingsSearchTarget.Telegram -> onTelegram()
+                                    SettingsSearchTarget.Telegram -> if (ENABLE_TELEGRAM_SIGN_IN) onTelegram()
                                 }
                             }
                             .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),

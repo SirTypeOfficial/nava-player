@@ -22,7 +22,6 @@ import io.github.sirtypeofficial.nava.diagnostics.crashReporterModule
 import io.github.sirtypeofficial.nava.library.FavoritesRepository
 import io.github.sirtypeofficial.nava.library.PinnedFolderRepository
 import io.github.sirtypeofficial.nava.library.dynamicShortcutSpecs
-import io.github.sirtypeofficial.nava.library.shouldStartTelegram
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.library.TelegramImportStore
 import io.github.sirtypeofficial.nava.library.TelegramLogoutCleanup
@@ -137,20 +136,25 @@ class NavaApplication : Application(), SingletonImageLoader.Factory {
                 }
             }
             val telegram = koin.get<TelegramClient>()
-            if (shouldStartTelegram(credentials.hasCredentials(), settings.telegramHadSession.first())) {
+            // TDLib sign-in is temporarily hidden for 0.8.1+. Do not delete this startup.
+            // Music already on the phone from Telegram apps does not need a session.
+            if (telegramClientMayStart(credentials.hasCredentials(), settings.telegramHadSession.first())) {
                 telegram.ensureStarted()
             }
-            TelegramLogoutCleanup(
-                auth = telegram.authState,
-                library = koin.get(),
-                favorites = koin.get<FavoritesRepository>(),
-                store = koin.get<TelegramImportStore>(),
-                onCleared = { koin.get<TelegramPlaybackIndex>().clear() },
-                scope = applicationScope,
-                hadSession = { settings.telegramHadSession.first() },
-                setHadSession = { had -> settings.setTelegramHadSession(had) },
-                credentialsStored = { credentials.hasCredentials() },
-            ).start()
+            // Logout cleanup is part of the parked sign-in session. Do not delete it.
+            if (ENABLE_TELEGRAM_SIGN_IN) {
+                TelegramLogoutCleanup(
+                    auth = telegram.authState,
+                    library = koin.get(),
+                    favorites = koin.get<FavoritesRepository>(),
+                    store = koin.get<TelegramImportStore>(),
+                    onCleared = { koin.get<TelegramPlaybackIndex>().clear() },
+                    scope = applicationScope,
+                    hadSession = { settings.telegramHadSession.first() },
+                    setHadSession = { had -> settings.setTelegramHadSession(had) },
+                    credentialsStored = { credentials.hasCredentials() },
+                ).start()
+            }
         }
         installFirstFrameHook {
             NavaPerf.firstFrame()

@@ -231,6 +231,7 @@
     <string name="settings_telegram_signed_out">وارد نشده&#x200c;اید</string>
     <string name="settings_telegram_connected">متصل</string>
     <string name="settings_telegram_sign_in">ورود</string>
+    <string name="telegram_sign_in_parked_body">ورود به تلگرام در این نسخه خاموش است. موسیقی&#x200c;ای که تلگرام روی این گوشی ذخیره کرده در کتابخانه می&#x200c;ماند.</string>
     <string name="settings_telegram_advanced">کلیدهای API سفارشی</string>
     <string name="settings_telegram_advanced_body">api_id و api_hash خودتان را وارد کنید.</string>
     <string name="settings_telegram_signing_out">در حال خروج</string>
@@ -473,7 +474,7 @@
     <string name="home_play_cd">پخش %1$s</string>
     <string name="home_loading">قفسه&#x200c;ها آماده می&#x200c;شوند</string>
     <string name="home_empty_title">موسیقی&#x200c;ات این&#x200c;جا می&#x200c;آید</string>
-    <string name="home_empty_body">موسیقی این گوشی را بررسی کن، یا قطعه&#x200c;ها را از تلگرام بیاور.</string>
+    <string name="home_empty_body">موسیقی این گوشی را بررسی کن. آنچه تلگرام روی همین گوشی ذخیره کرده در کتابخانه می&#x200c;ماند.</string>
     <string name="home_action_scan">بررسی موسیقی</string>
     <string name="home_action_telegram">باز کردن تلگرام</string>
     <string name="home_failed_title">خانه بار نشد</string>

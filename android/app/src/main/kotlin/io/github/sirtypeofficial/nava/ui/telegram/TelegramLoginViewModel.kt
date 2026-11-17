@@ -36,6 +36,10 @@ data class TelegramLoginUiState(
     val password: String = "",
 )
 
+/**
+ * Phone, QR, password, and custom API key steps.
+ * Hidden for 0.8.1+ while ENABLE_TELEGRAM_SIGN_IN is false. Do not delete this class.
+ */
 class TelegramLoginViewModel(
     private val client: TelegramClient,
     private val initialApiId: String = "",
