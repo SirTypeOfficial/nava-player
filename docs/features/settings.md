@@ -40,6 +40,8 @@ Put audio, library, playback, appearance, and privacy controls in one screen, ea
 - Minimum duration 0 keeps every audio row the scanner already accepts. It does not enable `MANAGE_EXTERNAL_STORAGE`.
 - A scan in progress keeps the old threshold until it finishes. The next scan uses the new one.
 - `foss` never shows a Firebase switch, even if a `google-services.json` is present on the machine.
+- Sources can open from Home while Settings is not on the back stack. Back from that screen pops Sources only. Back from Sources opened from Settings returns to Settings. The gear on a nested settings screen returns to Settings only when Settings is still on the stack; otherwise it opens Settings. `popBackStack(route)` and `getBackStackEntry(route)` are not called for a route that is not on the stack. Other settings pages still pop one screen, so Music folders returns to Library & folders.
+- Segmented settings keep every English and Persian label on one line. The row scrolls sideways on a phone so “Add to queue” is not wrapped or clipped.
 
 ## Acceptance criteria
 

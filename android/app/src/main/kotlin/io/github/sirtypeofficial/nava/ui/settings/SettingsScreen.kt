@@ -54,9 +54,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -528,33 +525,15 @@ internal fun ThemeSettingsBody(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     val selectedMode = displayedThemeMode(state.themeMode, state.amoled)
-    SingleChoiceSegmentedButtonRow(
+    SingleLineSegmentRow(
+        options = ThemeMode.entries.map { mode -> mode to stringResource(mode.label()) },
+        selected = selectedMode,
+        onSelect = onMode,
         modifier = Modifier
             .settingsAnchor("theme_mode")
             .settingsAnchor("amoled")
-            .fillMaxWidth()
             .padding(horizontal = NavaSpacing.lg),
-    ) {
-        ThemeMode.entries.forEachIndexed { index, mode ->
-            SegmentedButton(
-                selected = selectedMode == mode,
-                onClick = { onMode(mode) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = ThemeMode.entries.size),
-                colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = MaterialTheme.colorScheme.primary,
-                    activeContentColor = MaterialTheme.colorScheme.onPrimary,
-                    activeBorderColor = MaterialTheme.colorScheme.primary,
-                ),
-                modifier = Modifier.heightIn(min = NavaSpacing.touch),
-            ) {
-                Text(
-                    text = stringResource(mode.label()),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
+    )
     SectionTitle(stringResource(R.string.settings_presets))
     ThemePaletteRow(
         selectedId = (state.themeSource as? ThemeSource.Preset)?.id,
@@ -601,33 +580,15 @@ internal fun ThemeSettingsBody(
     SectionTitle(stringResource(R.string.settings_corner_radius))
     val cornerDescription = stringResource(R.string.settings_corner_radius)
     val selectedCorner = cornerRadiusStepOf(state.cornerScale)
-    SingleChoiceSegmentedButtonRow(
+    SingleLineSegmentRow(
+        options = CornerRadiusStep.entries.map { step -> step to stringResource(step.label()) },
+        selected = selectedCorner,
+        onSelect = { onCorner(it.toScale()) },
         modifier = Modifier
-            .fillMaxWidth()
             .settingsAnchor("corner")
             .padding(horizontal = NavaSpacing.lg)
             .semantics { contentDescription = cornerDescription },
-    ) {
-        CornerRadiusStep.entries.forEachIndexed { index, step ->
-            SegmentedButton(
-                selected = selectedCorner == step,
-                onClick = { onCorner(step.toScale()) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = CornerRadiusStep.entries.size),
-                colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = MaterialTheme.colorScheme.primary,
-                    activeContentColor = MaterialTheme.colorScheme.onPrimary,
-                    activeBorderColor = MaterialTheme.colorScheme.primary,
-                ),
-                modifier = Modifier.heightIn(min = NavaSpacing.touch),
-            ) {
-                Text(
-                    text = stringResource(step.label()),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
+    )
     LabeledSlider(
         title = stringResource(R.string.settings_glass),
         value = state.glassIntensity,
@@ -645,33 +606,15 @@ internal fun ThemeSettingsBody(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     val reduceMotionDescription = stringResource(R.string.settings_reduce_motion)
-    SingleChoiceSegmentedButtonRow(
+    SingleLineSegmentRow(
+        options = ReduceMotionMode.entries.map { mode -> mode to stringResource(mode.label()) },
+        selected = state.reduceMotion,
+        onSelect = onMotion,
         modifier = Modifier
-            .fillMaxWidth()
             .settingsAnchor("reduce_motion")
             .padding(horizontal = NavaSpacing.lg)
             .semantics { contentDescription = reduceMotionDescription },
-    ) {
-        ReduceMotionMode.entries.forEachIndexed { index, mode ->
-            SegmentedButton(
-                selected = state.reduceMotion == mode,
-                onClick = { onMotion(mode) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = ReduceMotionMode.entries.size),
-                colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = MaterialTheme.colorScheme.primary,
-                    activeContentColor = MaterialTheme.colorScheme.onPrimary,
-                    activeBorderColor = MaterialTheme.colorScheme.primary,
-                ),
-                modifier = Modifier.heightIn(min = NavaSpacing.touch),
-            ) {
-                Text(
-                    text = stringResource(mode.label()),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
+    )
 }
 
 @Composable

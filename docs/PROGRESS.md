@@ -618,3 +618,12 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: operator tags `v0.8.0` after merge. Same upload key in `~/.nava-keys/`. Do not publish a GitHub Release.
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-17 — q1 Settings Sources back crash and segmented labels
+- Root cause: `SettingsDestination` screens called `NavController.getBackStackEntry("settings")` while composing, and `openSettings()` called `popBackStack("settings")` whenever the current route started with `settings/`. Both APIs throw `IllegalArgumentException` ("No destination with route settings is on the NavController's back stack. The current destination is route=settings/sources") when Sources is opened from Home, or after the settings entry is gone. The toolbar back itself was a plain `popBackStack()` and did not throw. The process death that followed drops the in-memory library until the next scan and can drop a DataStore write that had not reached disk. No handler clears the database or settings on this exception.
+- Status: implemented on `fix/settings-sources-crash`. Gradle was not run (operator runs the gate).
+- Files: `SettingsNavigation.kt`, `SafeNavigation.kt`, `ShellNavigation.kt` (skip `popBackStack(route)` / `popUpTo` when that route is not on the stack), `NavaApp.kt`, `SettingsRows.kt` (`SingleLineSegmentRow`), theme mode / corner / reduce-motion rows, `docs/features/settings.md`, `docs/ui/components.md`.
+- Audit: throwing calls were `getBackStackEntry("settings")`, `openSettings()` `popBackStack("settings")`, and `selectShellDestination` `popBackStack(route)` plus `popUpTo(startRoute)`. Other `popBackStack()` calls pass no route. Sources back pops to Settings when that route is on the stack, and pops only Sources otherwise. Playback and the other settings pages still pop one screen.
+- Tests: `SettingsNavigationTest`; `SettingsBackStackTest` (Sources from Settings, Sources without Settings, Playback, gear, missing-route pop); `SettingSegmentsTest` ("Add to queue" and "افزودن به صف" stay one line at 360 dp, click selects). Not run here.
+- Open: not run on a device. Library emptiness after the old crash is the process restart, not a wipe.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+

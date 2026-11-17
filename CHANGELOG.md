@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Back from Settings, Sources no longer closes the app when Settings is not still open behind that screen, including when Sources was opened from Home or after app data was cleared. Back returns to Settings when that screen is open, and to the previous screen otherwise.
+- Segmented settings keep each label on one line. “Add to queue” no longer wraps onto a second line, in English or Persian. The row scrolls sideways on a phone.
+
 ## [0.8.0] - 2026-11-17
 
 ### Added
