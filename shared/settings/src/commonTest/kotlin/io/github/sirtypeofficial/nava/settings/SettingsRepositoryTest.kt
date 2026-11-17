@@ -48,6 +48,32 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun lyricsSourceDefaultsOfflineAndRoundTrips() = runTest {
+        val repository = DataStoreSettingsRepository(InMemoryPreferencesStore())
+        assertEquals(LyricsSource.OfflineOnly, repository.lyricsSource.first())
+        repository.setLyricsSource(LyricsSource.OfflineAndOnline)
+        assertEquals(LyricsSource.OfflineAndOnline, repository.lyricsSource.first())
+        repository.setLyricsSource(LyricsSource.OfflineOnly)
+        assertEquals(LyricsSource.OfflineOnly, repository.lyricsSource.first())
+
+        val stored = InMemoryPreferencesStore()
+        stored.updateData { prefs ->
+            prefs.toMutablePreferences().apply {
+                this[stringPreferencesKey("lyrics_source")] = "online"
+            }
+        }
+        assertEquals(LyricsSource.OfflineAndOnline, DataStoreSettingsRepository(stored).lyricsSource.first())
+
+        val unknown = InMemoryPreferencesStore()
+        unknown.updateData { prefs ->
+            prefs.toMutablePreferences().apply {
+                this[stringPreferencesKey("lyrics_source")] = "elsewhere"
+            }
+        }
+        assertEquals(LyricsSource.OfflineOnly, DataStoreSettingsRepository(unknown).lyricsSource.first())
+    }
+
+    @Test
     fun themeDefaultsAndRoundTrip() = runTest {
         // In-memory store: many rapid writes trip the atomic file move on Windows hosts.
         val repository = DataStoreSettingsRepository(InMemoryPreferencesStore())

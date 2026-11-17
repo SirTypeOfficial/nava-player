@@ -43,7 +43,7 @@ Artwork is the thumbnail in MVP and crossfades to the final image in Phase 3. Th
 
 - No artwork: `AlbumCard` placeholder with the preset's primary container color and a note icon.
 - Title longer than two lines ellipsizes. A tap on the title block does not need to expand in MVP.
-- Lyrics missing: S16 empty state offers nothing in the `foss` build except "No lyrics in this file" until LRCLIB is implemented, then a Retry. It does not invent lyrics.
+- Lyrics missing: the sheet shows "No lyrics found" and the `.lrc` hint. Offline only never contacts the network. Online mode asks LRCLIB only after the file has no lyrics, and a network failure shows the same empty state with no toast.
 - RTL lyrics: `Lyrics.isRtl` from the algorithm aligns the column to the start of the RTL direction even if the app UI is LTR, and the reverse.
 - User seeks while lyrics are open: the highlight follows the new position on the next player tick (250 ms).
 - Sleep timer fires while S14 is closed: playback pauses, no extra dialog. The mini player shows paused.

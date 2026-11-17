@@ -533,3 +533,10 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: not run on a device. Same p33 follow-ups as above.
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-17 — p33b optional LRCLIB lyrics
+- Status: implemented on `feat/lyrics-online-lrclib`. Gradle was not run (operator runs the gate).
+- Files: DataStore `lyrics_source` (default offline), `LrcLibGateway` and `loadTrackLyrics`, `LrcLibHttp` (HttpURLConnection, 8s), `FileLyricsCache`, Playback lyrics source, lyrics credit and Instrumental. English and Persian. Privacy text updated.
+- Tests: `LrcLibParseTest`, `LyricsLookupTest`, `SettingsRepositoryTest.lyricsSourceDefaultsOfflineAndRoundTrips`, `FileLyricsCacheTest`, `NowPlayingViewModelTest` offline-only and online apply.
+- Open: not run on a device. A 404 search picks the closest duration within 3 seconds. A network failure is not cached, so the next open tries again. No new dependency.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+

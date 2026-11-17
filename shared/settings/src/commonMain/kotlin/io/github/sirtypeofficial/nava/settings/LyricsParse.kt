@@ -7,7 +7,12 @@ import io.github.sirtypeofficial.nava.model.SourceKind
 
 data class LyricLine(val timeMs: Long?, val text: String)
 
-data class Lyrics(val lines: List<LyricLine>, val synced: Boolean)
+data class Lyrics(
+    val lines: List<LyricLine>,
+    val synced: Boolean,
+    val fromLrcLib: Boolean = false,
+    val instrumental: Boolean = false,
+)
 
 fun interface TrackLyricsReader {
     suspend fun read(source: SourceKind, copyId: String, displayPath: String): String?

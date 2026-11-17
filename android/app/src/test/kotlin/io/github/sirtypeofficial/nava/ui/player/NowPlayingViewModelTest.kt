@@ -14,8 +14,15 @@ import io.github.sirtypeofficial.nava.player.QueueOrigin
 import io.github.sirtypeofficial.nava.player.RepeatMode
 import io.github.sirtypeofficial.nava.player.SleepTimer
 import io.github.sirtypeofficial.nava.player.SleepTimerMode
+import io.github.sirtypeofficial.nava.settings.LrcLibOutcome
+import io.github.sirtypeofficial.nava.settings.LrcLibQuery
+import io.github.sirtypeofficial.nava.settings.LyricsResultStore
+import io.github.sirtypeofficial.nava.settings.LyricsSource
 import io.github.sirtypeofficial.nava.settings.SleepTimerPreference
+import io.github.sirtypeofficial.nava.settings.StoredLyrics
+import io.github.sirtypeofficial.nava.settings.StoredLyricsKind
 import io.github.sirtypeofficial.nava.settings.TrackLyricsReader
+import io.github.sirtypeofficial.nava.settings.lyricsCacheKey
 import io.github.sirtypeofficial.nava.settings.currentLineIndex
 import io.github.sirtypeofficial.nava.ui.FakeFavoritesRepository
 import io.github.sirtypeofficial.nava.ui.FakeLibraryRepository
@@ -301,6 +308,102 @@ class NowPlayingViewModelTest {
             viewModel.viewModelScope.cancel()
         }
     }
+
+    @Test
+    fun `offline only never calls lrclib and online applies immediately`() = runVmTest {
+        var calls = 0
+        val settings = FakeSettings()
+        val player = FakePlayerController()
+        val viewModel = lyricsModel(
+            rows = listOf(lyricRow("ms:external:1", "/Music/Dawn.mp3")),
+            player = player,
+            reader = TrackLyricsReader { _, _, _ -> null },
+            scheduler = testScheduler,
+            settings = settings,
+            online = { query ->
+                calls += 1
+                assertEquals("Dawn", query.title)
+                assertEquals("Artist", query.artist)
+                assertEquals("", query.album)
+                assertEquals(180, query.durationSec)
+                LrcLibOutcome.Text("[00:01.00]Online")
+            },
+        )
+        try {
+            player.emit(queued(0))
+            advanceUntilIdle()
+            viewModel.showLyrics()
+            advanceUntilIdle()
+            assertEquals(LyricsPhase.Empty, viewModel.lyrics.value.phase)
+            assertEquals(false, viewModel.lyrics.value.fromLrcLib)
+            assertEquals(0, calls)
+            settings.setLyricsSource(LyricsSource.OfflineAndOnline)
+            advanceUntilIdle()
+            assertEquals(1, calls)
+            assertEquals(LyricsPhase.Ready, viewModel.lyrics.value.phase)
+            assertEquals(true, viewModel.lyrics.value.fromLrcLib)
+            assertEquals("Online", viewModel.lyrics.value.lines.single().text)
+            viewModel.hideLyrics()
+            viewModel.showLyrics()
+            advanceUntilIdle()
+            assertEquals(1, calls)
+        } finally {
+            viewModel.viewModelScope.cancel()
+        }
+    }
+
+    @Test
+    fun `telegram metadata can use a cached online lyric without reading a file`() = runVmTest {
+        var reads = 0
+        var calls = 0
+        val settings = FakeSettings()
+        settings.setLyricsSource(LyricsSource.OfflineAndOnline)
+        val store = MapLyricsStore()
+        store.write(
+            lyricsCacheKey(LrcLibQuery("Dawn", "Artist", "", 180)),
+            StoredLyrics(StoredLyricsKind.Text, 1_000L, "[00:01.00]Cached"),
+        )
+        val player = FakePlayerController()
+        val viewModel = lyricsModel(
+            rows = listOf(lyricRow("tg:device:1:2", "/ignored.mp3", telegram = true)),
+            player = player,
+            reader = TrackLyricsReader { _, _, _ ->
+                reads += 1
+                "[00:01.00]Nope"
+            },
+            scheduler = testScheduler,
+            settings = settings,
+            online = {
+                calls += 1
+                LrcLibOutcome.Instrumental
+            },
+            store = store,
+        )
+        try {
+            player.emit(
+                PlayerState(
+                    queue = listOf(QueueEntry("e1", CopyId("tg:device:1:2"), QueueOrigin.Context)),
+                    currentIndex = 0,
+                    isPlaying = true,
+                    positionMs = 0,
+                    durationMs = 180_000,
+                    shuffle = false,
+                    repeat = RepeatMode.Off,
+                    speed = 1f,
+                    error = null,
+                ),
+            )
+            advanceUntilIdle()
+            viewModel.showLyrics()
+            advanceUntilIdle()
+            assertEquals(0, reads)
+            assertEquals(0, calls)
+            assertEquals(true, viewModel.lyrics.value.fromLrcLib)
+            assertEquals("Cached", viewModel.lyrics.value.lines.single().text)
+        } finally {
+            viewModel.viewModelScope.cancel()
+        }
+    }
 }
 
 private fun lyricRow(id: String, path: String, telegram: Boolean = false): LibraryRow {
@@ -316,13 +419,27 @@ private fun lyricsModel(
     player: FakePlayerController,
     reader: TrackLyricsReader,
     scheduler: TestCoroutineScheduler,
+    settings: FakeSettings? = null,
+    online: (suspend (LrcLibQuery) -> LrcLibOutcome)? = null,
+    store: LyricsResultStore? = null,
 ): NowPlayingViewModel = NowPlayingViewModel(
     repository = FakeLibraryRepository(MutableStateFlow(rows)),
     player = player,
+    settings = settings,
     clock = { 1_000L },
     ioDispatcher = StandardTestDispatcher(scheduler),
     lyricsReader = reader,
+    lyricsOnline = online,
+    lyricsStore = store,
 )
+
+private class MapLyricsStore : LyricsResultStore {
+    private val values = mutableMapOf<String, StoredLyrics>()
+    override fun read(key: String): StoredLyrics? = values[key]
+    override fun write(key: String, value: StoredLyrics) {
+        values[key] = value
+    }
+}
 
 private fun queued(index: Int): PlayerState = PlayerState(
     queue = listOf(

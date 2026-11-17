@@ -13,6 +13,8 @@ data class LyricsUiState(
     val copyId: String? = null,
     val lines: List<LyricLine> = emptyList(),
     val synced: Boolean = false,
+    val fromLrcLib: Boolean = false,
+    val instrumental: Boolean = false,
 )
 
 internal sealed interface LyricsHit {

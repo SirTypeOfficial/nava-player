@@ -93,7 +93,7 @@ The 0.1.0 queue (play, shuffle, repeat, move, remove, jump) is Done. Queue conte
 - Done: ReplayGain from local tags (`REPLAYGAIN_TRACK_GAIN`, `REPLAYGAIN_ALBUM_GAIN`, and peaks). Loudness for a file with no tag is measured on the first play (BS.1770) and applied from `loudness.txt` on the next play.
 - Done: sleep timer in the playback service. Presets 5/10/15/30/45/60/90, a custom minute count, or the end of the current track. Optional fade over the last 30 seconds. Extend by 5 minutes or cancel. Spec: `docs/features/sleep-timer.md`.
 - Now Playing home-screen widget (Glance 1.2.0): title, artist, artwork, previous, play/pause, and next. A tap opens Now Playing. Starts at 2×1 and resizes horizontally or vertically. Spec: `docs/features/widget.md`.
-- Done: offline lyrics on Now Playing. A sidecar `.lrc` or `.LRC` file with the same name, or embedded ID3 USLT/SYLT, Vorbis `LYRICS` / `UNSYNCEDLYRICS`, and MP4 `©lyr`, read when the listener opens lyrics. Telegram tracks and online lookup are later. Spec: `docs/features/lyrics.md`.
+- Done: offline lyrics on Now Playing. A sidecar `.lrc` or `.LRC` file with the same name, or embedded ID3 USLT/SYLT, Vorbis `LYRICS` / `UNSYNCEDLYRICS`, and MP4 `©lyr`, read when the listener opens lyrics. Optional LRCLIB lookup is p33b. Spec: `docs/features/lyrics.md`.
 - Android Auto browse tree: Home (recently played, most played, recently added), playlists, albums, artists, paged songs, favorites, and voice search. Spec: `docs/features/android-auto.md`.
 - Done: Home (greeting, shelves, empty scan and Telegram) and Paging 3 for library songs, albums, artists, and search songs.
 
@@ -132,7 +132,7 @@ Spec: [docs/PRODUCT_SPEC.fa.md](PRODUCT_SPEC.fa.md).
 | p31 | Product spec and design tokens | Next |
 | p32 | Adaptive theming from cover art | Done |
 | p33 | Now Playing sheet and synced lyrics | Done |
-| p33b | Lyrics source: offline only, or offline plus LRCLIB | Next |
+| p33b | Lyrics source: offline only, or offline plus LRCLIB | Done |
 | p34 | Queue redesign | Next |
 | p35 | Library and Home redesign | Next |
 | p36 | Track context sheet | Next |

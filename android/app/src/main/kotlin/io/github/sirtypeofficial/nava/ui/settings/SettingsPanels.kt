@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,6 +37,7 @@ import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.player.platform.EqualizerSupport
 import io.github.sirtypeofficial.nava.settings.AudioSettings
 import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
+import io.github.sirtypeofficial.nava.settings.LyricsSource
 import io.github.sirtypeofficial.nava.settings.MinTrackDuration
 import io.github.sirtypeofficial.nava.settings.ReplayGainMode
 
@@ -226,6 +228,44 @@ internal fun MinDurationSetting(
         ),
         selected = scan.minDuration,
         onSelect = onMinDuration,
+    )
+}
+
+@Composable
+internal fun LyricsSourceSection(
+    source: LyricsSource,
+    onSelect: (LyricsSource) -> Unit,
+) {
+    SectionTitle(stringResource(R.string.settings_lyrics_source))
+    LyricsSource.entries.forEach { option ->
+        val label = stringResource(
+            when (option) {
+                LyricsSource.OfflineOnly -> R.string.settings_lyrics_offline
+                LyricsSource.OfflineAndOnline -> R.string.settings_lyrics_online
+            },
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = NavaSpacing.touch)
+                .clickable { onSelect(option) }
+                .semantics { contentDescription = label }
+                .padding(horizontal = NavaSpacing.lg),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RadioButton(
+                selected = source == option,
+                onClick = { onSelect(option) },
+                colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colorScheme.primary),
+            )
+            Text(text = label, style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+    Text(
+        text = stringResource(R.string.settings_lyrics_online_body),
+        modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 

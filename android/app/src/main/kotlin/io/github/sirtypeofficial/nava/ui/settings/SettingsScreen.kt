@@ -284,6 +284,10 @@ private fun PlaybackSettingsPage(state: SettingsUiState, onBack: () -> Unit, vie
                 Text(text = stringResource(rule.label()), style = MaterialTheme.typography.bodyLarge)
             }
         }
+        LyricsSourceSection(
+            source = state.lyricsSource,
+            onSelect = viewModel::setLyricsSource,
+        )
         PlaybackExtraSection(
             pauseOnNoisy = state.pauseOnBecomingNoisy,
             onPauseOnNoisy = viewModel::setPauseOnBecomingNoisy,

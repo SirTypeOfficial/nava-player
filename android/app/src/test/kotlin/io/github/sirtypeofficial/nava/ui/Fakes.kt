@@ -43,6 +43,7 @@ import io.github.sirtypeofficial.nava.settings.FolderSort
 import io.github.sirtypeofficial.nava.settings.AudioSettings
 import io.github.sirtypeofficial.nava.settings.EqualizerCatalog
 import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
+import io.github.sirtypeofficial.nava.settings.LyricsSource
 import io.github.sirtypeofficial.nava.settings.ReduceMotionMode
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.SleepTimerPreference
@@ -230,6 +231,12 @@ internal class FakeSettings(initial: Boolean = true) : SettingsRepository {
     }
 
     override suspend fun migrateSearchHistory() = Unit
+
+    private val lyrics = MutableStateFlow(LyricsSource.OfflineOnly)
+    override val lyricsSource: Flow<LyricsSource> = lyrics
+    override suspend fun setLyricsSource(source: LyricsSource) {
+        lyrics.value = source
+    }
 
     internal val savedSleep = MutableStateFlow(SleepTimerPreference())
     override val sleepTimer: Flow<SleepTimerPreference> = savedSleep

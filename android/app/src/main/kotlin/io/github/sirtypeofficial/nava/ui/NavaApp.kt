@@ -71,7 +71,12 @@ import io.github.sirtypeofficial.nava.ui.shell.selectShellDestination
 import io.github.sirtypeofficial.nava.ui.shell.shellStackOwner
 import io.github.sirtypeofficial.nava.local.ShizukuAvailability
 import io.github.sirtypeofficial.nava.local.platform.ShizukuAudioGate
+import io.github.sirtypeofficial.nava.BuildConfig
 import io.github.sirtypeofficial.nava.local.platform.localLyricsReader
+import io.github.sirtypeofficial.nava.settings.lrcLibUserAgent
+import io.github.sirtypeofficial.nava.ui.player.FileLyricsCache
+import io.github.sirtypeofficial.nava.ui.player.LrcLibHttp
+import java.io.File
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
 import io.github.sirtypeofficial.nava.ui.access.AndroidDevicePermissions
@@ -145,6 +150,8 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
             settings = koin.get(),
             ioDispatcher = koin.get<NavaDispatchers>().io,
             lyricsReader = localLyricsReader(context.contentResolver),
+            lyricsOnline = LrcLibHttp(lrcLibUserAgent(BuildConfig.VERSION_NAME))::lookup,
+            lyricsStore = FileLyricsCache(File(context.cacheDir, "lyrics-lrclib")),
         )
     }
     val songActions = viewModel {
