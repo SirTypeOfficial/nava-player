@@ -62,9 +62,16 @@ private val TELEGRAM_AUDIO_EXTENSIONS = setOf(
     "mp3", "flac", "m4a", "aac", "ogg", "oga", "opus", "wav", "wma", "alac", "aiff", "aif", "m4b",
 )
 
-/** Audio MIME, or a document whose name ends with an audio extension. */
+private val GENERIC_DOCUMENT_MIMES = setOf("application/octet-stream")
+
+/**
+ * Audio MIME, or a document with no real type whose name ends with an audio extension.
+ * A stated non-audio type (image, pdf, …) is not a song, even when the name looks like one.
+ */
 fun isTelegramAudioFile(mimeType: String, fileName: String): Boolean {
     if (isTelegramAudioMime(mimeType)) return true
+    val mime = mimeType.trim().lowercase()
+    if (mime.isNotEmpty() && mime !in GENERIC_DOCUMENT_MIMES) return false
     val name = fileName.trim()
     val dot = name.lastIndexOf('.')
     if (dot <= 0 || dot == name.lastIndex) return false

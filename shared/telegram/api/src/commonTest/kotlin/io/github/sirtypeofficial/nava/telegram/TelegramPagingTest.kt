@@ -65,6 +65,8 @@ class TelegramPagingTest {
         assertTrue(isTelegramAudioFile("", "Song.FLAC"))
         assertFalse(isTelegramAudioFile("application/octet-stream", "cover.jpg"))
         assertFalse(isTelegramAudioFile("application/pdf", "notes.pdf"))
+        assertFalse(isTelegramAudioFile("application/pdf", "song.mp3"))
+        assertFalse(isTelegramAudioFile("image/jpeg", "song.mp3"))
         val merged = mergeTelegramAudioPage(
             emptyList(),
             listOf(
