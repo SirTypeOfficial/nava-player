@@ -461,7 +461,7 @@ private fun <T> ChoiceRow(
 }
 
 @Composable
-private fun LabeledSlider(
+internal fun LabeledSlider(
     title: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,

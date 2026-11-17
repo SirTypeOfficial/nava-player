@@ -22,6 +22,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -44,6 +46,7 @@ import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueContext
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
+import io.github.sirtypeofficial.nava.ui.components.AdaptiveHeader
 import io.github.sirtypeofficial.nava.ui.components.DetailTopBar
 import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
@@ -118,7 +121,16 @@ fun TelegramGroupSongsRoute(
                         style = MaterialTheme.typography.bodyLarge,
                     )
                 else -> {
-                    if (songs.itemCount > 0) SongPlayActions(viewModel::playAll)
+                    val coverAlbum = songs.peek(0)?.mediaStoreAlbumId
+                    AdaptiveHeader(albumId = coverAlbum) {
+                        Text(
+                            text = isolate(title),
+                            style = MaterialTheme.typography.headlineMedium.copy(textDirection = TextDirection.Content),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (songs.itemCount > 0) SongPlayActions(viewModel::playAll)
+                    }
                     LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         items(
                             count = songs.itemCount,

@@ -26,6 +26,7 @@ import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.request.crossfade
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaMotion
 import io.github.sirtypeofficial.nava.designsystem.NavaTheme
 import io.github.sirtypeofficial.nava.designsystem.tintKeepingContrast
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
@@ -33,7 +34,6 @@ import io.github.sirtypeofficial.nava.designsystem.ThemeSettings
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import io.github.sirtypeofficial.nava.designsystem.buildColorScheme
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -44,7 +44,7 @@ private const val ACCENT_SAMPLE_PX = 128
 internal val LocalArtworkAccent = staticCompositionLocalOf<Color?> { null }
 
 internal fun pickArtworkAccent(vibrant: Int?, dominant: Int?, muted: Int?): Int? =
-    vibrant ?: dominant ?: muted
+    ArtworkPalette.pick(vibrant, dominant, muted)
 
 /** Opaque mini-player fill. No artwork colour keeps [surface]. */
 internal fun miniPlayerFill(surface: Color, accent: Color?, text: Color): Color {
@@ -54,23 +54,6 @@ internal fun miniPlayerFill(surface: Color, accent: Color?, text: Color): Color 
 
 internal fun artworkAccentKey(albumId: Long?): Long? = albumId?.takeIf { it != 0L }
 
-internal class ArtworkAccentCache(private val limit: Int = 64) {
-    private val values = ConcurrentHashMap<Long, Int>()
-
-    fun get(key: Long): Int? = values[key]
-
-    fun put(key: Long, rgb: Int) {
-        if (values.size >= limit && !values.containsKey(key)) {
-            values.keys.firstOrNull()?.let(values::remove)
-        }
-        values[key] = rgb
-    }
-
-    fun size(): Int = values.size
-}
-
-internal val artworkAccentCache = ArtworkAccentCache()
-
 @Composable
 internal fun ArtworkColorTheme(
     albumId: Long?,
@@ -79,11 +62,12 @@ internal fun ArtworkColorTheme(
     val settings = remember {
         GlobalContext.get().get<SettingsRepository>()
     }
-    val artworkColors by settings.artworkColors.collectAsStateWithLifecycle(false)
+    val artworkColors by settings.artworkColors.collectAsStateWithLifecycle(true)
     val mode by settings.themeMode.collectAsStateWithLifecycle(ThemeMode.Dark)
     val amoled by settings.amoled.collectAsStateWithLifecycle(false)
     val rawAccent = rememberArtworkAccent(albumId)
     val themeAccent = if (artworkColors) rawAccent else null
+    val reduced = LocalNavaMotion.current.reduceMotion
     val dark = when (mode) {
         ThemeMode.Dark -> true
         ThemeMode.Light -> false
@@ -94,33 +78,53 @@ internal fun ArtworkColorTheme(
     } else {
         buildColorScheme(ThemeSource.Accent(themeAccent), dark = dark, amoled = amoled)
     }
+    val shown = if (artworkColors) rawAccent?.let { Color(it) } else null
     NavaTheme(
         settings = ThemeSettings(
             mode = if (dark) ThemeMode.Dark else ThemeMode.Light,
             amoled = false,
             source = ThemeSource.Dynamic,
+            reduceMotion = reduced,
         ),
         dynamicScheme = scheme,
     ) {
-        CompositionLocalProvider(LocalArtworkAccent provides rawAccent?.let { Color(it) }) {
+        CompositionLocalProvider(LocalArtworkAccent provides shown) {
             content()
         }
     }
 }
 
 @Composable
-internal fun rememberMiniPlayerAccent(albumId: Long?): Color? =
-    rememberArtworkAccent(albumId)?.let { Color(it) }
+internal fun rememberArtworkColorsEnabled(): Boolean {
+    val settings = remember { GlobalContext.get().get<SettingsRepository>() }
+    val enabled by settings.artworkColors.collectAsStateWithLifecycle(true)
+    return enabled
+}
+
+@Composable
+internal fun rememberArtworkBlur(): Float {
+    val settings = remember { GlobalContext.get().get<SettingsRepository>() }
+    val blur by settings.artworkBlur.collectAsStateWithLifecycle(0.6f)
+    return blur.coerceIn(0f, 1f)
+}
+
+@Composable
+internal fun rememberMiniPlayerAccent(albumId: Long?): Color? {
+    val enabled = rememberArtworkColorsEnabled()
+    val raw = rememberArtworkAccent(albumId)
+    return if (enabled) raw?.let { Color(it) } else null
+}
 
 @Composable
 internal fun rememberArtworkAccent(albumId: Long?): Int? {
     val context = LocalContext.current
-    var accent by remember(albumId) {
-        mutableStateOf(artworkAccentKey(albumId)?.let(artworkAccentCache::get))
+    val key = ArtworkPalette.key(albumId)
+    var accent by remember(key) {
+        mutableStateOf(key?.let(artworkPaletteCache::get))
     }
-    LaunchedEffect(albumId) {
-        accent = artworkAccentKey(albumId)?.let(artworkAccentCache::get)
-        if (artworkAccentKey(albumId) == null || accent != null) return@LaunchedEffect
+    LaunchedEffect(key) {
+        accent = key?.let(artworkPaletteCache::get)
+        if (key == null || accent != null) return@LaunchedEffect
         val id = albumId ?: return@LaunchedEffect
         accent = loadArtworkAccent(context.applicationContext, id)
     }
@@ -128,7 +132,8 @@ internal fun rememberArtworkAccent(albumId: Long?): Int? {
 }
 
 private suspend fun loadArtworkAccent(context: Context, albumId: Long): Int? {
-    artworkAccentCache.get(albumId)?.let { return it }
+    val key = ArtworkPalette.key(albumId) ?: return null
+    artworkPaletteCache.get(key)?.let { return it }
     return try {
         val uri = ContentUris.withAppendedId(Uri.parse("content://media/external/audio/albumart"), albumId)
         val request = ImageRequest.Builder(context)
@@ -142,13 +147,13 @@ private suspend fun loadArtworkAccent(context: Context, albumId: Long): Int? {
         val bitmap = (success.image as? BitmapImage)?.bitmap ?: return null
         val accent = withContext(Dispatchers.Default) {
             val palette = Palette.Builder(bitmap).resizeBitmapArea(64 * 64).generate()
-            pickArtworkAccent(
+            ArtworkPalette.pick(
                 palette.vibrantSwatch?.rgb,
                 palette.dominantSwatch?.rgb,
                 palette.mutedSwatch?.rgb,
             )
         }
-        if (accent != null) artworkAccentCache.put(albumId, accent)
+        if (accent != null) artworkPaletteCache.put(key, accent)
         accent
     } catch (cancelled: CancellationException) {
         throw cancelled

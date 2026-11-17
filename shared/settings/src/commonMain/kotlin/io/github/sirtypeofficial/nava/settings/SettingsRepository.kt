@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -34,6 +35,13 @@ interface SettingsRepository {
 
     val artworkColors: Flow<Boolean>
     suspend fun setArtworkColors(enabled: Boolean)
+
+    /** 0..1. Default 0.6. */
+    val artworkBlur: Flow<Float>
+    suspend fun setArtworkBlur(amount: Float)
+
+    val reduceMotion: Flow<ReduceMotionMode>
+    suspend fun setReduceMotion(mode: ReduceMotionMode)
 
     val crashReportsEnabled: Flow<Boolean>
     suspend fun setCrashReportsEnabled(enabled: Boolean)
@@ -82,6 +90,31 @@ interface SettingsRepository {
 
     val sleepTimer: Flow<SleepTimerPreference>
     suspend fun setSleepTimer(value: SleepTimerPreference)
+}
+
+enum class ReduceMotionMode {
+    FollowSystem,
+    On,
+    Off,
+}
+
+fun ReduceMotionMode.storageKey(): String = when (this) {
+    ReduceMotionMode.FollowSystem -> "system"
+    ReduceMotionMode.On -> "on"
+    ReduceMotionMode.Off -> "off"
+}
+
+fun reduceMotionModeOf(value: String?): ReduceMotionMode = when (value) {
+    "on" -> ReduceMotionMode.On
+    "off" -> ReduceMotionMode.Off
+    else -> ReduceMotionMode.FollowSystem
+}
+
+/** On is always reduced. Off never is. Follow system is reduced when the animator scale is 0. */
+fun resolveReduceMotion(mode: ReduceMotionMode, animatorScale: Float): Boolean = when (mode) {
+    ReduceMotionMode.On -> true
+    ReduceMotionMode.Off -> false
+    ReduceMotionMode.FollowSystem -> animatorScale <= 0f
 }
 
 enum class SongSortField { Title, Artist, Album, DateAdded, Duration, FileName, Folder }
@@ -173,10 +206,25 @@ class DataStoreSettingsRepository(
         }
     }
 
-    override val artworkColors: Flow<Boolean> = store.data.map { prefs -> prefs[ARTWORK_COLORS] ?: false }
+    // Absence means on, including an install that never stored the switch.
+    // A stored false or true is kept.
+    override val artworkColors: Flow<Boolean> = store.data.map { prefs -> prefs[ARTWORK_COLORS] ?: true }
 
     override suspend fun setArtworkColors(enabled: Boolean) {
         store.edit { prefs -> prefs[ARTWORK_COLORS] = enabled }
+    }
+
+    override val artworkBlur: Flow<Float> = store.data.map { prefs -> artworkBlurOf(prefs[ARTWORK_BLUR]) }
+
+    override suspend fun setArtworkBlur(amount: Float) {
+        store.edit { prefs -> prefs[ARTWORK_BLUR] = artworkBlurOf(amount) }
+    }
+
+    override val reduceMotion: Flow<ReduceMotionMode> =
+        store.data.map { prefs -> reduceMotionModeOf(prefs[REDUCE_MOTION]) }
+
+    override suspend fun setReduceMotion(mode: ReduceMotionMode) {
+        store.edit { prefs -> prefs[REDUCE_MOTION] = mode.storageKey() }
     }
 
     override val crashReportsEnabled: Flow<Boolean> =
@@ -366,6 +414,15 @@ private val THEME_SOURCE = stringPreferencesKey("theme_source")
 private val THEME_PRESET = stringPreferencesKey("theme_preset")
 private val THEME_ACCENT = intPreferencesKey("theme_accent")
 private val ARTWORK_COLORS = booleanPreferencesKey("artwork_colors")
+private val ARTWORK_BLUR = floatPreferencesKey("artwork_blur")
+private val REDUCE_MOTION = stringPreferencesKey("reduce_motion")
+
+private fun artworkBlurOf(value: Float?): Float {
+    val amount = value ?: 0.6f
+    if (!amount.isFinite()) return 0.6f
+    return amount.coerceIn(0f, 1f)
+}
+
 private val CRASH_REPORTS = booleanPreferencesKey("crash_reports_enabled")
 private val NEXT_UP = stringPreferencesKey("next_up_rule")
 private val SONG_SORT = stringPreferencesKey("song_sort")

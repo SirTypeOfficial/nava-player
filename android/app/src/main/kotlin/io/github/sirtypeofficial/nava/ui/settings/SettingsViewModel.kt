@@ -21,6 +21,7 @@ import io.github.sirtypeofficial.nava.player.platform.EqualizerSupport
 import io.github.sirtypeofficial.nava.settings.AudioSettings
 import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
 import io.github.sirtypeofficial.nava.settings.MinTrackDuration
+import io.github.sirtypeofficial.nava.settings.ReduceMotionMode
 import io.github.sirtypeofficial.nava.settings.ReplayGainMode
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.normalizeFolder
@@ -56,7 +57,9 @@ data class SettingsUiState(
     val amoled: Boolean = false,
     val themeSource: ThemeSource = ThemeSource.Preset(ThemePreset.Nava.id),
     val rememberedPresetId: String = ThemePreset.Nava.id,
-    val artworkColors: Boolean = false,
+    val artworkColors: Boolean = true,
+    val artworkBlur: Float = 0.6f,
+    val reduceMotion: ReduceMotionMode = ReduceMotionMode.FollowSystem,
     val crashReportsEnabled: Boolean = false,
     val crashReportsAvailable: Boolean = false,
     val nextUpRule: NextUpRule = NextUpRule.SameContext,
@@ -90,14 +93,22 @@ class SettingsViewModel(
     private val rescanLibrary = RescanLibrary { reason ->
         scanner?.scan(reason) ?: io.github.sirtypeofficial.nava.local.SyncReport(0, 0, failed = 1, kept = 0)
     }
+    private val artworkLook = combine(
+        settings.artworkColors,
+        settings.artworkBlur,
+        settings.reduceMotion,
+    ) { colors, blur, motion ->
+        ArtworkLook(colors, blur, motion)
+    }
+
     private val appearance = combine(
         settings.themeMode,
         settings.amoled,
         settings.themeSource,
         settings.themePresetId,
-        settings.artworkColors,
-    ) { mode, amoled, source, presetId, artwork ->
-        Appearance(mode, amoled, source, presetId, artwork)
+        artworkLook,
+    ) { mode, amoled, source, presetId, art ->
+        Appearance(mode, amoled, source, presetId, art.colors, art.blur, art.motion)
     }
 
     private val base = combine(
@@ -115,6 +126,8 @@ class SettingsViewModel(
             themeSource = look.source,
             rememberedPresetId = look.presetId,
             artworkColors = look.artworkColors,
+            artworkBlur = look.artworkBlur,
+            reduceMotion = look.reduceMotion,
             crashReportsEnabled = crashReports,
             crashReportsAvailable = crashReportsAvailable,
             nextUpRule = NextUpRule.fromKey(rule),
@@ -189,6 +202,14 @@ class SettingsViewModel(
 
     fun setArtworkColors(enabled: Boolean) {
         viewModelScope.launch { settings.setArtworkColors(enabled) }
+    }
+
+    fun setArtworkBlur(amount: Float) {
+        viewModelScope.launch { settings.setArtworkBlur(amount) }
+    }
+
+    fun setReduceMotion(mode: ReduceMotionMode) {
+        viewModelScope.launch { settings.setReduceMotion(mode) }
     }
 
     fun setCrashReportsEnabled(enabled: Boolean) {
@@ -306,10 +327,18 @@ private data class Extras(
     val shizukuSongs: Int,
 )
 
+private data class ArtworkLook(
+    val colors: Boolean,
+    val blur: Float,
+    val motion: ReduceMotionMode,
+)
+
 private data class Appearance(
     val mode: ThemeMode,
     val amoled: Boolean,
     val source: ThemeSource,
     val presetId: String,
     val artworkColors: Boolean,
+    val artworkBlur: Float,
+    val reduceMotion: ReduceMotionMode,
 )

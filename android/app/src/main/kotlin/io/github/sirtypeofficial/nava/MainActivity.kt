@@ -28,7 +28,10 @@ import io.github.sirtypeofficial.nava.designsystem.ThemeSettings
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
 import io.github.sirtypeofficial.nava.player.platform.EXTRA_OPEN_NOW_PLAYING
+import io.github.sirtypeofficial.nava.settings.ReduceMotionMode
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
+import io.github.sirtypeofficial.nava.settings.resolveReduceMotion
+import io.github.sirtypeofficial.nava.ui.components.animatorDurationScale
 import io.github.sirtypeofficial.nava.ui.NavaApp
 import kotlinx.coroutines.withContext
 import org.koin.core.context.GlobalContext
@@ -53,13 +56,22 @@ class MainActivity : ComponentActivity() {
             val source by settingsRepository.themeSource.collectAsStateWithLifecycle(
                 ThemeSource.Preset(ThemePreset.Nava.id),
             )
+            val reduceMode by settingsRepository.reduceMotion.collectAsStateWithLifecycle(
+                ReduceMotionMode.FollowSystem,
+            )
+            val animatorScale = animatorDurationScale(LocalContext.current.contentResolver)
             val dark = when (mode) {
                 ThemeMode.Dark -> true
                 ThemeMode.Light -> false
                 ThemeMode.System -> isSystemInDarkTheme()
             }
             NavaTheme(
-                settings = ThemeSettings(mode = mode, amoled = amoled, source = source),
+                settings = ThemeSettings(
+                    mode = mode,
+                    amoled = amoled,
+                    source = source,
+                    reduceMotion = resolveReduceMotion(reduceMode, animatorScale),
+                ),
                 dynamicScheme = dynamicSchemeOrNull(source, dark),
             ) {
                 if (databaseReady) NavaApp(openNowPlayingRequest = openNowPlayingRequest)

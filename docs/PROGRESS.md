@@ -511,3 +511,10 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: none for this compile break.
 - Operator: `.\gradlew.bat check --console=plain`
 
+### 2026-11-17 — p32 adaptive cover-art theming
+- Status: implemented on `feat/adaptive-theming`. Gradle was not run (operator runs the gate).
+- Files: `ArtworkPalette`, `headerContrast`, detail and Now Playing backdrops, Appearance blur slider and Reduce motion, DataStore keys `artwork_blur` and `reduce_motion`. English and Persian.
+- Tests: `ArtworkAccentTest` palette order and cache hit, `ContrastTest.artworkHeaderPairsMeetAa`, `SettingsRepositoryTest.artworkBlurAndReduceMotionRoundTrip`, `SettingsViewModelTest` theme setters, `NavaStyleTest` blur radius below API 31.
+- Open: not run on a device. Below API 31 the backdrop is a scrim only. Nested Now Playing theme still does not copy corner scale or glass intensity.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+

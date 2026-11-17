@@ -130,7 +130,7 @@ Spec: [docs/PRODUCT_SPEC.fa.md](PRODUCT_SPEC.fa.md).
 | PR | Work | Status |
 |---|---|---|
 | p31 | Product spec and design tokens | Next |
-| p32 | Adaptive theming from cover art | Next |
+| p32 | Adaptive theming from cover art | Done |
 | p33 | Now Playing sheet and synced lyrics | Next |
 | p33b | Lyrics source: offline only, or offline plus LRCLIB | Next |
 | p34 | Queue redesign | Next |

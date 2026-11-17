@@ -22,11 +22,13 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -40,7 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
-import io.github.sirtypeofficial.nava.designsystem.tintKeepingContrast
+import io.github.sirtypeofficial.nava.designsystem.headerContrast
 
 @Composable
 fun detailTitleVisible(listState: LazyListState, listShowing: Boolean): Boolean {
@@ -92,17 +94,18 @@ fun AccentHeader(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val background = MaterialTheme.colorScheme.background
-    val text = MaterialTheme.colorScheme.onSurface
-    val source = accent ?: MaterialTheme.colorScheme.primary
-    val top = tintKeepingContrast(background, source, text, if (accent == null) 0.35f else 0.72f)
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(top, background)))
-            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.md),
-        verticalArrangement = Arrangement.spacedBy(NavaSpacing.sm),
-        content = content,
-    )
+    val pair = headerContrast(accent, background, MaterialTheme.colorScheme.onSurface)
+    val top = if (accent == null) pair.top else pair.top.copy(alpha = 0.88f)
+    CompositionLocalProvider(LocalContentColor provides pair.onTop) {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(top, background)))
+                .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(NavaSpacing.sm),
+            content = content,
+        )
+    }
 }
 
 @Composable

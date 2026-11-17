@@ -54,7 +54,7 @@ import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
-import io.github.sirtypeofficial.nava.ui.components.AccentHeader
+import io.github.sirtypeofficial.nava.ui.components.AdaptiveHeader
 import io.github.sirtypeofficial.nava.ui.components.DetailTopBar
 import io.github.sirtypeofficial.nava.ui.components.ReorderableLazyList
 import io.github.sirtypeofficial.nava.ui.components.RoundPlayShuffle
@@ -189,6 +189,13 @@ private fun PlaylistDetailScreen(
     val refresh = tracks.loadState.refresh
     val canPlay = if (state.editing) state.editSongs.isNotEmpty() else tracks.itemCount > 0
     val showingList = !state.missing && !state.editing && tracks.itemCount > 0
+    val coverAlbum = if (state.editing) {
+        state.editSongs.firstOrNull()?.mediaStoreAlbumId
+    } else if (tracks.itemCount > 0) {
+        tracks.peek(0)?.mediaStoreAlbumId
+    } else {
+        null
+    }
     val barTitle = isolate(title)
     val playLabel = stringResource(R.string.action_play_all)
     val emptyTitle = state.smart?.let { stringResource(it.emptyTitleRes()) } ?: stringResource(R.string.empty_playlist_title)
@@ -224,13 +231,14 @@ private fun PlaylistDetailScreen(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
             state.editing -> {
-                RoundPlayShuffle(
-                    enabled = canPlay,
-                    playDescription = playLabel,
-                    onPlay = { onPlayAll(false) },
-                    onShuffle = { onPlayAll(true) },
-                    modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
-                )
+                AdaptiveHeader(albumId = coverAlbum) {
+                    RoundPlayShuffle(
+                        enabled = canPlay,
+                        playDescription = playLabel,
+                        onPlay = { onPlayAll(false) },
+                        onShuffle = { onPlayAll(true) },
+                    )
+                }
                 ReorderableLazyList(
                     items = state.editSongs,
                     key = { it.copyId },
@@ -272,7 +280,7 @@ private fun PlaylistDetailScreen(
             else -> {
                 LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth()) {
                     item(key = "header", contentType = "header") {
-                        AccentHeader(accent = null) {
+                        AdaptiveHeader(albumId = coverAlbum) {
                             Text(
                                 text = barTitle,
                                 style = MaterialTheme.typography.headlineMedium.copy(textDirection = TextDirection.Content),

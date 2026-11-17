@@ -147,7 +147,14 @@
     <string name="settings_accent">رنگ تأکید</string>
     <string name="settings_accent_swatch">رنگ تأکید %1$d</string>
     <string name="settings_artwork_colors">رنگ از جلد آلبوم</string>
-    <string name="settings_artwork_colors_body">صفحه در حال پخش با رنگ جلد رنگ می&#x200c;شود.</string>
+    <string name="settings_artwork_colors_body">صفحه در حال پخش و سرصفحه&#x200c;ها با رنگ جلد رنگ می&#x200c;شوند.</string>
+    <string name="settings_artwork_blur">تاری جلد</string>
+    <string name="settings_artwork_blur_body">شدت محو شدن جلد پشت سرصفحه و صفحه در حال پخش.</string>
+    <string name="settings_reduce_motion">کاهش حرکت</string>
+    <string name="settings_reduce_motion_body">انیمیشن&#x200c;ها را کم می&#x200c;کند. پیروی از سیستم، وقتی مقیاس انیمیشن صفر است حرکت را برمی&#x200c;دارد.</string>
+    <string name="settings_reduce_motion_system">پیروی از سیستم</string>
+    <string name="settings_reduce_motion_on">روشن</string>
+    <string name="settings_reduce_motion_off">خاموش</string>
     <string name="theme_preset_ink">جوهر</string>
     <string name="theme_preset_ocean">اقیانوس</string>
     <string name="theme_preset_forest">جنگل</string>

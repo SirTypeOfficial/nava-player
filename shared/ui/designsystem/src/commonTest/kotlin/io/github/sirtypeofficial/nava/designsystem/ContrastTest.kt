@@ -44,6 +44,42 @@ class ContrastTest {
         }
         assertTrue(lightFailures.isEmpty(), lightFailures.joinToString("\n"))
     }
+
+    @Test
+    fun artworkHeaderPairsMeetAa() {
+        val samples = listOf(
+            Color(0xFFFFEB3B),
+            Color(0xFFE53935),
+            Color(0xFF1DB954),
+            Color(0xFFFFFFFF),
+            Color(0xFF000000),
+            Color(0xFF808080),
+            Color(0xFF90CAF9),
+            Color(0xFF4A148C),
+        )
+        val themes = listOf(
+            Color(0xFF121212) to Color(0xFFF2F2F2),
+            Color(0xFFF6F6F6) to Color(0xFF121212),
+        )
+        val failures = samples.flatMap { accent ->
+            themes.mapNotNull { (surface, onSurface) ->
+                val pair = headerContrast(accent, surface, onSurface)
+                val onTop = contrastRatio(pair.onTop, pair.top)
+                val onEnd = contrastRatio(pair.onTop, surface)
+                when {
+                    onTop + 0.001 < 4.5 -> "top $accent on ${pair.top} = $onTop"
+                    onEnd + 0.001 < 4.5 -> "surface $accent on $surface = $onEnd"
+                    else -> null
+                }
+            }
+        }
+        assertTrue(failures.isEmpty(), failures.joinToString("\n"))
+        val plain = headerContrast(null, Color(0xFF121212), Color(0xFFF2F2F2))
+        assertEquals(Color(0xFF121212), plain.top)
+        assertTrue(contrastRatio(plain.onTop, plain.top) + 0.001 >= 4.5)
+        val kept = headerContrast(Color(0xFFFFEB3B), Color(0xFFF6F6F6), Color(0xFF121212))
+        assertTrue(kept.top.red > 0.9f && kept.top.green > 0.8f)
+    }
 }
 
 private data class ContrastPair(

@@ -156,7 +156,14 @@
     <string name="settings_accent">Accent</string>
     <string name="settings_accent_swatch">Accent %1$d</string>
     <string name="settings_artwork_colors">Colors from artwork</string>
-    <string name="settings_artwork_colors_body">Tint Now Playing with the album art.</string>
+    <string name="settings_artwork_colors_body">Tint Now Playing and detail headers from the cover.</string>
+    <string name="settings_artwork_blur">Artwork blur</string>
+    <string name="settings_artwork_blur_body">How much the cover blurs behind headers and Now Playing.</string>
+    <string name="settings_reduce_motion">Reduce motion</string>
+    <string name="settings_reduce_motion_body">Skip animations. Follow system turns them off when the animator scale is zero.</string>
+    <string name="settings_reduce_motion_system">Follow system</string>
+    <string name="settings_reduce_motion_on">On</string>
+    <string name="settings_reduce_motion_off">Off</string>
     <string name="theme_preset_ink">Ink</string>
     <string name="theme_preset_ocean">Ocean</string>
     <string name="theme_preset_forest">Forest</string>
