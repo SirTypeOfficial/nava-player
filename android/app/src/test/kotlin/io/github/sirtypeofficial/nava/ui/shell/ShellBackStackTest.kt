@@ -7,7 +7,9 @@ import android.app.Application
 import androidx.compose.material3.Text
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.ViewModelStore
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -33,6 +35,20 @@ class ShellBackStackTest {
 
     private lateinit var nav: NavHostController
     private var scrolls = 0
+
+    @Test
+    fun homeContentReturnsAfterLibraryAndFolders() {
+        showShell()
+        compose.onNodeWithText("home").assertIsDisplayed()
+        tap(ShellTab.Library.route)
+        compose.onNodeWithText("library").assertIsDisplayed()
+        tap(ShellTab.Home.route)
+        compose.onNodeWithText("home").assertIsDisplayed()
+        tap(ShellTab.Folders.route)
+        compose.onNodeWithText("folders").assertIsDisplayed()
+        tap(ShellTab.Home.route)
+        compose.onNodeWithText("home").assertIsDisplayed()
+    }
 
     @Test
     fun reselectPopsToRootAndRootRequestsScroll() {

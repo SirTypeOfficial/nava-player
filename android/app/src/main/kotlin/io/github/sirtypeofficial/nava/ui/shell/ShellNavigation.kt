@@ -7,12 +7,20 @@ import android.annotation.SuppressLint
 import androidx.navigation.NavGraph
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import java.util.WeakHashMap
 
 enum class ShellSelect {
     Switched,
     PoppedToRoot,
     AtRoot,
 }
+
+/**
+ * True when Home's nested screens were saved on the way out.
+ * Returning to a Home that was only the start destination must not restore:
+ * that saved state was never written, and restoring it clears the Compose back stack.
+ */
+private val homeNestedSaved = WeakHashMap<NavHostController, Boolean>()
 
 /**
  * Switches tabs with a saved back stack. Re-tapping the tab that already owns
@@ -28,22 +36,34 @@ enum class ShellSelect {
 @SuppressLint("RestrictedApi")
 fun NavHostController.selectShellDestination(route: String): ShellSelect {
     val entries = currentBackStack.value
-    if (shellStackOwner(entries.map { it.destination.route }) != route) {
+    val routes = entries.map { it.destination.route }
+    if (shellStackOwner(routes) != route) {
         val start = graph.findStartDestination()
         val startRoute = start.route ?: ShellTab.Home.route
         val save = entries.any { entry ->
             val destination = entry.destination
             destination !is NavGraph && destination.id != start.id
         }
-        val routes = entries.map { it.destination.route }
         val startOnStack = routeOnBackStack(routes, startRoute)
+        val restoreHomeNested = homeNestedSaved[this] == true
+        if (shellStackOwner(routes) == startRoute) {
+            homeNestedSaved[this] = save
+        }
+        // Home is the graph start. navigate(home) { popUpTo(home route) { saveState }; restoreState }
+        // stores state under a different id than the composable, then restores an empty
+        // ComposeNavigator stack. The route stays "home" and the screen draws nothing.
+        // Pop to the live entry by destination id. saveState keeps the tab we left.
+        if (route == startRoute && startOnStack && !restoreHomeNested) {
+            if (popBackStack(start.id, false, save)) return ShellSelect.Switched
+        }
         navigate(route) {
             if (startOnStack) {
-                popUpTo(startRoute) { saveState = save }
+                popUpTo(start.id) { saveState = save }
             }
             launchSingleTop = true
-            restoreState = true
+            restoreState = route != startRoute || restoreHomeNested
         }
+        if (route == startRoute) homeNestedSaved[this] = false
         return ShellSelect.Switched
     }
     if (currentDestination?.route == route) return ShellSelect.AtRoot
