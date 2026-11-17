@@ -335,6 +335,15 @@ data class HiddenItemEntity(
     @ColumnInfo(name = "created_at_ms") val createdAtMs: Long,
 )
 
+@Entity(tableName = "pinned_folders")
+data class PinnedFolderEntity(
+    @PrimaryKey @ColumnInfo(name = "folder_key") val folderKey: String,
+    @ColumnInfo(name = "kind") val kind: String,
+    @ColumnInfo(name = "display_name") val displayName: String,
+    @ColumnInfo(name = "position") val position: Int,
+    @ColumnInfo(name = "pinned_at") val pinnedAt: Long,
+)
+
 @Entity(tableName = "library_meta")
 data class LibraryMetaEntity(
     @PrimaryKey @ColumnInfo(name = "key") val key: String,

@@ -590,3 +590,10 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: not run on a device. Paging lists scroll by resolving the copy index, then `scrollToItem`; a song past the loaded page waits for the next page. Album and playlist indexes include the header row.
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-17 — p39 Pinned folders and home-screen shortcuts
+- Status: implemented on `feat/pinned-folders-shortcuts`. Gradle was not run (operator runs the gate).
+- Files: Room `pinned_folders` (schema 8, `Migration7To8`), pin repository, Library and Home strips, folder and Telegram group pin menus, playlist add-to-home, explicit `nava://` shortcuts (no exported view filter), up to four dynamic shortcuts. English and Persian.
+- Tests: `NavaDatabaseTest.migrationToVersion8KeepsRowsAndAddsPinnedFolders`, `PinnedFolderRepositoryTest`, `PlaybackLinkTest`, `DynamicShortcutTest`, `HomeShelvesTest.pinnedFoldersAreFirstAndOmittedWhenEmpty`.
+- Open: not run on a device. Room may rewrite `schemas/.../8.json` identity hash on the next compile. A launcher that cannot pin shows the snackbar; dismissing the system dialog does not. A pin whose folder is later hidden stays in the database and is omitted from Library and Home. `singleTop` sends a second launcher open to `onNewIntent`, which already handles the now-playing extra.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+

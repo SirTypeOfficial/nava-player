@@ -16,12 +16,20 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextDirection
@@ -40,7 +48,12 @@ import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.library.LibraryQuery
 import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.library.PinnedFolderKind
+import io.github.sirtypeofficial.nava.library.PinnedFolderRepository
 import io.github.sirtypeofficial.nava.library.TelegramMusicGroup
+import io.github.sirtypeofficial.nava.library.folderShortcutUri
+import io.github.sirtypeofficial.nava.library.manualShortcutId
+import io.github.sirtypeofficial.nava.shortcuts.rememberPinShortcut
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.player.NextUpRule
@@ -68,9 +81,10 @@ import io.github.sirtypeofficial.nava.ui.components.TrackMenuButton
 import io.github.sirtypeofficial.nava.ui.playlist.rememberLibraryTrackOpen
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.stateIn
 import org.koin.core.context.GlobalContext
 
 @Composable
@@ -83,6 +97,12 @@ fun TelegramGroupsRoute(
         TelegramGroupsViewModel(repository = koin.get(), settings = koin.get())
     }
     val groups by viewModel.groups.collectAsStateWithLifecycle()
+    val pinsRepo = remember { koin.get<PinnedFolderRepository>() }
+    val pinned by pinsRepo.observe().map { rows -> rows.associateBy { it.key } }
+        .collectAsStateWithLifecycle(emptyMap())
+    val scope = rememberCoroutineScope()
+    WithSnackbar(Modifier.fillMaxSize()) { report ->
+    val pinShortcut = rememberPinShortcut(report)
     Column(modifier = Modifier.fillMaxSize()) {
         DetailTopBar(title = stringResource(R.string.library_telegram), showTitle = true, onBack = onBack)
         if (groups.isEmpty()) {
@@ -94,10 +114,21 @@ fun TelegramGroupsRoute(
         } else {
             LazyColumn(modifier = Modifier.fillMaxSize()) {
                 items(groups, key = { it.id }, contentType = { "telegram-group" }) { group ->
-                    TelegramGroupRow(group, onClick = { onGroup(group.id) })
+                    val title = telegramGroupTitle(group.id, group.title)
+                    TelegramGroupRow(
+                        group,
+                        pinned = pinned[group.id] != null,
+                        onClick = { onGroup(group.id) },
+                        onPin = { scope.launch { pinsRepo.pin(group.id, PinnedFolderKind.TelegramGroup, title) } },
+                        onUnpin = { scope.launch { pinsRepo.unpin(group.id) } },
+                        onAddToHome = {
+                            pinShortcut(manualShortcutId(group.id), title, folderShortcutUri(group.id), emptyList())
+                        },
+                    )
                 }
             }
         }
+    }
     }
 }
 
@@ -106,6 +137,7 @@ fun TelegramGroupSongsRoute(
     groupId: String,
     onBack: () -> Unit,
     highlightCopyId: String? = null,
+    autoPlay: Boolean = false,
 ) {
     val koin = remember { GlobalContext.get() }
     val viewModel = viewModel(key = groupId) {
@@ -117,12 +149,44 @@ fun TelegramGroupSongsRoute(
         )
     }
     val songs = viewModel.songs.collectAsLazyPagingItems()
+    var played by rememberSaveable(groupId) { mutableStateOf(false) }
+    LaunchedEffect(groupId, autoPlay) {
+        if (autoPlay && !played) {
+            played = true
+            viewModel.playAll(false)
+        }
+    }
+    val pinsRepo = remember { koin.get<PinnedFolderRepository>() }
+    val pinned by pinsRepo.observe().map { rows -> rows.any { it.key == groupId } }
+        .collectAsStateWithLifecycle(false)
+    val scope = rememberCoroutineScope()
     val unknownTitle = stringResource(R.string.unknown_title)
     val unknownArtist = stringResource(R.string.unknown_artist)
     val title = telegramGroupTitle(groupId, "")
     WithSnackbar(Modifier.fillMaxSize()) { report ->
+        val pinShortcut = rememberPinShortcut(report)
         Column(modifier = Modifier.fillMaxSize()) {
-            DetailTopBar(title = title, showTitle = true, onBack = onBack)
+            DetailTopBar(
+                title = title,
+                showTitle = true,
+                onBack = onBack,
+                actions = {
+                    FolderOverflow(
+                        description = stringResource(R.string.cd_pinned_options, title),
+                        pinned = pinned,
+                        onPin = { scope.launch { pinsRepo.pin(groupId, PinnedFolderKind.TelegramGroup, title) } },
+                        onUnpin = { scope.launch { pinsRepo.unpin(groupId) } },
+                        onAddToHome = {
+                            pinShortcut(
+                                manualShortcutId(groupId),
+                                title,
+                                folderShortcutUri(groupId),
+                                listOfNotNull(songs.peek(0)?.mediaStoreAlbumId),
+                            )
+                        },
+                    )
+                },
+            )
             when {
                 songs.loadState.refresh is LoadState.Loading && songs.itemCount == 0 ->
                     SkeletonLines(modifier = Modifier.weight(1f).fillMaxWidth())
@@ -190,7 +254,14 @@ fun TelegramGroupSongsRoute(
 }
 
 @Composable
-private fun TelegramGroupRow(group: TelegramMusicGroup, onClick: () -> Unit) {
+private fun TelegramGroupRow(
+    group: TelegramMusicGroup,
+    pinned: Boolean,
+    onClick: () -> Unit,
+    onPin: () -> Unit,
+    onUnpin: () -> Unit,
+    onAddToHome: () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -217,6 +288,21 @@ private fun TelegramGroupRow(group: TelegramMusicGroup, onClick: () -> Unit) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        var menu by remember { mutableStateOf(false) }
+        Box {
+            IconButton(onClick = { menu = true }) {
+                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.cd_pinned_options, telegramGroupTitle(group.id, group.title)))
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                PinMenuItems(
+                    pinned = pinned,
+                    onPin = onPin,
+                    onUnpin = onUnpin,
+                    onAddToHome = onAddToHome,
+                    onDismiss = { menu = false },
+                )
+            }
+        }
     }
 }
 

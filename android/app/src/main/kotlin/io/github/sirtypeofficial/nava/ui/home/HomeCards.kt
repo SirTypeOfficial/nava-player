@@ -46,7 +46,9 @@ import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaRadius
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.ui.components.MotionPressMs
+import io.github.sirtypeofficial.nava.ui.library.PinnedFolderStrip
 import io.github.sirtypeofficial.nava.ui.library.creditLabel
+import io.github.sirtypeofficial.nava.ui.library.toCard
 import io.github.sirtypeofficial.nava.library.FavoriteSource
 import io.github.sirtypeofficial.nava.library.HomeItem
 import io.github.sirtypeofficial.nava.library.HomeShelf
@@ -79,7 +81,33 @@ internal fun HomeShelfBlock(
     onPlayMix: (String) -> Unit,
     onPlayNext: (String) -> Unit,
     onAddToQueue: (String) -> Unit,
+    onOpenFolder: (HomeItem.Folder) -> Unit = {},
+    onPlayFolder: (HomeItem.Folder, Boolean) -> Unit = { _, _ -> },
+    onUnpinFolder: (HomeItem.Folder) -> Unit = {},
+    onReorderFolders: (List<String>) -> Unit = {},
+    onShortcutFolder: (HomeItem.Folder) -> Unit = {},
 ) {
+    if (shelf.kind == HomeShelfKind.PinnedFolders) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = shelfTitle(shelf),
+                modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            val cards = shelf.items.filterIsInstance<HomeItem.Folder>()
+            PinnedFolderStrip(
+                cards = cards.map { it.toCard() },
+                onOpen = { card -> cards.firstOrNull { it.folderKey == card.key }?.let(onOpenFolder) },
+                onPlay = { card, shuffle ->
+                    cards.firstOrNull { it.folderKey == card.key }?.let { onPlayFolder(it, shuffle) }
+                },
+                onUnpin = { card -> cards.firstOrNull { it.folderKey == card.key }?.let(onUnpinFolder) },
+                onShortcut = { card -> cards.firstOrNull { it.folderKey == card.key }?.let(onShortcutFolder) },
+                onReorder = onReorderFolders,
+            )
+        }
+        return
+    }
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = shelfTitle(shelf),
@@ -112,6 +140,7 @@ internal fun HomeShelfBlock(
                         )
                         is HomeItem.Playlist -> PlaylistCard(item, reduced, onPlaylist, onSmart)
                         is HomeItem.Mix -> MixCard(item, reduced, onPlayMix)
+                        is HomeItem.Folder -> Unit
                     }
                 }
             }
@@ -333,6 +362,7 @@ private fun shelfTitle(shelf: HomeShelf): String = when (shelf.kind) {
     HomeShelfKind.Favorites -> stringResource(R.string.playlist_favorites)
     HomeShelfKind.Playlists -> stringResource(R.string.playlist_section_yours)
     HomeShelfKind.Mixes -> stringResource(R.string.home_for_you)
+    HomeShelfKind.PinnedFolders -> stringResource(R.string.library_pinned_section)
 }
 
 @Composable
@@ -341,6 +371,7 @@ private fun itemTitle(item: HomeItem): String = when (item) {
     is HomeItem.Album -> item.title
     is HomeItem.Playlist -> playlistTitle(item)
     is HomeItem.Mix -> stringResource(R.string.home_daily_mix)
+    is HomeItem.Folder -> item.title
 }
 
 @Composable
@@ -366,6 +397,7 @@ private fun open(
         }
         is HomeItem.Track -> Unit
         is HomeItem.Mix -> Unit
+        is HomeItem.Folder -> Unit
     }
 }
 
@@ -374,6 +406,7 @@ private fun HomeItem.artwork(): Long? = when (this) {
     is HomeItem.Album -> mediaStoreAlbumId
     is HomeItem.Playlist -> mediaStoreAlbumId
     is HomeItem.Mix -> mediaStoreAlbumId
+    is HomeItem.Folder -> albumIds.firstOrNull()
 }
 
 @Composable

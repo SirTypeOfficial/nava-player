@@ -20,6 +20,8 @@ import io.github.sirtypeofficial.nava.database.openNavaDatabase
 import io.github.sirtypeofficial.nava.diagnostics.createCrashReporter
 import io.github.sirtypeofficial.nava.diagnostics.crashReporterModule
 import io.github.sirtypeofficial.nava.library.FavoritesRepository
+import io.github.sirtypeofficial.nava.library.PinnedFolderRepository
+import io.github.sirtypeofficial.nava.library.dynamicShortcutSpecs
 import io.github.sirtypeofficial.nava.library.shouldStartTelegram
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.library.TelegramImportStore
@@ -43,6 +45,8 @@ import io.github.sirtypeofficial.nava.startup.installFirstFrameHook
 import io.github.sirtypeofficial.nava.player.platform.TelegramPlaybackIndex
 import io.github.sirtypeofficial.nava.player.platform.playerModule
 import io.github.sirtypeofficial.nava.widget.widgetModule
+import io.github.sirtypeofficial.nava.shortcuts.HomeScreenShortcuts
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.settingsModule
@@ -161,6 +165,22 @@ class NavaApplication : Application(), SingletonImageLoader.Factory {
             applicationScope.launch(dispatchers.io) {
                 koin.get<SettingsRepository>().pauseOnBecomingNoisy.collect { enabled ->
                     PauseOnNoisy.enabled.set(enabled)
+                }
+            }
+            applicationScope.launch(dispatchers.io) {
+                runCatching {
+                    val shortcuts = HomeScreenShortcuts(this@NavaApplication)
+                    koin.get<PinnedFolderRepository>().observeShown()
+                        .distinctUntilChanged { previous, next ->
+                            previous.size == next.size && previous.zip(next).all { (left, right) ->
+                                left.key == right.key &&
+                                    left.displayName == right.displayName &&
+                                    left.albumIds == right.albumIds
+                            }
+                        }
+                        .collect { pins ->
+                            runCatching { shortcuts.publish(dynamicShortcutSpecs(pins)) }
+                        }
                 }
             }
         }

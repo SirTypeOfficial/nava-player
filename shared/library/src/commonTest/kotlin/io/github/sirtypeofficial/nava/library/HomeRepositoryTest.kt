@@ -20,7 +20,7 @@ class HomeRepositoryTest {
             library.upsertCopy(copy("b", addedAtMs = 20))
             PlayStatsRepositoryImpl(db.playlistDao()).recordPlay("b", 999_000L)
             val now = 1_000_000L
-            val model = HomeRepositoryImpl(library, db.playlistDao()) { now }.load(0)
+            val model = HomeRepositoryImpl(library, db.playlistDao(), { now }, db.pinnedFolderDao()).load(0)
             assertEquals(Greeting.Night, model.greeting)
             val recent = model.shelves.first { it.kind == HomeShelfKind.RecentlyPlayed }
             assertEquals(listOf("b"), recent.items.map { (it as HomeItem.Track).copyId })

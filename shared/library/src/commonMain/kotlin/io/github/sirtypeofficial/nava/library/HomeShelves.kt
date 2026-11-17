@@ -25,6 +25,7 @@ object HomeSmartRoutes {
 }
 
 enum class HomeShelfKind {
+    PinnedFolders,
     JumpBackIn,
     RecentlyPlayed,
     MostPlayed,
@@ -77,6 +78,7 @@ data class HomeInput(
     val playlists: List<HomePlaylistInput>,
     val plays: List<HomePlay>,
     val nowMs: Long,
+    val pinned: List<PinnedFolder> = emptyList(),
 )
 
 sealed interface HomeItem {
@@ -116,6 +118,14 @@ sealed interface HomeItem {
         val artistName: String,
         val copyIds: List<String>,
         val mediaStoreAlbumId: Long?,
+    ) : HomeItem
+
+    data class Folder(
+        override val key: String,
+        val folderKey: String,
+        val kind: PinnedFolderKind,
+        val title: String,
+        val albumIds: List<Long>,
     ) : HomeItem
 }
 
@@ -166,6 +176,7 @@ fun buildHome(input: HomeInput, hour: Int): HomeModel {
     val hearts = favorites(tracks, now)
     val never = tracks.filter { it.playCount == 0 }
     val shelves = listOfNotNull(
+        pinnedShelf(input.pinned),
         jumpBack(tracks, input, now),
         trackShelf(HomeShelfKind.RecentlyPlayed, "recently-played", recent),
         trackShelf(HomeShelfKind.MostPlayed, "most-played", most),
@@ -420,11 +431,29 @@ private fun HomeTrack.toItem(): HomeItem.Track = HomeItem.Track(
     artistLibraryId = artistId,
 )
 
+private fun pinnedShelf(pins: List<PinnedFolder>): HomeShelf? {
+    if (pins.isEmpty()) return null
+    return HomeShelf(
+        kind = HomeShelfKind.PinnedFolders,
+        key = "pinned-folders",
+        items = pins.map { pin ->
+            HomeItem.Folder(
+                key = "pin:${pin.key}",
+                folderKey = pin.key,
+                kind = pin.kind,
+                title = pin.displayName.ifBlank { pin.key },
+                albumIds = pin.albumIds,
+            )
+        },
+    )
+}
+
 private fun HomeItem.artworkId(): Long? = when (this) {
     is HomeItem.Track -> mediaStoreAlbumId
     is HomeItem.Album -> mediaStoreAlbumId
     is HomeItem.Playlist -> mediaStoreAlbumId
     is HomeItem.Mix -> mediaStoreAlbumId
+    is HomeItem.Folder -> albumIds.firstOrNull { it != 0L }
 }
 
 private fun Long?.artwork(): Long? = this?.takeIf { it != 0L }

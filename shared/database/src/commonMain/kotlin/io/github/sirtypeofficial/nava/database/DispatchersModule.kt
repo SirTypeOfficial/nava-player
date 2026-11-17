@@ -18,4 +18,5 @@ fun databaseModule(open: () -> NavaDatabase): Module = module {
     single { open() }
     single<LibraryDao> { get<NavaDatabase>().libraryDao() }
     single<PlaylistDao> { get<NavaDatabase>().playlistDao() }
+    single<PinnedFolderDao> { get<NavaDatabase>().pinnedFolderDao() }
 }

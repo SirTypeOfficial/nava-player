@@ -62,7 +62,7 @@ class HiddenLibraryTest {
             repository.hideSong("ms:external:1", 1, "Secret")
             assertTrue(repository.search("Secret", hideDuplicates = false).songs.isEmpty())
             assertEquals(listOf("Open"), repository.search("Open", hideDuplicates = false).songs.map { it.copy.title })
-            val home = HomeRepositoryImpl(db.libraryDao(), db.playlistDao()) { 20_000L }.load(0)
+            val home = HomeRepositoryImpl(db.libraryDao(), db.playlistDao(), { 20_000L }, db.pinnedFolderDao()).load(0)
             val shown = home.shelves.flatMap { shelf -> shelf.items }.filterIsInstance<HomeItem.Track>().map { it.copyId }
             assertFalse(shown.contains("ms:external:1"))
             assertTrue(shown.contains("ms:external:2"))

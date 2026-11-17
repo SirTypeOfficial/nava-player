@@ -71,6 +71,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -100,8 +101,13 @@ import io.github.sirtypeofficial.nava.settings.FolderSort
 import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.settings.SongSortField
 import io.github.sirtypeofficial.nava.library.FavoritesRepository
+import io.github.sirtypeofficial.nava.library.PinnedFolderKind
+import io.github.sirtypeofficial.nava.library.PinnedFolderRepository
 import io.github.sirtypeofficial.nava.library.PlayStatsRepository
 import io.github.sirtypeofficial.nava.library.PlaylistRepository
+import io.github.sirtypeofficial.nava.library.folderShortcutUri
+import io.github.sirtypeofficial.nava.library.manualShortcutId
+import io.github.sirtypeofficial.nava.shortcuts.rememberPinShortcut
 import io.github.sirtypeofficial.nava.model.Album
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
 import io.github.sirtypeofficial.nava.model.Artist
@@ -133,6 +139,7 @@ import io.github.sirtypeofficial.nava.ui.playlist.SmartList
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import io.github.sirtypeofficial.nava.ui.shell.ApplyShellScroll
+import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 
 @Composable
@@ -539,7 +546,7 @@ private fun LibraryColumn(
                     )
                 }
                 state.tab == LibraryTab.Albums -> AlbumGrid(albums, onAlbum)
-                state.tab == LibraryTab.Folders -> FolderList(folders, onFolder, onHideFolder)
+                state.tab == LibraryTab.Folders -> FolderList(folders, onFolder, onHideFolder, report)
                 state.tab == LibraryTab.Artists -> ArtistPagingList(artists, onArtist)
                 else -> Unit
             }
@@ -819,7 +826,14 @@ private fun FolderList(
     folders: LazyPagingItems<LibraryFolder>,
     onFolder: (String) -> Unit,
     onHide: (String, String) -> Unit,
+    onMessage: (String) -> Unit,
 ) {
+    val koin = remember { GlobalContext.get() }
+    val pinsRepo = remember { koin.get<PinnedFolderRepository>() }
+    val pinned by pinsRepo.observe().map { rows -> rows.associateBy { it.key } }
+        .collectAsStateWithLifecycle(emptyMap())
+    val scope = rememberCoroutineScope()
+    val pinShortcut = rememberPinShortcut(onMessage)
     val internal = stringResource(R.string.settings_internal_storage)
     val listState = rememberLazyListState()
     ApplyShellScroll(listState)
@@ -833,11 +847,25 @@ private fun FolderList(
             contentType = { "folder" },
         ) { index ->
             val folder = folders[index] ?: return@items
+            val pin = pinned[folder.path]
             FolderRow(
                 folder,
                 folderSecondary(folder.path, internal),
+                pinned = pin != null,
                 onClick = { onFolder(folder.path) },
                 onHide = { onHide(folder.path, folder.name) },
+                onPin = {
+                    scope.launch { pinsRepo.pin(folder.path, PinnedFolderKind.Local, folder.name) }
+                },
+                onUnpin = { scope.launch { pinsRepo.unpin(folder.path) } },
+                onAddToHome = {
+                    pinShortcut(
+                        manualShortcutId(folder.path),
+                        folder.name,
+                        folderShortcutUri(folder.path),
+                        folder.covers.mapNotNull { it.albumId },
+                    )
+                },
             )
         }
         if (folders.itemCount == 0 && folders.loadState.refresh is LoadState.NotLoading) {
@@ -887,8 +915,12 @@ private fun TelegramFolderRow(onClick: () -> Unit) {
 private fun FolderRow(
     folder: LibraryFolder,
     secondary: String,
+    pinned: Boolean,
     onClick: () -> Unit,
     onHide: () -> Unit,
+    onPin: () -> Unit,
+    onUnpin: () -> Unit,
+    onAddToHome: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     Row(
@@ -927,6 +959,13 @@ private fun FolderRow(
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_song_menu))
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            PinMenuItems(
+                pinned = pinned,
+                onPin = onPin,
+                onUnpin = onUnpin,
+                onAddToHome = onAddToHome,
+                onDismiss = { menu = false },
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.action_hide)) },
                 onClick = {

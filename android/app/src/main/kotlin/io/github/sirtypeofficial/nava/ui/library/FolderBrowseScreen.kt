@@ -7,6 +7,12 @@ package io.github.sirtypeofficial.nava.ui.library
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,16 +21,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
@@ -39,6 +49,11 @@ import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.designsystem.NavaTokens
 import io.github.sirtypeofficial.nava.library.LibraryQuery
 import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.library.PinnedFolderKind
+import io.github.sirtypeofficial.nava.library.PinnedFolderRepository
+import io.github.sirtypeofficial.nava.library.folderShortcutUri
+import io.github.sirtypeofficial.nava.library.manualShortcutId
+import io.github.sirtypeofficial.nava.shortcuts.rememberPinShortcut
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.player.NextUpRule
@@ -66,9 +81,10 @@ import io.github.sirtypeofficial.nava.ui.components.TrackMenuButton
 import io.github.sirtypeofficial.nava.ui.playlist.rememberLibraryTrackOpen
 import io.github.sirtypeofficial.nava.ui.shell.ApplyShellScroll
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 
 @Composable
@@ -118,6 +134,7 @@ fun FolderSongsRoute(
     folder: String,
     onBack: () -> Unit,
     highlightCopyId: String? = null,
+    autoPlay: Boolean = false,
 ) {
     val koin = remember { GlobalContext.get() }
     val viewModel = viewModel(key = folder) {
@@ -129,6 +146,16 @@ fun FolderSongsRoute(
         )
     }
     val songs = viewModel.songs.collectAsLazyPagingItems()
+    var played by rememberSaveable(folder) { mutableStateOf(false) }
+    LaunchedEffect(folder, autoPlay) {
+        if (autoPlay && !played) {
+            played = true
+            viewModel.playAll(false)
+        }
+    }
+    val pinsRepo = remember { koin.get<PinnedFolderRepository>() }
+    val pinned by pinsRepo.observe().map { rows -> rows.any { it.key == folder } }
+        .collectAsStateWithLifecycle(false)
     val unknownTitle = stringResource(R.string.unknown_title)
     val unknownArtist = stringResource(R.string.unknown_artist)
     val playNextMessage = stringResource(R.string.snackbar_play_next)
@@ -137,15 +164,29 @@ fun FolderSongsRoute(
         folderGroupTitle(folder, stringResource(R.string.settings_internal_storage)).ifBlank { folder },
     )
     WithSnackbar(Modifier.fillMaxSize()) { report ->
+        val scope = rememberCoroutineScope()
+        val pinShortcut = rememberPinShortcut(report)
         Column(modifier = Modifier.fillMaxSize()) {
             DetailTopBar(
                 title = title,
                 showTitle = true,
                 onBack = onBack,
                 actions = {
-                    TextButton(onClick = viewModel::hideFolder) {
-                        Text(stringResource(R.string.action_hide))
-                    }
+                    FolderOverflow(
+                        description = stringResource(R.string.cd_pinned_options, title),
+                        pinned = pinned,
+                        onPin = { scope.launch { pinsRepo.pin(folder, PinnedFolderKind.Local, title) } },
+                        onUnpin = { scope.launch { pinsRepo.unpin(folder) } },
+                        onAddToHome = {
+                            pinShortcut(
+                                manualShortcutId(folder),
+                                title,
+                                folderShortcutUri(folder),
+                                listOfNotNull(songs.peek(0)?.mediaStoreAlbumId),
+                            )
+                        },
+                        onHide = viewModel::hideFolder,
+                    )
                 },
             )
             when {
@@ -307,4 +348,39 @@ private class FolderSongsViewModel(
         repository.songs(LibraryQuery(folderPrefix = folder, hideDuplicates = hideDuplicates), null, Int.MAX_VALUE)
             .items
             .sortedWith { left, right -> compareFileName(left, right) }
+}
+
+@Composable
+internal fun FolderOverflow(
+    description: String,
+    pinned: Boolean,
+    onPin: () -> Unit,
+    onUnpin: () -> Unit,
+    onAddToHome: () -> Unit,
+    onHide: (() -> Unit)? = null,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Filled.MoreVert, contentDescription = description)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            PinMenuItems(
+                pinned = pinned,
+                onPin = onPin,
+                onUnpin = onUnpin,
+                onAddToHome = onAddToHome,
+                onDismiss = { open = false },
+            )
+            if (onHide != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.action_hide)) },
+                    onClick = {
+                        open = false
+                        onHide()
+                    },
+                )
+            }
+        }
+    }
 }

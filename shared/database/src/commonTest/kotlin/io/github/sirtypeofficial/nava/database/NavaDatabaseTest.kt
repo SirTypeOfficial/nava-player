@@ -16,7 +16,7 @@ class NavaDatabaseTest {
         val db = openInMemoryNavaDatabase(Dispatchers.IO)
         try {
             val dao = db.libraryDao()
-            assertEquals("v7", dao.meta(LibraryMetaKeys.SCHEMA_NOTE))
+            assertEquals("v8", dao.meta(LibraryMetaKeys.SCHEMA_NOTE))
             dao.upsertCopy(copy("tg:demo:1:2", "telegram"))
             dao.upsertTelegram(
                 TelegramAudioEntity(
@@ -92,6 +92,22 @@ class NavaDatabaseTest {
             assertEquals("kept", dao.meta(LibraryMetaKeys.SCHEMA_NOTE))
             assertEquals("Ada", dao.track("ms:external:9")?.artistDisplay)
             assertEquals(emptyList(), dao.hiddenItems())
+            assertEquals(emptyList(), db.pinnedFolderDao().all())
+        } finally {
+            db.close()
+            deleteDatabaseFile(path)
+        }
+    }
+
+    @Test
+    fun migrationToVersion8KeepsRowsAndAddsPinnedFolders() = runTest {
+        val path = createVersion5Fixture()
+        val db = openNavaDatabaseFile(path, Dispatchers.IO)
+        try {
+            assertEquals("Kept", db.libraryDao().track("ms:external:9")?.title)
+            assertEquals("kept", db.libraryDao().meta(LibraryMetaKeys.SCHEMA_NOTE))
+            assertEquals("Ada", db.libraryDao().track("ms:external:9")?.artistDisplay)
+            assertEquals(emptyList(), db.pinnedFolderDao().all())
         } finally {
             db.close()
             deleteDatabaseFile(path)

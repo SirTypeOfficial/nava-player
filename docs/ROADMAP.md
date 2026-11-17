@@ -138,7 +138,7 @@ Spec: [docs/PRODUCT_SPEC.fa.md](PRODUCT_SPEC.fa.md).
 | p36 | Track context sheet | Done |
 | p37 | Row swipe actions and card-style Settings | Done |
 | p38 | Go to folder and Jump to now playing | Done |
-| p39 | Pinned folders and home-screen shortcuts | Next |
+| p39 | Pinned folders and home-screen shortcuts | Done |
 | p40 | Theme settings section | Next |
 | p40b | Telegram login with a QR code | Next |
 | p41 | Release 0.8.0 | Next |

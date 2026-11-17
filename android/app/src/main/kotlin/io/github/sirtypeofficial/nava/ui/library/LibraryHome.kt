@@ -39,6 +39,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,13 +59,20 @@ import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.LocalNavaShapes
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.library.ClusterPlayStat
+import io.github.sirtypeofficial.nava.library.PinnedFolderRepository
+import io.github.sirtypeofficial.nava.library.folderShortcutUri
+import io.github.sirtypeofficial.nava.library.manualShortcutId
 import io.github.sirtypeofficial.nava.model.LibraryRow
+import io.github.sirtypeofficial.nava.shortcuts.rememberPinShortcut
+import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
 import io.github.sirtypeofficial.nava.ui.access.AudioAccessBanner
 import io.github.sirtypeofficial.nava.ui.playback.songClusterKey
 import io.github.sirtypeofficial.nava.ui.playback.songPlayStat
 import io.github.sirtypeofficial.nava.ui.shell.ApplyShellScroll
+import kotlinx.coroutines.launch
+import org.koin.core.context.GlobalContext
 
 data class LibraryHomeCounts(
     val liked: Int = 0,
@@ -120,10 +129,17 @@ fun LibraryHomeRoute(
     onTelegram: () -> Unit,
     onRecentlyPlayed: () -> Unit,
     onSettings: () -> Unit,
+    onOpenPinned: (PinnedCard) -> Unit = {},
 ) {
+    val koin = remember { GlobalContext.get() }
+    val pinsRepo = remember { koin.get<PinnedFolderRepository>() }
+    val pins by pinsRepo.observeShown().collectAsStateWithLifecycle(emptyList())
+    val scope = rememberCoroutineScope()
     val viewModel = rememberLibraryViewModel()
     val onGrant = BindLibraryAccess(viewModel)
     val state by viewModel.state.collectAsStateWithLifecycle()
+    WithSnackbar(Modifier.fillMaxSize()) { report ->
+    val pinShortcut = rememberPinShortcut(report)
     LibraryHomeScreen(
         counts = state.home,
         needsPermission = state.access == AccessState.NeedsPermission,
@@ -138,7 +154,20 @@ fun LibraryHomeRoute(
         onTelegram = onTelegram,
         onRecentlyPlayed = onRecentlyPlayed,
         onSettings = onSettings,
+        pinned = pins.map { it.toCard() },
+        onOpenPinned = onOpenPinned,
+        onPlayPinned = { card, shuffle ->
+            scope.launch {
+                playPinnedFolder(koin.get(), koin.get(), koin.get(), card.key, card.kind, shuffle)
+            }
+        },
+        onUnpinPinned = { card -> scope.launch { pinsRepo.unpin(card.key) } },
+        onShortcutPinned = { card ->
+            pinShortcut(manualShortcutId(card.key), card.title, folderShortcutUri(card.key), card.albumIds)
+        },
+        onReorderPinned = { keys -> scope.launch { pinsRepo.reorder(keys) } },
     )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -157,6 +186,12 @@ fun LibraryHomeScreen(
     onTelegram: () -> Unit,
     onRecentlyPlayed: () -> Unit,
     onSettings: () -> Unit,
+    pinned: List<PinnedCard> = emptyList(),
+    onOpenPinned: (PinnedCard) -> Unit = {},
+    onPlayPinned: (PinnedCard, Boolean) -> Unit = { _, _ -> },
+    onUnpinPinned: (PinnedCard) -> Unit = {},
+    onShortcutPinned: (PinnedCard) -> Unit = {},
+    onReorderPinned: (List<String>) -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     ApplyShellScroll(listState)
@@ -190,13 +225,30 @@ fun LibraryHomeScreen(
             contentPadding = PaddingValues(NavaSpacing.lg),
         ) {
             item(key = "pinned-folders", contentType = "pinned") {
-                // p39 fills this slot. It stays first and is not announced until then.
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .testTag("library_pinned_folders_slot"),
-                )
+                if (pinned.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .testTag("library_pinned_folders_slot"),
+                    )
+                } else {
+                    Column(Modifier.fillMaxWidth().testTag("library_pinned_folders_slot")) {
+                        Text(
+                            text = stringResource(R.string.library_pinned_section),
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.padding(bottom = NavaSpacing.sm),
+                        )
+                        PinnedFolderStrip(
+                            cards = pinned,
+                            onOpen = onOpenPinned,
+                            onPlay = onPlayPinned,
+                            onUnpin = onUnpinPinned,
+                            onShortcut = onShortcutPinned,
+                            onReorder = onReorderPinned,
+                        )
+                    }
+                }
             }
             item(key = "liked", contentType = "liked") {
                 LikedSongsTile(count = counts.liked, onClick = onLiked)
