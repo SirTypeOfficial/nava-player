@@ -446,3 +446,11 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: none for this split.
 - Operator: `.\gradlew.bat :shared:local:allTests --console=plain` then `.\gradlew.bat check --console=plain`
 
+### 2026-11-17 — p43 gate: primaryArtist smart cast and indexExternal default
+- Root cause: `OrganisedTrack.primaryArtist` is a public property of `shared:local`. `LibraryRepository.primaryEntity` lives in `shared:library` and used it after a null check. Kotlin will not smart-cast a public property declared in another module, so `compileAndroidMain` failed at the `displayName = primaryArtist` use. The next failure was the no-op default for `MediaStoreMusicSource.indexExternal`: the type takes one argument (the progress callback), but the lambda was `{ _, _ -> }`, which is two parameters.
+- Status: fixed. `:shared:library:compileAndroidMain` and `.\gradlew.bat check` passed (exit 0, lint included).
+- Files: `LibraryRepository.kt`, `MediaStoreMusicSource.kt`
+- Tests: existing library and local scan tests. Both failures were compiler checks.
+- Open: none for these two casts.
+- Operator: `.\gradlew.bat check --console=plain`
+

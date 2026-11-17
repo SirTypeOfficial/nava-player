@@ -1002,7 +1002,10 @@ private fun ExternalKnownRow.toExternalKnown(): ExternalKnown? {
 }
 
 private fun OrganisedTrack.primaryEntity(): ArtistEntity? {
-    if (primaryArtist == null) {
+    // Local copy: primaryArtist is a public property of another module, so the
+    // compiler will not smart-cast it.
+    val artist = primaryArtist
+    if (artist == null) {
         if (!unknown) return null
         return ArtistEntity(
             id = "artist:$UNKNOWN_GROUP_KEY",
@@ -1012,7 +1015,7 @@ private fun OrganisedTrack.primaryEntity(): ArtistEntity? {
     }
     return ArtistEntity(
         id = "artist:$artistGroupKey",
-        displayName = primaryArtist,
+        displayName = artist,
         sortKey = artistGroupKey,
     )
 }

@@ -84,7 +84,7 @@ class MediaStoreMusicSource(
     private val crashReporter: CrashReporter = NoopCrashReporter,
     private val generationOverride: (() -> String)? = null,
     private val readDuration: ((ContentResolver, Uri) -> Long)? = null,
-    private val indexExternal: suspend (onProgress: (Int, Int) -> Unit) -> Unit = { _, _ -> },
+    private val indexExternal: suspend (onProgress: (Int, Int) -> Unit) -> Unit = { _ -> },
 ) : MusicSource {
     override val kind: SourceKind = SourceKind.MediaStore
 
