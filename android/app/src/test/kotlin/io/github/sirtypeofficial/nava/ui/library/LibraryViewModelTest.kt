@@ -3,6 +3,7 @@
 
 package io.github.sirtypeofficial.nava.ui.library
 
+import io.github.sirtypeofficial.nava.library.ClusterPlayStat
 import io.github.sirtypeofficial.nava.local.SyncReason
 import io.github.sirtypeofficial.nava.local.SyncReport
 import io.github.sirtypeofficial.nava.model.CopyId
@@ -17,7 +18,14 @@ import io.github.sirtypeofficial.nava.settings.FolderSort
 import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
 import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.settings.SongSortField
+import io.github.sirtypeofficial.nava.model.Album
+import io.github.sirtypeofficial.nava.model.AlbumId
+import io.github.sirtypeofficial.nava.model.Artist
+import io.github.sirtypeofficial.nava.model.ArtistId
+import io.github.sirtypeofficial.nava.model.ClusterId
+import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.ui.sampleRow
+import kotlinx.coroutines.flow.flowOf
 import androidx.paging.testing.asSnapshot
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -257,5 +265,59 @@ class LibraryViewModelTest {
         advanceUntilIdle()
         assertEquals(listOf("Music/A"), viewModel.folders.asSnapshot().map { it.path })
         assertTrue(seen.isNotEmpty())
+    }
+
+    @Test
+    fun `icon list counts follow the library and play stats`() = runVmTest {
+        val plain = sampleRow("copy-a", "Alpha", folder = "Music/A")
+        val tied = sampleRow("copy-b", "Beta", folder = "Music/A").let { row ->
+            row.copy(copy = row.copy.copy(clusterId = ClusterId("cluster-b")))
+        }
+        val quiet = sampleRow("copy-c", "Zebra", folder = "Music/B")
+        val telegram = sampleRow("copy-t", "Wire", folder = "Music/C").let { row ->
+            row.copy(copy = row.copy.copy(source = SourceKind.Telegram, clusterId = ClusterId("cluster-t")))
+        }
+        val viewModel = LibraryViewModel(
+            FakeLibraryRepository(
+                MutableStateFlow(listOf(quiet, tied, telegram, plain)),
+                albumsFlow = flowOf(listOf(Album(AlbumId("album:1"), "Night", null, null, null, 1))),
+                artistsFlow = flowOf(listOf(Artist(ArtistId("artist:1"), "Person", 1, 1))),
+            ),
+            FakePlayerController(),
+            FakePermissions(true),
+            FakeScanner(),
+            FakeSettings(),
+            favoriteKeys = MutableStateFlow(setOf("copy-a", "cluster-t")),
+            playlistCounts = MutableStateFlow(3),
+            clusterStats = MutableStateFlow(
+                mapOf(
+                    "copy-a" to ClusterPlayStat(4, 30L),
+                    "cluster-b" to ClusterPlayStat(4, 10L),
+                    "cluster-t" to ClusterPlayStat(1, 20L),
+                ),
+            ),
+        )
+        advanceUntilIdle()
+        val home = viewModel.state.value.home
+        assertEquals(2, home.liked)
+        assertEquals(3, home.playlists)
+        assertEquals(1, home.artists)
+        assertEquals(1, home.albums)
+        assertEquals(4, home.songs)
+        assertEquals(3, home.folders)
+        assertEquals(1, home.telegram)
+        assertEquals(3, home.recentlyPlayed)
+        viewModel.setSongSort(SongSort(SongSortField.PlayCount, descending = true))
+        advanceUntilIdle()
+        assertEquals(
+            listOf("Alpha", "Beta", "Wire", "Zebra"),
+            viewModel.songs.asSnapshot().map { it.copy.title },
+        )
+        viewModel.setSongSort(SongSort(SongSortField.LastPlayed, descending = false))
+        advanceUntilIdle()
+        assertEquals(
+            listOf("Beta", "Wire", "Alpha", "Zebra"),
+            viewModel.songs.asSnapshot().map { it.copy.title },
+        )
     }
 }

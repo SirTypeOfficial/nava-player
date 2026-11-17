@@ -95,6 +95,7 @@ import io.github.sirtypeofficial.nava.ui.library.AlbumRoute
 import io.github.sirtypeofficial.nava.ui.library.ArtistRoute
 import io.github.sirtypeofficial.nava.ui.library.FolderListRoute
 import io.github.sirtypeofficial.nava.ui.library.FolderSongsRoute
+import io.github.sirtypeofficial.nava.ui.library.LibraryHomeRoute
 import io.github.sirtypeofficial.nava.ui.library.LibraryRoute
 import io.github.sirtypeofficial.nava.ui.library.LibraryTab
 import io.github.sirtypeofficial.nava.ui.library.TELEGRAM_SECTION_ID
@@ -262,13 +263,19 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
             }
             composable(ShellTab.Library.route) {
                 CompositionLocalProvider(LocalTabScrollToTop provides libraryScroll) {
-                LibraryRoute(
-                    onAlbum = { nav.navigate(albumRoute(it)) },
-                    onArtist = { nav.navigate(artistRoute(it)) },
-                    onPlaylist = { nav.navigate(userPlaylistRoute(it)) },
-                    onSmartPlaylist = { nav.navigate(smartPlaylistRoute(it)) },
-                    onFolder = { openFolder(nav, it) },
-                    onHiddenItems = { nav.navigate(HIDDEN_ITEMS_ROUTE) { launchSingleTop = true } },
+                LibraryHomeRoute(
+                    onLiked = {
+                        nav.navigate(smartPlaylistRoute(SmartList.Favorites)) { launchSingleTop = true }
+                    },
+                    onPlaylists = { nav.openLibraryTab(LibraryTab.Playlists) },
+                    onArtists = { nav.openLibraryTab(LibraryTab.Artists) },
+                    onAlbums = { nav.openLibraryTab(LibraryTab.Albums) },
+                    onSongs = { nav.openLibraryTab(LibraryTab.Songs) },
+                    onFolders = { nav.openLibraryTab(LibraryTab.Folders) },
+                    onTelegram = { nav.navigate(TELEGRAM_MUSIC) { launchSingleTop = true } },
+                    onRecentlyPlayed = {
+                        nav.navigate(smartPlaylistRoute(SmartList.RecentlyPlayed)) { launchSingleTop = true }
+                    },
                     onSettings = { nav.openSettings() },
                 )
                 }

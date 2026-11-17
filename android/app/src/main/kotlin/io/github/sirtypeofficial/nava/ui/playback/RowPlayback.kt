@@ -3,6 +3,7 @@
 
 package io.github.sirtypeofficial.nava.ui.playback
 
+import io.github.sirtypeofficial.nava.library.ClusterPlayStat
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.player.BuiltQueue
@@ -39,24 +40,63 @@ internal fun LibraryRow.toQueueCandidate(): QueueCandidate {
     )
 }
 
+internal fun songClusterKey(row: LibraryRow): String =
+    row.copy.clusterId?.value ?: row.copy.id.value
+
+/** Stats live on the cluster. A copy id is used only when the row has no cluster id. */
+internal fun songPlayStat(row: LibraryRow, stats: Map<String, ClusterPlayStat>): ClusterPlayStat? {
+    val cluster = row.copy.clusterId?.value
+    if (cluster != null) stats[cluster]?.let { return it }
+    return stats[row.copy.id.value]
+}
+
 internal fun sortedSongs(
     rows: List<LibraryRow>,
     sort: SongSort,
     collator: Collator = folderCollator(),
+    stats: Map<String, ClusterPlayStat> = emptyMap(),
 ): List<LibraryRow> {
     val comparator = Comparator<LibraryRow> { left, right ->
-        val cmp = when (sort.field) {
-            SongSortField.Title -> left.copy.title.compareTo(right.copy.title, ignoreCase = true)
-            SongSortField.Artist -> artistsOf(left).compareTo(artistsOf(right), ignoreCase = true)
-            SongSortField.Album -> left.copy.album.orEmpty().compareTo(right.copy.album.orEmpty(), ignoreCase = true)
-            SongSortField.DateAdded -> left.copy.addedAtEpochMs.compareTo(right.copy.addedAtEpochMs)
-            SongSortField.Duration -> left.copy.durationMs.compareTo(right.copy.durationMs)
-            SongSortField.FileName -> naturalCompare(left.toQueueCandidate().fileName, right.toQueueCandidate().fileName)
-            SongSortField.Folder -> compareFolderThenFile(left, right, collator)
+        when (sort.field) {
+            SongSortField.PlayCount -> comparePlayStat(left, right, sort.descending, stats) { it?.playCount }
+            SongSortField.LastPlayed -> comparePlayStat(left, right, sort.descending, stats) { it?.lastPlayedAtMs }
+            else -> {
+                val cmp = when (sort.field) {
+                    SongSortField.Title -> left.copy.title.compareTo(right.copy.title, ignoreCase = true)
+                    SongSortField.Artist -> artistsOf(left).compareTo(artistsOf(right), ignoreCase = true)
+                    SongSortField.Album -> left.copy.album.orEmpty().compareTo(right.copy.album.orEmpty(), ignoreCase = true)
+                    SongSortField.DateAdded -> left.copy.addedAtEpochMs.compareTo(right.copy.addedAtEpochMs)
+                    SongSortField.Duration -> left.copy.durationMs.compareTo(right.copy.durationMs)
+                    SongSortField.FileName -> naturalCompare(left.toQueueCandidate().fileName, right.toQueueCandidate().fileName)
+                    SongSortField.Folder -> compareFolderThenFile(left, right, collator)
+                    SongSortField.PlayCount, SongSortField.LastPlayed -> 0
+                }
+                if (sort.descending) -cmp else cmp
+            }
         }
-        if (sort.descending) -cmp else cmp
     }
     return rows.sortedWith(comparator)
+}
+
+private fun <T : Comparable<T>> comparePlayStat(
+    left: LibraryRow,
+    right: LibraryRow,
+    descending: Boolean,
+    stats: Map<String, ClusterPlayStat>,
+    value: (ClusterPlayStat?) -> T?,
+): Int {
+    val cmp = compareNullsLast(value(songPlayStat(left, stats)), value(songPlayStat(right, stats)), descending)
+    if (cmp != 0) return cmp
+    return left.copy.title.compareTo(right.copy.title, ignoreCase = true)
+}
+
+/** A missing stat stays after every real value, in both directions. */
+private fun <T : Comparable<T>> compareNullsLast(left: T?, right: T?, descending: Boolean): Int {
+    if (left == null && right == null) return 0
+    if (left == null) return 1
+    if (right == null) return -1
+    val cmp = left.compareTo(right)
+    return if (descending) -cmp else cmp
 }
 
 internal fun PlayerController.playVisible(

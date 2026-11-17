@@ -228,6 +228,9 @@ abstract class PlaylistDao {
     @Query("SELECT * FROM play_stats")
     abstract suspend fun allStats(): List<PlayStatsEntity>
 
+    @Query("SELECT * FROM play_stats")
+    abstract fun observeAllStats(): Flow<List<PlayStatsEntity>>
+
     @Query("SELECT * FROM play_history ORDER BY played_at_ms, id")
     abstract suspend fun history(): List<PlayHistoryEntity>
 

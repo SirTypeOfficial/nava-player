@@ -555,3 +555,10 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: not run on a device. Same p34 follow-ups as above.
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-17 — p35 library home and glass sort
+- Status: implemented on `feat/library-home-redesign`. Gradle was not run (operator runs the gate).
+- Files: Library home (Liked Songs tile, icon list, pinned-folders slot), glass sort menu on Songs and Folders, `SongSortField.PlayCount` and `LastPlayed` from `play_stats` on the cluster. English and Persian.
+- Tests: `LibrarySongSortTest`, `LibraryViewModelTest` icon-list counts, `LibraryHomeTest`, `LibrarySortMenuTest`, `SettingsRepositoryTest.nextUpAndSongSortRoundTrip`.
+- Open: not run on a device. Pinned folders stay an empty slot for p39. Albums and artists still have no sort. Home shelves are unchanged.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+

@@ -336,11 +336,13 @@ internal class FakePlayerController : PlayerController {
 
 internal class FakeLibraryRepository(
     private val songsFlow: MutableStateFlow<List<LibraryRow>> = MutableStateFlow(emptyList()),
+    private val albumsFlow: Flow<List<Album>> = flowOf(emptyList()),
+    private val artistsFlow: Flow<List<Artist>> = flowOf(emptyList()),
 ) : LibraryRepository {
     override fun observeSummary(): Flow<LibrarySummary> = flowOf(LibrarySummary(0, 0, 0, 0, 0))
     override fun observeSongs(): Flow<List<LibraryRow>> = songsFlow
-    override fun observeAlbums(): Flow<List<Album>> = MutableStateFlow(emptyList())
-    override fun observeArtists(): Flow<List<Artist>> = MutableStateFlow(emptyList())
+    override fun observeAlbums(): Flow<List<Album>> = albumsFlow
+    override fun observeArtists(): Flow<List<Artist>> = artistsFlow
     override suspend fun songs(query: LibraryQuery, cursor: PageCursor?, limit: Int): Page<LibraryRow> {
         val visible = songsFlow.value.matching(query)
         val offset = cursor?.value?.toIntOrNull()?.coerceAtLeast(0) ?: 0

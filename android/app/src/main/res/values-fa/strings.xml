@@ -38,6 +38,9 @@
     <string name="sort_duration">مدت</string>
     <string name="sort_file_name">نام فایل</string>
     <string name="sort_folder">پوشه</string>
+    <string name="sort_play_count">تعداد پخش</string>
+    <string name="sort_last_played">آخرین پخش</string>
+    <string name="library_liked_songs">آهنگ‌های پسندیده</string>
     <string name="sort_name_az">نام الف تا ی</string>
     <string name="sort_name_za">نام ی تا الف</string>
     <string name="sort_song_count">تعداد قطعه&#x200c;ها</string>

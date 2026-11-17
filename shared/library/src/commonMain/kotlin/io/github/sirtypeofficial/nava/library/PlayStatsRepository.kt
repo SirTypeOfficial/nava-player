@@ -4,6 +4,15 @@
 package io.github.sirtypeofficial.nava.library
 
 import io.github.sirtypeofficial.nava.database.PlaylistDao
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+
+/** One cluster row from `play_stats`. Missing clusters are absent, not zero. */
+data class ClusterPlayStat(
+    val playCount: Int,
+    val lastPlayedAtMs: Long,
+)
 
 interface PlayStatsRepository {
     /**
@@ -11,6 +20,9 @@ interface PlayStatsRepository {
      */
     suspend fun recordPlay(clusterKey: String, at: Long)
     suspend fun clearHistory()
+
+    /** Keyed by the cluster id stored in `play_stats`. */
+    fun observeStats(): Flow<Map<String, ClusterPlayStat>> = flowOf(emptyMap())
 }
 
 class PlayStatsRepositoryImpl(
@@ -25,4 +37,11 @@ class PlayStatsRepositoryImpl(
         dao.deleteAllHistory()
         dao.deleteAllStats()
     }
+
+    override fun observeStats(): Flow<Map<String, ClusterPlayStat>> =
+        dao.observeAllStats().map { rows ->
+            rows.associate { row ->
+                row.clusterKey to ClusterPlayStat(row.playCount, row.lastPlayedAtMs)
+            }
+        }
 }

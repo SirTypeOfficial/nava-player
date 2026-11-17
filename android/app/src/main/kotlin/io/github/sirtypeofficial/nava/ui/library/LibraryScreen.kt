@@ -11,6 +11,7 @@ package io.github.sirtypeofficial.nava.ui.library
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -40,9 +41,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Album
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Settings
@@ -52,7 +50,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.MusicOff
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -93,6 +90,7 @@ import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaRadius
@@ -100,6 +98,9 @@ import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.settings.FolderSort
 import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.settings.SongSortField
+import io.github.sirtypeofficial.nava.library.FavoritesRepository
+import io.github.sirtypeofficial.nava.library.PlayStatsRepository
+import io.github.sirtypeofficial.nava.library.PlaylistRepository
 import io.github.sirtypeofficial.nava.model.Album
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
 import io.github.sirtypeofficial.nava.model.Artist
@@ -113,6 +114,8 @@ import io.github.sirtypeofficial.nava.ui.access.MusicSourceScanner
 import io.github.sirtypeofficial.nava.ui.access.audioPermission
 import io.github.sirtypeofficial.nava.ui.access.findActivity
 import io.github.sirtypeofficial.nava.ui.components.AlbumArt
+import io.github.sirtypeofficial.nava.ui.components.GlassSortChoice
+import io.github.sirtypeofficial.nava.ui.components.GlassSortMenu
 import io.github.sirtypeofficial.nava.ui.components.ArtworkPlaceholder
 import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
@@ -127,19 +130,11 @@ import io.github.sirtypeofficial.nava.ui.shell.ApplyShellScroll
 import org.koin.core.context.GlobalContext
 
 @Composable
-fun LibraryRoute(
-    onAlbum: (String) -> Unit,
-    onArtist: (String) -> Unit,
-    onPlaylist: (String) -> Unit,
-    onSmartPlaylist: (SmartList) -> Unit,
-    onFolder: (String) -> Unit,
-    onHiddenItems: () -> Unit,
-    onSettings: () -> Unit,
-    startTab: LibraryTab? = null,
-) {
+internal fun rememberLibraryViewModel(): LibraryViewModel {
     val context = LocalContext.current
+    val owner = context.findActivity() as ComponentActivity
     val koin = remember { GlobalContext.get() }
-    val viewModel = viewModel {
+    return viewModel(viewModelStoreOwner = owner) {
         LibraryViewModel(
             repository = koin.get(),
             player = koin.get(),
@@ -148,16 +143,16 @@ fun LibraryRoute(
             settings = koin.get(),
             crashReporter = koin.getOrNull<CrashReporter>() ?: NoopCrashReporter,
             folderContext = koin.get<NavaDispatchers>().io,
+            favoriteKeys = koin.get<FavoritesRepository>().observe(),
+            playlistCounts = koin.get<PlaylistRepository>().observeAll().map { playlists -> playlists.size },
+            clusterStats = koin.get<PlayStatsRepository>().observeStats(),
         )
     }
-    LaunchedEffect(startTab) {
-        if (startTab != null) viewModel.selectTab(startTab)
-    }
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    val folders = viewModel.folders.collectAsLazyPagingItems()
-    val songs = viewModel.songs.collectAsLazyPagingItems()
-    val albums = viewModel.albums.collectAsLazyPagingItems()
-    val artists = viewModel.artists.collectAsLazyPagingItems()
+}
+
+@Composable
+internal fun BindLibraryAccess(viewModel: LibraryViewModel): () -> Unit {
+    val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
@@ -173,6 +168,45 @@ fun LibraryRoute(
         asked = true
         viewModel.onPermissionResult(result[audioPermission()] == true)
     }
+    return {
+        val activity = context.findActivity()
+        val permission = audioPermission()
+        val blocked = asked && activity != null &&
+            !ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
+        if (blocked) {
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", context.packageName, null),
+                ),
+            )
+        } else {
+            launcher.launch(arrayOf(audioPermission()))
+        }
+    }
+}
+
+@Composable
+fun LibraryRoute(
+    onAlbum: (String) -> Unit,
+    onArtist: (String) -> Unit,
+    onPlaylist: (String) -> Unit,
+    onSmartPlaylist: (SmartList) -> Unit,
+    onFolder: (String) -> Unit,
+    onHiddenItems: () -> Unit,
+    onSettings: () -> Unit,
+    startTab: LibraryTab? = null,
+) {
+    val viewModel = rememberLibraryViewModel()
+    val onGrant = BindLibraryAccess(viewModel)
+    LaunchedEffect(startTab) {
+        if (startTab != null) viewModel.selectTab(startTab)
+    }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val folders = viewModel.folders.collectAsLazyPagingItems()
+    val songs = viewModel.songs.collectAsLazyPagingItems()
+    val albums = viewModel.albums.collectAsLazyPagingItems()
+    val artists = viewModel.artists.collectAsLazyPagingItems()
     LibraryScreen(
         state = state,
         songs = songs,
@@ -206,22 +240,7 @@ fun LibraryRoute(
         onRescan = viewModel::rescan,
         onCancelScan = viewModel::cancelScan,
         foundSongs = viewModel.foundSongs,
-        onGrant = {
-            val activity = context.findActivity()
-            val permission = audioPermission()
-            val blocked = asked && activity != null &&
-                !ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)
-            if (blocked) {
-                context.startActivity(
-                    Intent(
-                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.fromParts("package", context.packageName, null),
-                    ),
-                )
-            } else {
-                launcher.launch(arrayOf(audioPermission()))
-            }
-        },
+        onGrant = onGrant,
     )
 }
 
@@ -709,40 +728,18 @@ private fun PagingAppend(append: LoadState, onRetry: () -> Unit) {
 
 @Composable
 private fun SongSortMenu(sort: SongSort, onSort: (SongSort) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.Filled.Sort, contentDescription = stringResource(R.string.action_sort))
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            SongSortField.entries.forEach { field ->
-                val selected = sort.field == field
-                DropdownMenuItem(
-                    text = { Text(stringResource(field.label())) },
-                    onClick = {
-                        val next = if (selected) {
-                            sort.copy(descending = !sort.descending)
-                        } else {
-                            sort.copy(field = field, descending = false)
-                        }
-                        onSort(next)
-                        open = false
-                    },
-                    trailingIcon = if (selected) {
-                        {
-                            val icon = if (sort.descending) Icons.Filled.ArrowDownward else Icons.Filled.ArrowUpward
-                            val description = stringResource(
-                                if (sort.descending) R.string.sort_descending else R.string.sort_ascending,
-                            )
-                            Icon(icon, contentDescription = description)
-                        }
-                    } else {
-                        null
-                    },
-                )
-            }
-        }
-    }
+    GlassSortMenu(
+        options = SongSortField.entries.map { field ->
+            GlassSortChoice(field.name, stringResource(field.label()))
+        },
+        selectedId = sort.field.name,
+        descending = sort.descending,
+        onSelect = { id ->
+            val field = SongSortField.valueOf(id)
+            if (field != sort.field) onSort(sort.copy(field = field))
+        },
+        onToggleDirection = { onSort(sort.copy(descending = !sort.descending)) },
+    )
 }
 
 private fun SongSortField.label(): Int = when (this) {
@@ -750,35 +747,25 @@ private fun SongSortField.label(): Int = when (this) {
     SongSortField.Artist -> R.string.sort_artist
     SongSortField.Album -> R.string.sort_album
     SongSortField.DateAdded -> R.string.sort_date_added
+    SongSortField.PlayCount -> R.string.sort_play_count
     SongSortField.Duration -> R.string.sort_duration
+    SongSortField.LastPlayed -> R.string.sort_last_played
     SongSortField.FileName -> R.string.sort_file_name
     SongSortField.Folder -> R.string.sort_folder
 }
 
 @Composable
 private fun FolderSortMenu(sort: FolderSort, onSort: (FolderSort) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.Filled.Sort, contentDescription = stringResource(R.string.action_sort))
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            FolderSort.entries.forEach { field ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(field.label())) },
-                    onClick = {
-                        onSort(field)
-                        open = false
-                    },
-                    trailingIcon = if (sort == field) {
-                        { Icon(Icons.Filled.Check, contentDescription = null) }
-                    } else {
-                        null
-                    },
-                )
-            }
-        }
-    }
+    GlassSortMenu(
+        options = FolderSort.entries.map { field ->
+            GlassSortChoice(field.name, stringResource(field.label()))
+        },
+        selectedId = sort.name,
+        descending = false,
+        showDirection = false,
+        onSelect = { id -> onSort(FolderSort.valueOf(id)) },
+        onToggleDirection = {},
+    )
 }
 
 @Composable
