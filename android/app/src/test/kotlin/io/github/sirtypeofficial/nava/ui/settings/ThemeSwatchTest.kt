@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import io.github.sirtypeofficial.nava.designsystem.NavaTheme
 import org.junit.Rule
 import org.junit.Test
@@ -29,8 +30,8 @@ class ThemeSwatchTest {
                 ThemeAccentSwatchesRow(selected = null, onSelect = {})
             }
         }
-        compose.onNodeWithContentDescription("Accent 1, Ink").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Accent 10, Slate").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Accent 1, Ink").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Accent 10, Slate").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -40,8 +41,8 @@ class ThemeSwatchTest {
                 ThemePaletteRow(selectedId = null, onSelect = {})
             }
         }
-        compose.onNodeWithContentDescription("Nava, 1", substring = true).assertIsDisplayed()
-        compose.onNodeWithContentDescription("Lavender, 7", substring = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Nava, 1", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Lavender, 7", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test
