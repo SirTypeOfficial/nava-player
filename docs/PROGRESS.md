@@ -682,3 +682,11 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: not run on a device. A restored `settings/telegram` route shows the parked message and a Back button, not a login form.
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-17 — q5 gate: sign-in hidden tests do not compile
+- Root cause: Compose UI Test 1.12 moved `assertExists` and `assertDoesNotExist` onto `SemanticsNodeInteraction`. `TelegramSignInHiddenTest` imported them as top-level functions in `androidx.compose.ui.test`, so `:android:app:compileFossDebugUnitTestKotlin` and `:android:app:compileGmsDebugUnitTestKotlin` failed with unresolved references. Call sites already match the member API used by the other Compose tests.
+- Status: fixed. `.\gradlew.bat check --console=plain` passed (foss and gms unit tests, lint).
+- Files: `TelegramSignInHiddenTest.kt`
+- Tests: `TelegramSignInHiddenTest`, `TelegramSignInHiddenFaTest` compile and run inside `check`.
+- Open: not run on a device. No user-facing change.
+- Operator: `.\gradlew.bat check --console=plain`
+
