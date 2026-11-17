@@ -6,7 +6,10 @@
 package io.github.sirtypeofficial.nava.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +17,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -21,9 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -277,23 +282,64 @@ internal fun <T> SettingSegments(
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Bold,
         )
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            options.forEachIndexed { index, (value, label) ->
-                SegmentedButton(
-                    selected = selected == value,
-                    onClick = { onSelect(value) },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                    colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = MaterialTheme.colorScheme.primary,
-                        activeContentColor = MaterialTheme.colorScheme.onPrimary,
-                        activeBorderColor = MaterialTheme.colorScheme.primary,
-                    ),
-                    modifier = Modifier
-                        .heightIn(min = NavaSpacing.touch)
-                        .semantics { contentDescription = "$title, $label" },
-                ) {
-                    Text(text = label, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
+        SingleLineSegmentRow(
+            options = options,
+            selected = selected,
+            onSelect = onSelect,
+            segmentDescription = { label -> "$title, $label" },
+        )
+    }
+}
+
+/**
+ * One line per label. The row scrolls when the labels are wider than the screen,
+ * so a five-way choice such as "Add to queue" is not wrapped or clipped.
+ */
+@Composable
+internal fun <T> SingleLineSegmentRow(
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    segmentDescription: (String) -> String = { label -> label },
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .selectableGroup()
+            .heightIn(min = NavaSpacing.touch),
+        horizontalArrangement = Arrangement.spacedBy((-1).dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        options.forEachIndexed { index, (value, label) ->
+            val active = selected == value
+            val shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size)
+            Box(
+                modifier = Modifier
+                    .widthIn(min = NavaSpacing.touch)
+                    .heightIn(min = NavaSpacing.touch)
+                    .clip(shape)
+                    .background(if (active) scheme.primary else Color.Transparent)
+                    .border(1.dp, if (active) scheme.primary else scheme.outline, shape)
+                    .selectable(
+                        selected = active,
+                        role = Role.RadioButton,
+                        onClick = { onSelect(value) },
+                    )
+                    .semantics { contentDescription = segmentDescription(label) }
+                    .padding(horizontal = NavaSpacing.md),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Visible,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (active) scheme.onPrimary else scheme.onSurface,
+                )
             }
         }
     }

@@ -161,6 +161,7 @@ Appearance (0.3.0) and the `gms` crash-report switch (0.3.x) are already shipped
 
 ## 0.9.0 — Hardening / RC — Next
 
+- Settings, Sources, Back does not crash when Settings is not on the stack. Segmented setting labels stay on one line and the row scrolls.
 - Accessibility: TalkBack labels were reviewed in code (`docs/accessibility.md`). A device TalkBack pass and font scale are still open. Contrast for built-in themes is `ContrastTest`.
 - RTL and Persian string keys are checked by `StringParityTest`. A device pass is still open.
 - Performance budgets (the 1.0 numbers below). Cold-start measurement: `docs/performance/baseline-profile.md`.

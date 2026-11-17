@@ -138,9 +138,13 @@ import io.github.sirtypeofficial.nava.ui.player.shareLocalTrack
 import io.github.sirtypeofficial.nava.ui.search.SearchRoute
 import io.github.sirtypeofficial.nava.ui.settings.HIDDEN_ITEMS_ROUTE
 import io.github.sirtypeofficial.nava.ui.settings.HiddenItemsRoute
+import io.github.sirtypeofficial.nava.ui.settings.SETTINGS_ROUTE
 import io.github.sirtypeofficial.nava.ui.settings.SettingsDestination
 import io.github.sirtypeofficial.nava.ui.settings.SettingsDestinationRoute
 import io.github.sirtypeofficial.nava.ui.settings.SettingsRootRoute
+import io.github.sirtypeofficial.nava.ui.settings.leaveSettingsScreen
+import io.github.sirtypeofficial.nava.ui.settings.openSettingsRoot
+import io.github.sirtypeofficial.nava.ui.settings.settingsStoreOwner
 import io.github.sirtypeofficial.nava.ui.settings.LocalSettingsAnchor
 import io.github.sirtypeofficial.nava.ui.settings.SettingsAnchorState
 import io.github.sirtypeofficial.nava.ui.settings.settingsViewModel
@@ -152,7 +156,7 @@ import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 
 private const val TELEGRAM_MUSIC = "library/telegram"
-private const val SETTINGS = "settings"
+private const val SETTINGS = SETTINGS_ROUTE
 private const val TELEGRAM = "settings/telegram"
 private const val TELEGRAM_KEYS = "settings/telegram/keys"
 
@@ -498,10 +502,10 @@ fun NavaApp(
             val graph = this
             SettingsDestination.entries.forEach { destination ->
                 graph.composable(destination.route) { entry ->
-                    val parent = remember(entry) { nav.getBackStackEntry(SETTINGS) }
+                    val parent = remember(entry) { nav.settingsStoreOwner(entry) }
                     SettingsDestinationRoute(
                         destination = destination,
-                        onBack = { nav.popBackStack() },
+                        onBack = { nav.leaveSettingsScreen() },
                         onOpenFolders = {
                             nav.navigate(SettingsDestination.Folders.route) { launchSingleTop = true }
                         },
@@ -730,11 +734,7 @@ private fun NavHostController.openTab(route: String) {
 }
 
 private fun NavHostController.openSettings() {
-    val current = currentDestination?.route
-    if (current != null && current != SETTINGS && current.startsWith("$SETTINGS/")) {
-        if (popBackStack(SETTINGS, inclusive = false)) return
-    }
-    navigate(SETTINGS) { launchSingleTop = true }
+    openSettingsRoot()
 }
 
 private fun albumRoute(id: String): String = "album/${Uri.encode(id)}"

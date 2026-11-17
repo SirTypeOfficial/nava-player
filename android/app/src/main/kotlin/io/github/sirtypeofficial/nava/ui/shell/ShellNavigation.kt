@@ -35,11 +35,11 @@ fun NavHostController.selectShellDestination(route: String): ShellSelect {
             val destination = entry.destination
             destination !is NavGraph && destination.id != start.id
         }
+        val routes = entries.map { it.destination.route }
+        val startOnStack = routeOnBackStack(routes, startRoute)
         navigate(route) {
-            if (save) {
-                popUpTo(startRoute) { saveState = true }
-            } else {
-                popUpTo(startRoute)
+            if (startOnStack) {
+                popUpTo(startRoute) { saveState = save }
             }
             launchSingleTop = true
             restoreState = true
@@ -47,6 +47,14 @@ fun NavHostController.selectShellDestination(route: String): ShellSelect {
         return ShellSelect.Switched
     }
     if (currentDestination?.route == route) return ShellSelect.AtRoot
+    val routes = entries.map { it.destination.route }
+    if (!routeOnBackStack(routes, route)) {
+        navigate(route) {
+            launchSingleTop = true
+            restoreState = true
+        }
+        return ShellSelect.Switched
+    }
     val popped = popBackStack(route, inclusive = false)
     return if (popped) ShellSelect.PoppedToRoot else ShellSelect.AtRoot
 }

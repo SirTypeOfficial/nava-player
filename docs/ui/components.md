@@ -111,7 +111,7 @@ The settings root uses `SettingsSectionCard` instead: a rounded card, a coloured
 
 ## SettingSwitch
 
-Title, supporting text, trailing pill switch. Checked track is `colorScheme.primary` and the checked thumb is `onPrimary`. Minimum height 48 dp. The row is one switch: a tap on the title toggles it. A disabled row does not. A choice with two to four options uses a segmented button row instead of a dialog.
+Title, supporting text, trailing pill switch. Checked track is `colorScheme.primary` and the checked thumb is `onPrimary`. Minimum height 48 dp. The row is one switch: a tap on the title toggles it. A disabled row does not. A choice with a few options uses a segmented row instead of a dialog. Each label stays on one line, including “Add to queue” and the Persian labels. The row scrolls sideways when the labels are wider than the phone. Touch targets stay at least 48 dp. TalkBack reads the row title and the option, and each option is a radio button.
 
 ## SectionHeader
 
