@@ -194,11 +194,17 @@ fun folderSelected(folder: String, selected: String): Boolean {
  * Empty include keeps every folder. Exclude wins when a folder is in both lists.
  * This does not delete files.
  */
-fun scanAccepts(durationMs: Long, relativeFolder: String, filter: LibraryScanFilter): Boolean {
+fun scanAccepts(
+    durationMs: Long,
+    relativeFolder: String,
+    filter: LibraryScanFilter,
+    forceInclude: Boolean = false,
+): Boolean {
     val rules = filter.normalized()
     // A missing MediaStore duration is 0 or null. Keep the row and read the duration later.
     if (durationMs > 0L && durationMs < rules.minDuration.millis) return false
     if (rules.excludeFolders.any { folderSelected(relativeFolder, it) }) return false
+    if (forceInclude) return true
     if (rules.includeFolders.isEmpty()) return true
     return rules.includeFolders.any { folderSelected(relativeFolder, it) }
 }

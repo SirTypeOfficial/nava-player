@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Nava contributors
+
+package io.github.sirtypeofficial.nava.local.platform
+
+import android.os.ParcelFileDescriptor
+import io.github.sirtypeofficial.nava.database.openInMemoryNavaDatabase
+import io.github.sirtypeofficial.nava.library.LibraryQuery
+import io.github.sirtypeofficial.nava.library.LibraryRepositoryImpl
+import io.github.sirtypeofficial.nava.library.LocalCopyDraft
+import io.github.sirtypeofficial.nava.local.EmbeddedTags
+import io.github.sirtypeofficial.nava.local.FileEntry
+import io.github.sirtypeofficial.nava.model.AudioCodec
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class ExternalLibraryIndexerTest {
+    @Test
+    fun unchangedFileIsNotOpenedAgain() = runBlocking {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val repository = LibraryRepositoryImpl(db.libraryDao())
+            val uri = "content://docs/song"
+            val entry = FileEntry(
+                sourceId = "saf:tree",
+                documentId = "song",
+                documentUri = uri,
+                displayName = "song.mp3",
+                relativePath = "Music/Telegram/song.mp3",
+                sizeBytes = 10,
+                lastModifiedMs = 5,
+                mimeType = "audio/mpeg",
+            )
+            repository.replaceExternalScan(
+                sourceId = "saf:tree",
+                presentDocumentUris = setOf(uri),
+                changed = listOf(
+                    LocalCopyDraft(
+                        volumeName = "external",
+                        mediaStoreId = 0,
+                        title = "Song",
+                        artist = "Ada",
+                        album = "Hits",
+                        durationMs = 40_000,
+                        bitrateBps = null,
+                        codec = AudioCodec.Mp3,
+                        lossless = false,
+                        sizeBytes = 10,
+                        displayPath = "Music/Telegram/song.mp3",
+                        mtimeEpochMs = 5,
+                        relativeFolder = "Music/Telegram",
+                        documentUri = uri,
+                        sourceId = "saf:tree",
+                    ),
+                ),
+                nowEpochMs = 1,
+            )
+            var opened = 0
+            val source = object : ExternalAudioSource {
+                override val sourceId: String = "saf:tree"
+                override fun listFiles(sinceEpochMs: Long): Sequence<FileEntry> = sequenceOf(entry)
+                override fun open(entry: FileEntry): ParcelFileDescriptor {
+                    opened += 1
+                    error("unchanged file was opened")
+                }
+            }
+            ExternalLibraryIndexer(
+                repository = repository,
+                sources = { listOf(source) },
+                readTags = { EmbeddedTags(title = "Song", artist = "Ada", durationMs = 40_000) },
+            ).sync()
+            assertEquals(0, opened)
+            assertEquals(listOf("Song"), repository.songs(LibraryQuery(), null, 10).items.map { it.copy.title })
+        } finally {
+            db.close()
+        }
+    }
+}

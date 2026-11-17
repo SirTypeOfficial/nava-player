@@ -58,6 +58,10 @@ interface SettingsRepository {
     val telegramHadSession: Flow<Boolean>
     suspend fun setTelegramHadSession(had: Boolean)
 
+    /** Home card that links to Settings › Sources. Absent means show it once. */
+    val showTelegramSourcesPrompt: Flow<Boolean>
+    suspend fun setShowTelegramSourcesPrompt(show: Boolean)
+
     val audioSettings: Flow<AudioSettings>
     suspend fun setAudioSettings(value: AudioSettings)
 
@@ -246,6 +250,13 @@ class DataStoreSettingsRepository(
         store.edit { prefs -> prefs[TELEGRAM_HAD_SESSION] = had }
     }
 
+    override val showTelegramSourcesPrompt: Flow<Boolean> =
+        store.data.map { prefs -> prefs[SHOW_TELEGRAM_SOURCES] ?: true }
+
+    override suspend fun setShowTelegramSourcesPrompt(show: Boolean) {
+        store.edit { prefs -> prefs[SHOW_TELEGRAM_SOURCES] = show }
+    }
+
     override val audioSettings: Flow<AudioSettings> = store.data.map { prefs -> prefs.toAudioSettings() }
 
     override suspend fun setAudioSettings(value: AudioSettings) {
@@ -363,6 +374,7 @@ private val FOLDER_SORT = stringPreferencesKey("folder_sort")
 private val TELEGRAM_CHATS = stringSetPreferencesKey("telegram_music_chats")
 private val TELEGRAM_CURSORS = stringPreferencesKey("telegram_sync_cursors")
 private val TELEGRAM_HAD_SESSION = booleanPreferencesKey("telegram_had_session")
+private val SHOW_TELEGRAM_SOURCES = booleanPreferencesKey("show_telegram_sources_prompt")
 private val RG_MODE = stringPreferencesKey("replay_gain_mode")
 private val RG_PREAMP = intPreferencesKey("replay_gain_preamp_centi")
 private val RG_CLIP = booleanPreferencesKey("replay_gain_prevent_clip")

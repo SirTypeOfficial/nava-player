@@ -22,6 +22,9 @@ fun interface TelegramDownloadScheduler {
 
 fun shouldScheduleTelegramDownload(linkedLocalCopyId: String?): Boolean = linkedLocalCopyId.isNullOrBlank()
 
+/** TDLib starts only after credentials or a previous session. A local index never needs it. */
+fun shouldStartTelegram(hasCredentials: Boolean, hadSession: Boolean): Boolean = hasCredentials || hadSession
+
 interface TelegramImportStore {
     suspend fun selectedChatIds(): Set<Long>
     suspend fun setSelectedChatIds(ids: Set<Long>)

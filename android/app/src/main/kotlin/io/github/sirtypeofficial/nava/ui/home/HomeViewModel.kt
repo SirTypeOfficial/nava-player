@@ -16,6 +16,7 @@ import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueContext
+import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.ui.access.DevicePermissions
 import io.github.sirtypeofficial.nava.ui.access.LibraryScanner
 import io.github.sirtypeofficial.nava.ui.access.scanAfterResume
@@ -43,6 +44,7 @@ data class HomeUiState(
     val greeting: Greeting = Greeting.Night,
     val shelves: List<HomeShelf> = emptyList(),
     val accentAlbumId: Long? = null,
+    val showTelegramMusic: Boolean = false,
 ) {
     val empty: Boolean get() = !loading && !failed && shelves.isEmpty()
 }
@@ -60,6 +62,8 @@ class HomeViewModel(
     private val clock: () -> Long = { System.currentTimeMillis() },
     private val zoneOffsetMinutes: (Long) -> Int = { epoch -> TimeZone.getDefault().getOffset(epoch) / 60_000 },
     private val hideDuplicates: Flow<Boolean> = flowOf(true),
+    private val telegramPrompt: Flow<Boolean> = flowOf(false),
+    private val settings: SettingsRepository? = null,
 ) : ViewModel() {
     private val ticks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val mutable = MutableStateFlow(HomeUiState())
@@ -67,6 +71,9 @@ class HomeViewModel(
     val state: StateFlow<HomeUiState> = mutable.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            telegramPrompt.collect { show -> mutable.update { it.copy(showTelegramMusic = show) } }
+        }
         if (permissions.audioGranted()) {
             viewModelScope.launch { scanner.scan(SyncReason.ColdStart) }
         } else {
@@ -117,6 +124,10 @@ class HomeViewModel(
             scanner.scan(SyncReason.AfterPermission)
             refresh()
         }
+    }
+
+    fun dismissTelegramMusic() {
+        viewModelScope.launch { settings?.setShowTelegramSourcesPrompt(false) }
     }
 
     fun scan() {

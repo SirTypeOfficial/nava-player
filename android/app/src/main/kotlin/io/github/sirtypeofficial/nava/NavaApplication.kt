@@ -18,6 +18,7 @@ import io.github.sirtypeofficial.nava.database.openNavaDatabase
 import io.github.sirtypeofficial.nava.diagnostics.createCrashReporter
 import io.github.sirtypeofficial.nava.diagnostics.crashReporterModule
 import io.github.sirtypeofficial.nava.library.FavoritesRepository
+import io.github.sirtypeofficial.nava.library.shouldStartTelegram
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.library.TelegramImportStore
 import io.github.sirtypeofficial.nava.library.TelegramLogoutCleanup
@@ -107,8 +108,13 @@ class NavaApplication : Application(), SingletonImageLoader.Factory {
             val library = koin.get<LibraryRepository>()
             playback.rememberAll(library.telegramFileIds())
             playback.rememberLinks(library.telegramLocalLinks())
+            applicationScope.launch(dispatchers.io) {
+                koin.get<MusicSource>().changes().collect {
+                    playback.rememberLinks(library.telegramLocalLinks())
+                }
+            }
             val telegram = koin.get<TelegramClient>()
-            if (credentials.hasCredentials() || settings.telegramHadSession.first()) {
+            if (shouldStartTelegram(credentials.hasCredentials(), settings.telegramHadSession.first())) {
                 telegram.ensureStarted()
             }
             TelegramLogoutCleanup(

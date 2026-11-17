@@ -380,6 +380,15 @@ class DuplicateDetectionTest {
     }
 
     @Test
+    fun crossSourcePrefersTheRicherLocalCopy() {
+        val local = copy("local", title = "Night", artists = listOf("Ada"), duration = 180_000, tagScore = 4, album = "Hits")
+        val telegram = copy("telegram", title = "Night", artists = listOf("Ada"), duration = 181_000, tagScore = 0)
+        val result = detect(input(local, telegram))
+        assertEquals(1, result.clusters.size)
+        assertEquals("local", result.clusters.single().preferredId)
+    }
+
+    @Test
     fun richerTagsWinWhenEarlierRulesTie() {
         val result = detect(
             input(

@@ -15,6 +15,7 @@ import io.github.sirtypeofficial.nava.database.DedupSourceRow
 import io.github.sirtypeofficial.nava.database.DuplicateClusterEntity
 import io.github.sirtypeofficial.nava.database.DuplicateEdgeEntity
 import io.github.sirtypeofficial.nava.database.DuplicateExceptionEntity
+import io.github.sirtypeofficial.nava.database.ExternalKnownRow
 import io.github.sirtypeofficial.nava.database.FastHashRow
 import io.github.sirtypeofficial.nava.database.HiddenItemEntity
 import io.github.sirtypeofficial.nava.database.LibraryDao
@@ -45,7 +46,13 @@ import io.github.sirtypeofficial.nava.model.mediaCreditOrNull
 import io.github.sirtypeofficial.nava.model.Page
 import io.github.sirtypeofficial.nava.model.PageCursor
 import io.github.sirtypeofficial.nava.model.SourceFilter
+import io.github.sirtypeofficial.nava.local.EmbeddedTags
+import io.github.sirtypeofficial.nava.local.OrganisedTrack
 import io.github.sirtypeofficial.nava.local.TelegramDownloadLocations
+import io.github.sirtypeofficial.nava.local.UNKNOWN_GROUP_KEY
+import io.github.sirtypeofficial.nava.local.harmoniseArtistCasing
+import io.github.sirtypeofficial.nava.local.organiseExternalTrack
+import io.github.sirtypeofficial.nava.model.UNKNOWN_CREDIT_BUCKET
 import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.model.TextFold
 import io.github.sirtypeofficial.nava.model.TrackCopy
@@ -70,6 +77,7 @@ data class LibraryQuery(
     val text: String? = null,
     val hideDuplicates: Boolean = false,
     val telegramGroup: String? = null,
+    val unknownCredits: Boolean = false,
 )
 
 data class LibrarySummary(
@@ -116,6 +124,28 @@ data class LocalCopyDraft(
     val albumGainDb: Float? = null,
     val albumPeak: Float? = null,
     val replayGainSeen: Boolean = false,
+    val documentUri: String? = null,
+    val sourceId: String? = null,
+    val albumArtist: String? = null,
+    val trackNumber: Int? = null,
+    val year: Int? = null,
+)
+
+data class ExternalKnown(
+    val documentUri: String,
+    val copyId: String,
+    val sizeBytes: Long,
+    val lastModifiedMs: Long,
+    val fastHash: String?,
+    val clusterId: String?,
+    val manualPreferred: Boolean,
+    val hidden: Boolean,
+    val addedAtMs: Long,
+    val trackGainDb: Float?,
+    val trackPeak: Float?,
+    val albumGainDb: Float?,
+    val albumPeak: Float?,
+    val replayGainSeen: Boolean,
 )
 
 data class MediaStoreCopy(
@@ -190,6 +220,14 @@ interface LibraryRepository {
     suspend fun telegramFileIds(): Map<String, Int>
     suspend fun linkedLocalCopy(copyId: CopyId): String?
     suspend fun telegramLocalLinks(): Map<String, String>
+    suspend fun externalKnown(sourceId: String): List<ExternalKnown>
+    suspend fun replaceExternalScan(
+        sourceId: String,
+        presentDocumentUris: Set<String>,
+        changed: List<LocalCopyDraft>,
+        nowEpochMs: Long,
+    ): SyncReport
+    suspend fun retainExternalSources(prefix: String, keepSourceIds: Set<String>)
     fun observeHidden(): Flow<List<HiddenItem>>
     suspend fun hideFolder(path: String, label: String)
     suspend fun hideSong(copyId: String, mediaStoreId: Long?, label: String)
@@ -567,7 +605,63 @@ class LibraryRepositoryImpl(
         val linked = dao.telegramLocalLinks().mapNotNull { row ->
             linkedPlaybackUri(row.localCopyId, row.documentUri, row.displayPath)?.let { row.telegramCopyId to it }
         }.toMap()
-        return own + linked
+        val documents = dao.localDocumentUris().mapNotNull { row ->
+            val uri = row.documentUri?.takeIf { it.startsWith("content:") } ?: return@mapNotNull null
+            row.copyId to uri
+        }
+        return own + linked + documents
+    }
+
+    override suspend fun externalKnown(sourceId: String): List<ExternalKnown> =
+        dao.externalKnown(sourceId).mapNotNull { it.toExternalKnown() }
+
+    override suspend fun replaceExternalScan(
+        sourceId: String,
+        presentDocumentUris: Set<String>,
+        changed: List<LocalCopyDraft>,
+        nowEpochMs: Long,
+    ): SyncReport {
+        val known = externalKnown(sourceId).associateBy { it.documentUri }
+        val organised = harmoniseArtistCasing(
+            changed.map { draft ->
+                organiseExternalTrack(
+                    draft.displayPath.substringAfterLast('/'),
+                    EmbeddedTags(
+                        title = draft.title,
+                        artist = draft.artist,
+                        albumArtist = draft.albumArtist,
+                        album = draft.album,
+                        trackNumber = draft.trackNumber,
+                        year = draft.year,
+                        durationMs = draft.durationMs,
+                    ),
+                )
+            },
+        )
+        val removed = known.filterKeys { it !in presentDocumentUris }.values.map { it.copyId }
+        changed.zip(organised).chunked(METADATA_BATCH).forEach { batch ->
+            dao.upsertMediaStoreBatch(
+                batch.map { (draft, credits) ->
+                    val existing = known[draft.documentUri]?.toMediaStoreCopy(draft.mediaStoreId)
+                    MediaStoreUpsert(
+                        copy = draft.toCopy(nowEpochMs, existing, credits),
+                        local = draft.toLocal(),
+                        artist = credits.primaryEntity(),
+                        album = credits.albumEntity(),
+                        moreArtists = credits.featuredEntities(),
+                        trackNumber = credits.trackNumber,
+                    )
+                },
+            )
+        }
+        removed.chunked(METADATA_BATCH).forEach { ids -> if (ids.isNotEmpty()) dao.deleteCopies(ids) }
+        rebuildDuplicates(nowEpochMs)
+        return SyncReport(upserted = changed.size, removed = removed.size, failed = 0, kept = presentDocumentUris.size)
+    }
+
+    override suspend fun retainExternalSources(prefix: String, keepSourceIds: Set<String>) {
+        val drop = dao.externalSources(prefix).filter { it.sourceId !in keepSourceIds }.map { it.copyId }
+        drop.chunked(METADATA_BATCH).forEach { ids -> if (ids.isNotEmpty()) dao.deleteCopies(ids) }
     }
 
     override fun observeHidden(): Flow<List<HiddenItem>> = dao.observeHidden().map { rows -> rows.map { it.toItem() } }
@@ -670,6 +764,9 @@ class LibraryRepositoryImpl(
         if (text != null) {
             val haystack = TextFold.fold("$title $artistDisplay ${albumDisplay.orEmpty()}")
             if (!haystack.contains(text)) return false
+        }
+        if (query.unknownCredits && artistDisplay != UNKNOWN_CREDIT_BUCKET && albumDisplay != UNKNOWN_CREDIT_BUCKET) {
+            return false
         }
         if (query.hideDuplicates && clusterId != null && id != preferredCopyId) return false
         return true
@@ -784,14 +881,19 @@ internal fun <T> pageOf(items: List<T>, cursor: PageCursor?, limit: Int): Page<T
 
 private fun orderedPair(a: String, b: String): Pair<String, String> = if (a <= b) a to b else b to a
 
-private fun LocalCopyDraft.copyId(): CopyId = CopyIds.mediaStore(volumeName, mediaStoreId)
+private fun LocalCopyDraft.copyId(): CopyId =
+    if (!documentUri.isNullOrBlank()) CopyIds.saf(documentUri) else CopyIds.mediaStore(volumeName, mediaStoreId)
 
 private fun MediaStoreHashUpdate.copyId(): CopyId = CopyIds.mediaStore(volumeName, mediaStoreId)
 
-private fun LocalCopyDraft.toCopy(nowEpochMs: Long, existing: MediaStoreCopy?): TrackCopyEntity {
-    val titleText = title.ifBlank { displayPath.substringAfterLast('/') }
-    val artistText = mediaCreditOrNull(artist).orEmpty()
-    val albumText = mediaCreditOrNull(album)
+private fun LocalCopyDraft.toCopy(
+    nowEpochMs: Long,
+    existing: MediaStoreCopy?,
+    organised: OrganisedTrack? = null,
+): TrackCopyEntity {
+    val titleText = organised?.title ?: title.ifBlank { displayPath.substringAfterLast('/') }
+    val artistText = organised?.artistDisplay ?: mediaCreditOrNull(artist).orEmpty()
+    val albumText = organised?.album ?: mediaCreditOrNull(album)
     val hash = fastHash ?: if (reuseStoredHash) existing?.fastHash else null
     return TrackCopyEntity(
         id = copyId().value,
@@ -805,7 +907,11 @@ private fun LocalCopyDraft.toCopy(nowEpochMs: Long, existing: MediaStoreCopy?): 
         lossless = lossless,
         sizeBytes = sizeBytes,
         fastHash = hash,
-        sourceKind = TelegramDownloadLocations.sourceKindForPaths(displayPath, relativeFolder),
+        sourceKind = if (!sourceId.isNullOrBlank()) {
+            TelegramDownloadLocations.DOWNLOADED_SOURCE
+        } else {
+            TelegramDownloadLocations.sourceKindForPaths(displayPath, relativeFolder)
+        },
         clusterId = existing?.clusterId,
         manualPreferred = existing?.manualPreferred ?: false,
         hidden = existing?.hidden ?: false,
@@ -824,16 +930,17 @@ private fun LocalCopyDraft.toCopy(nowEpochMs: Long, existing: MediaStoreCopy?): 
 
 private fun LocalCopyDraft.toLocal(): LocalAudioEntity = LocalAudioEntity(
     copyId = copyId().value,
-    locatorKind = "mediaStore",
-    mediaStoreId = mediaStoreId,
+    locatorKind = if (documentUri.isNullOrBlank()) "mediaStore" else "external",
+    mediaStoreId = if (documentUri.isNullOrBlank()) mediaStoreId else null,
     volumeName = volumeName,
-    documentUri = null,
+    documentUri = documentUri,
     displayPath = displayPath,
     sizeBytes = sizeBytes,
     mtimeMs = mtimeEpochMs,
     relativeFolder = relativeFolder,
-    safRootId = null,
+    safRootId = sourceId,
     mediaStoreAlbumId = mediaStoreAlbumId,
+    sourceId = sourceId,
 )
 
 private fun LocalCopyDraft.toArtist(): ArtistEntity? {
@@ -853,7 +960,85 @@ private fun LocalCopyDraft.toAlbum(): AlbumEntity? {
         artistId = toArtist()?.id,
         displayName = name,
         sortKey = key,
-        year = null,
+        year = year,
+    )
+}
+
+private fun ExternalKnown.toMediaStoreCopy(mediaStoreId: Long): MediaStoreCopy = MediaStoreCopy(
+    mediaStoreId = mediaStoreId,
+    sizeBytes = sizeBytes,
+    mtimeEpochMs = lastModifiedMs,
+    fastHash = fastHash,
+    copyId = copyId,
+    clusterId = clusterId,
+    manualPreferred = manualPreferred,
+    hidden = hidden,
+    addedAtMs = addedAtMs,
+    trackGainDb = trackGainDb,
+    trackPeak = trackPeak,
+    albumGainDb = albumGainDb,
+    albumPeak = albumPeak,
+    replayGainSeen = replayGainSeen,
+)
+
+private fun ExternalKnownRow.toExternalKnown(): ExternalKnown? {
+    val uri = documentUri?.takeIf { it.isNotBlank() } ?: return null
+    return ExternalKnown(
+        documentUri = uri,
+        copyId = copyId,
+        sizeBytes = sizeBytes,
+        lastModifiedMs = mtimeMs,
+        fastHash = fastHash,
+        clusterId = clusterId,
+        manualPreferred = manualPreferred,
+        hidden = hidden,
+        addedAtMs = addedAtMs,
+        trackGainDb = trackGainDb,
+        trackPeak = trackPeak,
+        albumGainDb = albumGainDb,
+        albumPeak = albumPeak,
+        replayGainSeen = replayGainSeen,
+    )
+}
+
+private fun OrganisedTrack.primaryEntity(): ArtistEntity? {
+    // Local copy: primaryArtist is a public property of another module, so the
+    // compiler will not smart-cast it.
+    val artist = primaryArtist
+    if (artist == null) {
+        if (!unknown) return null
+        return ArtistEntity(
+            id = "artist:$UNKNOWN_GROUP_KEY",
+            displayName = UNKNOWN_CREDIT_BUCKET,
+            sortKey = UNKNOWN_GROUP_KEY,
+        )
+    }
+    return ArtistEntity(
+        id = "artist:$artistGroupKey",
+        displayName = artist,
+        sortKey = artistGroupKey,
+    )
+}
+
+private fun OrganisedTrack.featuredEntities(): List<ArtistEntity> = featuredArtists.mapNotNull { name ->
+    val key = TextFold.fold(name).ifBlank { return@mapNotNull null }
+    ArtistEntity(id = "artist:$key", displayName = name, sortKey = key)
+}
+
+private fun OrganisedTrack.albumEntity(): AlbumEntity? {
+    val name = album ?: return null
+    if (albumGroupKey.isBlank()) return null
+    val artistId = if (primaryArtist == null) {
+        if (unknown) "artist:$UNKNOWN_GROUP_KEY" else null
+    } else {
+        "artist:$artistGroupKey"
+    }
+    return AlbumEntity(
+        id = "album:$artistGroupKey:$albumGroupKey",
+        artistId = artistId,
+        displayName = name,
+        sortKey = albumGroupKey,
+        year = year,
     )
 }
 

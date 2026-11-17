@@ -43,7 +43,7 @@ The scan reads each volume name Android reports, and the merged external volume 
 
 Library’s overflow and Settings, Library & folders, can rescan. The scan runs off the main thread and can be cancelled. While it runs the label is “Scanning… N songs”. When it finishes, a snackbar says “Found N songs”. Songs can be pulled down to start the same rescan.
 
-A blank artist or album, and the MediaStore text “&lt;unknown&gt;”, is shown as Unknown artist or Unknown album in lists, Home, the mini player, and the notification.
+A blank artist or album, and the MediaStore text “&lt;unknown&gt;”, is shown as Unknown artist or Unknown album in lists, Home, the mini player, and the notification. A credit joined with `feat.`, `ft.`, `featuring`, `&`, `x`, `/`, or a Persian comma is the main artist plus featured artists. The Persian comma is recognised with or without a space before it. Arabic and Persian forms of the same letters share one artist.
 
 ## Tests
 

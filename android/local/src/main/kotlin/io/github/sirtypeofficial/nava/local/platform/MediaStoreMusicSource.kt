@@ -84,6 +84,7 @@ class MediaStoreMusicSource(
     private val crashReporter: CrashReporter = NoopCrashReporter,
     private val generationOverride: (() -> String)? = null,
     private val readDuration: ((ContentResolver, Uri) -> Long)? = null,
+    private val indexExternal: suspend (onProgress: (Int, Int) -> Unit) -> Unit = { _ -> },
 ) : MusicSource {
     override val kind: SourceKind = SourceKind.MediaStore
 
@@ -148,6 +149,10 @@ class MediaStoreMusicSource(
                 while (next != null) {
                     followUp.set(null)
                     report = runScan(next)
+                    indexExternal { done, total ->
+                        progressState.value = ScanProgress.Scanning(phase = 3, done = done, total = total)
+                    }
+                    changeEvents.tryEmit(Unit)
                     next = followUp.getAndSet(null)
                 }
                 lastReport = report
@@ -360,7 +365,9 @@ class MediaStoreMusicSource(
                 }
                 if (probed > 0L) duration = probed
             }
-            val folderOk = scanAccepts(folderDuration(duration, filter), relativeFolder, filter)
+            val forced = TelegramDownloadLocations.isAlwaysIndexedTelegramPath(relativeFolder) ||
+                TelegramDownloadLocations.isAlwaysIndexedTelegramPath(path)
+            val folderOk = scanAccepts(folderDuration(duration, filter), relativeFolder, filter, forceInclude = forced)
             val fate = fateOf(
                 durationMs = duration,
                 minDurationMs = filter.minDuration.millis,

@@ -97,6 +97,7 @@ enum class SettingsDestination {
     Library,
     Folders,
     ScanReport,
+    Sources,
     Appearance,
     Privacy,
     About,
@@ -108,6 +109,7 @@ enum class SettingsDestination {
             Library -> "settings/library"
             Folders -> "settings/folders"
             ScanReport -> "settings/library/report"
+            Sources -> "settings/sources"
             Appearance -> "settings/appearance"
             Privacy -> "settings/privacy"
             About -> "settings/about"
@@ -200,6 +202,13 @@ fun SettingsRootRoute(
                 showDivider = true,
             )
             SettingsCategoryRow(
+                icon = Icons.Filled.Folder,
+                title = stringResource(R.string.settings_sources),
+                summary = stringResource(R.string.settings_sources_summary),
+                onClick = { onOpen(SettingsDestination.Sources) },
+                showDivider = true,
+            )
+            SettingsCategoryRow(
                 icon = Icons.Filled.Forum,
                 title = stringResource(R.string.settings_telegram),
                 summary = telegramStatus(state.telegram),
@@ -239,6 +248,12 @@ fun SettingsDestinationRoute(
         SettingsDestination.Library -> LibrarySettingsPage(state, onBack, onOpenFolders, onOpenScanReport, viewModel)
         SettingsDestination.Folders -> MusicFoldersRoute(state, onBack, onOpenHidden, viewModel)
         SettingsDestination.ScanReport -> ScanReportRoute(onBack)
+        SettingsDestination.Sources -> SourcesSettingsRoute(
+            state = state,
+            onBack = onBack,
+            onRescan = viewModel::rescan,
+            onGrantFolder = { folder -> viewModel.setFolderInclusion(folder, FolderInclusion.Included) },
+        )
         SettingsDestination.Appearance -> AppearanceSettingsPage(state, onBack, viewModel)
         SettingsDestination.Privacy -> PrivacySettingsPage(state, onBack, viewModel)
         SettingsDestination.About -> AboutSettingsPage(onBack)
@@ -556,7 +571,7 @@ private fun AboutSettingsPage(onBack: () -> Unit) {
 }
 
 @Composable
-private fun SettingsPage(
+internal fun SettingsPage(
     title: String,
     onBack: () -> Unit,
     scanning: Boolean = false,

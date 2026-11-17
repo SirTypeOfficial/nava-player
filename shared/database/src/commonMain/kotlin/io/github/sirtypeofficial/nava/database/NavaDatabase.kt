@@ -44,7 +44,7 @@ object LibraryMetaKeys {
         LibraryMetaEntity::class,
         HiddenItemEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 @ConstructedBy(NavaDatabaseConstructor::class)
@@ -62,7 +62,7 @@ internal object LibraryMetaSeed : RoomDatabase.Callback() {
     override fun onCreate(connection: SQLiteConnection) {
         exec(
             connection,
-            "INSERT INTO library_meta (key, value) VALUES ('${LibraryMetaKeys.SCHEMA_NOTE}', 'v6')",
+            "INSERT INTO library_meta (key, value) VALUES ('${LibraryMetaKeys.SCHEMA_NOTE}', 'v7')",
         )
     }
 
@@ -197,6 +197,19 @@ object Migration4To5 : Migration(4, 5) {
             connection,
             "CREATE INDEX IF NOT EXISTS `index_telegram_audio_local_copy_id` ON `telegram_audio` (`local_copy_id`)",
         )
+    }
+
+    private fun exec(connection: SQLiteConnection, sql: String) {
+        connection.prepare(sql).use { statement ->
+            while (statement.step()) Unit
+        }
+    }
+}
+
+/** Which external lister produced a local file. Null means MediaStore. */
+object Migration6To7 : Migration(6, 7) {
+    override fun migrate(connection: SQLiteConnection) {
+        exec(connection, "ALTER TABLE local_audio ADD COLUMN source_id TEXT")
     }
 
     private fun exec(connection: SQLiteConnection, sql: String) {

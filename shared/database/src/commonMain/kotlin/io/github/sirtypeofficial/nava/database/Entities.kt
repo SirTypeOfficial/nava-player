@@ -145,6 +145,7 @@ data class LocalAudioEntity(
     @ColumnInfo(name = "relative_folder") val relativeFolder: String,
     @ColumnInfo(name = "saf_root_id") val safRootId: String?,
     @ColumnInfo(name = "media_store_album_id") val mediaStoreAlbumId: Long? = null,
+    @ColumnInfo(name = "source_id") val sourceId: String? = null,
 )
 
 @Entity(tableName = "duplicate_cluster")

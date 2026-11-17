@@ -54,6 +54,7 @@ import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaRadius
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.ui.components.MotionPressMs
+import io.github.sirtypeofficial.nava.ui.library.creditLabel
 import io.github.sirtypeofficial.nava.library.FavoriteSource
 import io.github.sirtypeofficial.nava.library.HomeItem
 import io.github.sirtypeofficial.nava.library.HomeShelf
@@ -331,10 +332,13 @@ private fun MixCard(
     onPlayMix: (String) -> Unit,
 ) {
     val daily = stringResource(R.string.home_daily_mix)
-    val description = stringResource(R.string.home_daily_mix_cd, item.artistName)
+    val description = stringResource(
+        R.string.home_daily_mix_cd,
+        creditLabel(item.artistName, stringResource(R.string.credits_unknown), stringResource(R.string.unknown_artist)),
+    )
     ArtCard(
         title = daily,
-        subtitle = item.artistName.ifBlank { stringResource(R.string.unknown_artist) },
+        subtitle = creditLabel(item.artistName, stringResource(R.string.credits_unknown), stringResource(R.string.unknown_artist)),
         albumId = item.mediaStoreAlbumId,
         reduced = reduced,
         description = description,

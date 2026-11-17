@@ -52,6 +52,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import io.github.sirtypeofficial.nava.MainActivity
 import io.github.sirtypeofficial.nava.R
+import io.github.sirtypeofficial.nava.ui.library.creditLabel
 import io.github.sirtypeofficial.nava.player.platform.EXTRA_OPEN_NOW_PLAYING
 import io.github.sirtypeofficial.nava.player.platform.WidgetState
 import io.github.sirtypeofficial.nava.player.platform.requestNowPlayingWidgetRefresh
@@ -217,7 +218,11 @@ private fun MediumRow(
             )
             if (state.artist.isNotEmpty()) {
                 Text(
-                    text = state.artist,
+                    text = creditLabel(
+                        state.artist,
+                        LocalContext.current.getString(R.string.credits_unknown),
+                        state.artist,
+                    ),
                     style = TextStyle(
                         color = GlanceTheme.colors.secondary,
                         fontSize = if (compact) 11.sp else 13.sp,
