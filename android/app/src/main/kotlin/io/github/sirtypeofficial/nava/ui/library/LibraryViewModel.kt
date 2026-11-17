@@ -319,6 +319,12 @@ class LibraryViewModel(
         }
     }
 
+    suspend fun indexOfCopy(copyId: String): Int? = repository.copyPosition(
+        libraryQuery(),
+        copyId,
+        ordered = { rows -> sortedSongs(rows, songSort, stats = playFacts) },
+    )
+
     private fun libraryQuery() = LibraryQuery(
         hideDuplicates = hideDuplicates,
         filter = if (telegramOnly.value) SourceFilter.Telegram else SourceFilter.All,

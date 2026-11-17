@@ -52,8 +52,11 @@ class PlayerSheetLogicTest {
     }
 
     @Test
-    fun menuOmitsFolderHookAndShareUnlessTheFileIsLocal() {
+    fun menuShowsFolderWhenTheSongHasOneAndOmitsShareUnlessTheFileIsLocal() {
         assertFalse(PlayerMenuAction.GoToFolder in playerMenuActions(canShare = true))
+        val withFolder = playerMenuActions(canShare = true, canGoToFolder = true)
+        assertEquals(PlayerMenuAction.GoToArtist, withFolder[withFolder.indexOf(PlayerMenuAction.GoToFolder) - 1])
+        assertEquals(PlayerMenuAction.AddToPlaylist, withFolder[withFolder.indexOf(PlayerMenuAction.GoToFolder) + 1])
         assertEquals(
             listOf(
                 PlayerMenuAction.SleepTimer,

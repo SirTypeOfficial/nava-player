@@ -145,7 +145,7 @@ Search browse tiles are 96 dp, two columns, 8 dp gaps, rounded with `NavaRadius.
 
 ## Track context sheet
 
-Long-press or the song overflow opens one `ModalBottomSheet` (a plain bottom panel when Reduce motion is on). The header shows artwork, title, and artist over a blurred cover. Below API 31 the blur is omitted and the scrim stays. Rows are Play next, Add to queue, Add to playlist, Favorite, Go to album, Go to artist, Go to folder, Hide from library, Share, and File info. Go to folder is omitted when its callback is null. Share is omitted for a Telegram-only row. The queue adds Remove, Move up, and Move down. Every row is at least 48 dp and labelled.
+Long-press or the song overflow opens one `ModalBottomSheet` (a plain bottom panel when Reduce motion is on). The header shows artwork, title, and artist over a blurred cover. Below API 31 the blur is omitted and the scrim stays. Rows are Play next, Add to queue, Add to playlist, Favorite, Go to album, Go to artist, Go to folder, Hide from library, Share, and File info. Go to folder is omitted when the song has no folder and no Telegram chat. Share is omitted for a Telegram-only row. The queue adds Remove, Move up, and Move down. Every row is at least 48 dp and labelled.
 
 ## States that are not separate components
 

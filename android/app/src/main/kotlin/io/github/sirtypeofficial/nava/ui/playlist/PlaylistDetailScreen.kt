@@ -57,6 +57,9 @@ import io.github.sirtypeofficial.nava.model.NavaDispatchers
 import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.library.FavoriteSource
 import io.github.sirtypeofficial.nava.ui.components.AdaptiveHeader
+import io.github.sirtypeofficial.nava.ui.components.JumpToNowPlayingButton
+import io.github.sirtypeofficial.nava.ui.components.LocalPlayingArt
+import io.github.sirtypeofficial.nava.ui.components.rememberCopyIndex
 import io.github.sirtypeofficial.nava.ui.components.DetailTopBar
 import io.github.sirtypeofficial.nava.ui.components.ReorderableLazyList
 import io.github.sirtypeofficial.nava.ui.components.RoundPlayShuffle
@@ -141,6 +144,7 @@ fun PlaylistDetailRoute(
             onRename = viewModel::rename,
             onDelete = viewModel::delete,
             onBeginNaming = viewModel::beginNaming,
+            copyIndex = viewModel::indexOfCopy,
             onExport = {
                 scope.launch {
                     val text = viewModel.export() ?: return@launch
@@ -178,6 +182,7 @@ private fun PlaylistDetailScreen(
     nameError: Boolean,
     nameSaved: Boolean,
     onNameSaved: () -> Unit,
+    copyIndex: suspend (String) -> Int? = { null },
 ) {
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -287,7 +292,11 @@ private fun PlaylistDetailScreen(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
             else -> {
-                LazyColumn(state = listState, modifier = Modifier.weight(1f).fillMaxWidth()) {
+                val playingId = LocalPlayingArt.current.copyId
+                val contentIndex = rememberCopyIndex(playingId, copyIndex)
+                val target = contentIndex?.plus(1)
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                     item(key = "header", contentType = "header") {
                         AdaptiveHeader(albumId = coverAlbum) {
                             Text(
@@ -327,6 +336,13 @@ private fun PlaylistDetailScreen(
                     item(key = "songs-append", contentType = "append") {
                         PlaylistPagingAppend(tracks.loadState.append, tracks::retry)
                     }
+                }
+                JumpToNowPlayingButton(
+                    listState = listState,
+                    targetIndex = target,
+                    itemCount = { tracks.itemCount + 1 },
+                    modifier = Modifier.align(Alignment.BottomEnd),
+                )
                 }
             }
         }

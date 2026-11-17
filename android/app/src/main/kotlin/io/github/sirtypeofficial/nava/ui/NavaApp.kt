@@ -82,6 +82,7 @@ import io.github.sirtypeofficial.nava.ui.player.FileLyricsCache
 import io.github.sirtypeofficial.nava.ui.player.LrcLibHttp
 import java.io.File
 import io.github.sirtypeofficial.nava.model.CopyId
+import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.settings.RowSwipeAction
 import io.github.sirtypeofficial.nava.settings.RowSwipeSettings
@@ -99,6 +100,9 @@ import io.github.sirtypeofficial.nava.ui.home.HomeRoute
 import io.github.sirtypeofficial.nava.ui.library.AlbumRoute
 import io.github.sirtypeofficial.nava.ui.library.ArtistRoute
 import io.github.sirtypeofficial.nava.ui.library.FolderListRoute
+import io.github.sirtypeofficial.nava.ui.library.GoToFolderRoute
+import io.github.sirtypeofficial.nava.ui.library.goToFolderRoute
+import io.github.sirtypeofficial.nava.ui.library.goToFolderTarget
 import io.github.sirtypeofficial.nava.ui.library.FolderSongsRoute
 import io.github.sirtypeofficial.nava.ui.library.LibraryHomeRoute
 import io.github.sirtypeofficial.nava.ui.library.LibraryRoute
@@ -116,6 +120,8 @@ import io.github.sirtypeofficial.nava.ui.playlist.rememberPlaylistSnackbar
 import io.github.sirtypeofficial.nava.ui.components.LocalShizukuPlaybackReady
 import io.github.sirtypeofficial.nava.ui.components.LocalSongSwipe
 import io.github.sirtypeofficial.nava.ui.components.SongSwipeController
+import io.github.sirtypeofficial.nava.ui.components.LocalPlayingArt
+import io.github.sirtypeofficial.nava.ui.components.PlayingArt
 import io.github.sirtypeofficial.nava.ui.components.LocalTrackContext
 import io.github.sirtypeofficial.nava.ui.components.LocalTrackDestinations
 import io.github.sirtypeofficial.nava.ui.components.TrackContextController
@@ -244,6 +250,7 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
     val unlikedMessage = stringResource(R.string.snackbar_unliked)
     val queuedMessage = stringResource(R.string.snackbar_added_to_queue)
     val nextMessage = stringResource(R.string.snackbar_play_next)
+    val folderBlockedMessage = stringResource(R.string.snackbar_folder_unavailable)
     val settingsAnchor = remember { SettingsAnchorState() }
     val swipeController = SongSwipeController(rowSwipe) { target, action ->
         when (action) {
@@ -272,6 +279,11 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
         LocalSettingsAnchor provides settingsAnchor,
         LocalShizukuPlaybackReady provides (shizuku == ShizukuAvailability.Connected),
         LocalTrackContext provides trackContext,
+        LocalPlayingArt provides PlayingArt(
+            copyId = playerState.copyId,
+            albumId = playerState.mediaStoreAlbumId,
+            mediaStoreId = playerState.mediaStoreId,
+        ),
         LocalTrackDestinations provides TrackDestinations(
             openAlbum = { id ->
                 sheetOpen = false
@@ -281,7 +293,10 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                 sheetOpen = false
                 nav.navigate(artistRoute(id))
             },
-            openFolder = null,
+            openFolder = { argument ->
+                sheetOpen = false
+                nav.navigate(goToFolderRoute(argument)) { launchSingleTop = true }
+            },
         ),
     ) {
     SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
@@ -394,6 +409,19 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                     onFolder = { openFolder(nav, it) },
                 )
                 }
+            }
+            composable(
+                route = "goto/{jump}",
+                arguments = listOf(navArgument("jump") { type = NavType.StringType }),
+            ) { entry ->
+                GoToFolderRoute(
+                    encoded = entry.arguments?.getString("jump").orEmpty(),
+                    onBack = { nav.popBackStack() },
+                    onBlocked = {
+                        nav.popBackStack()
+                        scope.launch { playlistSnackbar.showSnackbar(folderBlockedMessage) }
+                    },
+                )
             }
             composable(
                 route = "folder/{path}",
@@ -588,6 +616,17 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                 onOpenArtist = { id ->
                     sheetOpen = false
                     nav.navigate(artistRoute(id))
+                },
+                onGoToFolder = {
+                    val target = goToFolderTarget(
+                        playerState.copyId.orEmpty(),
+                        remoteOnly = playerState.source == SourceKind.Telegram,
+                        folder = playerState.folder,
+                    )
+                    if (target != null) {
+                        sheetOpen = false
+                        nav.navigate(goToFolderRoute(target)) { launchSingleTop = true }
+                    }
                 },
                 onAddToPlaylist = {
                     playerState.copyId?.let { songController.open(CopyId(it)) }

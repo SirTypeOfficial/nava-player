@@ -117,6 +117,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.sirtypeofficial.nava.R
+import io.github.sirtypeofficial.nava.model.SourceKind
+import io.github.sirtypeofficial.nava.ui.library.goToFolderTarget
 import io.github.sirtypeofficial.nava.designsystem.LocalNavaMotion
 import io.github.sirtypeofficial.nava.designsystem.LocalNavaShapes
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
@@ -339,6 +341,7 @@ fun NowPlayingScreen(
     onHideLyrics: () -> Unit = {},
     onOpenAlbum: (String) -> Unit = {},
     onOpenArtist: (String) -> Unit = {},
+    onGoToFolder: () -> Unit = {},
     onAddToPlaylist: () -> Unit = {},
     onShare: () -> Unit = {},
     onAudioOutput: () -> Unit = {},
@@ -402,6 +405,7 @@ fun NowPlayingScreen(
                 onHideLyrics = onHideLyrics,
                 onOpenAlbum = onOpenAlbum,
                 onOpenArtist = onOpenArtist,
+                onGoToFolder = onGoToFolder,
                 onAddToPlaylist = onAddToPlaylist,
                 onShare = onShare,
                 onAudioOutput = onAudioOutput,
@@ -444,6 +448,7 @@ private fun NowPlayingLayout(
     onHideLyrics: () -> Unit,
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
+    onGoToFolder: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onShare: () -> Unit,
     onAudioOutput: () -> Unit,
@@ -543,6 +548,7 @@ private fun NowPlayingLayout(
                             onSleep = { sleepOpen = true },
                             onOpenAlbum = onOpenAlbum,
                             onOpenArtist = onOpenArtist,
+                            onGoToFolder = onGoToFolder,
                             onAddToPlaylist = onAddToPlaylist,
                             onShare = onShare,
                             onSpeed = { speedOpen = true },
@@ -979,12 +985,18 @@ private fun PlayerOverflowMenu(
     onSleep: () -> Unit,
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
+    onGoToFolder: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onShare: () -> Unit,
     onSpeed: () -> Unit,
 ) {
+    val canFolder = goToFolderTarget(
+        state.copyId.orEmpty(),
+        remoteOnly = state.source == SourceKind.Telegram,
+        folder = state.folder,
+    ) != null
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        for (action in playerMenuActions(shareable)) {
+        for (action in playerMenuActions(shareable, canFolder)) {
             when (action) {
                 PlayerMenuAction.SleepTimer -> MenuRow(R.string.action_sleep_timer, onDismiss, onSleep)
                 PlayerMenuAction.GoToAlbum -> MenuRow(
@@ -999,8 +1011,7 @@ private fun PlayerOverflowMenu(
                     onDismiss = onDismiss,
                     onClick = { state.artistLibraryId?.let(onOpenArtist) },
                 )
-                // p38 implements Go to folder. The action stays in the enum and is not shown.
-                PlayerMenuAction.GoToFolder -> Unit
+                PlayerMenuAction.GoToFolder -> MenuRow(R.string.action_go_to_folder, onDismiss, onGoToFolder)
                 PlayerMenuAction.AddToPlaylist -> MenuRow(R.string.action_add_to_playlist, onDismiss, onAddToPlaylist)
                 PlayerMenuAction.Share -> MenuRow(R.string.action_share, onDismiss, onShare)
                 PlayerMenuAction.SpeedPitch -> MenuRow(R.string.action_speed_pitch, onDismiss, onSpeed)

@@ -98,6 +98,7 @@ data class NowPlayingUiState(
     val autoplay: Boolean = true,
     val stopAtEnd: Boolean = false,
     val contextLabel: String? = null,
+    val folder: String = "",
 )
 
 data class SleepTimerActions(
@@ -476,6 +477,7 @@ class NowPlayingViewModel(
             autoplay = playerState.autoplay,
             stopAtEnd = playerState.stopAtEnd,
             contextLabel = playerState.contextLabel,
+            folder = row?.folder.orEmpty(),
             queue = playerState.queue.mapIndexed { itemIndex, entry ->
                 val song = library[entry.copyId.value]
                 QueueItemUi(

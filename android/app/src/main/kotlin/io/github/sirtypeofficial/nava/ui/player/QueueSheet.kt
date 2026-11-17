@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -54,6 +55,7 @@ import io.github.sirtypeofficial.nava.designsystem.LocalNavaShapes
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.player.RepeatMode
 import io.github.sirtypeofficial.nava.model.CopyId
+import io.github.sirtypeofficial.nava.ui.components.JumpToNowPlayingButton
 import io.github.sirtypeofficial.nava.ui.components.ReorderableLazyList
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
 import io.github.sirtypeofficial.nava.ui.components.TrackFileFacts
@@ -116,16 +118,26 @@ internal fun QueueSheet(
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {
+                val listState = rememberLazyListState()
+                Box(Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
                 ReorderableLazyList(
                     items = state.queue,
                     key = { it.entryId },
                     onMove = onMove,
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    listState = listState,
                 ) { _, item, dragHandle ->
                     Column(modifier = Modifier.fillMaxWidth()) {
                         QueueSectionLead(state, item, onSave, onClear)
                         QueueRow(item, state.queue.lastIndex, dragHandle, onJump, onMove, onRemove, onPlayNext, onAddToQueue)
                     }
+                }
+                JumpToNowPlayingButton(
+                    listState = listState,
+                    targetIndex = state.currentIndex.takeIf { it in state.queue.indices },
+                    itemCount = { state.queue.size },
+                    modifier = Modifier.align(Alignment.BottomEnd),
+                )
                 }
             }
             val contextName = state.contextLabel?.takeIf { it.isNotBlank() }

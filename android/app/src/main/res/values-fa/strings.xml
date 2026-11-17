@@ -462,6 +462,10 @@
     <string name="action_hide_from_library">پنهان کردن از کتابخانه</string>
     <string name="action_file_info">اطلاعات فایل</string>
     <string name="action_go_to_folder">رفتن به پوشه</string>
+    <!-- context: floating button that scrolls a long list to the song that is playing -->
+    <string name="action_jump_now_playing">پرش به آهنگ در حال پخش</string>
+    <!-- context: snackbar when Go to folder cannot open a hidden or excluded folder -->
+    <string name="snackbar_folder_unavailable">این پوشه پنهان است یا از کتابخانه کنار گذاشته شده</string>
     <string name="action_undo">برگرداندن</string>
     <string name="file_info_format">قالب</string>
     <string name="file_info_bitrate">نرخ بیت</string>

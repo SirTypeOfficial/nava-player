@@ -64,6 +64,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.sirtypeofficial.nava.R
+import io.github.sirtypeofficial.nava.ui.library.FolderJumpArgument
+import io.github.sirtypeofficial.nava.ui.library.goToFolderTarget
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
@@ -89,7 +91,7 @@ class TrackContextController {
 class TrackDestinations(
     val openAlbum: (String) -> Unit,
     val openArtist: (String) -> Unit,
-    val openFolder: ((String) -> Unit)?,
+    val openFolder: ((FolderJumpArgument) -> Unit)?,
 )
 
 val LocalTrackContext = staticCompositionLocalOf<TrackContextController?> { null }
@@ -122,13 +124,20 @@ fun TrackContextHost(
     val undoLabel = stringResource(R.string.action_undo)
     val context = LocalContext.current
     val destinations = LocalTrackDestinations.current
+    val folderTarget = request?.let {
+        goToFolderTarget(
+            copyId = it.copyId,
+            remoteOnly = it.facts.kind == TrackRowKind.TelegramRemote,
+            folder = it.folder,
+        )
+    }
     LaunchedEffect(pending) {
         if (pending == null) return@LaunchedEffect
         val result = snackbar.showSnackbar(hiddenMessage, actionLabel = undoLabel)
         if (result == SnackbarResult.ActionPerformed) hide.undo() else hide.consume()
     }
     if (request != null) {
-        val folder = request.folder.isNotBlank() && destinations?.openFolder != null
+        val folder = folderTarget != null && destinations?.openFolder != null
         TrackContextSheet(
             request = request,
             goToFolder = folder,
@@ -143,7 +152,7 @@ fun TrackContextHost(
                     TrackContextAction.GoToArtist -> request.artistLibraryId?.let { destinations?.openArtist?.invoke(it) }
                     TrackContextAction.GoToFolder -> {
                         val open = destinations?.openFolder
-                        if (open != null && request.folder.isNotBlank()) open(request.folder)
+                        if (open != null && folderTarget != null) open(folderTarget)
                     }
                     TrackContextAction.HideFromLibrary -> hide.hide(request.copyId, request.mediaStoreId, request.title)
                     TrackContextAction.Share -> context.shareTrack(request.mediaStoreId, request.documentUri, request.filePath)
