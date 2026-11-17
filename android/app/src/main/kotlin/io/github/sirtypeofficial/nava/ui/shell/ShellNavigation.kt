@@ -3,6 +3,7 @@
 
 package io.github.sirtypeofficial.nava.ui.shell
 
+import android.annotation.SuppressLint
 import androidx.navigation.NavGraph
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -20,7 +21,11 @@ enum class ShellSelect {
  * An empty save (nothing above the start destination) records a null stack for
  * Home. The next [popBackStack] then drops Home and still returns false.
  * Save only when another screen actually sits above the start destination.
+ *
+ * [currentBackStack] is library-group. The public visible-entries flow is only the
+ * resumed destination, so it cannot name the tab that still sits under a nested screen.
  */
+@SuppressLint("RestrictedApi")
 fun NavHostController.selectShellDestination(route: String): ShellSelect {
     val entries = currentBackStack.value
     if (shellStackOwner(entries.map { it.destination.route }) != route) {

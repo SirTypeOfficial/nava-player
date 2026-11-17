@@ -5,6 +5,7 @@
 
 package io.github.sirtypeofficial.nava.ui
 
+import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -190,8 +191,7 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
         androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(activity, audioPermission())
     } == true
     val lyricsState by nowPlaying.lyrics.collectAsStateWithLifecycle()
-    val entries by nav.currentBackStack.collectAsStateWithLifecycle()
-    val routes = entries.map { it.destination.route }
+    val routes = nav.shellRoutes()
     val route = routes.lastOrNull()
     val onNowPlaying = route == NOW
     val reduced = reducedMotion()
@@ -508,6 +508,15 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
     }
     }
     }
+}
+
+// Library-group API. visibleEntries is only the resumed destination, so the pill
+// would treat an album opened from Home as Library.
+@SuppressLint("RestrictedApi")
+@Composable
+private fun NavHostController.shellRoutes(): List<String?> {
+    val entries by currentBackStack.collectAsStateWithLifecycle()
+    return entries.map { it.destination.route }
 }
 
 private fun NavHostController.openLibraryTab(tab: LibraryTab) {

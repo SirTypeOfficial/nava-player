@@ -422,3 +422,11 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 
 - Operator note (2026-11-17): root cause of the last red test — it called NavController.popBackStack() at the Home root, which empties the graph; on a device NavHost's back handler is disabled there and the Activity finishes. The test now models system back (pop only when previousBackStackEntry != null). The manual tab-state rewrite was reverted to the standard saveState/restoreState version.
 
+### 2026-11-17 — p45 gate: RestrictedApi on the shell back stack
+- Root cause: Tab ownership and the empty-save check read `NavController.currentBackStack`. Navigation 2.9 marks that StateFlow `@RestrictTo(LIBRARY_GROUP)`. App code is `nava.android`, so `:android:app:lintFossDebug` reports RestrictedApi at `NavaApp` and `selectShellDestination`. The public `visibleEntries` flow lists only the resumed destination (plus floating windows), so an album opened from Home would look like Library. Per-tab save and reselect stay on the real back stack; the two reads are suppressed.
+- Status: fixed. `:android:app:lintFossDebug` and `gradlew.bat check` passed.
+- Files: `ShellNavigation.kt`, `NavaApp.kt` (`shellRoutes`).
+- Tests: existing `ShellBackStackTest` and `ShellDestinationTest`. No behavior change.
+- Open: none for this lint error.
+- Operator: `.\gradlew.bat :android:app:lintFossDebug --console=plain` then `.\gradlew.bat check --console=plain`
+
