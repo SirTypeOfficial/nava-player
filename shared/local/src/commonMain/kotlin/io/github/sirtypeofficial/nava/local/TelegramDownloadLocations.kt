@@ -38,7 +38,7 @@ object TelegramDownloadLocations {
     const val MUSIC_TREE_DOCUMENT_ID: String = "primary:Music/Telegram"
     const val DOWNLOAD_TREE_DOCUMENT_ID: String = "primary:Download/Telegram"
 
-    /** Reserved for the Shizuku-backed lister. This build does not open those files. */
+    /** Private Telegram trees read only through the optional Shizuku source. */
     const val SHIZUKU_SOURCE_ID: String = "shizuku"
 
     fun classify(relativePathOrAbsolutePath: String): TelegramDownloadSource? {

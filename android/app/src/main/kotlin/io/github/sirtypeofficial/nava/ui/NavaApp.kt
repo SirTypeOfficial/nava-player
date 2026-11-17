@@ -69,6 +69,8 @@ import io.github.sirtypeofficial.nava.ui.shell.ShellTab
 import io.github.sirtypeofficial.nava.ui.shell.activeShellTab
 import io.github.sirtypeofficial.nava.ui.shell.selectShellDestination
 import io.github.sirtypeofficial.nava.ui.shell.shellStackOwner
+import io.github.sirtypeofficial.nava.local.ShizukuAvailability
+import io.github.sirtypeofficial.nava.local.platform.ShizukuAudioGate
 import io.github.sirtypeofficial.nava.local.platform.localLyricsReader
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
 import io.github.sirtypeofficial.nava.ui.access.AndroidDevicePermissions
@@ -96,6 +98,7 @@ import io.github.sirtypeofficial.nava.ui.playlist.SongActionsController
 import io.github.sirtypeofficial.nava.ui.playlist.SongActionsHost
 import io.github.sirtypeofficial.nava.ui.playlist.SongActionsViewModel
 import io.github.sirtypeofficial.nava.ui.playlist.rememberPlaylistSnackbar
+import io.github.sirtypeofficial.nava.ui.components.LocalShizukuPlaybackReady
 import io.github.sirtypeofficial.nava.ui.components.reducedMotion
 import io.github.sirtypeofficial.nava.ui.player.MiniPlayer
 import io.github.sirtypeofficial.nava.ui.search.SearchRoute
@@ -156,6 +159,7 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
     }
     val playlistSnackbar = rememberPlaylistSnackbar()
     val playerState by nowPlaying.state.collectAsStateWithLifecycle()
+    val shizuku by ShizukuAudioGate.availability.collectAsStateWithLifecycle()
     val audioPermissions = remember { AndroidDevicePermissions(context.applicationContext) }
     var audioGranted by remember { mutableStateOf(audioPermissions.audioGranted()) }
     var askedAudio by remember { mutableStateOf(false) }
@@ -196,7 +200,10 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
     val onNowPlaying = route == NOW
     val reduced = reducedMotion()
     val fade = tween<Float>(if (reduced) 0 else 200)
-    CompositionLocalProvider(LocalSongActions provides songController) {
+    CompositionLocalProvider(
+        LocalSongActions provides songController,
+        LocalShizukuPlaybackReady provides (shizuku == ShizukuAvailability.Connected),
+    ) {
     SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
     val sharedScope = this
     val density = LocalDensity.current

@@ -13,6 +13,8 @@ import io.github.sirtypeofficial.nava.player.ResumeState
 import io.github.sirtypeofficial.nava.player.SleepTimer
 import io.github.sirtypeofficial.nava.player.LoudnessStore
 import io.github.sirtypeofficial.nava.player.SleepTimerStore
+import io.github.sirtypeofficial.nava.local.isShizukuPlaybackUri
+import io.github.sirtypeofficial.nava.local.platform.ShizukuAudioGate
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.resolvedEqualizerCatalog
 import java.io.File
@@ -112,6 +114,7 @@ fun playerModule(context: Context): Module = module {
             sleep = get(),
             uriOf = { copyId -> playbackUri(copyId, index.fileId(copyId), index.linkedPath(copyId)) },
             metaOf = { copyId -> playbackMetadata(dao, copyId.value) },
+            blocked = { uri -> isShizukuPlaybackUri(uri) && !ShizukuAudioGate.canPlay() },
         )
     }
     single<PlayerController> { get<AndroidPlayerController>() }

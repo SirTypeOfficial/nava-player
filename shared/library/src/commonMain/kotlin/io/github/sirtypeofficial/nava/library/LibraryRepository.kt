@@ -1050,6 +1050,7 @@ private fun StoredCopyRow.toLibraryRow(): LibraryRow = LibraryRow(
     mediaStoreAlbumId = mediaStoreAlbumId,
     mediaStoreId = mediaStoreId,
     folder = relativeFolder?.trim().orEmpty(),
+    documentUri = documentUri,
 )
 
 private fun StoredCopyRow.toTrackCopy(): TrackCopy = TrackCopy(

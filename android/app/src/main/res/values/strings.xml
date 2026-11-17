@@ -121,7 +121,15 @@
     <string name="sources_granted">Folder granted</string>
     <string name="sources_needs_grant">Grant needed</string>
     <string name="sources_shizuku_title">Telegram downloads (via Shizuku)</string>
-    <string name="sources_shizuku_body">The official app\'s private downloads are not readable yet. A later update will add them.</string>
+    <string name="sources_shizuku_body">Optional and read-only. Nava lists music the official Telegram app already saved in its private folder. Nothing is copied or downloaded.\n\n1. Install Shizuku.\n2. On Android 11 and newer, start it with Wireless debugging: Settings, Developer options, Wireless debugging, then pair.\n3. Come back to Nava and grant permission.</string>
+    <string name="sources_shizuku_status_not_installed">Not installed</string>
+    <string name="sources_shizuku_status_not_running">Not running</string>
+    <string name="sources_shizuku_status_permission">Permission needed</string>
+    <string name="sources_shizuku_status_connected">Connected &#8212; %1$d songs</string>
+    <string name="sources_shizuku_status_unavailable">Not available</string>
+    <string name="sources_shizuku_get">Get Shizuku</string>
+    <string name="sources_shizuku_grant">Grant permission</string>
+    <string name="shizuku_start_to_play">Start Shizuku to play</string>
     <string name="home_telegram_music_title">Show music from Telegram</string>
     <string name="home_telegram_music_body">Add music Telegram already saved on this device. No sign-in.</string>
     <string name="home_telegram_music_action">Open sources</string>

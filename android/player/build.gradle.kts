@@ -17,6 +17,7 @@ dependencies {
     implementation(projects.shared.library)
     implementation(projects.shared.model)
     implementation(projects.shared.telegram.api)
+    implementation(projects.android.local)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.datasource)
     implementation(libs.media3.session)

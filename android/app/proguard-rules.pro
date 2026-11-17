@@ -5,3 +5,10 @@
 # Keep line numbers for readable crash stack traces.
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
+
+# Shizuku loads the user service by name in its own process.
+-keep class io.github.sirtypeofficial.nava.local.platform.TelegramDataUserService { *; }
+-keep class io.github.sirtypeofficial.nava.local.platform.AudioCandidate { *; }
+-keep class io.github.sirtypeofficial.nava.local.platform.ITelegramDataService { *; }
+-keep class io.github.sirtypeofficial.nava.local.platform.ITelegramDataService$Stub { *; }
+-keep class io.github.sirtypeofficial.nava.local.platform.ITelegramDataService$Stub$Proxy { *; }

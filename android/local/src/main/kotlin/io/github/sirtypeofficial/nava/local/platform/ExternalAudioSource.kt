@@ -8,7 +8,7 @@ import io.github.sirtypeofficial.nava.local.FileEntry
 
 /**
  * A readable tree of audio that is already on the device.
- * SAF implements this. A later Shizuku lister can implement the same contract.
+ * SAF implements this. ShizukuTelegramSource implements it for Telegram's private folders.
  */
 interface ExternalAudioSource {
     val sourceId: String

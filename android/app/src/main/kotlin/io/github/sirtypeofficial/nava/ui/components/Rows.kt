@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +44,7 @@ import coil3.compose.SubcomposeAsyncImageContent
 import coil3.request.ImageRequest
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaRadius
+import io.github.sirtypeofficial.nava.local.shizukuPlaybackBlocked
 import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.ui.format.formatClock
@@ -68,11 +70,18 @@ fun ArtworkPlaceholder(
     }
 }
 
+val LocalShizukuPlaybackReady = compositionLocalOf { true }
+
 @Composable
-fun trackSourceLabel(kind: SourceKind): String? = when (kind) {
-    SourceKind.Telegram -> stringResource(R.string.source_telegram)
-    SourceKind.TelegramDownloaded -> stringResource(R.string.source_telegram_downloaded)
-    else -> null
+fun trackSourceLabel(kind: SourceKind, documentUri: String? = null): String? {
+    if (shizukuPlaybackBlocked(documentUri, LocalShizukuPlaybackReady.current)) {
+        return stringResource(R.string.shizuku_start_to_play)
+    }
+    return when (kind) {
+        SourceKind.Telegram -> stringResource(R.string.source_telegram)
+        SourceKind.TelegramDownloaded -> stringResource(R.string.source_telegram_downloaded)
+        else -> null
+    }
 }
 
 @Composable

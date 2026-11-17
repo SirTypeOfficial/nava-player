@@ -9,6 +9,9 @@ plugins {
 
 android {
     namespace = "io.github.sirtypeofficial.nava.local.platform"
+    buildFeatures {
+        aidl = true
+    }
     testOptions.unitTests.isIncludeAndroidResources = true
 }
 
@@ -21,6 +24,8 @@ dependencies {
     implementation(projects.shared.settings)
     implementation(libs.coroutines.core)
     implementation(libs.koin.core)
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.coroutines.test)

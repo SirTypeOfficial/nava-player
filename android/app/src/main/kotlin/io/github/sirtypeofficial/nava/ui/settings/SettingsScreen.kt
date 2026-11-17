@@ -79,6 +79,7 @@ import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import io.github.sirtypeofficial.nava.designsystem.buildColorScheme
 import io.github.sirtypeofficial.nava.library.PlayStatsRepository
 import io.github.sirtypeofficial.nava.local.TelegramDownloadLocations
+import io.github.sirtypeofficial.nava.local.platform.ShizukuAudioGate
 import io.github.sirtypeofficial.nava.model.CrashReporter
 import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.player.platform.EqualizerStatus
@@ -161,6 +162,7 @@ fun settingsViewModel(owner: ViewModelStoreOwner): SettingsViewModel {
             scanner = MusicSourceScanner(koin.get()),
             playStats = koin.get<PlayStatsRepository>(),
             equalizer = equalizer,
+            shizukuAvailability = ShizukuAudioGate.availability,
         )
     }
 }

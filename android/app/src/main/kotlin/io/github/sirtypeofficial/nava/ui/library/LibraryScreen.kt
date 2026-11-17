@@ -566,7 +566,7 @@ private fun SongPagingList(
                     durationMs = row.copy.durationMs,
                     albumId = row.mediaStoreAlbumId,
                     mediaStoreId = row.mediaStoreId,
-                    sourceLabel = trackSourceLabel(row.copy.source),
+                    sourceLabel = trackSourceLabel(row.copy.source, row.documentUri),
                     onClick = { onPlay(row.copy.id.value) },
                     onLongClick = { onHide(row) },
                     trailing = {

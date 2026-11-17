@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <provider
+            android:name=".ShizukuAudioProvider"
+            android:authorities="io.github.sirtypeofficial.nava.telegram.audio"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>
