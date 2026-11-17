@@ -249,12 +249,6 @@ class LibraryViewModel(
         _state.update { it.copy(unknownOnly = enabled) }
     }
 
-    fun hideSong(row: LibraryRow) {
-        viewModelScope.launch {
-            repository.hideSong(row.copy.id.value, row.mediaStoreId, row.copy.title)
-        }
-    }
-
     fun hideFolder(path: String, label: String) {
         viewModelScope.launch { repository.hideFolder(path, label) }
     }

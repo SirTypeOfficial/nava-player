@@ -54,7 +54,8 @@ import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import io.github.sirtypeofficial.nava.ui.playback.playVisible
-import io.github.sirtypeofficial.nava.ui.playlist.LibrarySongMenu
+import io.github.sirtypeofficial.nava.ui.components.TrackMenuButton
+import io.github.sirtypeofficial.nava.ui.playlist.rememberLibraryTrackOpen
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -138,6 +139,11 @@ fun TelegramGroupSongsRoute(
                             contentType = { "song" },
                         ) { index ->
                             val row = songs[index] ?: return@items
+                            val openSong = rememberLibraryTrackOpen(
+                                row = row,
+                                onPlayNext = { viewModel.playNext(row.copy.id.value) },
+                                onAddToQueue = { viewModel.addToQueue(row.copy.id.value) },
+                            )
                             TrackRow(
                                 title = row.copy.title.ifBlank { unknownTitle },
                                 artist = creditLabel(row.copy.artists.joinToString(), stringResource(R.string.credits_unknown), unknownArtist),
@@ -146,15 +152,8 @@ fun TelegramGroupSongsRoute(
                                 mediaStoreId = row.mediaStoreId,
                                 sourceLabel = trackSourceLabel(row.copy.source, row.documentUri),
                                 onClick = { viewModel.play(row.copy.id.value) },
-                                onLongClick = { viewModel.hideSong(row) },
-                                trailing = {
-                                    LibrarySongMenu(
-                                        row = row,
-                                        onPlayNext = { viewModel.playNext(row.copy.id.value) },
-                                        onAddToQueue = { viewModel.addToQueue(row.copy.id.value) },
-                                        onHide = { viewModel.hideSong(row) },
-                                    )
-                                },
+                                onLongClick = openSong,
+                                trailing = { TrackMenuButton(openSong) },
                             )
                         }
                     }
@@ -270,12 +269,6 @@ private class TelegramGroupSongsViewModel(
         viewModelScope.launch {
             if (rows().none { it.copy.id.value == copyId }) return@launch
             player.addToQueue(CopyId(copyId))
-        }
-    }
-
-    fun hideSong(row: LibraryRow) {
-        viewModelScope.launch {
-            repository.hideSong(row.copy.id.value, row.mediaStoreId, row.copy.title)
         }
     }
 

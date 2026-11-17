@@ -24,21 +24,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,7 +52,12 @@ import io.github.sirtypeofficial.nava.library.HomeItem
 import io.github.sirtypeofficial.nava.library.HomeShelf
 import io.github.sirtypeofficial.nava.library.HomeShelfKind
 import io.github.sirtypeofficial.nava.model.CopyId
+import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.ui.components.AlbumArt
+import io.github.sirtypeofficial.nava.ui.components.TrackFileFacts
+import io.github.sirtypeofficial.nava.ui.components.TrackRowKind
+import io.github.sirtypeofficial.nava.ui.components.rememberTrackOpen
+import io.github.sirtypeofficial.nava.ui.components.trackContextRequest
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import io.github.sirtypeofficial.nava.ui.playlist.LocalSongActions
 import io.github.sirtypeofficial.nava.ui.playlist.SmartList
@@ -203,16 +200,38 @@ private fun TrackCard(
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
 ) {
-    var open by remember(item.key) { mutableStateOf(false) }
     val description = stringResource(R.string.home_play_cd, item.title)
     val actions = LocalSongActions.current
-    val favorite = actions?.isFavorite(item.clusterKey)
+    val telegram = item.telegram
+    val favoriteSource = if (telegram) FavoriteSource.Telegram else FavoriteSource.Local
+    val openSong = rememberTrackOpen(
+        trackContextRequest(
+            title = item.title,
+            artist = item.subtitle,
+            copyId = item.copyId,
+            kind = if (telegram) TrackRowKind.TelegramRemote else TrackRowKind.Local,
+            favorite = actions?.isFavorite(item.clusterKey) == true,
+            onPlayNext = onPlayNext,
+            onAddToQueue = onAddToQueue,
+            mediaStoreAlbumId = item.mediaStoreAlbumId,
+            hasAlbum = !item.albumLibraryId.isNullOrBlank(),
+            hasArtist = !item.artistLibraryId.isNullOrBlank(),
+            file = TrackFileFacts(
+                locationIsChat = telegram,
+                source = if (telegram) SourceKind.Telegram else SourceKind.MediaStore,
+            ),
+            albumLibraryId = item.albumLibraryId,
+            artistLibraryId = item.artistLibraryId,
+            onAddToPlaylist = actions?.let { controller -> { controller.open(CopyId(item.copyId)) } },
+            onFavorite = actions?.let { controller -> { controller.toggle(item.clusterKey, favoriteSource) } },
+        ),
+    )
     Column(modifier = Modifier.width(cardWidth)) {
         AlbumArt(
             item.mediaStoreAlbumId,
             Modifier
                 .size(cardWidth)
-                .pressScale(reduced, description, onClick = onClick, onLongClick = { open = true }),
+                .pressScale(reduced, description, onClick = onClick, onLongClick = openSong),
             corner = NavaRadius.small,
         )
         Text(
@@ -229,47 +248,6 @@ private fun TrackCard(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.action_play_next)) },
-                onClick = {
-                    open = false
-                    onPlayNext()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.action_add_to_queue)) },
-                onClick = {
-                    open = false
-                    onAddToQueue()
-                },
-            )
-            if (actions != null) {
-                DropdownMenuItem(
-                    text = {
-                        Text(stringResource(if (favorite == true) R.string.action_unfavorite else R.string.action_favorite))
-                    },
-                    leadingIcon = {
-                        Icon(
-                            if (favorite == true) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                            contentDescription = null,
-                        )
-                    },
-                    onClick = {
-                        open = false
-                        val source = if (item.telegram) FavoriteSource.Telegram else FavoriteSource.Local
-                        actions.toggle(item.clusterKey, source)
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.action_add_to_playlist)) },
-                    onClick = {
-                        open = false
-                        actions.open(CopyId(item.copyId))
-                    },
-                )
-            }
-        }
     }
 }
 

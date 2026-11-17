@@ -3,64 +3,32 @@
 
 package io.github.sirtypeofficial.nava.ui.playlist
 
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.library.FavoriteSource
-import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.model.SourceKind
-import io.github.sirtypeofficial.nava.ui.components.SongOverflow
+import io.github.sirtypeofficial.nava.ui.components.rememberTrackOpen
+import io.github.sirtypeofficial.nava.ui.components.toContextRequest
 
 @Composable
-fun LibrarySongMenu(
+fun rememberLibraryTrackOpen(
     row: LibraryRow,
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
-    onHide: (() -> Unit)? = null,
-) {
-    LibrarySongMenu(
-        clusterKey = row.copy.clusterId?.value ?: row.copy.id.value,
-        copyId = row.copy.id,
-        source = if (row.copy.source == SourceKind.Telegram) FavoriteSource.Telegram else FavoriteSource.Local,
-        onPlayNext = onPlayNext,
-        onAddToQueue = onAddToQueue,
-        onHide = onHide,
-    )
-}
-
-@Composable
-fun LibrarySongMenu(
-    clusterKey: String,
-    copyId: CopyId,
-    source: FavoriteSource,
-    onPlayNext: () -> Unit,
-    onAddToQueue: () -> Unit,
-    onHide: (() -> Unit)? = null,
-    extra: (@Composable (dismiss: () -> Unit) -> Unit)? = null,
-) {
+): () -> Unit {
     val actions = LocalSongActions.current
-    SongOverflow(
+    val clusterKey = row.copy.clusterId?.value ?: row.copy.id.value
+    val source = if (row.copy.source == SourceKind.Telegram) FavoriteSource.Telegram else FavoriteSource.Local
+    val request = row.toContextRequest(
+        favorite = actions?.isFavorite(clusterKey) == true,
         onPlayNext = onPlayNext,
         onAddToQueue = onAddToQueue,
-        favorite = actions?.isFavorite(clusterKey),
+        onAddToPlaylist = actions?.let { controller -> { controller.open(row.copy.id) } },
         onFavorite = actions?.let { controller -> { controller.toggle(clusterKey, source) } },
-        onAddToPlaylist = actions?.let { controller -> { controller.open(copyId) } },
-        extra = { dismiss ->
-            if (onHide != null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.action_hide)) },
-                    onClick = {
-                        dismiss()
-                        onHide()
-                    },
-                )
-            }
-            extra?.invoke(dismiss)
-        },
     )
+    return rememberTrackOpen(request)
 }
 
 @Composable

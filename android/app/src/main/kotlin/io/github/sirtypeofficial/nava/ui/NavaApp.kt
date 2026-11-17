@@ -109,6 +109,12 @@ import io.github.sirtypeofficial.nava.ui.playlist.SongActionsHost
 import io.github.sirtypeofficial.nava.ui.playlist.SongActionsViewModel
 import io.github.sirtypeofficial.nava.ui.playlist.rememberPlaylistSnackbar
 import io.github.sirtypeofficial.nava.ui.components.LocalShizukuPlaybackReady
+import io.github.sirtypeofficial.nava.ui.components.LocalTrackContext
+import io.github.sirtypeofficial.nava.ui.components.LocalTrackDestinations
+import io.github.sirtypeofficial.nava.ui.components.TrackContextController
+import io.github.sirtypeofficial.nava.ui.components.TrackContextHost
+import io.github.sirtypeofficial.nava.ui.components.TrackDestinations
+import io.github.sirtypeofficial.nava.ui.components.TrackHideViewModel
 import io.github.sirtypeofficial.nava.ui.components.reducedMotion
 import io.github.sirtypeofficial.nava.ui.player.MiniPlayer
 import io.github.sirtypeofficial.nava.ui.player.openAudioOutput
@@ -171,6 +177,13 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
         SongActionsController(songActions, songState.favoriteKeys)
     }
     val playlistSnackbar = rememberPlaylistSnackbar()
+    val trackContext = remember { TrackContextController() }
+    val trackHide = viewModel {
+        TrackHideViewModel(
+            library = koin.get(),
+            ioDispatcher = koin.get<NavaDispatchers>().io,
+        )
+    }
     val playerState by nowPlaying.state.collectAsStateWithLifecycle()
     val shizuku by ShizukuAudioGate.availability.collectAsStateWithLifecycle()
     val audioPermissions = remember { AndroidDevicePermissions(context.applicationContext) }
@@ -215,6 +228,18 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
     CompositionLocalProvider(
         LocalSongActions provides songController,
         LocalShizukuPlaybackReady provides (shizuku == ShizukuAvailability.Connected),
+        LocalTrackContext provides trackContext,
+        LocalTrackDestinations provides TrackDestinations(
+            openAlbum = { id ->
+                sheetOpen = false
+                nav.navigate(albumRoute(id))
+            },
+            openArtist = { id ->
+                sheetOpen = false
+                nav.navigate(artistRoute(id))
+            },
+            openFolder = null,
+        ),
     ) {
     SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
     val sharedScope = this
@@ -537,6 +562,7 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
             )
         }
         SongActionsHost(songActions, playlistSnackbar)
+        TrackContextHost(trackContext, trackHide, playlistSnackbar)
         SnackbarHost(
             hostState = playlistSnackbar,
             modifier = Modifier

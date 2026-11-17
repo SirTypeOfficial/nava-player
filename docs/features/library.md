@@ -29,7 +29,9 @@ The Songs tab sort menu is a glass popover. It lists Title, Artist, Album, Date 
 
 ## Hidden items
 
-Hide is on a folder row (long-press and the overflow menu) and on the folder screen, and on a song row (long-press and the overflow menu). A hidden folder includes every song under that path. A hidden song is one row. Both are stored in `hidden_items` and applied in the library repository, so they drop out of songs, albums, artists and their counts, folders, search, Home, smart playlists, Play and Shuffle, and Android Auto.
+Hide is on a folder row (long-press and the overflow menu) and on the folder screen. On a song, long-press and the overflow icon open the track context sheet, and Hide from library is one of its rows. A hidden folder includes every song under that path. A hidden song is one row. Both are stored in `hidden_items` and applied in the library repository, so they drop out of songs, albums, artists and their counts, folders, search, Home, smart playlists, Play and Shuffle, and Android Auto.
+
+Hiding a song shows “Hidden from the library” with Undo. Undo puts that song back. Share in the sheet is only for a file on the phone (a content URI, or a FileProvider URI for a path). A Telegram song that is not on the phone has no Share. File info shows format, bitrate, size, and the path or the Telegram chat, plus a source badge. Go to folder stays hidden until that navigation exists.
 
 A song you already put on a playlist stays in that playlist. It is left out of the playback queue, including Play all and Shuffle.
 

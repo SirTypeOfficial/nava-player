@@ -139,6 +139,10 @@ Search browse tiles are 96 dp, two columns, 8 dp gaps, rounded with `NavaRadius.
 
 `GlassSortMenu` replaces a sort dropdown. The button is the existing Sort action. The menu is a `GlassSurface` (Nava glass tokens: scrim below API 31, blur from API 31). Each option is at least 48 dp, shows an accent check when it is the current choice, and sets `selected` plus a state description (Selected / Not selected). An ascending/descending row toggles direction. Changing either value is the caller's job, including scrolling a song list back to the top.
 
+## Track context sheet
+
+Long-press or the song overflow opens one `ModalBottomSheet` (a plain bottom panel when Reduce motion is on). The header shows artwork, title, and artist over a blurred cover. Below API 31 the blur is omitted and the scrim stays. Rows are Play next, Add to queue, Add to playlist, Favorite, Go to album, Go to artist, Go to folder, Hide from library, Share, and File info. Go to folder is omitted when its callback is null. Share is omitted for a Telegram-only row. The queue adds Remove, Move up, and Move down. Every row is at least 48 dp and labelled.
+
 ## States that are not separate components
 
 Loading: Material circular progress, 48 dp, centered, `contentDescription` "Loading".

@@ -52,7 +52,8 @@ import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import io.github.sirtypeofficial.nava.ui.playback.playVisible
-import io.github.sirtypeofficial.nava.ui.playlist.LibrarySongMenu
+import io.github.sirtypeofficial.nava.ui.components.TrackMenuButton
+import io.github.sirtypeofficial.nava.ui.playlist.rememberLibraryTrackOpen
 import io.github.sirtypeofficial.nava.ui.shell.ApplyShellScroll
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.flatMapLatest
@@ -163,6 +164,17 @@ fun FolderSongsRoute(
                             contentType = { "song" },
                         ) { index ->
                             val row = songs[index] ?: return@items
+                            val openSong = rememberLibraryTrackOpen(
+                                row = row,
+                                onPlayNext = {
+                                    viewModel.playNext(row.copy.id.value)
+                                    report(playNextMessage)
+                                },
+                                onAddToQueue = {
+                                    viewModel.addToQueue(row.copy.id.value)
+                                    report(queuedMessage)
+                                },
+                            )
                             TrackRow(
                                 title = row.copy.title.ifBlank { unknownTitle },
                                 artist = creditLabel(row.copy.artists.joinToString(), stringResource(R.string.credits_unknown), unknownArtist),
@@ -171,21 +183,8 @@ fun FolderSongsRoute(
                                 mediaStoreId = row.mediaStoreId,
                                 sourceLabel = trackSourceLabel(row.copy.source, row.documentUri),
                                 onClick = { viewModel.play(row.copy.id.value) },
-                                onLongClick = { viewModel.hideSong(row) },
-                                trailing = {
-                                    LibrarySongMenu(
-                                        row = row,
-                                        onPlayNext = {
-                                            viewModel.playNext(row.copy.id.value)
-                                            report(playNextMessage)
-                                        },
-                                        onAddToQueue = {
-                                            viewModel.addToQueue(row.copy.id.value)
-                                            report(queuedMessage)
-                                        },
-                                        onHide = { viewModel.hideSong(row) },
-                                    )
-                                },
+                                onLongClick = openSong,
+                                trailing = { TrackMenuButton(openSong) },
                             )
                         }
                     }
@@ -243,12 +242,6 @@ private class FolderSongsViewModel(
 
     fun hideFolder() {
         viewModelScope.launch { repository.hideFolder(folder, folder) }
-    }
-
-    fun hideSong(row: LibraryRow) {
-        viewModelScope.launch {
-            repository.hideSong(row.copy.id.value, row.mediaStoreId, row.copy.title)
-        }
     }
 
     fun playAll(shuffle: Boolean) {

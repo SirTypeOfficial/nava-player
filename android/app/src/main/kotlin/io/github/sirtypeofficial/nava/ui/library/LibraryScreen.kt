@@ -121,7 +121,8 @@ import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
 import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
-import io.github.sirtypeofficial.nava.ui.playlist.LibrarySongMenu
+import io.github.sirtypeofficial.nava.ui.components.TrackMenuButton
+import io.github.sirtypeofficial.nava.ui.playlist.rememberLibraryTrackOpen
 import io.github.sirtypeofficial.nava.ui.playlist.PlaylistsPane
 import io.github.sirtypeofficial.nava.ui.playlist.SmartList
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
@@ -221,7 +222,6 @@ fun LibraryRoute(
         onFolderSort = viewModel::setFolderSort,
         onTelegramOnly = viewModel::setTelegramOnly,
         onUnknownOnly = viewModel::setUnknownOnly,
-        onHideSong = viewModel::hideSong,
         onHideFolder = viewModel::hideFolder,
         folders = folders,
         onFolder = onFolder,
@@ -259,7 +259,6 @@ fun LibraryScreen(
     onFolderSort: (FolderSort) -> Unit,
     onTelegramOnly: (Boolean) -> Unit,
     onUnknownOnly: (Boolean) -> Unit = {},
-    onHideSong: (LibraryRow) -> Unit,
     onHideFolder: (String, String) -> Unit,
     folders: LazyPagingItems<LibraryFolder>,
     onFolder: (String) -> Unit,
@@ -304,10 +303,6 @@ fun LibraryScreen(
             onFolderSort = onFolderSort,
             onTelegramOnly = onTelegramOnly,
             onUnknownOnly = onUnknownOnly,
-            onHideSong = { row ->
-                onHideSong(row)
-                report(hiddenMessage)
-            },
             onHideFolder = { path, label ->
                 onHideFolder(path, label)
                 report(hiddenMessage)
@@ -343,7 +338,6 @@ private fun LibraryColumn(
     onFolderSort: (FolderSort) -> Unit,
     onTelegramOnly: (Boolean) -> Unit,
     onUnknownOnly: (Boolean) -> Unit = {},
-    onHideSong: (LibraryRow) -> Unit,
     onHideFolder: (String, String) -> Unit,
     folders: LazyPagingItems<LibraryFolder>,
     onFolder: (String) -> Unit,
@@ -531,7 +525,6 @@ private fun LibraryColumn(
                     onAddToQueue,
                     onPlayAll,
                     state.songSort,
-                    onHideSong,
                     songListState,
                     )
                 }
@@ -552,7 +545,6 @@ private fun SongPagingList(
     onAddToQueue: (String) -> Unit,
     onPlayAll: (Boolean) -> Unit,
     songSort: SongSort,
-    onHide: (LibraryRow) -> Unit,
     listState: LazyListState,
 ) {
     val unknownTitle = stringResource(R.string.unknown_title)
@@ -572,6 +564,11 @@ private fun SongPagingList(
                 contentType = { _ -> "song" },
             ) { index ->
                 val row = songs[index] ?: return@items
+                val openSong = rememberLibraryTrackOpen(
+                    row = row,
+                    onPlayNext = { onPlayNext(row.copy.id.value) },
+                    onAddToQueue = { onAddToQueue(row.copy.id.value) },
+                )
                 if (grouped && startsFolderGroup(if (index == 0) null else songs.peek(index - 1), row, index == 0)) {
                     val title = folderGroupTitle(songFolder(row), internal).ifBlank { unknownFolder }
                     Text(
@@ -590,15 +587,8 @@ private fun SongPagingList(
                     mediaStoreId = row.mediaStoreId,
                     sourceLabel = trackSourceLabel(row.copy.source, row.documentUri),
                     onClick = { onPlay(row.copy.id.value) },
-                    onLongClick = { onHide(row) },
-                    trailing = {
-                        LibrarySongMenu(
-                            row = row,
-                            onPlayNext = { onPlayNext(row.copy.id.value) },
-                            onAddToQueue = { onAddToQueue(row.copy.id.value) },
-                            onHide = { onHide(row) },
-                        )
-                    },
+                    onLongClick = openSong,
+                    trailing = { TrackMenuButton(openSong) },
                 )
             }
             item(key = "songs-append", contentType = "append") {
