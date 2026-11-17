@@ -5,11 +5,13 @@ package io.github.sirtypeofficial.nava.ui.library
 
 import android.app.Application
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import io.github.sirtypeofficial.nava.designsystem.NavaTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -68,7 +70,8 @@ class LibraryHomeTest {
             "library_section_telegram" to "telegram",
             "library_section_recent" to "recent",
         ).forEach { (tag, name) ->
-            compose.onNodeWithTag(tag).performScrollTo().performClick()
+            compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(tag))
+            compose.onNodeWithTag(tag).performClick()
             assertEquals(name, opened.last())
         }
         assertEquals(
