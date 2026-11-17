@@ -25,6 +25,7 @@ import io.github.sirtypeofficial.nava.database.LocalAudioEntity
 import io.github.sirtypeofficial.nava.database.MediaStoreUpsert
 import io.github.sirtypeofficial.nava.database.StoredCopyRow
 import io.github.sirtypeofficial.nava.database.TelegramAudioEntity
+import io.github.sirtypeofficial.nava.database.TelegramChatEntity
 import io.github.sirtypeofficial.nava.database.TrackCopyEntity
 import io.github.sirtypeofficial.nava.dedup.DedupCopy
 import io.github.sirtypeofficial.nava.dedup.DedupInput
@@ -57,6 +58,7 @@ import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.model.TextFold
 import io.github.sirtypeofficial.nava.model.TrackCopy
 import io.github.sirtypeofficial.nava.telegram.TelegramAudio
+import io.github.sirtypeofficial.nava.telegram.TelegramChat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
@@ -197,6 +199,7 @@ interface LibraryRepository {
     suspend fun copiesInCluster(id: ClusterId): List<TrackCopy>
     fun observeCopy(id: CopyId): Flow<TrackCopy?>
     suspend fun setImportedChats(accountId: AccountId, chatIds: Set<Long>)
+    suspend fun rememberTelegramChats(chats: List<TelegramChat>, selected: Set<Long>)
     suspend fun syncAll(reason: SyncReason): SyncReport
     suspend fun setManualPreferred(clusterId: ClusterId, copyId: CopyId)
     suspend fun clearManualPreferred(clusterId: ClusterId)
@@ -414,6 +417,25 @@ class LibraryRepositoryImpl(
         if (chatIds.isNotEmpty()) dao.markImported(accountId.value, chatIds.toList())
     }
 
+    override suspend fun rememberTelegramChats(
+        chats: List<TelegramChat>,
+        selected: Set<Long>,
+    ) {
+        chats.forEach { chat ->
+            dao.upsertTelegramChat(
+                TelegramChatEntity(
+                    accountId = AccountIds.device.value,
+                    chatId = chat.id,
+                    title = chat.title.trim(),
+                    chatType = chat.kind.name.lowercase(),
+                    imported = chat.id in selected,
+                    priorityRank = null,
+                    lastSyncedAtMs = null,
+                ),
+            )
+        }
+    }
+
     override suspend fun syncAll(reason: SyncReason): SyncReport = SyncReport(0, 0, 0)
 
     override suspend fun setManualPreferred(clusterId: ClusterId, copyId: CopyId) {
@@ -569,7 +591,7 @@ class LibraryRepositoryImpl(
                     caption = null,
                     messageEpochSec = 0L,
                     downloaded = previous?.downloaded ?: false,
-                    localPath = previous?.localPath,
+                    localPath = message.localPath?.takeIf { it.isNotBlank() } ?: previous?.localPath,
                     localCopyId = linked,
                 ),
                 artist = artist,

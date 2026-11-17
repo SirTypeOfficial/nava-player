@@ -20,7 +20,7 @@ fun mergeTelegramChats(pages: Iterable<List<TelegramChat>>): List<TelegramChat> 
  * An empty audio page returns the audio documents so a chat of files still imports.
  */
 fun mergeTelegramAudioPage(audio: List<TelegramAudio>, documents: List<TelegramAudio>): List<TelegramAudio> {
-    val extra = documents.filter { isTelegramAudioMime(it.mimeType) }
+    val extra = documents.filter { isTelegramAudioFile(it.mimeType, it.fileName) }
     val merged = if (audio.isEmpty()) {
         extra
     } else {

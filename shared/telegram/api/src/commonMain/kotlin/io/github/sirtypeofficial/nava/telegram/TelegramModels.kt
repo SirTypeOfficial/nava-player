@@ -27,6 +27,19 @@ data class TelegramAudio(
     val size: Long,
     val mimeType: String,
     val fileName: String,
+    val localPath: String? = null,
+)
+
+/**
+ * One page of [TelegramClient.audioPage].
+ * [totalCount] is -1 when the server did not say. [nextFromMessageId] is 0 when this is the last page.
+ * [failed] means the page must not move the sync cursor.
+ */
+data class TelegramAudioPage(
+    val messages: List<TelegramAudio>,
+    val totalCount: Int = -1,
+    val nextFromMessageId: Long = 0,
+    val failed: Boolean = false,
 )
 
 data class DownloadProgress(
@@ -43,6 +56,19 @@ data class DownloadProgress(
 fun isTelegramAudioMime(mimeType: String): Boolean {
     val mime = mimeType.trim().lowercase()
     return mime.startsWith("audio/") && mime.length > "audio/".length
+}
+
+private val TELEGRAM_AUDIO_EXTENSIONS = setOf(
+    "mp3", "flac", "m4a", "aac", "ogg", "oga", "opus", "wav", "wma", "alac", "aiff", "aif", "m4b",
+)
+
+/** Audio MIME, or a document whose name ends with an audio extension. */
+fun isTelegramAudioFile(mimeType: String, fileName: String): Boolean {
+    if (isTelegramAudioMime(mimeType)) return true
+    val name = fileName.trim()
+    val dot = name.lastIndexOf('.')
+    if (dot <= 0 || dot == name.lastIndex) return false
+    return name.substring(dot + 1).lowercase() in TELEGRAM_AUDIO_EXTENSIONS
 }
 
 /** A failed TDLib call. The message is omitted so a phone number cannot leak into logs. */

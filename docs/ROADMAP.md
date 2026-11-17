@@ -143,6 +143,7 @@ Spec: [docs/PRODUCT_SPEC.fa.md](PRODUCT_SPEC.fa.md).
 | p40b | Telegram login with a QR code | Next |
 | p41 | Release 0.8.0 | Next |
 | p42 | Local music scan on Android 13+ and a manual rescan | This branch |
+| p44 | Selected Telegram chats list their songs, with sync status | This branch |
 | p45 | Per-tab back stacks, tab reselect, recent search on submit | This branch |
 | p48 | Telegram private downloads via optional Shizuku | This branch |
 

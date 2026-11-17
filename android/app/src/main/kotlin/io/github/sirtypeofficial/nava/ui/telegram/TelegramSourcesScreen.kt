@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -50,10 +51,12 @@ fun TelegramSourcesRoute() {
             readSelected = { settings.telegramChatIds.first() },
             writeSelected = { settings.setTelegramChatIds(it) },
             syncTracks = {
-                sync.sync()
+                val outcomes = sync.sync()
                 index.rememberAll(library.telegramFileIds())
                 index.rememberLinks(library.telegramLocalLinks())
+                outcomes
             },
+            rememberChats = { chats, selected -> library.rememberTelegramChats(chats, selected) },
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -63,6 +66,7 @@ fun TelegramSourcesRoute() {
         onToggle = viewModel::toggle,
         onQuery = viewModel::setQuery,
         onRetry = viewModel::refresh,
+        onSyncRetry = viewModel::retry,
     )
 }
 
@@ -72,6 +76,7 @@ fun TelegramSourcesList(
     onToggle: (Long, Boolean) -> Unit,
     onQuery: (String) -> Unit,
     onRetry: () -> Unit,
+    onSyncRetry: (Long) -> Unit,
 ) {
     val shown = state.rows.matchingTitle(state.query)
     Column(modifier = Modifier.padding(top = NavaSpacing.lg)) {
@@ -128,6 +133,7 @@ fun TelegramSourcesList(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(text = title, style = MaterialTheme.typography.bodyLarge)
                     Text(text = row.kind.label(), style = MaterialTheme.typography.bodyMedium)
+                    if (row.selected) SourceSyncLine(row, onSyncRetry)
                 }
                 Switch(
                     checked = row.selected,
@@ -141,6 +147,47 @@ fun TelegramSourcesList(
                         stateDescription = toggleState
                     },
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SourceSyncLine(row: TelegramSourceRow, onSyncRetry: (Long) -> Unit) {
+    when (row.sync) {
+        TelegramSourceSync.Idle -> Unit
+        TelegramSourceSync.Syncing -> {
+            val label = stringResource(R.string.telegram_source_syncing)
+            Text(
+                text = label,
+                modifier = Modifier.semantics { contentDescription = label },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        TelegramSourceSync.Synced -> {
+            val label = pluralStringResource(R.plurals.telegram_source_synced, row.songCount, row.songCount)
+            Text(
+                text = label,
+                modifier = Modifier.semantics { contentDescription = label },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        TelegramSourceSync.Error -> {
+            val label = stringResource(R.string.telegram_source_sync_error)
+            val untitled = stringResource(R.string.telegram_chat_untitled)
+            val retry = stringResource(R.string.telegram_source_retry, row.title.ifBlank { untitled })
+            Text(
+                text = label,
+                modifier = Modifier.semantics { contentDescription = label },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            TextButton(
+                onClick = { onSyncRetry(row.id) },
+                modifier = Modifier
+                    .heightIn(min = NavaSpacing.touch)
+                    .semantics { contentDescription = retry },
+            ) {
+                Text(stringResource(R.string.action_retry))
             }
         }
     }

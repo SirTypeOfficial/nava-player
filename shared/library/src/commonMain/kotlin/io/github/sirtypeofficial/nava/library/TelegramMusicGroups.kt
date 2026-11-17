@@ -58,8 +58,7 @@ internal fun StoredCopyRow.telegramGroupOf(
 ): Pair<String, String>? {
     if (sourceKind == "telegram" && !localCopyId.isNullOrBlank()) return null
     val chat = chatId ?: links[id]
-    val chatTitle = chat?.let { titles[it] }?.trim().orEmpty()
-    if (chat != null && chatTitle.isNotEmpty()) return "chat:$chat" to chatTitle
+    if (chat != null) return "chat:$chat" to titles[chat]?.trim().orEmpty()
     val folderChat = chatNameFromFolder(relativeFolder, displayPath)
     if (folderChat != null) return "folder-chat:$folderChat" to folderChat
     val folder = telegramSubfolderId(this)

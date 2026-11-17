@@ -227,6 +227,16 @@
     <string name="telegram_chat_unknown">Chat</string>
     <string name="telegram_chat_untitled">Untitled</string>
     <string name="telegram_source_toggle">Include %1$s</string>
+    <!-- context: status under a selected Telegram chat while its songs are loading -->
+    <string name="telegram_source_syncing">Syncing…</string>
+    <!-- context: status under a selected Telegram chat when the song import failed -->
+    <string name="telegram_source_sync_error">Could not sync.</string>
+    <!-- context: TalkBack label for the retry control on a Telegram chat that failed to sync -->
+    <string name="telegram_source_retry">Retry syncing %1$s</string>
+    <plurals name="telegram_source_synced">
+        <item quantity="one">Synced %1$d song</item>
+        <item quantity="other">Synced %1$d songs</item>
+    </plurals>
     <string name="err_auth_phone">That phone number was not accepted.</string>
     <string name="err_auth_code">That code was not accepted.</string>
     <string name="err_auth_password">That password was not accepted.</string>
