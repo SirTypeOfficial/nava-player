@@ -37,7 +37,15 @@ class NowPlayingViewModelTest {
     @Test
     fun `maps the current song and queue actions`() = runVmTest {
         val repository = FakeLibraryRepository(
-            MutableStateFlow(listOf(sampleRow("ms:external:1", "Dawn", "Mira"))),
+            MutableStateFlow(
+                listOf(
+                    sampleRow("ms:external:1", "Dawn", "Mira").copy(
+                        albumLibraryId = "album:1",
+                        artistLibraryId = "artist:1",
+                        mediaStoreId = 9L,
+                    ),
+                ),
+            ),
         )
         val player = FakePlayerController()
         val viewModel = NowPlayingViewModel(repository, player, clock = { 5_000 })
@@ -61,6 +69,11 @@ class NowPlayingViewModelTest {
         val state = viewModel.state.value
         assertEquals("Dawn", state.title)
         assertEquals("Mira", state.artist)
+        assertEquals("ms:external:1", state.copyId)
+        assertEquals("album:1", state.albumLibraryId)
+        assertEquals("artist:1", state.artistLibraryId)
+        assertEquals(9L, state.mediaStoreId)
+        assertTrue(canShareLocalFile(state.source, state.mediaStoreId, state.documentUri))
         assertTrue(state.isPlaying)
         assertTrue(state.hasTrack)
         assertEquals(4_000, state.positionMs)

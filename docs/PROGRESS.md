@@ -518,3 +518,10 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: not run on a device. Below API 31 the backdrop is a scrim only. Nested Now Playing theme still does not copy corner scale or glass intensity.
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-17 — p33 full-screen Now Playing sheet and synced lyrics
+- Status: implemented on `feat/now-playing-sheet`. Gradle was not run (operator runs the gate).
+- Files: `PlayerScreens` sheet layout, `LyricsSheet` Apple-style lines, `NavaApp` overlay, `PlayerSheetLogic`, `PlayerIntents`, library album and artist ids on the playing row. English and Persian.
+- Tests: `PlayerSheetLogicTest` (artwork swipe including RTL, follow pause, menu, share, output action), `LyricsParseTest.currentLineIndexBeforeFirstAndAfterLast`, `NowPlayingSheetTest` (mini player opens the sheet, back closes it, three bottom buttons, font scale 2), `NowPlayingViewModelTest` album and artist ids.
+- Open: not run on a device. Go to folder is only the `PlayerMenuAction.GoToFolder` hook for p38. Online lyrics stay in p33b. Below API 31 lyric blur is omitted.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+

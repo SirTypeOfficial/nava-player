@@ -392,6 +392,13 @@
     <!-- context: sleep timer, stop playback after a chosen time -->
     <string name="action_sleep_timer">Sleep timer</string>
     <string name="action_lyrics">Lyrics</string>
+    <string name="action_audio_output">Audio output</string>
+    <string name="action_player_menu">More</string>
+    <string name="action_go_to_album">Go to album</string>
+    <string name="action_go_to_artist">Go to artist</string>
+    <string name="action_share">Share</string>
+    <string name="action_speed_pitch">Speed and pitch</string>
+    <string name="cd_player_handle">Drag down to close</string>
     <string name="lyrics_title">Lyrics</string>
     <string name="lyrics_close">Close lyrics</string>
     <string name="lyrics_empty_title">No lyrics found</string>

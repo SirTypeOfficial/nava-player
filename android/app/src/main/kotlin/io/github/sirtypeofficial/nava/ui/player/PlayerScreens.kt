@@ -26,8 +26,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -48,22 +51,25 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Subject
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
@@ -82,10 +88,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
@@ -123,6 +131,7 @@ import io.github.sirtypeofficial.nava.ui.components.ArtworkBackdrop
 import io.github.sirtypeofficial.nava.ui.components.MotionEmphasizedMs
 import io.github.sirtypeofficial.nava.ui.components.reducedMotion
 import io.github.sirtypeofficial.nava.ui.format.formatClock
+import io.github.sirtypeofficial.nava.ui.settings.LabeledSlider
 import io.github.sirtypeofficial.nava.ui.format.formatRemainingClock
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import kotlin.math.abs
@@ -328,9 +337,18 @@ fun NowPlayingScreen(
     lyrics: LyricsUiState = LyricsUiState(),
     onShowLyrics: () -> Unit = {},
     onHideLyrics: () -> Unit = {},
+    onOpenAlbum: (String) -> Unit = {},
+    onOpenArtist: (String) -> Unit = {},
+    onAddToPlaylist: () -> Unit = {},
+    onShare: () -> Unit = {},
+    onAudioOutput: () -> Unit = {},
+    onSpeed: (Float) -> Unit = {},
+    onPitch: (Float) -> Unit = {},
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
+    // System back, including a completed predictive-back gesture, dismisses the sheet.
+    BackHandler(onBack = onBack)
     val reduced = reducedMotion()
     val blur = rememberArtworkBlur()
     ArtworkColorTheme(albumId = state.mediaStoreAlbumId) {
@@ -378,6 +396,13 @@ fun NowPlayingScreen(
                 lyrics = lyrics,
                 onShowLyrics = onShowLyrics,
                 onHideLyrics = onHideLyrics,
+                onOpenAlbum = onOpenAlbum,
+                onOpenArtist = onOpenArtist,
+                onAddToPlaylist = onAddToPlaylist,
+                onShare = onShare,
+                onAudioOutput = onAudioOutput,
+                onSpeed = onSpeed,
+                onPitch = onPitch,
             )
                 }
             }
@@ -409,10 +434,29 @@ private fun NowPlayingLayout(
     lyrics: LyricsUiState,
     onShowLyrics: () -> Unit,
     onHideLyrics: () -> Unit,
+    onOpenAlbum: (String) -> Unit,
+    onOpenArtist: (String) -> Unit,
+    onAddToPlaylist: () -> Unit,
+    onShare: () -> Unit,
+    onAudioOutput: () -> Unit,
+    onSpeed: (Float) -> Unit,
+    onPitch: (Float) -> Unit,
 ) {
     var queueOpen by remember { mutableStateOf(false) }
     var sleepOpen by remember { mutableStateOf(false) }
-    val accent = LocalArtworkAccent.current
+    var menuOpen by remember { mutableStateOf(false) }
+    var speedOpen by remember { mutableStateOf(false) }
+    val onColor = LocalContentColor.current
+    val shapes = LocalNavaShapes.current
+    val direction = LocalLayoutDirection.current
+    val haptic = LocalHapticFeedback.current
+    val rtl = direction == LayoutDirection.Rtl
+    val shareable = canShareLocalFile(state.source, state.mediaStoreId, state.documentUri)
+    val closeLabel = stringResource(R.string.action_close_player)
+    val handleLabel = stringResource(R.string.cd_player_handle)
+    val previousLabel = stringResource(R.string.action_previous)
+    val nextLabel = stringResource(R.string.action_next)
+    val artistLabel = stringResource(R.string.action_go_to_artist)
     DisposableEffect(Unit) {
         onDispose { onHideLyrics() }
     }
@@ -420,6 +464,8 @@ private fun NowPlayingLayout(
         if (!state.hasTrack) {
             queueOpen = false
             sleepOpen = false
+            menuOpen = false
+            speedOpen = false
             onHideLyrics()
         }
     }
@@ -428,8 +474,12 @@ private fun NowPlayingLayout(
         animationSpec = if (reduced) snap() else spring(stiffness = Spring.StiffnessMediumLow),
         label = "artworkScale",
     )
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val art = minOf(maxWidth - NavaSpacing.lg * 2, maxHeight * 0.46f).coerceAtLeast(0.dp)
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .semantics { testTag = "now-playing-sheet" },
+    ) {
+        val art = minOf(maxWidth - NavaSpacing.lg * 2, maxHeight * 0.42f).coerceAtLeast(0.dp)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -438,35 +488,60 @@ private fun NowPlayingLayout(
                 .padding(horizontal = NavaSpacing.lg),
             verticalArrangement = Arrangement.spacedBy(NavaSpacing.md),
         ) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack, modifier = Modifier.size(NavaSpacing.touch)) {
-                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.action_close_player))
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(width = NavaSpacing.touch, height = NavaSpacing.touch)
+                        .semantics {
+                            testTag = "now-playing-handle"
+                            contentDescription = handleLabel
+                            customActions = listOf(
+                                CustomAccessibilityAction(closeLabel) {
+                                    onBack()
+                                    true
+                                },
+                            )
+                        }
+                        .pointerInput(onBack) {
+                            dismissHandle(72.dp.toPx(), viewConfiguration.touchSlop, onBack)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 36.dp, height = 4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(onColor.copy(alpha = 0.7f)),
+                    )
                 }
-                Spacer(modifier = Modifier.weight(1f))
                 if (state.hasTrack) {
-                    TextButton(
-                        onClick = onShowLyrics,
-                        modifier = Modifier.heightIn(min = NavaSpacing.touch),
-                    ) {
-                        Icon(Icons.Filled.Subject, contentDescription = null)
-                        Text(
-                            text = stringResource(R.string.action_lyrics),
-                            modifier = Modifier.padding(start = NavaSpacing.sm),
-                        )
-                    }
-                    IconButton(onClick = hapticClick(onFavorite), modifier = Modifier.size(NavaSpacing.touch)) {
-                        Icon(
-                            imageVector = if (state.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                            contentDescription = stringResource(
-                                if (state.favorite) R.string.action_unfavorite else R.string.action_favorite,
-                            ),
-                            tint = if (state.favorite) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                    Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+                        IconButton(
+                            onClick = { menuOpen = true },
+                            modifier = Modifier.size(NavaSpacing.touch),
+                        ) {
+                            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_player_menu))
+                        }
+                        PlayerOverflowMenu(
+                            expanded = menuOpen,
+                            state = state,
+                            shareable = shareable,
+                            onDismiss = { menuOpen = false },
+                            onSleep = { sleepOpen = true },
+                            onOpenAlbum = onOpenAlbum,
+                            onOpenArtist = onOpenArtist,
+                            onAddToPlaylist = onAddToPlaylist,
+                            onShare = onShare,
+                            onSpeed = { speedOpen = true },
                         )
                     }
                 }
             }
             AlbumArt(
                 albumId = state.mediaStoreAlbumId,
+                mediaStoreId = state.mediaStoreId,
+                corner = shapes.large,
                 modifier = Modifier
                     .size(art)
                     .align(Alignment.CenterHorizontally)
@@ -474,15 +549,47 @@ private fun NowPlayingLayout(
                         scaleX = artworkScale
                         scaleY = artworkScale
                     }
-                    .playerArtwork(sharedTransitionScope, animatedVisibilityScope, reduced),
+                    .playerArtwork(sharedTransitionScope, animatedVisibilityScope, reduced)
+                    .pointerInput(rtl, onNext, onPrevious) {
+                        artworkSwipeGesture(64.dp.toPx(), rtl) { skip ->
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            if (skip == MiniSkip.Next) onNext() else onPrevious()
+                        }
+                    }
+                    .semantics {
+                        customActions = listOf(
+                            CustomAccessibilityAction(nextLabel) {
+                                onNext()
+                                true
+                            },
+                            CustomAccessibilityAction(previousLabel) {
+                                onPrevious()
+                                true
+                            },
+                        )
+                    },
                 contentDescription = stringResource(R.string.cd_artwork),
             )
-            Text(
-                text = isolate(state.title.ifBlank { stringResource(R.string.unknown_title) }),
-                style = MaterialTheme.typography.headlineMedium.copy(textDirection = TextDirection.Content),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = isolate(state.title.ifBlank { stringResource(R.string.unknown_title) }),
+                    style = MaterialTheme.typography.headlineMedium.copy(textDirection = TextDirection.Content),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (state.hasTrack) {
+                    IconButton(onClick = hapticClick(onFavorite), modifier = Modifier.size(NavaSpacing.touch)) {
+                        Icon(
+                            imageVector = if (state.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                            contentDescription = stringResource(
+                                if (state.favorite) R.string.action_unfavorite else R.string.action_favorite,
+                            ),
+                            tint = if (state.favorite) MaterialTheme.colorScheme.primary else onColor,
+                        )
+                    }
+                }
+            }
             Text(
                 text = isolate(
                     creditLabel(
@@ -492,8 +599,26 @@ private fun NowPlayingLayout(
                     ),
                 ),
                 style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = NavaSpacing.touch)
+                    .clickable(enabled = state.artistLibraryId != null) {
+                        state.artistLibraryId?.let(onOpenArtist)
+                    }
+                    .semantics {
+                        val artistId = state.artistLibraryId
+                        if (artistId != null) {
+                            role = Role.Button
+                            customActions = listOf(
+                                CustomAccessibilityAction(artistLabel) {
+                                    onOpenArtist(artistId)
+                                    true
+                                },
+                            )
+                        }
+                    },
             )
             if (state.errorKey != null) {
                 Row(
@@ -507,26 +632,13 @@ private fun NowPlayingLayout(
                 }
             }
             SeekRow(state, onSeek)
-            TransportRow(state, reduced, onPrevious, onToggle, onNext)
-            RepeatRow(state, onShuffle, onRepeat)
+            TransportRow(state, reduced, onPrevious, onToggle, onNext, onShuffle, onRepeat)
             SleepTimerChip(state, onExtend = sleepActions.extend, onCancel = sleepActions.cancel)
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(
-                    onClick = { sleepOpen = true },
-                    modifier = Modifier.heightIn(min = NavaSpacing.touch),
-                ) {
-                    Icon(Icons.Filled.Bedtime, contentDescription = null)
-                    Text(
-                        text = stringResource(R.string.action_sleep_timer),
-                        modifier = Modifier.padding(start = NavaSpacing.sm),
-                    )
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                TextButton(onClick = { queueOpen = true }, modifier = Modifier.heightIn(min = NavaSpacing.touch)) {
-                    Icon(Icons.Filled.QueueMusic, contentDescription = null)
-                    Text(text = stringResource(R.string.action_queue), modifier = Modifier.padding(start = NavaSpacing.sm))
-                }
-            }
+            SheetActionRow(
+                onLyrics = onShowLyrics,
+                onOutput = onAudioOutput,
+                onQueue = { queueOpen = true },
+            )
         }
     }
     if (queueOpen) {
@@ -543,11 +655,20 @@ private fun NowPlayingLayout(
     if (sleepOpen) {
         SleepTimerSheet(state = state, onClose = { sleepOpen = false }, actions = sleepActions)
     }
+    if (speedOpen) {
+        SpeedPitchSheet(
+            speed = state.speed,
+            pitch = state.pitch,
+            onSpeed = onSpeed,
+            onPitch = onPitch,
+            onClose = { speedOpen = false },
+        )
+    }
     if (lyrics.phase != LyricsPhase.Closed) {
         LyricsSheet(
             player = state,
             lyrics = lyrics,
-            accent = accent,
+            onColor = onColor,
             reduced = reduced,
             onSeek = onSeek,
             onClose = onHideLyrics,
@@ -627,14 +748,27 @@ private fun TransportRow(
     onPrevious: () -> Unit,
     onToggle: () -> Unit,
     onNext: () -> Unit,
+    onShuffle: (Boolean) -> Unit,
+    onRepeat: () -> Unit,
 ) {
     val playLabel = stringResource(R.string.action_play)
     val pauseLabel = stringResource(R.string.action_pause)
+    val repeatLabel = stringResource(repeatText(state.repeat))
+    val shuffleState = stringResource(if (state.shuffle) R.string.state_on else R.string.state_off)
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        IconToggleButton(
+            checked = state.shuffle,
+            onCheckedChange = onShuffle,
+            modifier = Modifier
+                .size(NavaSpacing.touch)
+                .semantics { stateDescription = shuffleState },
+        ) {
+            Icon(Icons.Filled.Shuffle, contentDescription = stringResource(R.string.action_shuffle))
+        }
         IconButton(onClick = hapticClick(onPrevious), modifier = Modifier.size(NavaSpacing.touch)) {
             Icon(Icons.Filled.SkipPrevious, contentDescription = stringResource(R.string.action_previous))
         }
@@ -649,6 +783,57 @@ private fun TransportRow(
         IconButton(onClick = hapticClick(onNext), modifier = Modifier.size(NavaSpacing.touch)) {
             Icon(Icons.Filled.SkipNext, contentDescription = stringResource(R.string.action_next))
         }
+        IconButton(
+            onClick = onRepeat,
+            modifier = Modifier
+                .size(NavaSpacing.touch)
+                .semantics { selected = state.repeat != RepeatMode.Off },
+        ) {
+            Icon(
+                imageVector = if (state.repeat == RepeatMode.One) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
+                contentDescription = repeatLabel,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SheetActionRow(
+    onLyrics: () -> Unit,
+    onOutput: () -> Unit,
+    onQueue: () -> Unit,
+) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        SheetAction(Icons.Filled.Subject, R.string.action_lyrics, "now-playing-lyrics", Modifier.weight(1f), onLyrics)
+        SheetAction(Icons.Filled.VolumeUp, R.string.action_audio_output, "now-playing-output", Modifier.weight(1f), onOutput)
+        SheetAction(Icons.Filled.QueueMusic, R.string.action_queue, "now-playing-queue", Modifier.weight(1f), onQueue)
+    }
+}
+
+@Composable
+private fun SheetAction(
+    icon: ImageVector,
+    label: Int,
+    tag: String,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    val text = stringResource(label)
+    Column(
+        modifier = modifier
+            .heightIn(min = NavaSpacing.touch)
+            .semantics {
+                testTag = tag
+                role = Role.Button
+                contentDescription = text
+            }
+            .clickable(onClick = onClick)
+            .padding(vertical = NavaSpacing.xs),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(icon, contentDescription = null)
+        Text(text = text, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -669,42 +854,6 @@ private fun PlayPauseIcon(playing: Boolean, reduced: Boolean, playLabel: String,
             imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
             contentDescription = if (isPlaying) pauseLabel else playLabel,
         )
-    }
-}
-
-@Composable
-private fun RepeatRow(
-    state: NowPlayingUiState,
-    onShuffle: (Boolean) -> Unit,
-    onRepeat: () -> Unit,
-) {
-    val repeatLabel = stringResource(repeatText(state.repeat))
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val shuffleState = stringResource(if (state.shuffle) R.string.state_on else R.string.state_off)
-        IconToggleButton(
-            checked = state.shuffle,
-            onCheckedChange = onShuffle,
-            modifier = Modifier
-                .size(NavaSpacing.touch)
-                .semantics { stateDescription = shuffleState },
-        ) {
-            Icon(Icons.Filled.Shuffle, contentDescription = stringResource(R.string.action_shuffle))
-        }
-        IconButton(
-            onClick = onRepeat,
-            modifier = Modifier
-                .size(NavaSpacing.touch)
-                .semantics { selected = state.repeat != RepeatMode.Off },
-        ) {
-            Icon(
-                imageVector = if (state.repeat == RepeatMode.One) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
-                contentDescription = repeatLabel,
-            )
-        }
     }
 }
 
@@ -801,4 +950,150 @@ private fun errorMessage(key: String): Int = when (key) {
     "error_play_timeout" -> R.string.error_play_timeout
     "shizuku_start_to_play" -> R.string.shizuku_start_to_play
     else -> R.string.playback_error
+}
+
+@Composable
+private fun PlayerOverflowMenu(
+    expanded: Boolean,
+    state: NowPlayingUiState,
+    shareable: Boolean,
+    onDismiss: () -> Unit,
+    onSleep: () -> Unit,
+    onOpenAlbum: (String) -> Unit,
+    onOpenArtist: (String) -> Unit,
+    onAddToPlaylist: () -> Unit,
+    onShare: () -> Unit,
+    onSpeed: () -> Unit,
+) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        for (action in playerMenuActions(shareable)) {
+            when (action) {
+                PlayerMenuAction.SleepTimer -> MenuRow(R.string.action_sleep_timer, onDismiss, onSleep)
+                PlayerMenuAction.GoToAlbum -> MenuRow(
+                    label = R.string.action_go_to_album,
+                    enabled = state.albumLibraryId != null,
+                    onDismiss = onDismiss,
+                    onClick = { state.albumLibraryId?.let(onOpenAlbum) },
+                )
+                PlayerMenuAction.GoToArtist -> MenuRow(
+                    label = R.string.action_go_to_artist,
+                    enabled = state.artistLibraryId != null,
+                    onDismiss = onDismiss,
+                    onClick = { state.artistLibraryId?.let(onOpenArtist) },
+                )
+                // p38 implements Go to folder. The action stays in the enum and is not shown.
+                PlayerMenuAction.GoToFolder -> Unit
+                PlayerMenuAction.AddToPlaylist -> MenuRow(R.string.action_add_to_playlist, onDismiss, onAddToPlaylist)
+                PlayerMenuAction.Share -> MenuRow(R.string.action_share, onDismiss, onShare)
+                PlayerMenuAction.SpeedPitch -> MenuRow(R.string.action_speed_pitch, onDismiss, onSpeed)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MenuRow(
+    label: Int,
+    onDismiss: () -> Unit,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
+    DropdownMenuItem(
+        text = { Text(stringResource(label)) },
+        enabled = enabled,
+        onClick = {
+            onDismiss()
+            onClick()
+        },
+        modifier = Modifier.heightIn(min = NavaSpacing.touch),
+    )
+}
+
+@Composable
+private fun SpeedPitchSheet(
+    speed: Float,
+    pitch: Float,
+    onSpeed: (Float) -> Unit,
+    onPitch: (Float) -> Unit,
+    onClose: () -> Unit,
+) {
+    val speedCd = stringResource(R.string.settings_speed_cd, speed)
+    val pitchCd = stringResource(R.string.settings_pitch_cd, pitch)
+    ModalBottomSheet(onDismissRequest = onClose) {
+        Text(
+            text = stringResource(R.string.action_speed_pitch),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
+        )
+        LabeledSlider(
+            title = stringResource(R.string.settings_speed),
+            value = speed,
+            range = 0.5f..2f,
+            steps = 29,
+            description = speedCd,
+            onChange = onSpeed,
+        )
+        LabeledSlider(
+            title = stringResource(R.string.settings_pitch),
+            value = pitch,
+            range = 0.5f..2f,
+            steps = 29,
+            description = pitchCd,
+            onChange = onPitch,
+        )
+        Spacer(modifier = Modifier.height(NavaSpacing.lg))
+    }
+}
+
+private suspend fun PointerInputScope.dismissHandle(
+    threshold: Float,
+    slop: Float,
+    onDismiss: () -> Unit,
+) {
+    awaitEachGesture {
+        val down = awaitFirstDown()
+        var totalX = 0f
+        var totalY = 0f
+        while (true) {
+            val event = awaitPointerEvent()
+            val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+            val delta = change.position - change.previousPosition
+            totalX += delta.x
+            totalY += delta.y
+            if (abs(totalY) > abs(totalX) && abs(totalY) > slop) change.consume()
+            if (!change.pressed) {
+                val tap = abs(totalX) < slop && abs(totalY) < slop
+                if (tap || dismissSheetByDrag(totalX, totalY, threshold)) onDismiss()
+                break
+            }
+        }
+    }
+}
+
+private suspend fun PointerInputScope.artworkSwipeGesture(
+    threshold: Float,
+    rtl: Boolean,
+    onSkip: (MiniSkip) -> Unit,
+) {
+    val slop = viewConfiguration.touchSlop
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        var totalX = 0f
+        var totalY = 0f
+        var past = false
+        while (true) {
+            val event = awaitPointerEvent()
+            val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+            val delta = change.position - change.previousPosition
+            totalX += delta.x
+            totalY += delta.y
+            if (!past && (abs(totalX) > slop || abs(totalY) > slop)) past = true
+            if (past && abs(totalX) > abs(totalY)) change.consume()
+            if (!change.pressed) {
+                val skip = artworkSkip(totalX, totalY, threshold, rtl)
+                if (skip != MiniSkip.None) onSkip(skip)
+                break
+            }
+        }
+    }
 }

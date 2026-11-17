@@ -67,6 +67,8 @@ data class LibraryRow(
     val mediaStoreId: Long? = null,
     val folder: String = "",
     val documentUri: String? = null,
+    val albumLibraryId: String? = null,
+    val artistLibraryId: String? = null,
 )
 
 data class Album(

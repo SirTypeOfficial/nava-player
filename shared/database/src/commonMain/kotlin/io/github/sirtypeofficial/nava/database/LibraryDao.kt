@@ -37,6 +37,7 @@ data class StoredCopyRow(
     val mediaStoreId: Long?,
     val remoteUniqueId: String? = null,
     val documentUri: String? = null,
+    val artistId: String? = null,
 )
 
 data class AlbumRow(
@@ -501,6 +502,12 @@ abstract class LibraryDao {
             t.local_copy_id AS localCopyId,
             l.media_store_id AS mediaStoreId,
             t.remote_unique_id AS remoteUniqueId,
+            (
+                SELECT car.artist_id FROM copy_artist car
+                WHERE car.copy_id = c.id
+                ORDER BY car.position
+                LIMIT 1
+            ) AS artistId,
             l.document_uri AS documentUri
         FROM track_copy c
         LEFT JOIN local_audio l ON l.copy_id = c.id
@@ -654,6 +661,12 @@ abstract class LibraryDao {
             t.local_copy_id AS localCopyId,
             l.media_store_id AS mediaStoreId,
             t.remote_unique_id AS remoteUniqueId,
+            (
+                SELECT car.artist_id FROM copy_artist car
+                WHERE car.copy_id = c.id
+                ORDER BY car.position
+                LIMIT 1
+            ) AS artistId,
             l.document_uri AS documentUri
         FROM track_copy c
         LEFT JOIN local_audio l ON l.copy_id = c.id
