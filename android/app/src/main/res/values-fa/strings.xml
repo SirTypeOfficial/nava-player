@@ -112,7 +112,15 @@
     <string name="sources_granted">اجازه داده شد</string>
     <string name="sources_needs_grant">نیاز به اجازه</string>
     <string name="sources_shizuku_title">دانلودهای تلگرام (با شیزوکو)</string>
-    <string name="sources_shizuku_body">دانلودهای خصوصی برنامه رسمی هنوز خواندنی نیستند. در یک به‌روزرسانی بعدی اضافه می‌شوند.</string>
+    <string name="sources_shizuku_body">اختیاری و فقط خواندنی است. نوا موسیقی‌ای را که برنامه رسمی تلگرام در پوشه خصوصی خودش ذخیره کرده فهرست می‌کند. چیزی کپی یا دوباره دانلود نمی‌شود.\n\n۱. شیزوکو را نصب کنید.\n۲. در اندروید ۱۱ و جدیدتر، آن را با اشکال‌زدایی بی‌سیم روشن کنید: تنظیمات، گزینه‌های توسعه‌دهنده، اشکال‌زدایی بی‌سیم، سپس جفت‌سازی.\n۳. به نوا برگردید و اجازه را بدهید.</string>
+    <string name="sources_shizuku_status_not_installed">نصب نشده</string>
+    <string name="sources_shizuku_status_not_running">روشن نیست</string>
+    <string name="sources_shizuku_status_permission">نیاز به اجازه</string>
+    <string name="sources_shizuku_status_connected">متصل &#8212; %1$d آهنگ</string>
+    <string name="sources_shizuku_status_unavailable">در دسترس نیست</string>
+    <string name="sources_shizuku_get">دریافت شیزوکو</string>
+    <string name="sources_shizuku_grant">اجازه بده</string>
+    <string name="shizuku_start_to_play">برای پخش، شیزوکو را روشن کنید</string>
     <string name="home_telegram_music_title">نمایش موسیقی تلگرام</string>
     <string name="home_telegram_music_body">موسیقی‌ای که تلگرام روی این دستگاه ذخیره کرده را اضافه کنید. بدون ورود.</string>
     <string name="home_telegram_music_action">باز کردن منبع‌ها</string>

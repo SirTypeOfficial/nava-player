@@ -35,6 +35,16 @@ fun isAudioPayload(mimeType: String?, head: ByteArray): Boolean {
     return sniffAudio(head) != null
 }
 
+fun mimeForMagic(magic: AudioMagic): String = when (magic) {
+    AudioMagic.Id3, AudioMagic.Mp3 -> "audio/mpeg"
+    AudioMagic.Flac -> "audio/flac"
+    AudioMagic.Ogg -> "audio/ogg"
+    AudioMagic.Opus -> "audio/opus"
+    AudioMagic.Wav -> "audio/wav"
+    AudioMagic.M4a -> "audio/mp4"
+    AudioMagic.Amr -> "audio/amr"
+}
+
 private fun isM4a(head: ByteArray): Boolean {
     if (head.size < 12) return false
     if (!containsAt(head, 4, "ftyp")) return false

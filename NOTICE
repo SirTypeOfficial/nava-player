@@ -26,6 +26,9 @@ Third-party components, when added by later implementation tickets:
   (Apache-2.0), not the older OpenSSL 1.1.1 default.
 - Vazirmatn (SIL Open Font License 1.1), for Persian and Arabic UI text.
 - Source Sans 3 (SIL Open Font License 1.1), for Latin UI text.
+- Shizuku (dev.rikka.shizuku:api and dev.rikka.shizuku:provider, Apache-2.0), optional
+  read-only access to files the shell user can already read.
+  https://github.com/RikkaApps/Shizuku-API
 
 Ship each component's own license text beside it when the binary or font
 lands. Do not strip those notices.

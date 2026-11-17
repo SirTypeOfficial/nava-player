@@ -454,3 +454,27 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: none for these two casts.
 - Operator: `.\gradlew.bat check --console=plain`
 
+### 2026-11-17 — p48 gate: ShizukuProvider missing from the app classpath
+- Root cause: the app manifest registers `rikka.shizuku.ShizukuProvider`. That class is in `dev.rikka.shizuku:provider`. The artifact was only an `implementation` dependency of `:android:local`, so it was not on `:android:app`'s compile classpath. `:android:app:lintFossDebug` reported MissingClass. The class is present in provider 13.1.5.
+- Status: fixed. `.\gradlew.bat check` passed (exit 0), including `:android:app:lintFossDebug`.
+- Files: `android/app/build.gradle.kts`
+- Tests: no new unit test. The provider class is a library type named from the manifest.
+- Open: none for this lint error.
+- Operator: `.\gradlew.bat :android:app:lintFossDebug --console=plain` then `.\gradlew.bat check --console=plain`
+
+### 2026-11-17 — p48 gate: companion inside ShizukuAudioGate
+- Root cause: `ShizukuAudioGate` is a standalone `object`. Kotlin allows `companion object` only inside a class or interface, so `:android:local:compileDebugKotlin` failed at the nested companion that held `SHIZUKU_PACKAGE` and `PERMISSION_REQUEST`. Those constants belong on the object itself.
+- Status: fixed. `:android:local:compileDebugKotlin` and `.\gradlew.bat check` passed. Behavior is unchanged.
+- Files: `android/local/.../platform/ShizukuAudioGate.kt`
+- Tests: existing `ShizukuAudioTest` (gate ready/reset and opener). No new behavior.
+- Open: none for this compile error.
+- Operator: `.\gradlew.bat :android:local:compileDebugKotlin --console=plain` then `.\gradlew.bat check --console=plain`
+
+### 2026-11-17 — p48 index Telegram app downloads via Shizuku
+- Root cause: official Telegram keeps downloads in `Android/data/org.telegram.messenger/files/Telegram` (also `.web` and `.beta`). That tree is app-private on Android 11+, and SAF cannot grant it on Android 13+. MediaStore and the p43 document walk never see it, so music already on the device stayed invisible. The shell user, reached through Shizuku, can read it. Nava had only a placeholder card.
+- Status: implemented in source. Gradle was not run (operator runs the gate).
+- Files: Shizuku user service and path whitelist, `ShizukuTelegramSource`, read-only `ShizukuAudioProvider`, Sources card, queue skip, version catalog, NOTICE. English and Persian.
+- Tests: `ShizukuSourceTest` (whitelist, symlinks, traversal, other packages, paging, availability), `ShizukuAudioTest` (opener, sniffer, dead binder), `SourcesShizukuCardTest`, `PlayerControllerTest` skip.
+- Open: a device with Shizuku running still has to confirm playback of a real `Android/data` file. The user service is kept by name in ProGuard; a release build should be checked once.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+

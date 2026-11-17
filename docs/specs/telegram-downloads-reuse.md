@@ -26,9 +26,9 @@ A matching local copy is stored as `source_kind = telegram_downloaded`. Playback
 
 ## Scoped storage
 
-On Android 11 and later, MediaStore indexes audio under `Android/media/<package>/...`. Nava reads `RELATIVE_PATH` on API 29+ and `DATA` on older releases. Files there with an `audio/*` MIME type are included even when `IS_MUSIC` is 0, which is common for `Telegram Documents`. The library minimum duration still applies. `Android/data` is not readable.
+On Android 11 and later, MediaStore indexes audio under `Android/media/<package>/...`. Nava reads `RELATIVE_PATH` on API 29+ and `DATA` on older releases. Files there with an `audio/*` MIME type are included even when `IS_MUSIC` is 0, which is common for `Telegram Documents`. The library minimum duration still applies. `Android/data` is not readable through MediaStore or SAF. An optional Shizuku source reads the official client's private tree when that app is allowed.
 
-Settings > Library has **Find music downloaded by Telegram**. It opens the existing folder picker with `DocumentsContract.EXTRA_INITIAL_URI` aimed at `primary:Android/media/org.telegram.messenger/Telegram`. The grant is persisted, and the picked folder is added to included folders the same way the include picker works. There is no separate onboarding screen. Settings > Sources also grants `Music/Telegram`, `Download/Telegram`, and an Android/media Telegram folder. A granted tree is walked with `DocumentsContract` off the main thread. Audio is accepted by MIME type or by magic bytes, tagged from the content URI, and stored as `telegram_downloaded` with a `source_id`. Unchanged documents (id, size, last-modified) are not opened again. Playback uses that content URI. `Android/data` is still not granted here.
+Settings > Library has **Find music downloaded by Telegram**. It opens the existing folder picker with `DocumentsContract.EXTRA_INITIAL_URI` aimed at `primary:Android/media/org.telegram.messenger/Telegram`. The grant is persisted, and the picked folder is added to included folders the same way the include picker works. There is no separate onboarding screen. Settings > Sources also grants `Music/Telegram`, `Download/Telegram`, and an Android/media Telegram folder. A granted tree is walked with `DocumentsContract` off the main thread. Audio is accepted by MIME type or by magic bytes, tagged from the content URI, and stored as `telegram_downloaded` with a `source_id`. Unchanged documents (id, size, last-modified) are not opened again. Playback uses that content URI. `Android/data` is still not granted through SAF. The Shizuku card reads it when Shizuku is connected.
 
 ## Matching
 
@@ -64,6 +64,6 @@ Matching reads size, duration, title, performer, and file name already stored fo
 ## Limitations
 
 - A linked MediaStore URI is not probed for readability. After the file disappears, the next Telegram sync clears the link if the size query no longer returns it.
-- `Android/data` stays out of reach. Official Telegram keeps most downloads there, and that tree is not grantable. A later Shizuku source plugs into `source_id` (`shizuku`). The Sources screen reserves that card and does not read the folder.
+- `Android/data/org.telegram.messenger` (and the `.web` and `.beta` packages) is readable when Shizuku is running and Nava has its permission. The shell user lists that tree and opens files read-only. Paths outside those folders are rejected. Playback uses an in-app content URI and does not copy the file. Without Shizuku the rest of the library is unchanged, and those tracks stay listed but do not play.
 - Adding the Telegram folder to an empty include list limits the next scan to included folders. Leave the include list empty to keep scanning the whole library; MediaStore already sees Telegram audio under `Android/media`.
 - Ambiguous matches are not linked, so those tracks can still download.

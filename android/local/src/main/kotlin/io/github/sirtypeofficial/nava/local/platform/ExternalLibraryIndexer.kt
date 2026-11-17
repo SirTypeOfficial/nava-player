@@ -13,9 +13,13 @@ import io.github.sirtypeofficial.nava.local.EmbeddedTags
 import io.github.sirtypeofficial.nava.local.ExternalFingerprint
 import io.github.sirtypeofficial.nava.local.FileEntry
 import io.github.sirtypeofficial.nava.local.SyncReport
+import io.github.sirtypeofficial.nava.local.isShizukuPlaybackUri
+import io.github.sirtypeofficial.nava.local.mimeForMagic
 import io.github.sirtypeofficial.nava.local.partitionExternalFiles
 import io.github.sirtypeofficial.nava.local.shouldKeepExternalAudio
+import io.github.sirtypeofficial.nava.local.sniffAudio
 import io.github.sirtypeofficial.nava.model.AudioCodec
+import java.io.FileDescriptor
 import java.io.FileInputStream
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CancellationException
@@ -56,10 +60,17 @@ class ExternalLibraryIndexer(
                 seen++
                 if (seen % PROGRESS_BATCH == 0) onProgress(seen, listed.size)
                 val head = runCatching { readHead(source, entry) }.getOrDefault(ByteArray(0))
-                val tags = runCatching { readTags(entry) }.getOrDefault(EmbeddedTags())
+                val mime = entry.mimeType?.takeIf { it.isNotBlank() } ?: sniffAudio(head)?.let(::mimeForMagic)
+                val tags = runCatching {
+                    if (isShizukuPlaybackUri(entry.documentUri)) {
+                        readTagsFromDescriptor(source, entry)
+                    } else {
+                        readTags(entry)
+                    }
+                }.getOrDefault(EmbeddedTags())
                 val duration = tags.durationMs
-                if (!shouldKeepExternalAudio(entry.mimeType, head, duration, floor)) continue
-                changed += entry.toDraft(tags)
+                if (!shouldKeepExternalAudio(mime, head, duration, floor)) continue
+                changed += entry.copy(mimeType = mime).toDraft(tags)
             }
             onProgress(seen, listed.size)
             val report = repository.replaceExternalScan(
@@ -136,24 +147,47 @@ internal fun readDescriptorHead(source: ExternalAudioSource, entry: FileEntry): 
     }
 }
 
-internal fun readEmbeddedTags(context: Context, entry: FileEntry): EmbeddedTags {
+internal fun readEmbeddedTags(descriptor: FileDescriptor): EmbeddedTags {
     val retriever = MediaMetadataRetriever()
     return try {
-        retriever.setDataSource(context, Uri.parse(entry.documentUri))
-        EmbeddedTags(
-            title = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE),
-            artist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST),
-            albumArtist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST),
-            album = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM),
-            trackNumber = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)
-                ?.substringBefore('/')
-                ?.toIntOrNull(),
-            year = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_YEAR)?.toIntOrNull(),
-            durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L,
-        )
+        retriever.setDataSource(descriptor)
+        tagsFrom(retriever)
     } catch (_: Exception) {
         EmbeddedTags()
     } finally {
         runCatching { retriever.release() }
     }
 }
+
+internal fun readTagsFromDescriptor(source: ExternalAudioSource, entry: FileEntry): EmbeddedTags {
+    val descriptor = source.open(entry)
+    return try {
+        readEmbeddedTags(descriptor.fileDescriptor)
+    } finally {
+        runCatching { descriptor.close() }
+    }
+}
+
+internal fun readEmbeddedTags(context: Context, entry: FileEntry): EmbeddedTags {
+    val retriever = MediaMetadataRetriever()
+    return try {
+        retriever.setDataSource(context, Uri.parse(entry.documentUri))
+        tagsFrom(retriever)
+    } catch (_: Exception) {
+        EmbeddedTags()
+    } finally {
+        runCatching { retriever.release() }
+    }
+}
+
+private fun tagsFrom(retriever: MediaMetadataRetriever): EmbeddedTags = EmbeddedTags(
+    title = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE),
+    artist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST),
+    albumArtist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST),
+    album = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM),
+    trackNumber = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)
+        ?.substringBefore('/')
+        ?.toIntOrNull(),
+    year = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_YEAR)?.toIntOrNull(),
+    durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L,
+)

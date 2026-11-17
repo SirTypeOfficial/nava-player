@@ -7,6 +7,7 @@ package io.github.sirtypeofficial.nava.ui.settings
 
 import android.content.Context
 import android.content.Intent
+import io.github.sirtypeofficial.nava.local.platform.ShizukuAudioGate
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -22,11 +23,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
+import io.github.sirtypeofficial.nava.local.ShizukuAvailability
 import io.github.sirtypeofficial.nava.local.TelegramDownloadLocations
 import io.github.sirtypeofficial.nava.local.TelegramGrantKind
 import io.github.sirtypeofficial.nava.local.showsTelegramGrant
@@ -64,6 +67,10 @@ internal fun SourcesSettingsRoute(
         onGrantSaved = { saved.launch(treeDocumentUri(TelegramDownloadLocations.MUSIC_TREE_DOCUMENT_ID)) },
         onGrantDownload = { download.launch(treeDocumentUri(TelegramDownloadLocations.DOWNLOAD_TREE_DOCUMENT_ID)) },
         onGrantMedia = { media.launch(treeDocumentUri(TelegramDownloadLocations.OFFICIAL_TREE_DOCUMENT_ID)) },
+        shizuku = state.shizuku,
+        shizukuSongs = state.shizukuSongs,
+        onGetShizuku = { openShizukuSite(context) },
+        onGrantShizuku = { ShizukuAudioGate.requestPermission() },
     )
 }
 
@@ -79,6 +86,10 @@ internal fun SourcesSettingsScreen(
     onGrantSaved: () -> Unit,
     onGrantDownload: () -> Unit,
     onGrantMedia: () -> Unit,
+    shizuku: ShizukuAvailability,
+    shizukuSongs: Int,
+    onGetShizuku: () -> Unit,
+    onGrantShizuku: () -> Unit,
 ) {
     SettingsPage(title = stringResource(R.string.settings_sources), onBack = onBack, scanning = scanning) {
         SourceCard(
@@ -122,9 +133,37 @@ internal fun SourcesSettingsScreen(
         SourceCard(
             title = stringResource(R.string.sources_shizuku_title),
             body = stringResource(R.string.sources_shizuku_body),
-            status = "",
+            status = shizukuStatus(shizuku, shizukuSongs),
             grantStatus = stringResource(R.string.sources_shizuku_title),
-        ) {}
+        ) {
+            when (shizuku) {
+                ShizukuAvailability.NotInstalled, ShizukuAvailability.NotRunning -> {
+                    TextButton(
+                        onClick = onGetShizuku,
+                        modifier = Modifier
+                            .heightIn(min = NavaSpacing.touch)
+                            .testTag("shizuku_get"),
+                    ) { Text(stringResource(R.string.sources_shizuku_get)) }
+                }
+                ShizukuAvailability.PermissionNeeded -> {
+                    TextButton(
+                        onClick = onGrantShizuku,
+                        modifier = Modifier
+                            .heightIn(min = NavaSpacing.touch)
+                            .testTag("shizuku_grant"),
+                    ) { Text(stringResource(R.string.sources_shizuku_grant)) }
+                }
+                ShizukuAvailability.Connected -> {
+                    TextButton(
+                        onClick = onRescan,
+                        modifier = Modifier
+                            .heightIn(min = NavaSpacing.touch)
+                            .testTag("shizuku_rescan"),
+                    ) { Text(stringResource(R.string.sources_rescan)) }
+                }
+                ShizukuAvailability.NotApplicable -> Unit
+            }
+        }
     }
 }
 
@@ -169,6 +208,21 @@ internal fun treeDocumentUri(documentId: String): Uri = DocumentsContract.buildD
     "com.android.externalstorage.documents",
     documentId,
 )
+
+@Composable
+private fun shizukuStatus(state: ShizukuAvailability, songs: Int): String = when (state) {
+    ShizukuAvailability.NotApplicable -> stringResource(R.string.sources_shizuku_status_unavailable)
+    ShizukuAvailability.NotInstalled -> stringResource(R.string.sources_shizuku_status_not_installed)
+    ShizukuAvailability.NotRunning -> stringResource(R.string.sources_shizuku_status_not_running)
+    ShizukuAvailability.PermissionNeeded -> stringResource(R.string.sources_shizuku_status_permission)
+    ShizukuAvailability.Connected -> stringResource(R.string.sources_shizuku_status_connected, songs)
+}
+
+private fun openShizukuSite(context: Context) {
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/"))
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { context.startActivity(intent) }
+}
 
 private fun keepTree(context: Context, uri: Uri?) {
     if (uri == null) return

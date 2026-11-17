@@ -266,7 +266,7 @@ fun SearchScreen(
                             durationMs = row.copy.durationMs,
                             albumId = row.mediaStoreAlbumId,
                             mediaStoreId = row.mediaStoreId,
-                            sourceLabel = trackSourceLabel(row.copy.source),
+                            sourceLabel = trackSourceLabel(row.copy.source, row.documentUri),
                             onClick = {
                                 onSubmit()
                                 onPlay(index)

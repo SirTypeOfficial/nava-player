@@ -124,6 +124,42 @@ class PlayerControllerTest {
         assertEquals(12_000L, controller.state.value.positionMs)
         assertEquals(listOf("ms:external:1", "ms:external:2"), fake.items.map { it.mediaId })
     }
+
+    @Test
+    fun shizukuTracksAreSkippedWhenTheBinderIsDown() {
+        val fake = FakePlayerClient()
+        val local = CopyId("local-song")
+        val blockedId = CopyId("shizuku-song")
+        val shizukuUri = "content://io.github.sirtypeofficial.nava.telegram.audio/file?path=%2Fsong"
+        val controller = AndroidPlayerController(
+            DefaultQueueManager(),
+            fake,
+            uriOf = { id ->
+                if (id == blockedId) shizukuUri else "content://media/external/audio/media/1"
+            },
+            blocked = { uri -> uri.contains("telegram.audio") },
+        )
+        controller.play(PlayRequest(listOf(local, blockedId), 0, null, false))
+        assertEquals(listOf(local.value), fake.items.map { it.mediaId })
+        assertEquals(listOf(local.value), controller.state.value.queue.map { it.copyId.value })
+    }
+
+    @Test
+    fun aQueueOfOnlyShizukuTracksPausesWithTheStartMessage() {
+        val fake = FakePlayerClient()
+        val blockedId = CopyId("shizuku-song")
+        val controller = AndroidPlayerController(
+            DefaultQueueManager(),
+            fake,
+            uriOf = { "content://io.github.sirtypeofficial.nava.telegram.audio/file?path=%2Fsong" },
+            blocked = { true },
+        )
+        controller.play(PlayRequest(listOf(blockedId), 0, null, false))
+        assertEquals(NavaError.Playback.ShizukuStopped, fake.error)
+        assertEquals(NavaError.Playback.ShizukuStopped, controller.state.value.error)
+        assertFalse(controller.state.value.isPlaying)
+        assertTrue(controller.state.value.queue.isEmpty())
+    }
 }
 
 private class FakePlayerClient : PlayerClient {

@@ -132,7 +132,7 @@ fun TelegramGroupSongsRoute(
                                 durationMs = row.copy.durationMs,
                                 albumId = row.mediaStoreAlbumId,
                                 mediaStoreId = row.mediaStoreId,
-                                sourceLabel = trackSourceLabel(row.copy.source),
+                                sourceLabel = trackSourceLabel(row.copy.source, row.documentUri),
                                 onClick = { viewModel.play(row.copy.id.value) },
                                 onLongClick = { viewModel.hideSong(row) },
                                 trailing = {

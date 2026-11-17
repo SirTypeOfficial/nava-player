@@ -12,7 +12,9 @@ import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.library.PlayStatsRepository
 import io.github.sirtypeofficial.nava.local.RescanLibrary
 import io.github.sirtypeofficial.nava.local.ScanProgress
+import io.github.sirtypeofficial.nava.local.ShizukuAvailability
 import io.github.sirtypeofficial.nava.local.SyncReason
+import io.github.sirtypeofficial.nava.local.isShizukuPlaybackUri
 import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.player.platform.EqualizerSupport
@@ -66,6 +68,8 @@ data class SettingsUiState(
     val equalizer: EqualizerUi = EqualizerUi(),
     val scanning: Boolean = false,
     val telegramSavedCount: Int = 0,
+    val shizuku: ShizukuAvailability = ShizukuAvailability.NotInstalled,
+    val shizukuSongs: Int = 0,
 )
 
 class SettingsViewModel(
@@ -76,6 +80,7 @@ class SettingsViewModel(
     private val scanner: LibraryScanner? = null,
     private val playStats: PlayStatsRepository? = null,
     equalizer: Flow<EqualizerUi> = flowOf(EqualizerUi()),
+    shizukuAvailability: Flow<ShizukuAvailability> = flowOf(ShizukuAvailability.NotInstalled),
 ) : ViewModel() {
     private val audioGate = Mutex()
     private val scanGate = Mutex()
@@ -129,13 +134,22 @@ class SettingsViewModel(
     private val scanningFlow: Flow<Boolean> =
         scanner?.scanProgress?.map { it is ScanProgress.Scanning } ?: flowOf(false)
 
+    private val shizukuSongs = repository.observeSongs().map { rows ->
+        rows.count { isShizukuPlaybackUri(it.documentUri) }
+    }
+
+    private val shizukuUi = combine(shizukuAvailability, shizukuSongs) { availability, songs ->
+        availability to songs
+    }
+
     private val extras = combine(
         settings.pauseOnBecomingNoisy,
         folders,
         equalizer,
         scanningFlow,
-    ) { noisy, folderState, eq, scanning ->
-        Extras(noisy, folderState.first, folderState.second, eq, scanning)
+        shizukuUi,
+    ) { noisy, folderState, eq, scanning, shizuku ->
+        Extras(noisy, folderState.first, folderState.second, eq, scanning, shizuku.first, shizuku.second)
     }
 
     val state: StateFlow<SettingsUiState> = combine(
@@ -152,6 +166,8 @@ class SettingsViewModel(
             telegramSavedCount = extra.telegramSavedCount,
             equalizer = extra.equalizer,
             scanning = extra.scanning,
+            shizuku = extra.shizuku,
+            shizukuSongs = extra.shizukuSongs,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
@@ -286,6 +302,8 @@ private data class Extras(
     val telegramSavedCount: Int,
     val equalizer: EqualizerUi,
     val scanning: Boolean,
+    val shizuku: ShizukuAvailability,
+    val shizukuSongs: Int,
 )
 
 private data class Appearance(

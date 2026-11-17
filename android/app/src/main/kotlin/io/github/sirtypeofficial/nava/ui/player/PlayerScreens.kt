@@ -788,5 +788,6 @@ private fun errorMessage(key: String): Int = when (key) {
     "error_play_not" -> R.string.error_play_not
     "error_play_decoder" -> R.string.error_play_decoder
     "error_play_timeout" -> R.string.error_play_timeout
+    "shizuku_start_to_play" -> R.string.shizuku_start_to_play
     else -> R.string.playback_error
 }

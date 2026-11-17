@@ -26,9 +26,12 @@ import io.github.sirtypeofficial.nava.library.libraryModule
 import io.github.sirtypeofficial.nava.ui.telegram.telegramSyncModule
 import io.github.sirtypeofficial.nava.playback.playStatsModule
 import io.github.sirtypeofficial.nava.local.MusicSource
+import io.github.sirtypeofficial.nava.local.SyncReason
 import io.github.sirtypeofficial.nava.local.platform.MediaStoreMusicSource
+import io.github.sirtypeofficial.nava.local.platform.ShizukuAudioGate
 import io.github.sirtypeofficial.nava.local.platform.localModule
 import io.github.sirtypeofficial.nava.model.DefaultNavaDispatchers
+import io.github.sirtypeofficial.nava.player.platform.AndroidPlayerController
 import io.github.sirtypeofficial.nava.player.platform.PauseOnNoisy
 import io.github.sirtypeofficial.nava.player.platform.TelegramPlaybackIndex
 import io.github.sirtypeofficial.nava.player.platform.playerModule
@@ -103,6 +106,21 @@ class NavaApplication : Application(), SingletonImageLoader.Factory {
             val settings = koin.get<SettingsRepository>()
             val credentials = koin.get<TelegramCredentialStore>()
             PauseOnNoisy.enabled.set(settings.pauseOnBecomingNoisy.first())
+            runCatching {
+                ShizukuAudioGate.install(
+                    context = this@NavaApplication,
+                    onBecameConnected = {
+                        applicationScope.launch(dispatchers.io) {
+                            runCatching { koin.get<MusicSource>().sync(SyncReason.ColdStart) }
+                        }
+                    },
+                    onBinderDead = {
+                        applicationScope.launch(dispatchers.main) {
+                            runCatching { koin.get<AndroidPlayerController>().skipUnavailable() }
+                        }
+                    },
+                )
+            }
             (koin.get<MusicSource>() as MediaStoreMusicSource).start()
             val playback = koin.get<TelegramPlaybackIndex>()
             val library = koin.get<LibraryRepository>()

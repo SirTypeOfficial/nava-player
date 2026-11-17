@@ -34,7 +34,7 @@ fun localModule(context: Context): Module = module {
                 ExternalLibraryIndexer(
                     repository = repository,
                     context = context,
-                    sources = { persistedTelegramSources(context) },
+                    sources = { persistedTelegramSources(context) + shizukuSourceIfReady(context) },
                     minDurationMs = { settings.libraryScan.first().minDuration.millis },
                     onProgress = onProgress,
                 ).sync()

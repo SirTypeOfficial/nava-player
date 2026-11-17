@@ -23,6 +23,7 @@ class AndroidPlayerController(
     private val sleep: SleepTimer = SleepTimer(clock = { 0L }),
     private val uriOf: (CopyId) -> String? = ::localContentUri,
     private val metaOf: (CopyId) -> PlaybackMetadata? = { null },
+    private val blocked: (String) -> Boolean = { false },
 ) : PlayerController {
     private val stateFlow = MutableStateFlow(publishValue())
     override val state: StateFlow<PlayerState> = stateFlow.asStateFlow()
@@ -138,6 +139,11 @@ class AndroidPlayerController(
         publish()
     }
 
+    fun skipUnavailable() {
+        val index = queue.snapshot.value.currentIndex
+        show(index.coerceAtLeast(0), client.isPlaying)
+    }
+
     fun polledPosition(): Long = client.pollPosition()
 
     private fun handleEnded() {
@@ -166,6 +172,18 @@ class AndroidPlayerController(
         val snap = queue.snapshot.value
         val at = snap.entries.indexOfFirst { it.entryId !in beforeIds }
         val uri = uriOf(copyId)
+        if (uri != null && blocked(uri)) {
+            val added = queue.snapshot.value.entries.indexOfFirst { it.entryId !in beforeIds }
+            if (added >= 0) queue.removeAt(added)
+            val after = queue.snapshot.value
+            if (after.entries.isEmpty() || after.currentIndex < 0) {
+                loadedIds = emptyList()
+                client.error = NavaError.Playback.ShizukuStopped
+                client.pause()
+            }
+            publish()
+            return
+        }
         if (at < 0 || uri == null || loadedIds.isEmpty()) {
             show(snap.currentIndex, client.isPlaying)
             return
@@ -176,6 +194,22 @@ class AndroidPlayerController(
     }
 
     private fun show(index: Int, play: Boolean) {
+        show(index, play, stripping = true)
+    }
+
+    private fun show(index: Int, play: Boolean, stripping: Boolean) {
+        if (stripping && stripBlocked()) {
+            val after = queue.snapshot.value
+            if (after.entries.isEmpty()) {
+                loadedIds = emptyList()
+                client.error = NavaError.Playback.ShizukuStopped
+                client.pause()
+                publish()
+                return
+            }
+            show(after.currentIndex.coerceAtLeast(0), play, stripping = false)
+            return
+        }
         val snap = queue.snapshot.value
         val entry = snap.entries.getOrNull(index)
         if (entry == null) {
@@ -194,6 +228,7 @@ class AndroidPlayerController(
             items += itemFor(item.copyId, uri)
         }
         val ids = items.map { it.mediaId }
+        client.error = null
         if (ids == loadedIds && index in items.indices) {
             client.seekToItem(index, play)
         } else {
@@ -201,6 +236,17 @@ class AndroidPlayerController(
             client.setQueue(items, index, play)
         }
         publish()
+    }
+
+    private fun stripBlocked(): Boolean {
+        val entries = queue.snapshot.value.entries
+        val blockedIndexes = entries.indices.filter { index ->
+            val uri = uriOf(entries[index].copyId)
+            uri != null && blocked(uri)
+        }
+        if (blockedIndexes.isEmpty()) return false
+        blockedIndexes.asReversed().forEach { queue.removeAt(it) }
+        return true
     }
 
     private fun showSingle(entry: QueueEntry, play: Boolean) {

@@ -71,6 +71,8 @@ dependencies {
     implementation(projects.android.player)
     implementation(projects.android.local)
     implementation(projects.android.telegram)
+    // Manifest class rikka.shizuku.ShizukuProvider is in this artifact.
+    implementation(libs.shizuku.provider)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

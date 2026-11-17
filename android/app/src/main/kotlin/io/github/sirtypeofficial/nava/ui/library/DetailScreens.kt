@@ -183,7 +183,7 @@ private fun AlbumBody(
                         trackNumber = index + 1,
                         albumId = row.mediaStoreAlbumId,
                         mediaStoreId = row.mediaStoreId,
-                        sourceLabel = trackSourceLabel(row.copy.source),
+                        sourceLabel = trackSourceLabel(row.copy.source, row.documentUri),
                         onClick = { onPlayFrom(index) },
                         trailing = {
                             LibrarySongMenu(
@@ -345,7 +345,7 @@ private fun ArtistBody(
                         durationMs = row.copy.durationMs,
                         albumId = row.mediaStoreAlbumId,
                         mediaStoreId = row.mediaStoreId,
-                        sourceLabel = trackSourceLabel(row.copy.source),
+                        sourceLabel = trackSourceLabel(row.copy.source, row.documentUri),
                         onClick = { onPlayFrom(index) },
                         trailing = {
                             LibrarySongMenu(

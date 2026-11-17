@@ -84,6 +84,10 @@ sealed interface NavaError {
         data object Decoder : Playback {
             override val code = "play.decoder"
         }
+
+        data object ShizukuStopped : Playback {
+            override val code = "play.shizuku"
+        }
     }
 
     data class NotAvailable(val feature: String) : NavaError {
@@ -118,6 +122,7 @@ fun NavaError.userMessageKey(): String = when (this) {
     NavaError.Playback.NotPlayable -> "error_play_not"
     NavaError.Playback.SourceTimeout -> "error_play_timeout"
     NavaError.Playback.Decoder -> "error_play_decoder"
+    NavaError.Playback.ShizukuStopped -> "shizuku_start_to_play"
     is NavaError.NotAvailable -> "error_not_available"
     is NavaError.NotFound -> "error_not_found"
     is NavaError.Unknown -> "error_unknown"
