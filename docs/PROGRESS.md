@@ -597,3 +597,10 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: not run on a device. Room may rewrite `schemas/.../8.json` identity hash on the next compile. A launcher that cannot pin shows the snackbar; dismissing the system dialog does not. A pin whose folder is later hidden stays in the database and is omitted from Library and Home. `singleTop` sends a second launcher open to `onNewIntent`, which already handles the now-playing extra.
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-17 — p40 Theme settings section
+- Status: implemented on `feat/theme-section`. Gradle was not run (operator runs the gate).
+- Files: `resolveTheme` and `widgetPalette` in `:shared:ui:designsystem`; DataStore `corner_scale` and `glass_intensity`; Settings Theme page (preview, System / Light / Dark / Black, palettes, accent names, device colors, artwork strength, corner, glass); `NavaTheme` and the Glance widget read that resolution. English and Persian.
+- Tests: `ThemeResolverTest` (mode, dynamic availability, preset fallback, widget colors); `ContrastTest` covers AMOLED for every preset and every accent; `SettingsRepositoryTest.themeCornerGlassAndAmoledRoundTrip`; `SettingsViewModelTest` corner, glass, and Black; `ThemeSwatchTest` (swatch name and number, preview, device colors hidden).
+- Open: glass blur is not drawn on the widget; the widget uses the theme colors and corner radius. A System theme that already had the black-background flag still turns black when the device is dark, and the mode control still shows System. Not run on a device.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+

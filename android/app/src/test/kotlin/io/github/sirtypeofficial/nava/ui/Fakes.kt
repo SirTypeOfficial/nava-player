@@ -36,6 +36,8 @@ import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.model.TrackCopy
 import io.github.sirtypeofficial.nava.telegram.TelegramAudio
 import io.github.sirtypeofficial.nava.player.PlayRequest
+import io.github.sirtypeofficial.nava.designsystem.NavaCornerScale
+import io.github.sirtypeofficial.nava.designsystem.NavaGlassIntensity
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
@@ -134,6 +136,18 @@ internal class FakeSettings(initial: Boolean = true) : SettingsRepository {
     override val reduceMotion: Flow<ReduceMotionMode> = motion
     override suspend fun setReduceMotion(mode: ReduceMotionMode) {
         motion.value = mode
+    }
+
+    private val corner = MutableStateFlow(NavaCornerScale.DEFAULT)
+    override val cornerScale: Flow<Float> = corner
+    override suspend fun setCornerScale(scale: Float) {
+        corner.value = scale.coerceIn(NavaCornerScale.MIN, NavaCornerScale.MAX)
+    }
+
+    private val glass = MutableStateFlow(NavaGlassIntensity.DEFAULT)
+    override val glassIntensity: Flow<Float> = glass
+    override suspend fun setGlassIntensity(amount: Float) {
+        glass.value = amount.coerceIn(NavaGlassIntensity.MIN, NavaGlassIntensity.MAX)
     }
 
     private val crashReports = MutableStateFlow(false)

@@ -25,12 +25,12 @@ flowchart TD
 | 3 | "Use device colors" is visible on API 31+. On it, the preset is stored but not applied, and Material You provides the scheme. Off it, the preset applies | MVP |
 | 4 | Below API 31 the switch is hidden and presets always apply | MVP |
 | 5 | Tapping a preset writes `ThemeSettings` and the UI updates immediately. No restart | MVP |
-| 6 | A preview strip on S19 shows a fake `TrackRow` and a mini player in the pending colors | MVP |
-| 7 | Accent picker and hex field | Phase 4 |
-| 8 | "Colors from the album art" on Now Playing | Phase 4 |
+| 6 | A preview on the Theme screen shows a sample row and a mini player in the current colors, corner radius, and glass border | shipped in p40 |
+| 7 | Accent swatches announce the color name and number. Nava green stays `#1DB954` | shipped in p40 |
+| 8 | Colors from artwork, artwork blur, corner radius (Compact 0.5, Default 1.0, Rounded 1.5), and glass intensity (default 0.6) persist in DataStore and apply immediately, including widget colors and corner radius | shipped in p40 |
 | 9 | Export and import a theme JSON file | Phase 4 |
 
-Presets shipped in the picker for MVP: Ink, Ocean, Firuze. The others exist in data and stay out of the picker.
+The picker shows Nava, Ink, Ocean, Forest, Sunset, Rose, and Lavender. Nava is the default. Unknown preset ids resolve to Nava.
 
 ## Edge cases
 

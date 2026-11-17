@@ -7,6 +7,7 @@ enum class ThemeMode {
     System,
     Light,
     Dark,
+    Amoled,
 }
 
 sealed interface ThemeSource {
@@ -43,15 +44,20 @@ data class ThemeSettings(
 
 typealias ThemeSpec = ThemeSettings
 
-val ThemeAccentSwatches: List<Int> = listOf(
-    0xFF1B3A4B,
-    0xFF0F5F78,
-    0xFF1B5E20,
-    0xFFB45309,
-    0xFF9D174D,
-    0xFF6D28D9,
-    0xFFB91C1C,
-    0xFF0F766E,
-    0xFF1D4ED8,
-    0xFF374151,
-).map { it.toInt() }
+data class AccentSwatch(val argb: Int, val name: String)
+
+/** Built-in accent chips. [name] is the English TalkBack name; the app localizes it. */
+val ThemeAccents: List<AccentSwatch> = listOf(
+    AccentSwatch(0xFF1B3A4B.toInt(), "Ink"),
+    AccentSwatch(0xFF0F5F78.toInt(), "Ocean"),
+    AccentSwatch(0xFF1B5E20.toInt(), "Forest"),
+    AccentSwatch(0xFFB45309.toInt(), "Amber"),
+    AccentSwatch(0xFF9D174D.toInt(), "Rose"),
+    AccentSwatch(0xFF6D28D9.toInt(), "Violet"),
+    AccentSwatch(0xFFB91C1C.toInt(), "Crimson"),
+    AccentSwatch(0xFF0F766E.toInt(), "Teal"),
+    AccentSwatch(0xFF1D4ED8.toInt(), "Blue"),
+    AccentSwatch(0xFF374151.toInt(), "Slate"),
+)
+
+val ThemeAccentSwatches: List<Int> = ThemeAccents.map { it.argb }

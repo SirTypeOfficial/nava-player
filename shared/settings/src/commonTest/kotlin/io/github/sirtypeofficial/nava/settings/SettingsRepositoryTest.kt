@@ -114,6 +114,33 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun themeCornerGlassAndAmoledRoundTrip() = runTest {
+        val repository = DataStoreSettingsRepository(InMemoryPreferencesStore())
+        assertEquals(1f, repository.cornerScale.first())
+        assertEquals(0.6f, repository.glassIntensity.first())
+        repository.setCornerScale(1.5f)
+        repository.setGlassIntensity(0f)
+        repository.setThemeMode(ThemeMode.Amoled)
+        repository.setAmoled(true)
+        assertEquals(1.5f, repository.cornerScale.first())
+        assertEquals(0f, repository.glassIntensity.first())
+        assertEquals(ThemeMode.Amoled, repository.themeMode.first())
+        assertEquals(true, repository.amoled.first())
+        repository.setCornerScale(0.1f)
+        repository.setGlassIntensity(4f)
+        assertEquals(0.5f, repository.cornerScale.first())
+        assertEquals(1f, repository.glassIntensity.first())
+
+        val stored = InMemoryPreferencesStore()
+        stored.updateData { prefs ->
+            prefs.toMutablePreferences().apply {
+                this[stringPreferencesKey("theme_mode")] = "amoled"
+            }
+        }
+        assertEquals(ThemeMode.Amoled, DataStoreSettingsRepository(stored).themeMode.first())
+    }
+
+    @Test
     fun artworkBlurAndReduceMotionRoundTrip() = runTest {
         val repository = DataStoreSettingsRepository(InMemoryPreferencesStore())
         assertEquals(0.6f, repository.artworkBlur.first())

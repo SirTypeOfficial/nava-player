@@ -24,7 +24,7 @@ Resolution order:
 1. Start from the selected preset.
 2. On API 31+ if `dynamicColor` is true, replace color roles with the platform dynamic scheme. Preset is remembered.
 3. If mode is AMOLED, force the surface roles listed below to black after step 2.
-4. Mode System uses the device dark or light flag. Mode Light and Dark ignore it. Mode AMOLED is dark plus the black override.
+4. Mode System uses the device dark or light flag. Mode Light and Dark ignore it. Mode AMOLED is dark plus the black override. A stored Dark mode with the black-background flag still forces black, and Settings shows that combination as Black.
 
 `NavaTheme` takes `AppSettings` and, on Android, an optional dynamic `ColorScheme`. The iOS host later passes null for dynamic color.
 

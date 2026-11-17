@@ -5,6 +5,8 @@ package io.github.sirtypeofficial.nava.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.sirtypeofficial.nava.designsystem.NavaCornerScale
+import io.github.sirtypeofficial.nava.designsystem.NavaGlassIntensity
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
@@ -62,6 +64,8 @@ data class SettingsUiState(
     val rememberedPresetId: String = ThemePreset.Nava.id,
     val artworkColors: Boolean = true,
     val artworkBlur: Float = 0.6f,
+    val cornerScale: Float = NavaCornerScale.DEFAULT,
+    val glassIntensity: Float = NavaGlassIntensity.DEFAULT,
     val reduceMotion: ReduceMotionMode = ReduceMotionMode.FollowSystem,
     val crashReportsEnabled: Boolean = false,
     val crashReportsAvailable: Boolean = false,
@@ -103,8 +107,10 @@ class SettingsViewModel(
         settings.artworkColors,
         settings.artworkBlur,
         settings.reduceMotion,
-    ) { colors, blur, motion ->
-        ArtworkLook(colors, blur, motion)
+        settings.cornerScale,
+        settings.glassIntensity,
+    ) { colors, blur, motion, corner, glass ->
+        ArtworkLook(colors, blur, motion, corner, glass)
     }
 
     private val appearance = combine(
@@ -114,7 +120,7 @@ class SettingsViewModel(
         settings.themePresetId,
         artworkLook,
     ) { mode, amoled, source, presetId, art ->
-        Appearance(mode, amoled, source, presetId, art.colors, art.blur, art.motion)
+        Appearance(mode, amoled, source, presetId, art.colors, art.blur, art.corner, art.glass, art.motion)
     }
 
     private val base = combine(
@@ -133,6 +139,8 @@ class SettingsViewModel(
             rememberedPresetId = look.presetId,
             artworkColors = look.artworkColors,
             artworkBlur = look.artworkBlur,
+            cornerScale = look.cornerScale,
+            glassIntensity = look.glassIntensity,
             reduceMotion = look.reduceMotion,
             crashReportsEnabled = crashReports,
             crashReportsAvailable = crashReportsAvailable,
@@ -214,6 +222,26 @@ class SettingsViewModel(
 
     fun setArtworkBlur(amount: Float) {
         viewModelScope.launch { settings.setArtworkBlur(amount) }
+    }
+
+    fun setCornerScale(scale: Float) {
+        viewModelScope.launch { settings.setCornerScale(scale) }
+    }
+
+    fun setGlassIntensity(amount: Float) {
+        viewModelScope.launch { settings.setGlassIntensity(amount) }
+    }
+
+    fun setDisplayedThemeMode(mode: ThemeMode) {
+        viewModelScope.launch {
+            if (mode == ThemeMode.Amoled) {
+                settings.setThemeMode(ThemeMode.Amoled)
+                settings.setAmoled(true)
+            } else {
+                settings.setAmoled(false)
+                settings.setThemeMode(mode)
+            }
+        }
     }
 
     fun setReduceMotion(mode: ReduceMotionMode) {
@@ -355,6 +383,8 @@ private data class ArtworkLook(
     val colors: Boolean,
     val blur: Float,
     val motion: ReduceMotionMode,
+    val corner: Float,
+    val glass: Float,
 )
 
 private data class Appearance(
@@ -364,5 +394,7 @@ private data class Appearance(
     val presetId: String,
     val artworkColors: Boolean,
     val artworkBlur: Float,
+    val cornerScale: Float,
+    val glassIntensity: Float,
     val reduceMotion: ReduceMotionMode,
 )

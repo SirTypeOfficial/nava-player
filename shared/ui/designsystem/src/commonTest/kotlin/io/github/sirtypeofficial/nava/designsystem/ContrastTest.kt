@@ -13,7 +13,7 @@ class ContrastTest {
     @Test
     fun builtInThemesMeetWcagAa() {
         val schemes = builtInSchemes()
-        assertEquals(ThemePreset.entries.size * 3 + 3, schemes.size)
+        assertEquals(ThemePreset.entries.size * 3 + ThemeAccentSwatches.size * 3, schemes.size)
         val failures = schemes.flatMap { (name, scheme) ->
             textAndIconPairs(scheme).mapNotNull { pair ->
                 val ratio = contrastRatio(pair.foreground, pair.background)

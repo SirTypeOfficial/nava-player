@@ -12,6 +12,8 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import io.github.sirtypeofficial.nava.designsystem.NavaCornerScale
+import io.github.sirtypeofficial.nava.designsystem.NavaGlassIntensity
 import io.github.sirtypeofficial.nava.designsystem.ThemeAccentSwatches
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemePreset
@@ -42,6 +44,14 @@ interface SettingsRepository {
 
     val reduceMotion: Flow<ReduceMotionMode>
     suspend fun setReduceMotion(mode: ReduceMotionMode)
+
+    /** 0.5, 1.0, or 1.5. Default 1.0. */
+    val cornerScale: Flow<Float>
+    suspend fun setCornerScale(scale: Float)
+
+    /** 0..1. Default 0.6. */
+    val glassIntensity: Flow<Float>
+    suspend fun setGlassIntensity(amount: Float)
 
     val crashReportsEnabled: Flow<Boolean>
     suspend fun setCrashReportsEnabled(enabled: Boolean)
@@ -249,6 +259,18 @@ class DataStoreSettingsRepository(
 
     override suspend fun setReduceMotion(mode: ReduceMotionMode) {
         store.edit { prefs -> prefs[REDUCE_MOTION] = mode.storageKey() }
+    }
+
+    override val cornerScale: Flow<Float> = store.data.map { prefs -> cornerScaleOf(prefs[CORNER_SCALE]) }
+
+    override suspend fun setCornerScale(scale: Float) {
+        store.edit { prefs -> prefs[CORNER_SCALE] = cornerScaleOf(scale) }
+    }
+
+    override val glassIntensity: Flow<Float> = store.data.map { prefs -> glassIntensityOf(prefs[GLASS_INTENSITY]) }
+
+    override suspend fun setGlassIntensity(amount: Float) {
+        store.edit { prefs -> prefs[GLASS_INTENSITY] = glassIntensityOf(amount) }
     }
 
     override val crashReportsEnabled: Flow<Boolean> =
@@ -462,11 +484,25 @@ private val THEME_ACCENT = intPreferencesKey("theme_accent")
 private val ARTWORK_COLORS = booleanPreferencesKey("artwork_colors")
 private val ARTWORK_BLUR = floatPreferencesKey("artwork_blur")
 private val REDUCE_MOTION = stringPreferencesKey("reduce_motion")
+private val CORNER_SCALE = floatPreferencesKey("corner_scale")
+private val GLASS_INTENSITY = floatPreferencesKey("glass_intensity")
 
 private fun artworkBlurOf(value: Float?): Float {
     val amount = value ?: 0.6f
     if (!amount.isFinite()) return 0.6f
     return amount.coerceIn(0f, 1f)
+}
+
+private fun cornerScaleOf(value: Float?): Float {
+    val scale = value ?: NavaCornerScale.DEFAULT
+    if (!scale.isFinite()) return NavaCornerScale.DEFAULT
+    return NavaCornerScale.clamp(scale)
+}
+
+private fun glassIntensityOf(value: Float?): Float {
+    val amount = value ?: NavaGlassIntensity.DEFAULT
+    if (!amount.isFinite()) return NavaGlassIntensity.DEFAULT
+    return NavaGlassIntensity.clamp(amount)
 }
 
 private val CRASH_REPORTS = booleanPreferencesKey("crash_reports_enabled")
@@ -539,12 +575,14 @@ private fun ThemeMode.storageKey(): String = when (this) {
     ThemeMode.System -> "system"
     ThemeMode.Light -> "light"
     ThemeMode.Dark -> "dark"
+    ThemeMode.Amoled -> "amoled"
 }
 
 private fun themeModeOf(value: String?): ThemeMode = when (value) {
     "system" -> ThemeMode.System
     "light" -> ThemeMode.Light
     "dark" -> ThemeMode.Dark
+    "amoled" -> ThemeMode.Amoled
     else -> ThemeMode.Dark
 }
 

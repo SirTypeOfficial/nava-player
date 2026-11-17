@@ -20,6 +20,30 @@ object NavaCornerScale {
     fun clamp(scale: Float): Float = scale.coerceIn(MIN, MAX)
 }
 
+/** The three corner choices in Settings. Each maps to one [NavaCornerScale] step. */
+enum class CornerRadiusStep {
+    Compact,
+    Default,
+    Rounded,
+}
+
+fun CornerRadiusStep.toScale(): Float = when (this) {
+    CornerRadiusStep.Compact -> NavaCornerScale.COMPACT
+    CornerRadiusStep.Default -> NavaCornerScale.DEFAULT
+    CornerRadiusStep.Rounded -> NavaCornerScale.ROUNDED
+}
+
+fun cornerRadiusStepOf(scale: Float): CornerRadiusStep {
+    val value = NavaCornerScale.clamp(scale)
+    val compactEdge = (NavaCornerScale.COMPACT + NavaCornerScale.DEFAULT) / 2f
+    val roundedEdge = (NavaCornerScale.DEFAULT + NavaCornerScale.ROUNDED) / 2f
+    return when {
+        value < compactEdge -> CornerRadiusStep.Compact
+        value < roundedEdge -> CornerRadiusStep.Default
+        else -> CornerRadiusStep.Rounded
+    }
+}
+
 /** Glass strength. The shipped surface is [DEFAULT]. */
 object NavaGlassIntensity {
     const val MIN = 0f

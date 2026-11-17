@@ -16,7 +16,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.platform.testTag
+import io.github.sirtypeofficial.nava.designsystem.CornerRadiusStep
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaGlass
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaShapes
+import io.github.sirtypeofficial.nava.designsystem.ThemeAccents
+import io.github.sirtypeofficial.nava.designsystem.cornerRadiusStepOf
+import io.github.sirtypeofficial.nava.designsystem.displayedThemeMode
+import io.github.sirtypeofficial.nava.designsystem.toScale
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -73,7 +82,6 @@ import io.github.sirtypeofficial.nava.BuildConfig
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
-import io.github.sirtypeofficial.nava.designsystem.ThemeAccentSwatches
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
@@ -310,7 +318,7 @@ fun SettingsDestinationRoute(
             onRescan = viewModel::rescan,
             onGrantFolder = { folder -> viewModel.setFolderInclusion(folder, FolderInclusion.Included) },
         )
-        SettingsDestination.Appearance -> AppearanceSettingsPage(state, onBack, viewModel)
+        SettingsDestination.Appearance -> ThemeSettingsPage(state, onBack, viewModel)
         SettingsDestination.Privacy -> PrivacySettingsPage(state, onBack, viewModel)
         SettingsDestination.About -> AboutSettingsPage(onBack)
     }
@@ -478,185 +486,373 @@ private fun MusicFoldersRoute(
 }
 
 @Composable
-private fun AppearanceSettingsPage(state: SettingsUiState, onBack: () -> Unit, viewModel: SettingsViewModel) {
-    val dynamicColorAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val darkPossible = state.themeMode == ThemeMode.Dark ||
-        (state.themeMode == ThemeMode.System && isSystemInDarkTheme())
+internal fun ThemeSettingsPage(
+    state: SettingsUiState,
+    onBack: () -> Unit,
+    viewModel: SettingsViewModel,
+    dynamicColorAvailable: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+) {
     SettingsPage(title = stringResource(R.string.settings_appearance), onBack = onBack) {
-        SectionTitle(stringResource(R.string.settings_theme_mode))
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier
-                .settingsAnchor("theme_mode")
-                .fillMaxWidth()
-                .padding(horizontal = NavaSpacing.lg),
-        ) {
-            ThemeMode.entries.forEachIndexed { index, mode ->
-                SegmentedButton(
-                    selected = state.themeMode == mode,
-                    onClick = { viewModel.setThemeMode(mode) },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = ThemeMode.entries.size),
-                    colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = MaterialTheme.colorScheme.primary,
-                        activeContentColor = MaterialTheme.colorScheme.onPrimary,
-                        activeBorderColor = MaterialTheme.colorScheme.primary,
-                    ),
-                    modifier = Modifier.heightIn(min = NavaSpacing.touch),
-                ) {
-                    Text(stringResource(mode.label()))
-                }
-            }
-        }
-        SettingSwitch(
-            title = stringResource(R.string.settings_amoled),
-            body = stringResource(R.string.settings_amoled_body),
-            checked = state.amoled,
-            onCheckedChange = viewModel::setAmoled,
-            enabled = darkPossible,
-            anchor = "amoled",
+        ThemeSettingsBody(
+            state = state,
+            dynamicColorAvailable = dynamicColorAvailable,
+            onMode = viewModel::setDisplayedThemeMode,
+            onSource = viewModel::setThemeSource,
+            onArtwork = viewModel::setArtworkColors,
+            onBlur = viewModel::setArtworkBlur,
+            onCorner = viewModel::setCornerScale,
+            onGlass = viewModel::setGlassIntensity,
+            onMotion = viewModel::setReduceMotion,
         )
-        SectionTitle(stringResource(R.string.settings_presets))
-        Row(
-            modifier = Modifier
-                .settingsAnchor("presets")
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = NavaSpacing.lg),
-        ) {
-            val selectedPreset = (state.themeSource as? ThemeSource.Preset)?.id
-            ThemePreset.entries.forEach { preset ->
-                val swatch = buildColorScheme(
-                    ThemeSource.Preset(preset.id),
-                    dark = false,
-                    amoled = false,
-                ).primary
-                FilterChip(
-                    selected = selectedPreset == preset.id,
-                    onClick = { viewModel.setThemeSource(ThemeSource.Preset(preset.id)) },
-                    label = { Text(stringResource(preset.label())) },
-                    leadingIcon = {
-                        Box(
-                            modifier = Modifier
-                                .size(NavaSpacing.md)
-                                .clip(CircleShape)
-                                .background(swatch),
-                        )
+    }
+}
+
+@Composable
+internal fun ThemeSettingsBody(
+    state: SettingsUiState,
+    dynamicColorAvailable: Boolean,
+    onMode: (ThemeMode) -> Unit,
+    onSource: (ThemeSource) -> Unit,
+    onArtwork: (Boolean) -> Unit,
+    onBlur: (Float) -> Unit,
+    onCorner: (Float) -> Unit,
+    onGlass: (Float) -> Unit,
+    onMotion: (ReduceMotionMode) -> Unit,
+) {
+    ThemePreviewCard()
+    SectionTitle(stringResource(R.string.settings_theme_mode))
+    Text(
+        text = stringResource(R.string.settings_amoled_body),
+        modifier = Modifier.padding(horizontal = NavaSpacing.lg),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    val selectedMode = displayedThemeMode(state.themeMode, state.amoled)
+    SingleChoiceSegmentedButtonRow(
+        modifier = Modifier
+            .settingsAnchor("theme_mode")
+            .settingsAnchor("amoled")
+            .fillMaxWidth()
+            .padding(horizontal = NavaSpacing.lg),
+    ) {
+        ThemeMode.entries.forEachIndexed { index, mode ->
+            SegmentedButton(
+                selected = selectedMode == mode,
+                onClick = { onMode(mode) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = ThemeMode.entries.size),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = MaterialTheme.colorScheme.primary,
+                    activeContentColor = MaterialTheme.colorScheme.onPrimary,
+                    activeBorderColor = MaterialTheme.colorScheme.primary,
+                ),
+                modifier = Modifier.heightIn(min = NavaSpacing.touch),
+            ) {
+                Text(
+                    text = stringResource(mode.label()),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+    SectionTitle(stringResource(R.string.settings_presets))
+    ThemePaletteRow(
+        selectedId = (state.themeSource as? ThemeSource.Preset)?.id,
+        onSelect = { onSource(ThemeSource.Preset(it)) },
+    )
+    SectionTitle(stringResource(R.string.settings_accent))
+    ThemeAccentSwatchesRow(
+        selected = (state.themeSource as? ThemeSource.Accent)?.argb,
+        onSelect = { onSource(ThemeSource.Accent(it)) },
+    )
+    if (dynamicColorAvailable) {
+        SettingSwitch(
+            title = stringResource(R.string.settings_dynamic),
+            body = stringResource(R.string.settings_dynamic_body),
+            checked = state.themeSource is ThemeSource.Dynamic,
+            anchor = "dynamic",
+            onCheckedChange = { enabled ->
+                onSource(
+                    if (enabled) {
+                        ThemeSource.Dynamic
+                    } else {
+                        ThemeSource.Preset(state.rememberedPresetId)
                     },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                    modifier = Modifier
-                        .padding(end = NavaSpacing.sm)
-                        .heightIn(min = NavaSpacing.touch),
+                )
+            },
+        )
+    }
+    SettingSwitch(
+        title = stringResource(R.string.settings_artwork_colors),
+        body = stringResource(R.string.settings_artwork_colors_body),
+        checked = state.artworkColors,
+        onCheckedChange = onArtwork,
+        anchor = "artwork_colors",
+    )
+    LabeledSlider(
+        title = stringResource(R.string.settings_artwork_blur),
+        value = state.artworkBlur,
+        range = 0f..1f,
+        steps = 0,
+        description = stringResource(R.string.settings_artwork_blur_body),
+        onChange = onBlur,
+        anchor = "artwork_blur",
+    )
+    SectionTitle(stringResource(R.string.settings_corner_radius))
+    val cornerDescription = stringResource(R.string.settings_corner_radius)
+    val selectedCorner = cornerRadiusStepOf(state.cornerScale)
+    SingleChoiceSegmentedButtonRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .settingsAnchor("corner")
+            .padding(horizontal = NavaSpacing.lg)
+            .semantics { contentDescription = cornerDescription },
+    ) {
+        CornerRadiusStep.entries.forEachIndexed { index, step ->
+            SegmentedButton(
+                selected = selectedCorner == step,
+                onClick = { onCorner(step.toScale()) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = CornerRadiusStep.entries.size),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = MaterialTheme.colorScheme.primary,
+                    activeContentColor = MaterialTheme.colorScheme.onPrimary,
+                    activeBorderColor = MaterialTheme.colorScheme.primary,
+                ),
+                modifier = Modifier.heightIn(min = NavaSpacing.touch),
+            ) {
+                Text(
+                    text = stringResource(step.label()),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-        SectionTitle(stringResource(R.string.settings_accent))
+    }
+    LabeledSlider(
+        title = stringResource(R.string.settings_glass),
+        value = state.glassIntensity,
+        range = 0f..1f,
+        steps = 0,
+        description = stringResource(R.string.settings_glass_body),
+        onChange = onGlass,
+        anchor = "glass",
+    )
+    SectionTitle(stringResource(R.string.settings_reduce_motion))
+    Text(
+        text = stringResource(R.string.settings_reduce_motion_body),
+        modifier = Modifier.padding(horizontal = NavaSpacing.lg),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    val reduceMotionDescription = stringResource(R.string.settings_reduce_motion)
+    SingleChoiceSegmentedButtonRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .settingsAnchor("reduce_motion")
+            .padding(horizontal = NavaSpacing.lg)
+            .semantics { contentDescription = reduceMotionDescription },
+    ) {
+        ReduceMotionMode.entries.forEachIndexed { index, mode ->
+            SegmentedButton(
+                selected = state.reduceMotion == mode,
+                onClick = { onMotion(mode) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = ReduceMotionMode.entries.size),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = MaterialTheme.colorScheme.primary,
+                    activeContentColor = MaterialTheme.colorScheme.onPrimary,
+                    activeBorderColor = MaterialTheme.colorScheme.primary,
+                ),
+                modifier = Modifier.heightIn(min = NavaSpacing.touch),
+            ) {
+                Text(
+                    text = stringResource(mode.label()),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ThemePreviewCard() {
+    val shapes = LocalNavaShapes.current
+    val glass = LocalNavaGlass.current
+    val scheme = MaterialTheme.colorScheme
+    val preview = stringResource(R.string.settings_theme_preview)
+    Column(
+        modifier = Modifier
+            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm)
+            .fillMaxWidth()
+            .testTag("theme-preview")
+            .semantics { contentDescription = preview }
+            .clip(RoundedCornerShape(shapes.large))
+            .border(
+                width = 1.dp,
+                color = scheme.outline.copy(alpha = glass.borderAlpha.coerceAtLeast(0.35f)),
+                shape = RoundedCornerShape(shapes.large),
+            )
+            .background(scheme.surfaceContainer)
+            .padding(NavaSpacing.md),
+    ) {
+        Text(text = preview, style = MaterialTheme.typography.titleMedium)
+        Spacer(modifier = Modifier.heightIn(min = NavaSpacing.sm))
         Row(
             modifier = Modifier
-                .settingsAnchor("accent")
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = NavaSpacing.lg),
+                .heightIn(min = NavaSpacing.touch)
+                .clip(RoundedCornerShape(shapes.medium))
+                .background(scheme.primary)
+                .padding(horizontal = NavaSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            val selectedAccent = (state.themeSource as? ThemeSource.Accent)?.argb
-            ThemeAccentSwatches.forEachIndexed { index, argb ->
-                val swatch = buildColorScheme(ThemeSource.Accent(argb), dark = false, amoled = false).primary
-                val description = stringResource(R.string.settings_accent_swatch, index + 1)
-                val selected = selectedAccent == argb
-                Box(
-                    modifier = Modifier
-                        .padding(end = NavaSpacing.sm)
-                        .size(NavaSpacing.touch)
-                        .selectable(
-                            selected = selected,
-                            onClick = { viewModel.setThemeSource(ThemeSource.Accent(argb)) },
-                            role = Role.RadioButton,
-                        )
-                        .semantics { contentDescription = description }
-                        .padding(NavaSpacing.xs)
-                        .border(
-                            width = if (selected) 2.dp else 1.dp,
-                            color = if (selected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.outline
-                            },
-                            shape = CircleShape,
-                        )
-                        .padding(NavaSpacing.xs)
-                        .clip(CircleShape)
-                        .background(swatch),
+            Box(
+                modifier = Modifier
+                    .size(NavaSpacing.touch)
+                    .clip(RoundedCornerShape(shapes.small))
+                    .background(scheme.onPrimary.copy(alpha = 0.2f)),
+            )
+            Column(modifier = Modifier.weight(1f).padding(start = NavaSpacing.sm)) {
+                Text(
+                    text = stringResource(R.string.settings_theme_sample_title),
+                    color = scheme.onPrimary,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stringResource(R.string.settings_theme_sample_artist),
+                    color = scheme.onPrimary,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-        }
-        if (dynamicColorAvailable) {
-            SettingSwitch(
-                title = stringResource(R.string.settings_dynamic),
-                body = stringResource(R.string.settings_dynamic_body),
-                checked = state.themeSource is ThemeSource.Dynamic,
-                anchor = "dynamic",
-                onCheckedChange = { enabled ->
-                    viewModel.setThemeSource(
-                        if (enabled) {
-                            ThemeSource.Dynamic
-                        } else {
-                            ThemeSource.Preset(state.rememberedPresetId)
-                        },
-                    )
-                },
+            Icon(
+                Icons.Filled.PlayArrow,
+                contentDescription = null,
+                tint = scheme.onPrimary,
             )
         }
-        SettingSwitch(
-            title = stringResource(R.string.settings_artwork_colors),
-            body = stringResource(R.string.settings_artwork_colors_body),
-            checked = state.artworkColors,
-            onCheckedChange = viewModel::setArtworkColors,
-            anchor = "artwork_colors",
-        )
-        LabeledSlider(
-            title = stringResource(R.string.settings_artwork_blur),
-            value = state.artworkBlur,
-            range = 0f..1f,
-            steps = 0,
-            description = stringResource(R.string.settings_artwork_blur_body),
-            onChange = viewModel::setArtworkBlur,
-            anchor = "artwork_blur",
-        )
-        SectionTitle(stringResource(R.string.settings_reduce_motion))
-        Text(
-            text = stringResource(R.string.settings_reduce_motion_body),
-            modifier = Modifier.padding(horizontal = NavaSpacing.lg),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        val reduceMotionDescription = stringResource(R.string.settings_reduce_motion)
-        SingleChoiceSegmentedButtonRow(
+        Spacer(modifier = Modifier.heightIn(min = NavaSpacing.sm))
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .settingsAnchor("reduce_motion")
-                .padding(horizontal = NavaSpacing.lg)
-                .semantics { contentDescription = reduceMotionDescription },
+                .heightIn(min = NavaSpacing.touch)
+                .clip(RoundedCornerShape(shapes.small))
+                .background(scheme.surface)
+                .padding(horizontal = NavaSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            ReduceMotionMode.entries.forEachIndexed { index, mode ->
-                SegmentedButton(
-                    selected = state.reduceMotion == mode,
-                    onClick = { viewModel.setReduceMotion(mode) },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = ReduceMotionMode.entries.size),
-                    colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = MaterialTheme.colorScheme.primary,
-                        activeContentColor = MaterialTheme.colorScheme.onPrimary,
-                        activeBorderColor = MaterialTheme.colorScheme.primary,
-                    ),
-                    modifier = Modifier.heightIn(min = NavaSpacing.touch),
-                ) {
-                    Text(
-                        text = stringResource(mode.label()),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            Box(
+                modifier = Modifier
+                    .size(NavaSpacing.touch)
+                    .clip(RoundedCornerShape(shapes.small))
+                    .background(scheme.surfaceVariant),
+            )
+            Column(modifier = Modifier.weight(1f).padding(start = NavaSpacing.sm)) {
+                Text(
+                    text = stringResource(R.string.settings_theme_sample_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stringResource(R.string.settings_theme_sample_artist),
+                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
+        }
+    }
+}
+
+@Composable
+internal fun ThemePaletteRow(selectedId: String?, onSelect: (String) -> Unit) {
+    Row(
+        modifier = Modifier
+            .settingsAnchor("presets")
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = NavaSpacing.lg),
+    ) {
+        ThemePreset.entries.forEachIndexed { index, preset ->
+            val swatch = buildColorScheme(
+                ThemeSource.Preset(preset.id),
+                dark = false,
+                amoled = false,
+            ).primary
+            val name = stringResource(preset.label())
+            val description = stringResource(R.string.settings_palette_swatch, name, index + 1)
+            FilterChip(
+                selected = selectedId == preset.id,
+                onClick = { onSelect(preset.id) },
+                label = { Text(name) },
+                leadingIcon = {
+                    Box(
+                        modifier = Modifier
+                            .size(NavaSpacing.md)
+                            .clip(CircleShape)
+                            .background(swatch),
+                    )
+                },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+                modifier = Modifier
+                    .padding(end = NavaSpacing.sm)
+                    .heightIn(min = NavaSpacing.touch)
+                    .semantics { contentDescription = description },
+            )
+        }
+    }
+}
+
+@Composable
+internal fun ThemeAccentSwatchesRow(selected: Int?, onSelect: (Int) -> Unit) {
+    Row(
+        modifier = Modifier
+            .settingsAnchor("accent")
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = NavaSpacing.lg),
+    ) {
+        ThemeAccents.forEachIndexed { index, accent ->
+            val swatch = buildColorScheme(ThemeSource.Accent(accent.argb), dark = false, amoled = false).primary
+            val description = stringResource(
+                R.string.settings_accent_swatch,
+                index + 1,
+                stringResource(accentLabel(index)),
+            )
+            val chosen = selected == accent.argb
+            Box(
+                modifier = Modifier
+                    .padding(end = NavaSpacing.sm)
+                    .size(NavaSpacing.touch)
+                    .testTag("accent-swatch-${index + 1}")
+                    .selectable(
+                        selected = chosen,
+                        onClick = { onSelect(accent.argb) },
+                        role = Role.RadioButton,
+                    )
+                    .semantics { contentDescription = description }
+                    .padding(NavaSpacing.xs)
+                    .border(
+                        width = if (chosen) 2.dp else 1.dp,
+                        color = if (chosen) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outline
+                        },
+                        shape = CircleShape,
+                    )
+                    .padding(NavaSpacing.xs)
+                    .clip(CircleShape)
+                    .background(swatch),
+            )
         }
     }
 }
@@ -724,7 +920,7 @@ internal fun SettingsPage(
 
 @Composable
 private fun appearanceSummary(state: SettingsUiState): String {
-    val mode = stringResource(state.themeMode.label())
+    val mode = stringResource(displayedThemeMode(state.themeMode, state.amoled).label())
     val look = when (val source = state.themeSource) {
         ThemeSource.Dynamic -> stringResource(R.string.settings_dynamic)
         is ThemeSource.Preset -> stringResource(ThemePreset.fromId(source.id).label())
@@ -801,6 +997,26 @@ private fun ThemeMode.label(): Int = when (this) {
     ThemeMode.System -> R.string.settings_theme_system
     ThemeMode.Light -> R.string.settings_theme_light
     ThemeMode.Dark -> R.string.settings_theme_dark
+    ThemeMode.Amoled -> R.string.settings_theme_black
+}
+
+private fun CornerRadiusStep.label(): Int = when (this) {
+    CornerRadiusStep.Compact -> R.string.settings_corner_compact
+    CornerRadiusStep.Default -> R.string.settings_corner_default
+    CornerRadiusStep.Rounded -> R.string.settings_corner_rounded
+}
+
+private fun accentLabel(index: Int): Int = when (index) {
+    0 -> R.string.accent_ink
+    1 -> R.string.accent_ocean
+    2 -> R.string.accent_forest
+    3 -> R.string.accent_amber
+    4 -> R.string.accent_rose
+    5 -> R.string.accent_violet
+    6 -> R.string.accent_crimson
+    7 -> R.string.accent_teal
+    8 -> R.string.accent_blue
+    else -> R.string.accent_slate
 }
 
 private fun ThemePreset.label(): Int = when (this) {

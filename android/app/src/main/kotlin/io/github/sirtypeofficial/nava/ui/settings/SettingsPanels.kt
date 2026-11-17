@@ -524,10 +524,13 @@ internal fun LabeledSlider(
             onValueChange = onChange,
             valueRange = range,
             steps = steps,
-            modifier = Modifier.semantics {
-                contentDescription = description
-                stateDescription = description
-            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = NavaSpacing.touch)
+                .semantics {
+                    contentDescription = description
+                    stateDescription = description
+                },
         )
     }
 }

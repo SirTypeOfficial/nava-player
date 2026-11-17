@@ -7,8 +7,13 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.os.Build
 import android.view.KeyEvent
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -18,6 +23,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
@@ -45,17 +51,26 @@ import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.GlanceTheme
+import androidx.glance.material3.ColorProviders
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import io.github.sirtypeofficial.nava.MainActivity
 import io.github.sirtypeofficial.nava.R
-import io.github.sirtypeofficial.nava.ui.library.creditLabel
+import io.github.sirtypeofficial.nava.designsystem.ThemePreset
+import io.github.sirtypeofficial.nava.designsystem.ThemeSettings
+import io.github.sirtypeofficial.nava.designsystem.ThemeSource
+import io.github.sirtypeofficial.nava.designsystem.buildColorScheme
+import io.github.sirtypeofficial.nava.designsystem.resolveTheme
+import io.github.sirtypeofficial.nava.designsystem.widgetPalette
 import io.github.sirtypeofficial.nava.player.platform.EXTRA_OPEN_NOW_PLAYING
 import io.github.sirtypeofficial.nava.player.platform.WidgetState
 import io.github.sirtypeofficial.nava.player.platform.requestNowPlayingWidgetRefresh
+import io.github.sirtypeofficial.nava.settings.SettingsRepository
+import io.github.sirtypeofficial.nava.ui.library.creditLabel
+import kotlinx.coroutines.flow.first
+import org.koin.core.context.GlobalContext
 
 internal object WidgetPrefs {
     val title = stringPreferencesKey("title")
@@ -77,11 +92,15 @@ class NavaNowPlayingWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val stored = getAppWidgetState(context, PreferencesGlanceStateDefinition, id).toWidgetState()
         val artwork = decodeWidgetArtwork(context, stored.artworkKey)
+        val theme = readWidgetTheme(context)
         provideContent {
-            NowPlayingWidgetContent(
-                state = stored,
-                artwork = artwork,
-            )
+            GlanceTheme(colors = ColorProviders(theme.light, theme.dark)) {
+                NowPlayingWidgetContent(
+                    state = stored,
+                    artwork = artwork,
+                    corner = theme.corner,
+                )
+            }
         }
     }
 }
@@ -101,7 +120,7 @@ class NavaNowPlayingWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 @Composable
-private fun NowPlayingWidgetContent(state: WidgetState, artwork: Bitmap?) {
+private fun NowPlayingWidgetContent(state: WidgetState, artwork: Bitmap?, corner: Dp) {
     val context = LocalContext.current
     val nothing = context.getString(R.string.widget_nothing_playing)
     val playCd = context.getString(R.string.action_play)
@@ -121,7 +140,7 @@ private fun NowPlayingWidgetContent(state: WidgetState, artwork: Bitmap?) {
             modifier = GlanceModifier
                 .fillMaxSize()
                 .background(GlanceTheme.colors.surface)
-                .cornerRadius(16.dp)
+                .cornerRadius(corner)
                 .clickable(open)
                 .padding(all = if (tall) 10.dp else 4.dp),
             contentAlignment = Alignment.CenterStart,
@@ -316,3 +335,41 @@ private fun Preferences.toWidgetState(): WidgetState = WidgetState(
     hasMedia = this[WidgetPrefs.hasMedia] == true,
     artworkKey = this[WidgetPrefs.artwork]?.takeIf { it.isNotEmpty() },
 )
+
+private data class WidgetTheme(val light: ColorScheme, val dark: ColorScheme, val corner: Dp)
+
+private suspend fun readWidgetTheme(context: Context): WidgetTheme {
+    val repo = runCatching { GlobalContext.get().get<SettingsRepository>() }.getOrNull()
+    val settings = if (repo == null) {
+        ThemeSettings()
+    } else {
+        ThemeSettings(
+            mode = repo.themeMode.first(),
+            amoled = repo.amoled.first(),
+            source = repo.themeSource.first(),
+            cornerScale = repo.cornerScale.first(),
+            glassIntensity = repo.glassIntensity.first(),
+        )
+    }
+    val preset = repo?.themePresetId?.first() ?: ThemePreset.Nava.id
+    val available = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val light = resolveTheme(settings, available, systemInDarkTheme = false, rememberedPresetId = preset)
+    val dark = resolveTheme(settings, available, systemInDarkTheme = true, rememberedPresetId = preset)
+    val lightDynamic = if (light.source is ThemeSource.Dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        dynamicLightColorScheme(context)
+    } else {
+        null
+    }
+    val darkDynamic = if (dark.source is ThemeSource.Dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        dynamicDarkColorScheme(context)
+    } else {
+        null
+    }
+    val lightScheme = buildColorScheme(light.source, light.dark, light.amoled, lightDynamic)
+    val darkScheme = buildColorScheme(dark.source, dark.dark, dark.amoled, darkDynamic)
+    return WidgetTheme(
+        light = lightScheme,
+        dark = darkScheme,
+        corner = widgetPalette(darkScheme, settings.cornerScale).cornerDp.dp,
+    )
+}
