@@ -315,7 +315,7 @@ class LibraryRepositoryImpl(
         if (query.telegramGroup != null) {
             val titles = dao.chatTitles().associate { it.chatId to it.title }
             val links = localChatIds(dao.observeCopies().first())
-            filtered = filtered.filter { it.telegramGroupOf(links, titles)?.first == query.telegramGroup }
+            filtered = filtered.filter { it.telegramGroupOf(links, titles)?.id == query.telegramGroup }
         }
         return pageOf(filtered.map { it.toLibraryRow() }, cursor, limit)
     }
@@ -1202,6 +1202,7 @@ private fun DedupSourceRow.toDedupCopy(): DedupCopy {
         bitrateBps = bitrateBps,
         tagScore = tags,
         priorityRank = if (sourceKind == "telegram") 0 else 1,
+        telegramLocal = sourceKind == "telegram_downloaded",
         timeEpochMs = mtimeMs ?: addedAtMs,
         clusterId = clusterId,
         linkedCopyId = linkedCopyId,

@@ -135,12 +135,12 @@
     <string name="sources_grant_saved">اجازه Music/Telegram</string>
     <string name="sources_grant_download">اجازه Download/Telegram</string>
     <string name="sources_media_title">سایر برنامه‌های تلگرام</string>
-    <string name="sources_media_body">پوشه‌های Android/media برای تلگرام و برنامه‌های دیگر. برای فهرست شدن، به پوشه اجازه بدهید.</string>
+    <string name="sources_media_body">پوشه Android/media برای تلگرام، نسخه وب و تلگرام ایکس. اگر اندروید فایل‌ها را فهرست کرده باشد، کتابخانه بدون شیزوکو آن‌ها را می‌خواند. اگر فهرست خالی ماند، به پوشه اجازه بدهید. Android/data همچنان به شیزوکو نیاز دارد.</string>
     <string name="sources_grant_media">اجازه پوشه Android/media</string>
     <string name="sources_granted">اجازه داده شد</string>
     <string name="sources_needs_grant">نیاز به اجازه</string>
     <string name="sources_shizuku_title">دانلودهای تلگرام (با شیزوکو)</string>
-    <string name="sources_shizuku_body">اختیاری و فقط خواندنی است. نوا موسیقی‌ای را که برنامه رسمی تلگرام در پوشه خصوصی خودش ذخیره کرده فهرست می‌کند. چیزی کپی یا دوباره دانلود نمی‌شود.\n\n۱. شیزوکو را نصب کنید.\n۲. در اندروید ۱۱ و جدیدتر، آن را با اشکال‌زدایی بی‌سیم روشن کنید: تنظیمات، گزینه‌های توسعه‌دهنده، اشکال‌زدایی بی‌سیم، سپس جفت‌سازی.\n۳. به نوا برگردید و اجازه را بدهید.</string>
+    <string name="sources_shizuku_body">اختیاری و فقط خواندنی است. نوا صدایی را که تلگرام در Android/media و Android/data ذخیره کرده (Telegram Audio و Documents و Music) فهرست می‌کند، از جمله روی کارت حافظه. چیزی کپی یا دوباره دانلود نمی‌شود.\n\n۱. شیزوکو را نصب کنید.\n۲. در اندروید ۱۱ و جدیدتر، آن را با اشکال‌زدایی بی‌سیم روشن کنید: تنظیمات، گزینه‌های توسعه‌دهنده، اشکال‌زدایی بی‌سیم، سپس جفت‌سازی.\n۳. به نوا برگردید و اجازه را بدهید. تا وقتی اجازه ندهید، نوا نمی‌تواند آن پوشه‌ها را فهرست کند.</string>
     <string name="sources_shizuku_status_not_installed">نصب نشده</string>
     <string name="sources_shizuku_status_not_running">روشن نیست</string>
     <string name="sources_shizuku_status_permission">نیاز به اجازه</string>
@@ -524,6 +524,7 @@
     <string name="telegram_folder_files">Telegram Files</string>
     <string name="telegram_folder_music">Telegram Music</string>
     <string name="telegram_folder_download">تلگرام</string>
+    <string name="telegram_from_folder">از %1$s</string>
     <string name="hidden_items_title">موارد پنهان</string>
     <string name="hidden_items_empty">چیزی پنهان نیست</string>
     <string name="hidden_items_none">موردی پنهان نیست</string>

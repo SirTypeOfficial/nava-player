@@ -5,7 +5,9 @@ package io.github.sirtypeofficial.nava.local
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class TelegramDownloadLocationsTest {
     @Test
@@ -108,9 +110,63 @@ class TelegramDownloadLocationsTest {
         )
         assertEquals(TelegramFolderKind.Audio, encoded?.folder)
 
-        val generic = TelegramDownloadLocations.classify("/sdcard/keep/Telegram Documents/voice.ogg")
-        assertNull(generic?.clientPackage)
-        assertEquals(TelegramFolderKind.Documents, generic?.folder)
+        val desktop = TelegramDownloadLocations.classify("/storage/ABCD-1234/Download/Telegram Desktop/a.mp3")
+        assertEquals("org.telegram.messenger", desktop?.clientPackage)
+        assertEquals(TelegramFolderKind.Download, desktop?.folder)
+
+        assertNull(TelegramDownloadLocations.classify("/sdcard/keep/Telegram Documents/voice.ogg"))
+    }
+
+    @Test
+    fun classifiesOfficialTreesOnPrimaryAndSdCard() {
+        val trees = listOf(
+            "/storage/emulated/0/Android/media/org.telegram.messenger/Telegram/Telegram Audio/a.mp3" to TelegramFolderKind.Audio,
+            "/storage/emulated/0/Android/media/org.telegram.messenger/Telegram/Telegram Documents/a.mp3" to TelegramFolderKind.Documents,
+            "/storage/emulated/0/Android/media/org.telegram.messenger/Telegram/Telegram Music/a.mp3" to TelegramFolderKind.Music,
+            "/storage/ABCD-1234/Android/media/org.telegram.messenger.web/Telegram/Telegram Audio/a.ogg" to TelegramFolderKind.Audio,
+            "/mnt/media_rw/ABCD-1234/Android/media/org.thunderdog.challegram/Telegram/Telegram Documents/a.m4a" to TelegramFolderKind.Documents,
+            "/storage/emulated/0/Android/data/org.telegram.messenger/files/Telegram/Telegram Audio/a.mp3" to TelegramFolderKind.Audio,
+            "/storage/emulated/0/Android/data/org.telegram.messenger/files/Telegram/Voice/note.ogg" to TelegramFolderKind.Download,
+            "/storage/emulated/0/Android/data/org.telegram.messenger/cache/note.ogg" to TelegramFolderKind.Files,
+            "/storage/emulated/0/Android/data/org.telegram.messenger.web/cache/a.opus" to TelegramFolderKind.Files,
+            "/storage/ABCD-1234/Android/data/org.thunderdog.challegram/files/Telegram/Telegram Music/a.flac" to TelegramFolderKind.Music,
+            "/storage/emulated/0/Music/Telegram/a.mp3" to TelegramFolderKind.Music,
+            "/storage/emulated/0/Download/Telegram/a.mp3" to TelegramFolderKind.Download,
+            "/storage/ABCD-1234/Downloads/Telegram Desktop/a.wav" to TelegramFolderKind.Download,
+        )
+        for ((path, kind) in trees) {
+            val source = TelegramDownloadLocations.classify(path)
+            assertEquals(kind, source?.folder, path)
+            assertTrue(source?.clientPackage != null, path)
+        }
+        assertTrue(
+            TelegramDownloadLocations.isAlwaysIndexedTelegramPath(
+                "Android/media/org.telegram.messenger/Telegram/Telegram Audio/a.mp3",
+            ),
+        )
+        assertFalse(
+            TelegramDownloadLocations.isAlwaysIndexedTelegramPath(
+                "/storage/emulated/0/Android/data/org.telegram.messenger/files/Telegram/Telegram Audio/a.mp3",
+            ),
+        )
+    }
+
+    @Test
+    fun ordinaryMusicFoldersAreNotTelegram() {
+        val rejected = listOf(
+            "/storage/emulated/0/Music/Amir Tataloo/a.mp3",
+            "/storage/emulated/0/Music/CD 1/a.mp3",
+            "/storage/emulated/0/Music/files/a.mp3",
+            "/storage/emulated/0/Music/Amir Tataloo/Telegram/a.mp3",
+            "/storage/emulated/0/Download/a.mp3",
+            "/storage/emulated/0/DCIM/a.mp3",
+            "/storage/emulated/0/WhatsApp/Media/WhatsApp Audio/a.mp3",
+            "/storage/emulated/0/Android/data/org.telegram.messenger/files/TelegramExtra/a.mp3",
+            "/storage/emulated/0/Android/media/com.example.player/Telegram/Telegram Audio/a.mp3",
+        )
+        for (path in rejected) {
+            assertNull(TelegramDownloadLocations.classify(path), path)
+        }
     }
 
     @Test

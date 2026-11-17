@@ -32,6 +32,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.pluralStringResource
@@ -264,11 +266,16 @@ private fun TelegramGroupRow(
     onUnpin: () -> Unit,
     onAddToHome: () -> Unit,
 ) {
+    val artist = telegramGroupTitle(group.id, group.title)
+    val album = group.album.ifBlank { stringResource(R.string.unknown_album) }
+    val from = group.sourceLabel
+    val detail = if (from.isBlank()) album else stringResource(R.string.telegram_from_folder, from)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = NavaSpacing.touch)
             .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = "$artist. $album. $detail" }
             .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -280,9 +287,16 @@ private fun TelegramGroupRow(
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = isolate(telegramGroupTitle(group.id, group.title)),
+                text = isolate(artist),
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
+            )
+            Text(
+                text = isolate(if (from.isBlank()) album else "$album · $detail"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         Text(

@@ -6,17 +6,28 @@ package io.github.sirtypeofficial.nava.library
 import io.github.sirtypeofficial.nava.database.StoredCopyRow
 import io.github.sirtypeofficial.nava.local.TelegramDownloadLocations
 import io.github.sirtypeofficial.nava.local.TelegramFolderKind
+import io.github.sirtypeofficial.nava.model.TextFold
 
 data class TelegramMusicGroup(
     val id: String,
     val title: String,
     val count: Int,
+    val album: String = "",
+    val sourceLabel: String = "",
+)
+
+internal data class TelegramPlacement(
+    val id: String,
+    val artist: String,
+    val album: String,
+    val sourceLabel: String,
 )
 
 internal fun isTelegramSource(sourceKind: String, displayPath: String?, relativeFolder: String?): Boolean {
-    if (sourceKind == "telegram" || sourceKind == "telegram_downloaded") return true
+    if (sourceKind == "telegram") return true
     if (TelegramDownloadLocations.classify(displayPath.orEmpty()) != null) return true
-    return TelegramDownloadLocations.classify(relativeFolder.orEmpty()) != null
+    if (TelegramDownloadLocations.classify(relativeFolder.orEmpty()) != null) return true
+    return sourceKind == "telegram_downloaded" && displayPath.isNullOrBlank() && relativeFolder.isNullOrBlank()
 }
 
 internal fun localChatIds(rows: List<StoredCopyRow>): Map<String, Long> {
@@ -30,9 +41,9 @@ internal fun localChatIds(rows: List<StoredCopyRow>): Map<String, Long> {
 }
 
 /**
- * One group per chat title when a Telegram message is known for the file.
- * Otherwise the Telegram download subfolder (Telegram Audio, Documents, and so on).
- * A Telegram row that is only the cloud copy of a local file is not counted again.
+ * One group per artist and album. A folder or chat name is [TelegramMusicGroup.sourceLabel],
+ * not the group itself. A cloud row that only mirrors a local file is not counted again.
+ * Paths outside a known Telegram tree are omitted, including ordinary Music folders.
  */
 internal fun telegramGroups(
     visible: List<StoredCopyRow>,
@@ -41,60 +52,66 @@ internal fun telegramGroups(
 ): List<TelegramMusicGroup> {
     val links = localChatIds(allRows)
     val counts = LinkedHashMap<String, Int>()
-    val labels = HashMap<String, String>()
+    val artists = HashMap<String, String>()
+    val albums = HashMap<String, String>()
+    val sources = HashMap<String, String>()
     for (row in visible) {
-        if (row.sourceKind == "telegram" && !row.localCopyId.isNullOrBlank()) continue
         val placed = row.telegramGroupOf(links, titles) ?: continue
-        counts[placed.first] = (counts[placed.first] ?: 0) + 1
-        labels[placed.first] = placed.second
+        counts[placed.id] = (counts[placed.id] ?: 0) + 1
+        artists.putIfAbsent(placed.id, placed.artist)
+        albums.putIfAbsent(placed.id, placed.album)
+        val previous = sources[placed.id]
+        sources[placed.id] = when {
+            previous == null -> placed.sourceLabel
+            previous != placed.sourceLabel -> ""
+            else -> previous
+        }
     }
-    return counts.map { (id, count) -> TelegramMusicGroup(id, labels[id].orEmpty(), count) }
-        .sortedWith(compareBy({ it.title.lowercase() }, { it.id }))
+    return counts.map { (id, count) ->
+        TelegramMusicGroup(
+            id = id,
+            title = artists[id].orEmpty(),
+            count = count,
+            album = albums[id].orEmpty(),
+            sourceLabel = sources[id].orEmpty(),
+        )
+    }.sortedWith(compareBy({ it.title.lowercase() }, { it.album.lowercase() }, { it.id }))
 }
 
 internal fun StoredCopyRow.telegramGroupOf(
     links: Map<String, Long>,
     titles: Map<Long, String>,
-): Pair<String, String>? {
+): TelegramPlacement? {
     if (sourceKind == "telegram" && !localCopyId.isNullOrBlank()) return null
-    val chat = chatId ?: links[id]
-    if (chat != null) return "chat:$chat" to titles[chat]?.trim().orEmpty()
-    val folderChat = chatNameFromFolder(relativeFolder, displayPath)
-    if (folderChat != null) return "folder-chat:$folderChat" to folderChat
-    val folder = telegramSubfolderId(this)
-    if (folder != null) return "folder:$folder" to folder
-    if (sourceKind == "telegram" || sourceKind == "telegram_downloaded") return "folder:other" to "other"
-    return null
+    if (!isTelegramSource(sourceKind, displayPath, relativeFolder)) return null
+    val artist = artistDisplay.trim()
+    val album = albumDisplay?.trim().orEmpty()
+    val groupId = "artist:${TextFold.fold(artist)}/album:${TextFold.fold(album)}"
+    val chat = chatId ?: links[this.id]
+    val chatLabel = chat?.let { titles[it]?.trim().orEmpty() }.orEmpty()
+    val sourceLabel = chatLabel.ifBlank { telegramFolderLabel(relativeFolder, displayPath) }
+    return TelegramPlacement(groupId, artist, album, sourceLabel)
 }
 
-internal fun chatNameFromFolder(relativeFolder: String?, displayPath: String?): String? {
+internal fun telegramFolderLabel(relativeFolder: String?, displayPath: String?): String {
+    val source = TelegramDownloadLocations.classify(displayPath.orEmpty())
+        ?: TelegramDownloadLocations.classify(relativeFolder.orEmpty())
     val raw = relativeFolder?.takeIf { it.isNotBlank() } ?: displayPath.orEmpty()
-    val segments = raw.split('/', '\\').filter { it.isNotBlank() }
-    if (segments.isEmpty()) return null
-    val last = segments.last()
-    val extension = last.substringAfterLast('.', "")
-    val name = if ('.' in last && extension.length in 1..5 && extension.none { it.isWhitespace() }) {
-        segments.getOrNull(segments.lastIndex - 1).orEmpty()
-    } else {
-        last
-    }
-    val lower = name.lowercase()
-    if (lower.isEmpty() || lower == "telegram" || lower == "music" || lower == "download" || lower == "downloads") {
-        return null
-    }
-    if (lower.startsWith("telegram ")) return null
-    return name
-}
-
-private fun telegramSubfolderId(row: StoredCopyRow): String? {
-    val source = TelegramDownloadLocations.classify(row.displayPath.orEmpty())
-        ?: TelegramDownloadLocations.classify(row.relativeFolder.orEmpty())
-        ?: return null
-    return when (source.folder) {
-        TelegramFolderKind.Audio -> "audio"
-        TelegramFolderKind.Documents -> "documents"
-        TelegramFolderKind.Files -> "files"
-        TelegramFolderKind.Music -> "music"
-        TelegramFolderKind.Download -> "download"
+    val segments = raw.split('/', '\\').filter { it.isNotBlank() && !it.contains('.') }
+    val leaf = segments.lastOrNull().orEmpty()
+    val lower = leaf.lowercase()
+    val named = lower.isNotEmpty() &&
+        lower != "telegram" &&
+        lower != "cache" &&
+        lower != "files" &&
+        !lower.startsWith("telegram ")
+    if (named) return leaf
+    return when (source?.folder) {
+        TelegramFolderKind.Audio -> "Telegram Audio"
+        TelegramFolderKind.Documents -> "Telegram Documents"
+        TelegramFolderKind.Files -> "Telegram Files"
+        TelegramFolderKind.Music -> "Telegram Music"
+        TelegramFolderKind.Download -> "Telegram"
+        null -> ""
     }
 }

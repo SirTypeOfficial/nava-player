@@ -23,9 +23,6 @@ data class AudioCandidateRecord(
     val lastModifiedMs: Long,
 )
 
-private val TELEGRAM_DATA_ROOT = Regex(
-    """^(?:/storage/|/mnt/|/data/media/).*/Android/data/(org\.telegram\.messenger(?:\.web|\.beta)?)/files/Telegram(?:/.*)?$""",
-)
 
 const val SHIZUKU_PLAYBACK_AUTHORITY: String = "io.github.sirtypeofficial.nava.telegram.audio"
 
@@ -48,25 +45,26 @@ fun availabilityAfterBinderDeath(current: ShizukuAvailability): ShizukuAvailabil
     else -> ShizukuAvailability.NotRunning
 }
 
-/** True only after symlink and `..` resolution. The caller passes the canonical path. */
+/**
+ * True only after symlink and `..` resolution. The caller passes the canonical path.
+ * Accepts a known Telegram tree on device storage (`/storage`, `/mnt`, `/sdcard`, `/data/media`).
+ */
 fun isAllowedTelegramDataPath(canonicalPath: String): Boolean {
     val normalized = canonicalPath.replace('\\', '/')
     if (normalized.indexOf('\u0000') >= 0) return false
     val segments = normalized.split('/')
     if (segments.any { it == "." || it == ".." }) return false
-    return TELEGRAM_DATA_ROOT.matches(normalized)
+    if (!hasDeviceStoragePrefix(segments)) return false
+    return TelegramDownloadLocations.classify(normalized) != null
 }
 
-fun telegramDataRoots(): List<String> {
-    val users = intArrayOf(0, 10, 11, 95, 999)
-    val packages = arrayOf(
-        "org.telegram.messenger",
-        "org.telegram.messenger.web",
-        "org.telegram.messenger.beta",
-    )
-    return users.flatMap { user ->
-        packages.map { pkg -> "/storage/emulated/$user/Android/data/$pkg/files/Telegram" }
-    }
+fun telegramDataRoots(): List<String> = telegramAbsoluteRoots(defaultEmulatedVolumes())
+
+private fun hasDeviceStoragePrefix(segments: List<String>): Boolean {
+    val parts = segments.filter { it.isNotEmpty() }
+    val first = parts.firstOrNull()?.lowercase() ?: return false
+    if (first == "storage" || first == "mnt" || first == "sdcard") return true
+    return first == "data" && parts.getOrNull(1)?.lowercase() == "media"
 }
 
 fun pageAudioCandidates(

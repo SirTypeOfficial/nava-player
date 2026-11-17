@@ -5,9 +5,11 @@ package io.github.sirtypeofficial.nava.local.platform;
 
 import android.os.ParcelFileDescriptor;
 import io.github.sirtypeofficial.nava.local.AudioCandidateRecord;
+import io.github.sirtypeofficial.nava.local.TelegramAudioListingKt;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -17,6 +19,10 @@ import java.util.List;
  */
 public class TelegramDataUserService extends ITelegramDataService.Stub {
     private static final int MAX_PAGE = 400;
+    private final Object cacheLock = new Object();
+    private List<AudioCandidateRecord> cached = Collections.emptyList();
+    private long cachedSince = Long.MIN_VALUE;
+    private int cachedKey = 0;
 
     @Override
     public List<AudioCandidate> listAudioCandidates(
@@ -26,8 +32,20 @@ public class TelegramDataUserService extends ITelegramDataService.Stub {
             int limit
     ) {
         int capped = Math.max(0, Math.min(limit, MAX_PAGE));
-        List<String> roots = rootPaths == null ? Collections.emptyList() : rootPaths;
-        List<AudioCandidateRecord> found = TelegramDataWalk.INSTANCE.list(roots, sinceMillis, offset, capped);
+        List<String> requested = rootPaths == null ? Collections.emptyList() : rootPaths;
+        String[] volumes = new File("/storage").list();
+        List<String> names = volumes == null ? Collections.emptyList() : Arrays.asList(volumes);
+        List<String> roots = TelegramAudioListingKt.mergeTelegramRoots(requested, names);
+        List<AudioCandidateRecord> found;
+        synchronized (cacheLock) {
+            int key = roots.hashCode();
+            if (offset == 0 || cachedKey != key || cachedSince != sinceMillis) {
+                cached = TelegramDataWalk.INSTANCE.collect(roots, sinceMillis);
+                cachedKey = key;
+                cachedSince = sinceMillis;
+            }
+            found = TelegramDataWalk.INSTANCE.page(cached, offset, capped);
+        }
         ArrayList<AudioCandidate> rows = new ArrayList<>(found.size());
         for (AudioCandidateRecord record : found) {
             rows.add(new AudioCandidate(record.getPath(), record.getSizeBytes(), record.getLastModifiedMs()));

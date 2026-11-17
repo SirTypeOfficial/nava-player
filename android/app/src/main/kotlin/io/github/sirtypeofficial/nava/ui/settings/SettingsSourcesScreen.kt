@@ -47,14 +47,17 @@ internal fun SourcesSettingsRoute(
     val saved = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         keepTree(context, uri)
         uri?.let { relativeFolderFromDocumentId(DocumentsContract.getTreeDocumentId(it)) }?.let(onGrantFolder)
+        if (uri != null) onRescan()
     }
     val download = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         keepTree(context, uri)
         uri?.let { relativeFolderFromDocumentId(DocumentsContract.getTreeDocumentId(it)) }?.let(onGrantFolder)
+        if (uri != null) onRescan()
     }
     val media = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         keepTree(context, uri)
         uri?.let { relativeFolderFromDocumentId(DocumentsContract.getTreeDocumentId(it)) }?.let(onGrantFolder)
+        if (uri != null) onRescan()
     }
     SourcesSettingsScreen(
         savedCount = state.telegramSavedCount,

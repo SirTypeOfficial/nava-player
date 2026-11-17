@@ -634,3 +634,20 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Tests: `SettingSegmentsTest` (English and Persian one-line bounds, click selects).
 - Open: not run on a device.
 
+### 2026-11-17 — q4 index local Telegram music and stop miscategorizing folders
+- Root cause (0 songs): Shizuku reported Connected as soon as the binder and permission were up, but the walk only opened `/storage/emulated/{0,10,11,95,999}/Android/data/{messenger,web,beta}/files/Telegram`. On Android 11–14, including HyperOS, official Telegram stores downloaded audio under `Android/media/<package>/Telegram/` (Telegram Audio, Documents, Music). That tree was not a root and `isAllowedTelegramDataPath` rejected it, so the list was empty. Cache, Telegram X (`org.thunderdog.challegram`), and SD-card volumes were also outside the roots. `classify()` returned null for every `Android/data` path, so a file found there was not a Telegram row. MediaStore still sees `Android/media` only when the platform indexed it; `.nomedia` or a scanner that skips another app’s media dir leaves that query empty.
+- Root cause (wrong chats): `telegramGroups` ran on every library row. `chatNameFromFolder` turned the parent of any song into a chat, so `Music/Amir Tataloo`, `Music/CD 1`, and `Music/files` showed up as Telegram. The path classifier was not consulted.
+- Status: implemented on `fix/telegram-local-files`. Gradle was not run (operator runs the gate).
+- Files: `TelegramDownloadLocations.kt`, `TelegramAudioListing.kt`, `ShizukuSource.kt`, `TelegramDataWalk.kt`, `TelegramDataUserService.java` (service version 2), `TelegramMusicGroups.kt`, `DuplicateDetection.kt`, `ExternalLibraryIndexer.kt`, `SettingsSourcesScreen.kt`, `TelegramSectionScreen.kt`, en/fa strings, `docs/features/telegram.md`.
+- Tests: path positives (media, data, cache, web, challegram, SD, Music/Telegram, Download/Telegram Desktop) and negatives (Amir Tataloo, CD 1, files, WhatsApp, DCIM); extension and extension-less sniff; nested listing; empty and unreadable trees; permission is not Connected; dedupe prefers the Telegram row; Telegram groups exclude Music folders. Not run here.
+- Open: not run on a device. Old pins of `folder-chat:` or `chat:` ids no longer match. A scan walks once per refresh; later pages reuse that walk. `Android/data` still needs Shizuku or an existing folder grant. No all-files permission.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+
+### 2026-11-17 — q4 test compile for the Telegram file gate
+- Root cause: `TelegramDownloadLocationsTest` passed the path first. `kotlin.test` takes the message last, so `assertEquals` bound to the `Double` tolerance overload and the file did not compile. `ShizukuAudioTest` treated `org.telegram.plus` as a foreign package; `isAllowedTelegramDataPath` accepts Plus, so the opener ran `error("opened")` and threw `IllegalStateException`. `SourcesShizukuCardTest` imported `assertDoesNotExist` as a top-level function. In Compose UI 1.12 it is a method on `SemanticsNodeInteraction`.
+- Status: done on `fix/telegram-local-files`. `.\gradlew.bat check --console=plain` passed.
+- Files: `TelegramDownloadLocationsTest.kt`, `ShizukuAudioTest.kt`, `SourcesShizukuCardTest.kt`.
+- Tests: `TelegramDownloadLocationsTest`, `ShizukuAudioTest.openerRejectsTraversalSymlinksOtherPackagesAndADeadBinder`, then `check` (unit tests and lint).
+- Open: not run on a device.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+

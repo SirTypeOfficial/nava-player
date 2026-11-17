@@ -46,6 +46,14 @@ class SourcesShizukuCardTest {
     }
 
     @Test
+    fun permissionNeededDoesNotClaimItIsConnected() {
+        show(ShizukuAvailability.PermissionNeeded, songs = 12)
+        compose.onNodeWithText("Permission needed").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Connected", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("cannot list those folders", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun connectedShowsTheSongCountAndRescan() {
         var rescans = 0
         show(ShizukuAvailability.Connected, songs = 4, onRescan = { rescans++ })

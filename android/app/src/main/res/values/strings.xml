@@ -145,12 +145,12 @@
     <string name="sources_grant_saved">Grant Music/Telegram</string>
     <string name="sources_grant_download">Grant Download/Telegram</string>
     <string name="sources_media_title">Other Telegram apps</string>
-    <string name="sources_media_body">Android/media folders from Telegram and other clients. Grant the folder to index it.</string>
+    <string name="sources_media_body">Android/media from Telegram, Telegram Web, and Telegram X. The music library can read it without Shizuku when Android has indexed the files. If the list stays empty, grant the folder. Android/data still needs Shizuku.</string>
     <string name="sources_grant_media">Grant Android/media folder</string>
     <string name="sources_granted">Folder granted</string>
     <string name="sources_needs_grant">Grant needed</string>
     <string name="sources_shizuku_title">Telegram downloads (via Shizuku)</string>
-    <string name="sources_shizuku_body">Optional and read-only. Nava lists music the official Telegram app already saved in its private folder. Nothing is copied or downloaded.\n\n1. Install Shizuku.\n2. On Android 11 and newer, start it with Wireless debugging: Settings, Developer options, Wireless debugging, then pair.\n3. Come back to Nava and grant permission.</string>
+    <string name="sources_shizuku_body">Optional and read-only. Nava lists audio Telegram already saved in Android/media and Android/data (Telegram Audio, Documents, and Music), including an SD card. Nothing is copied or downloaded.\n\n1. Install Shizuku.\n2. On Android 11 and newer, start it with Wireless debugging: Settings, Developer options, Wireless debugging, then pair.\n3. Come back to Nava and grant permission. Until that permission is granted, Nava cannot list those folders.</string>
     <string name="sources_shizuku_status_not_installed">Not installed</string>
     <string name="sources_shizuku_status_not_running">Not running</string>
     <string name="sources_shizuku_status_permission">Permission needed</string>
@@ -549,6 +549,7 @@
     <string name="telegram_folder_files">Telegram Files</string>
     <string name="telegram_folder_music">Telegram Music</string>
     <string name="telegram_folder_download">Telegram</string>
+    <string name="telegram_from_folder">From %1$s</string>
     <string name="hidden_items_title">Hidden items</string>
     <string name="hidden_items_empty">Nothing is hidden</string>
     <string name="hidden_items_none">Nothing hidden</string>
