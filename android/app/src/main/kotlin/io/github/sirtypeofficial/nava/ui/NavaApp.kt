@@ -72,6 +72,7 @@ import io.github.sirtypeofficial.nava.ui.shell.shellStackOwner
 import io.github.sirtypeofficial.nava.local.ShizukuAvailability
 import io.github.sirtypeofficial.nava.local.platform.ShizukuAudioGate
 import io.github.sirtypeofficial.nava.local.platform.localLyricsReader
+import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
 import io.github.sirtypeofficial.nava.ui.access.AndroidDevicePermissions
 import io.github.sirtypeofficial.nava.ui.access.AudioAccess
@@ -101,6 +102,8 @@ import io.github.sirtypeofficial.nava.ui.playlist.rememberPlaylistSnackbar
 import io.github.sirtypeofficial.nava.ui.components.LocalShizukuPlaybackReady
 import io.github.sirtypeofficial.nava.ui.components.reducedMotion
 import io.github.sirtypeofficial.nava.ui.player.MiniPlayer
+import io.github.sirtypeofficial.nava.ui.player.openAudioOutput
+import io.github.sirtypeofficial.nava.ui.player.shareLocalTrack
 import io.github.sirtypeofficial.nava.ui.search.SearchRoute
 import io.github.sirtypeofficial.nava.ui.settings.HIDDEN_ITEMS_ROUTE
 import io.github.sirtypeofficial.nava.ui.settings.HiddenItemsRoute
@@ -118,7 +121,6 @@ private const val TELEGRAM_MUSIC = "library/telegram"
 private const val SETTINGS = "settings"
 private const val TELEGRAM = "settings/telegram"
 private const val TELEGRAM_KEYS = "settings/telegram/keys"
-private const val NOW = "now"
 
 @Composable
 fun NavaApp(openNowPlayingRequest: Int = 0) {
@@ -129,10 +131,9 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
     var foldersScroll by remember { mutableIntStateOf(0) }
     var searchScroll by remember { mutableIntStateOf(0) }
     var searchFocus by remember { mutableIntStateOf(0) }
+    var sheetOpen by remember { mutableStateOf(false) }
     LaunchedEffect(openNowPlayingRequest) {
-        if (openNowPlayingRequest > 0) {
-            nav.navigate(NOW) { launchSingleTop = true }
-        }
+        if (openNowPlayingRequest > 0) sheetOpen = true
     }
     val koin = remember { GlobalContext.get() }
     val nowPlaying = viewModel {
@@ -196,8 +197,6 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
     } == true
     val lyricsState by nowPlaying.lyrics.collectAsStateWithLifecycle()
     val routes = nav.shellRoutes()
-    val route = routes.lastOrNull()
-    val onNowPlaying = route == NOW
     val reduced = reducedMotion()
     val fade = tween<Float>(if (reduced) 0 else 200)
     CompositionLocalProvider(
@@ -207,15 +206,11 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
     SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
     val sharedScope = this
     val density = LocalDensity.current
-    val showMini = !onNowPlaying && playerState.hasTrack
+    val showMini = !sheetOpen && playerState.hasTrack
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val fallbackChrome = if (onNowPlaying) {
-        0.dp
-    } else {
-        navInset + NavaTokens.Space.s12 + 64.dp + if (showMini) 72.dp + NavaTokens.Space.s8 else 0.dp
-    }
+    val fallbackChrome = navInset + NavaTokens.Space.s12 + 64.dp + if (showMini) 72.dp + NavaTokens.Space.s8 else 0.dp
     var measuredChrome by remember { mutableStateOf(0.dp) }
-    val chromePad = if (onNowPlaying) 0.dp else maxOf(fallbackChrome, measuredChrome)
+    val chromePad = maxOf(fallbackChrome, measuredChrome)
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -420,46 +415,8 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                     onBack = { nav.popBackStack() },
                 )
             }
-            composable(
-                route = NOW,
-                enterTransition = { fadeIn(fade) },
-                exitTransition = { fadeOut(fade) },
-                popEnterTransition = { fadeIn(fade) },
-                popExitTransition = { fadeOut(fade) },
-            ) {
-                NowPlayingScreen(
-                    state = playerState,
-                    onBack = { nav.popBackStack() },
-                    onToggle = nowPlaying::toggle,
-                    onPrevious = nowPlaying::previous,
-                    onNext = nowPlaying::next,
-                    onSeek = nowPlaying::seekTo,
-                    onShuffle = nowPlaying::setShuffle,
-                    onRepeat = nowPlaying::cycleRepeat,
-                    onJump = nowPlaying::jumpTo,
-                    onMove = nowPlaying::move,
-                    onRemove = nowPlaying::removeAt,
-                    onRetry = nowPlaying::retry,
-                    onFavorite = nowPlaying::toggleFavorite,
-                    onPlayNext = nowPlaying::playNextAt,
-                    onAddToQueue = nowPlaying::addToQueueAt,
-                    sleepActions = SleepTimerActions(
-                        startMinutes = nowPlaying::startSleepMinutes,
-                        startEndOfTrack = nowPlaying::startSleepEndOfTrack,
-                        setFade = nowPlaying::setSleepFade,
-                        extend = nowPlaying::extendSleep,
-                        cancel = nowPlaying::cancelSleep,
-                    ),
-                    lyrics = lyricsState,
-                    onShowLyrics = nowPlaying::showLyrics,
-                    onHideLyrics = nowPlaying::hideLyrics,
-                    sharedTransitionScope = sharedScope,
-                    animatedVisibilityScope = this,
-                )
-            }
         }
-        if (!onNowPlaying) {
-            Column(
+        Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .onSizeChanged { size ->
@@ -471,13 +428,13 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                 verticalArrangement = Arrangement.spacedBy(NavaTokens.Space.s8),
             ) {
                 AnimatedVisibility(
-                    visible = playerState.hasTrack,
+                    visible = showMini,
                     enter = fadeIn(fade),
                     exit = fadeOut(fade),
                 ) {
                     MiniPlayer(
                         state = playerState,
-                        onOpen = { nav.navigate(NOW) { launchSingleTop = true } },
+                        onOpen = { sheetOpen = true },
                         onToggle = nowPlaying::toggle,
                         onPrevious = nowPlaying::previous,
                         onNext = nowPlaying::next,
@@ -505,15 +462,65 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                 )
             }
         }
+        AnimatedVisibility(
+            visible = sheetOpen,
+            modifier = Modifier.fillMaxSize(),
+            enter = fadeIn(fade),
+            exit = fadeOut(fade),
+        ) {
+            NowPlayingScreen(
+                state = playerState,
+                onBack = { sheetOpen = false },
+                onToggle = nowPlaying::toggle,
+                onPrevious = nowPlaying::previous,
+                onNext = nowPlaying::next,
+                onSeek = nowPlaying::seekTo,
+                onShuffle = nowPlaying::setShuffle,
+                onRepeat = nowPlaying::cycleRepeat,
+                onJump = nowPlaying::jumpTo,
+                onMove = nowPlaying::move,
+                onRemove = nowPlaying::removeAt,
+                onRetry = nowPlaying::retry,
+                onFavorite = nowPlaying::toggleFavorite,
+                onPlayNext = nowPlaying::playNextAt,
+                onAddToQueue = nowPlaying::addToQueueAt,
+                sleepActions = SleepTimerActions(
+                    startMinutes = nowPlaying::startSleepMinutes,
+                    startEndOfTrack = nowPlaying::startSleepEndOfTrack,
+                    setFade = nowPlaying::setSleepFade,
+                    extend = nowPlaying::extendSleep,
+                    cancel = nowPlaying::cancelSleep,
+                ),
+                lyrics = lyricsState,
+                onShowLyrics = nowPlaying::showLyrics,
+                onHideLyrics = nowPlaying::hideLyrics,
+                onOpenAlbum = { id ->
+                    sheetOpen = false
+                    nav.navigate(albumRoute(id))
+                },
+                onOpenArtist = { id ->
+                    sheetOpen = false
+                    nav.navigate(artistRoute(id))
+                },
+                onAddToPlaylist = {
+                    playerState.copyId?.let { songController.open(CopyId(it)) }
+                },
+                onShare = { context.shareLocalTrack(playerState.mediaStoreId, playerState.documentUri) },
+                onAudioOutput = { context.openAudioOutput() },
+                onSpeed = nowPlaying::setSpeed,
+                onPitch = nowPlaying::setPitch,
+                sharedTransitionScope = sharedScope,
+                animatedVisibilityScope = this,
+            )
+        }
         SongActionsHost(songActions, playlistSnackbar)
         SnackbarHost(
             hostState = playlistSnackbar,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = if (onNowPlaying) NavaSpacing.lg else chromePad + NavaTokens.Space.s8),
+                .padding(bottom = if (sheetOpen) NavaSpacing.lg else chromePad + NavaTokens.Space.s8),
         )
         }
-    }
     }
     }
 }

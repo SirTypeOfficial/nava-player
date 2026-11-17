@@ -66,4 +66,13 @@ class LyricsParseTest {
         val plain = parseLrc("Hello\nWorld")!!.lines
         assertEquals(-1, currentLineIndex(plain, 0))
     }
+
+    @Test
+    fun currentLineIndexBeforeFirstAndAfterLast() {
+        val lines = parseLrc("[00:01.00]Only")!!.lines
+        assertEquals(-1, currentLineIndex(lines, 0))
+        assertEquals(-1, currentLineIndex(lines, 999))
+        assertEquals(0, currentLineIndex(lines, 1_000))
+        assertEquals(0, currentLineIndex(lines, Long.MAX_VALUE))
+    }
 }

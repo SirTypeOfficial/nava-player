@@ -23,7 +23,7 @@ A sidecar wins over embedded text. Extracted tag text is capped at 64 KiB. The l
 
 ## Now Playing
 
-The Lyrics control sits beside favorite. The sheet uses the artwork accent on the active line and as a short gradient. Synced lyrics highlight the current line and scroll it into view; both the colour change and the scroll are instant when the animator scale is off. Tapping a synced line seeks. Unsynced lyrics scroll without a highlight. Each line uses the content text direction, so Persian and English can share a song.
+Lyrics open over the Now Playing sheet. The current synced line is large, bold, and full opacity in the on-colour. Other lines are smaller, at reduced opacity, and slightly blurred on API 31 and newer. Auto-scroll keeps the active line about one third of the way down the list. Tapping a synced line seeks. If the listener scrolls the list, auto-follow waits three seconds before it takes over again. Plain lyrics only scroll. Reduce motion skips the blur and jumps to the active line instead of animating. Each line uses the content text direction, so Persian and English can share a song.
 
 Empty state title: "No lyrics found". Hint: put a `.lrc` file next to the song, with the same name. English and Persian, with content descriptions on the control, the close button, and seekable lines.
 
@@ -34,6 +34,9 @@ Empty state title: "No lyrics found". Hint: put a `.lrc` file next to the song, 
 - `LocalLyricsReaderTest` — sidecar wins, oversized sidecar falls back, Telegram skips the read.
 - `LyricsCacheTest` — a stored miss and LRU eviction.
 - `NowPlayingViewModelTest` — load, cache, track change, plain text, empty, Telegram.
+- `PlayerSheetLogicTest` — active-line follow pause, artwork swipe including right-to-left, and the menu.
+- `NowPlayingSheetTest` — the sheet opens from the mini player, back closes it, and the three bottom buttons stay labelled at a large font scale.
+- `LyricsParseTest.currentLineIndexBeforeFirstAndAfterLast` — playhead before the first stamp and after the last line.
 
 ## Still open
 

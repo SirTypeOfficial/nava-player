@@ -18,6 +18,7 @@ import io.github.sirtypeofficial.nava.player.QueueOrigin
 import io.github.sirtypeofficial.nava.player.RepeatMode
 import io.github.sirtypeofficial.nava.player.SleepTimer
 import io.github.sirtypeofficial.nava.player.SleepTimerMode
+import io.github.sirtypeofficial.nava.settings.AudioSettings
 import io.github.sirtypeofficial.nava.settings.Lyrics
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.SleepTimerPreference
@@ -66,6 +67,14 @@ data class NowPlayingUiState(
     val sleepDeadlineEpochMs: Long? = null,
     val sleepFade: Boolean = false,
     val sleepPreference: SleepTimerPreference = SleepTimerPreference(),
+    val copyId: String? = null,
+    val source: SourceKind = SourceKind.MediaStore,
+    val albumLibraryId: String? = null,
+    val artistLibraryId: String? = null,
+    val mediaStoreId: Long? = null,
+    val documentUri: String? = null,
+    val speed: Float = 1f,
+    val pitch: Float = 1f,
 )
 
 data class SleepTimerActions(
@@ -105,6 +114,7 @@ class NowPlayingViewModel(
     private var playingCopyId: String? = null
     private var playingSource: SourceKind = SourceKind.MediaStore
     private var playingPath: String = ""
+    private var audio = AudioSettings()
 
     init {
         viewModelScope.launch {
@@ -144,6 +154,12 @@ class NowPlayingViewModel(
                     if (!sleepPreferenceTouched) {
                         _state.value = _state.value.copy(sleepPreference = incoming)
                     }
+                }
+            }
+            viewModelScope.launch {
+                settingsRepository.audioSettings.collect { incoming ->
+                    audio = incoming
+                    _state.value = _state.value.copy(speed = incoming.speed, pitch = incoming.pitch)
                 }
             }
         }
@@ -211,6 +227,20 @@ class NowPlayingViewModel(
     fun extendSleep() = sleep.extend()
 
     fun cancelSleep() = sleep.cancel()
+
+    fun setSpeed(speed: Float) = writeAudio { it.copy(speed = speed) }
+
+    fun setPitch(pitch: Float) = writeAudio { it.copy(pitch = pitch) }
+
+    private fun writeAudio(block: (AudioSettings) -> AudioSettings) {
+        val repository = settings ?: return
+        val next = block(audio)
+        audio = next
+        _state.value = _state.value.copy(speed = next.speed, pitch = next.pitch)
+        viewModelScope.launch {
+            withContext(ioDispatcher) { repository.setAudioSettings(next) }
+        }
+    }
 
     fun showLyrics() = refreshLyrics(opening = true)
 
@@ -318,7 +348,7 @@ class NowPlayingViewModel(
         currentCluster = cluster
         currentSource = if (row?.copy?.source == SourceKind.Telegram) FavoriteSource.Telegram else FavoriteSource.Local
         noteTrack(current?.copyId?.value, row)
-        val sleep = _state.value
+        val previous = _state.value
         return NowPlayingUiState(
             hasTrack = current != null,
             title = row?.copy?.title.orEmpty(),
@@ -333,10 +363,18 @@ class NowPlayingViewModel(
             currentIndex = index,
             mediaStoreAlbumId = row?.mediaStoreAlbumId,
             favorite = cluster != null && cluster in favoriteKeys,
-            sleepMode = sleep.sleepMode,
-            sleepDeadlineEpochMs = sleep.sleepDeadlineEpochMs,
-            sleepFade = sleep.sleepFade,
-            sleepPreference = sleep.sleepPreference,
+            sleepMode = previous.sleepMode,
+            sleepDeadlineEpochMs = previous.sleepDeadlineEpochMs,
+            sleepFade = previous.sleepFade,
+            sleepPreference = previous.sleepPreference,
+            copyId = current?.copyId?.value,
+            source = row?.copy?.source ?: sourceHint(current?.copyId?.value),
+            albumLibraryId = row?.albumLibraryId,
+            artistLibraryId = row?.artistLibraryId,
+            mediaStoreId = row?.mediaStoreId,
+            documentUri = row?.documentUri,
+            speed = previous.speed,
+            pitch = previous.pitch,
             queue = playerState.queue.mapIndexed { itemIndex, entry ->
                 val song = library[entry.copyId.value]
                 QueueItemUi(

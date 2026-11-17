@@ -18,6 +18,8 @@ States: playing, paused, buffering (toggle slot shows a 24 dp progress circle an
 
 The bar is a floating glass pill (`NavaShapes.pill`) just above the navigation pill. Its surface is the theme surface mixed toward the artwork accent (`miniPlayerFill`, capped by `tintKeepingContrast`). At the default glass intensity the fill is about 70% alpha with a 1 dp hairline, animated over `NavaMotion.emphasizedMs`. On API 31 the glass fill is also blurred. Below API 31 the same scrim is used and the blur is omitted (`glassLayers`). A 2 dp progress line uses the accent only when that color meets 3:1 on the tinted surface. Play/pause and next are visible; previous is a swipe toward the layout start and an accessibility action. A swipe toward the layout end skips next. The pill springs back. The artwork is a shared element (`SharedTransitionLayout`, Compose 1.12) into Now Playing. Artwork corners use `NavaShapes.medium`.
 
+Now Playing is a full-screen sheet, not a route. The drag handle, artwork swipe, transport row, and the Lyrics, audio output, and queue buttons are at least 48 dp. The artwork corner is `NavaShapes.large`. System back closes the sheet.
+
 The navigation pill uses the same glass tokens: Home, Library, and Folders, with the selected item in the accent tint, and a separate round Search button. Settings is a gear on Home and Library.
 
 ## TrackRow

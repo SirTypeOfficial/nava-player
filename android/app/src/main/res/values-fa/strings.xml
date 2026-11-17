@@ -378,6 +378,13 @@
     <string name="settings_none">هیچ</string>
     <string name="action_sleep_timer">تایمر خواب</string>
     <string name="action_lyrics">متن ترانه</string>
+    <string name="action_audio_output">خروجی صدا</string>
+    <string name="action_player_menu">بیشتر</string>
+    <string name="action_go_to_album">رفتن به آلبوم</string>
+    <string name="action_go_to_artist">رفتن به هنرمند</string>
+    <string name="action_share">اشتراک‌گذاری</string>
+    <string name="action_speed_pitch">سرعت و زیروبم</string>
+    <string name="cd_player_handle">برای بستن به پایین بکشید</string>
     <string name="lyrics_title">متن ترانه</string>
     <string name="lyrics_close">بستن متن ترانه</string>
     <string name="lyrics_empty_title">متن ترانه پیدا نشد</string>
