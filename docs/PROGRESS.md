@@ -419,6 +419,14 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: operator re-runs the gate.
 - Operator: `.\gradlew.bat :android:app:testFossDebugUnitTest --tests "io.github.sirtypeofficial.nava.ui.shell.ShellBackStackTest" --console=plain`
 
+### 2026-11-17 — p43 show Telegram downloads without signing in
+- Root cause: `MediaStoreMusicSource` only reads MediaStore. Telegram writes `.nomedia` under Music/Telegram, Download/Telegram, and Telegram, so those files never become MediaStore rows. The old grant only added a folder to the include list and still filtered MediaStore. There was no document walk, so extension-less files and skipped folders stayed invisible. `Android/data/org.telegram.messenger` is app-private on Android 11+ and is not grantable on 13+, which is why about 30 GB stays invisible until Shizuku (p48). `NavaApplication` started TDLib only with credentials or a prior session, but the library still depended on MediaStore, so a later sync could call `downloadFile` because `TelegramLocalMatcher` never saw the files.
+- Status: implemented in source. Gradle was not run (operator runs the gate). Room schema export `7.json` is written by the compiler on that build and should be committed if it appears.
+- Files: `ExternalAudioIndex`, `AudioMagic`, `CreditGroups`, `TelegramFileTitle`, `ExternalAudioSource`, `SafAudioSource`, `ExternalLibraryIndexer`, Room `source_id` migration 6→7, Settings Sources, Home card, library unknown filter. English and Persian.
+- Tests: `AudioMagicTest`, `TelegramFileTitleTest`, `CreditGroupsTest`, `ExternalAudioIndexTest`, `ExternalLibraryIndexTest`, `ExternalLibraryIndexerTest`, plus link/dedup cases in `TelegramLibrarySyncTest` and `DuplicateDetectionTest`.
+- Open: embedded artwork bytes are not stored (year and track number are). Android/data stays for p48. Exclude of a parent folder still hides Music/Telegram.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+
 
 - Operator note (2026-11-17): root cause of the last red test — it called NavController.popBackStack() at the Home root, which empties the graph; on a device NavHost's back handler is disabled there and the Activity finishes. The test now models system back (pop only when previousBackStackEntry != null). The manual tab-state rewrite was reverted to the standard saveState/restoreState version.
 

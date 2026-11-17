@@ -28,7 +28,7 @@ A matching local copy is stored as `source_kind = telegram_downloaded`. Playback
 
 On Android 11 and later, MediaStore indexes audio under `Android/media/<package>/...`. Nava reads `RELATIVE_PATH` on API 29+ and `DATA` on older releases. Files there with an `audio/*` MIME type are included even when `IS_MUSIC` is 0, which is common for `Telegram Documents`. The library minimum duration still applies. `Android/data` is not readable.
 
-Settings > Library has **Find music downloaded by Telegram**. It opens the existing folder picker with `DocumentsContract.EXTRA_INITIAL_URI` aimed at `primary:Android/media/org.telegram.messenger/Telegram`. The grant is persisted, and the picked folder is added to included folders the same way the include picker works. There is no separate onboarding screen. There is no SAF document walker yet: files MediaStore cannot see stay invisible until a later scan of the granted tree. The classifier already accepts SAF document ids, so that scan can tag them without a second set of rules.
+Settings > Library has **Find music downloaded by Telegram**. It opens the existing folder picker with `DocumentsContract.EXTRA_INITIAL_URI` aimed at `primary:Android/media/org.telegram.messenger/Telegram`. The grant is persisted, and the picked folder is added to included folders the same way the include picker works. There is no separate onboarding screen. Settings > Sources also grants `Music/Telegram`, `Download/Telegram`, and an Android/media Telegram folder. A granted tree is walked with `DocumentsContract` off the main thread. Audio is accepted by MIME type or by magic bytes, tagged from the content URI, and stored as `telegram_downloaded` with a `source_id`. Unchanged documents (id, size, last-modified) are not opened again. Playback uses that content URI. `Android/data` is still not granted here.
 
 ## Matching
 
@@ -64,6 +64,6 @@ Matching reads size, duration, title, performer, and file name already stored fo
 ## Limitations
 
 - A linked MediaStore URI is not probed for readability. After the file disappears, the next Telegram sync clears the link if the size query no longer returns it.
-- `Android/data` stays out of reach.
+- `Android/data` stays out of reach. Official Telegram keeps most downloads there, and that tree is not grantable. A later Shizuku source plugs into `source_id` (`shizuku`). The Sources screen reserves that card and does not read the folder.
 - Adding the Telegram folder to an empty include list limits the next scan to included folders. Leave the include list empty to keep scanning the whole library; MediaStore already sees Telegram audio under `Android/media`.
 - Ambiguous matches are not linked, so those tracks can still download.

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Music Telegram already saved on this device shows up without signing in. Settings, Sources lists Music/Telegram and Download/Telegram, other Telegram apps under Android/media, and a placeholder for private downloads. Home can open that screen once. Songs can filter to tracks with no artist or album. English and Persian.
 - The first launch asks for music access before Home: “Nava needs access to your music”, then one Allow button. If access is still missing, Home and Library show the same request. A full rescan is in the Library menu and in Settings, Library & folders, with Cancel, “Scanning… N songs”, and “Found N songs”. Settings, Library & folders, Scan report shows the last scan time and how many rows were seen, dropped, and kept. Pull down on Songs to scan again. English and Persian.
 - Corner radius, glass strength, and motion follow theme tokens. The default navigation pill, Search button, and mini player look the same. On Android 11 and earlier the glass surface stays translucent and is not blurred.
 
