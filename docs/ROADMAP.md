@@ -19,6 +19,7 @@ Feature specs for work that is not finished live in `docs/features/`. There is n
 | 0.6.0 | Playlists | Done (shipped in 0.4.0). Test APK planned from master |
 | 0.7.0 | Premium UI | Done |
 | 0.8.0 | Octave-style redesign, folders & themes | Done |
+| 0.8.1 | Library scan, Telegram files, Home and polish | Done |
 | 0.9.0 | Hardening / RC | Next |
 | 1.0.0 | Sellable | Later |
 
@@ -158,6 +159,15 @@ The settings surface is already on master. This milestone does not rebuild it.
 - Library folder include and exclude, and minimum duration, shipped in 0.5.0. Playback, appearance, privacy, and About shipped with that release. The privacy policy screen is on master in `[Unreleased]`.
 
 Appearance (0.3.0) and the `gms` crash-report switch (0.3.x) are already shipped. 0.8 groups them with the controls above.
+
+## 0.8.1 — Library scan, Telegram files, Home and polish — Done
+
+Released 2026-11-17 (versionCode 10).
+
+- Home opens with Continue listening, then pinned folders, and later shelves are omitted when empty. Folders show a cover, song count, and parent path. Coming back to Home keeps the shelves.
+- Telegram sign-in is hidden. Music already saved by Telegram apps stays in the library and plays locally.
+- Titles and artists hide promo text on screen. A large library shows the first saved songs while the scan continues.
+- Queue swipe, like animation, empty lyrics, resume after a force-stop, Sources back, and one-line setting labels are fixed. English and Persian.
 
 ## 0.9.0 — Hardening / RC — Next
 

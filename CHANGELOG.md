@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-11-17
+
 ### Changed
 - Home opens with Continue listening, then pinned folders, recently played, new songs from Telegram, songs added on the phone, most played, your top artists, and songs you have not heard in a while. A shelf with nothing to show is left out. An empty library shows a scan card with permission, Shizuku when it can help, and the live scan count. Library is for browsing: Liked Songs, playlists, artists, albums, songs, and Telegram. The Folders tab shows each folder with its cover, song count, and parent path, so two folders named Music stay distinct. English and Persian.
 - Telegram sign-in is hidden in this version. Phone, QR, custom API keys, and chat selection stay in the app and are not shown. Music already saved by Telegram on the phone stays in the library. English and Persian.

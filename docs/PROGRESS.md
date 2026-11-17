@@ -722,3 +722,11 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: not run on a device.
 - Operator: `.\gradlew.bat check --console=plain`
 
+### 2026-11-17 — q8 Release 0.8.1
+- Status: release notes cut on `chore/release-0.8.1`. Gradle was not run (operator runs the gate). No tag and no GitHub Release.
+- Files: `android/app/build.gradle.kts` (0.8.1 / 10); `CHANGELOG.md` (`[Unreleased]` moved into `[0.8.1] - 2026-11-17`); `fastlane/metadata/android/{en-US,fa-IR}/changelogs/10.txt`; `docs/ROADMAP.md` (0.8.1 Done, 0.9.0 still Next); `docs/PROGRESS.md`.
+- q2 performance (from the progressive-scan block; no newer measurement): Before, the first row appeared only after the full tag pass (owner: never finished, 8,643 songs). After, the first page is 150 rows before any tag IO. The host line `progressive-scan firstPageMs=… totalMs=… rows=5000` from `ProgressiveInsertTimingTest` was not copied into that block. Device cold start is still not measured.
+- Tests: none added. `StoreMetadataTest` reads `versionCode` and requires `changelogs/10.txt` in both locales, at most 500 code points, and no GramMusic under `fastlane/`. Not run here.
+- Open: operator tags `v0.8.1` after merge. Same upload key in `~/.nava-keys/`. Do not publish a GitHub Release.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+
