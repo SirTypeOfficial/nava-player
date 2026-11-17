@@ -135,6 +135,10 @@ Jump back in uses equal-width pairs (`weight(1f)` inside a full-width `Row`), 56
 
 Search browse tiles are 96 dp, two columns, 8 dp gaps, rounded with `NavaRadius.small`. Fill colors come from `ThemeAccentSwatches`. The label is black or white from `labelIsBlack`.
 
+## Glass sort menu
+
+`GlassSortMenu` replaces a sort dropdown. The button is the existing Sort action. The menu is a `GlassSurface` (Nava glass tokens: scrim below API 31, blur from API 31). Each option is at least 48 dp, shows an accent check when it is the current choice, and sets `selected` plus a state description (Selected / Not selected). An ascending/descending row toggles direction. Changing either value is the caller's job, including scrolling a song list back to the top.
+
 ## States that are not separate components
 
 Loading: Material circular progress, 48 dp, centered, `contentDescription` "Loading".

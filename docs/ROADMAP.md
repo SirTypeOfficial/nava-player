@@ -134,7 +134,7 @@ Spec: [docs/PRODUCT_SPEC.fa.md](PRODUCT_SPEC.fa.md).
 | p33 | Now Playing sheet and synced lyrics | Done |
 | p33b | Lyrics source: offline only, or offline plus LRCLIB | Done |
 | p34 | Queue redesign | Done |
-| p35 | Library and Home redesign | Next |
+| p35 | Library and Home redesign | Done |
 | p36 | Track context sheet | Next |
 | p37 | Row swipe actions and card-style Settings | Next |
 | p38 | Go to folder and Jump to now playing | Next |

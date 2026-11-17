@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Library opens with a Liked Songs tile that shows how many songs you have liked, then a list for Playlists, Artists, Albums, Songs, Folders, Telegram, and Recently played. The top of that screen is reserved for pinned folders. English and Persian.
 - The queue has Shuffle, Repeat, Autoplay, and Stop at end of queue. Autoplay is on until you turn it off. Off stops when this list ends. Stop at end of queue stops after the last queued song, even if Repeat is set to all, and then turns itself off. The queue shows Now playing, Next in queue, and Continuing from the album, playlist, or folder you started, with Save and Clear. Save makes a playlist in the order you see; Clear drops the rest of that list and keeps the current song. English and Persian.
 - Settings, Playback, Lyrics source stays Offline only until you choose Offline + online (LRCLIB). Online lookup runs only when the song has no lyrics on the device. It sends the title, artist, album, and duration to lrclib.net, saves the result on the device, and the lyrics view credits LRCLIB. A network failure stays on the empty lyrics screen. English and Persian.
 - Now Playing opens as a full-screen sheet from the mini player. Drag the handle down, or go back, to close it. Swipe the cover for the next or previous song. Lyrics, audio output, and the queue are the bottom row. The more menu has the sleep timer, album, artist, playlist, share for a song on the phone, and speed and pitch. Synced lyrics keep the current line large and follow playback; tap a line to jump there. English and Persian.
@@ -18,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Corner radius, glass strength, and motion follow theme tokens. The default navigation pill, Search button, and mini player look the same. On Android 11 and earlier the glass surface stays translucent and is not blurred.
 
 ### Changed
+- Sorting songs uses a glass menu. The chosen order has a check, and a switch flips ascending and descending. Play count and Last played are saved with the other song orders. Changing the sort still returns the list to the top. Folders uses the same menu for its existing orders. English and Persian.
 - The bottom bar is a floating glass pill: Home, Library, and Folders, with a separate Search button. Settings is a gear on the Home and Library top bars. The mini player floats above that pill, tinted from the artwork, and a sideways swipe skips toward the layout end or start. English and Persian.
 - Hide duplicates is on unless you turned it off. A new install, and an install that never stored the switch, hide extra copies. A switch you set to off stays off.
 - The Songs list returns to the top when the sort or the Telegram filter changes. Opening the list again keeps the place you had scrolled to.

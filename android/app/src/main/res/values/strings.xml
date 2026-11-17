@@ -43,6 +43,10 @@
     <string name="sort_duration">Duration</string>
     <string name="sort_file_name">File name</string>
     <string name="sort_folder">Folder</string>
+    <string name="sort_play_count">Play count</string>
+    <string name="sort_last_played">Last played</string>
+    <!-- context: library home, the favourites tile -->
+    <string name="library_liked_songs">Liked Songs</string>
     <string name="sort_name_az">Name A–Z</string>
     <string name="sort_name_za">Name Z–A</string>
     <string name="sort_song_count">Song count</string>

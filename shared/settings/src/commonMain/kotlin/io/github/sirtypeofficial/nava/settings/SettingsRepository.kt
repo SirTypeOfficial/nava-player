@@ -124,7 +124,17 @@ fun resolveReduceMotion(mode: ReduceMotionMode, animatorScale: Float): Boolean =
     ReduceMotionMode.FollowSystem -> animatorScale <= 0f
 }
 
-enum class SongSortField { Title, Artist, Album, DateAdded, Duration, FileName, Folder }
+enum class SongSortField {
+    Title,
+    Artist,
+    Album,
+    DateAdded,
+    PlayCount,
+    Duration,
+    LastPlayed,
+    FileName,
+    Folder,
+}
 
 enum class FolderSort { NameAsc, NameDesc, SongCount, RecentlyAdded }
 
@@ -140,7 +150,9 @@ fun SongSortField.storageKey(): String = when (this) {
     SongSortField.Artist -> "artist"
     SongSortField.Album -> "album"
     SongSortField.DateAdded -> "date_added"
+    SongSortField.PlayCount -> "play_count"
     SongSortField.Duration -> "duration"
+    SongSortField.LastPlayed -> "last_played"
     SongSortField.FileName -> "file_name"
     SongSortField.Folder -> "folder"
 }
@@ -149,7 +161,9 @@ fun songSortFieldOf(value: String?): SongSortField = when (value) {
     "artist" -> SongSortField.Artist
     "album" -> SongSortField.Album
     "date_added" -> SongSortField.DateAdded
+    "play_count" -> SongSortField.PlayCount
     "duration" -> SongSortField.Duration
+    "last_played" -> SongSortField.LastPlayed
     "file_name" -> SongSortField.FileName
     "folder" -> SongSortField.Folder
     else -> SongSortField.Title

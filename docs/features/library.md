@@ -1,6 +1,12 @@
 # Library
 
-Milestone: 0.7.0. The Folders tab and folder sort landed in p29. Song, album, and artist browsing already shipped.
+Milestone: 0.7.0. The Folders tab and folder sort landed in p29. Song, album, and artist browsing already shipped. The Library tab home (Liked Songs tile and icon list) and the glass song-sort menu landed in p35.
+
+## Library home
+
+The Library tab opens a home, not a tab. A slot at the very top is reserved for pinned folders (filled in p39). Under it, a large gradient tile shows Liked Songs (Persian: آهنگ‌های پسندیده) and the favourites count. Tapping it opens Favorites.
+
+The icon list under the tile is Playlists, Artists, Albums, Songs, Folders, Telegram, and Recently played. Each row has a tinted icon, the title, a count, and a chevron. Playlists, Artists, Albums, Songs, and Folders open the existing tab screens, which keep their tab row. Telegram opens the Telegram groups screen. Recently played opens that smart playlist. Counts follow the visible library: songs, albums, artists, folders allowed by the Music folders rules, Telegram songs, user playlists, favourites still in the library, and songs that have a play on their cluster.
 
 ## Tabs
 
@@ -19,7 +25,7 @@ Tapping a folder opens its songs, sorted by file name so that 2 comes before 10.
 
 ## Song sort
 
-The Songs tab sort menu adds Folder. Songs are ordered by folder path, then by file name. While Folder is selected, a header with the folder name starts each group. This choice is stored with the other song sorts.
+The Songs tab sort menu is a glass popover. It lists Title, Artist, Album, Date added, Play count, Duration, Last played, File name, and Folder. The selected row has an accent check. A separate control switches ascending and descending. Play count and last played come from `play_stats` on the cluster. A song with no stat stays last in both directions. Equal values are ordered by title. Folder still orders by folder path, then by file name, and a header with the folder name starts each group. The choice is stored with the other song sorts. Changing it returns the list to the top. Albums and artists have no sort menu. The Folders tab uses the same glass popover for its existing name, count, and recently added choices.
 
 ## Hidden items
 
@@ -49,7 +55,10 @@ A blank artist or album, and the MediaStore text “&lt;unknown&gt;”, is shown
 
 - `LibraryFoldersTest` — counts, newest song, distinct covers, include/exclude, name and count sorts, natural file-name order, group headers.
 - `LibraryFoldersPagingTest` — the Folders tab shows a folder supplied as a page.
-- `LibraryViewModelTest` — the Folders tab, excluded folders, and saved folder and song sorts.
-- `SettingsRepositoryTest.nextUpAndSongSortRoundTrip` — folder sort and the Folder song sort survive a restart.
+- `LibraryViewModelTest` — the Folders tab, excluded folders, saved folder and song sorts, icon-list counts, and play-count order.
+- `LibrarySongSortTest` — play count and last played, ties by title, missing stats last.
+- `LibraryHomeTest` — the Liked Songs tile, the reserved pinned-folders slot, and each icon-list destination.
+- `LibrarySortMenuTest` — glass sort options are selectable and expose a state description.
+- `SettingsRepositoryTest.nextUpAndSongSortRoundTrip` — folder sort, the Folder song sort, play count, and last played survive a restart.
 - `HiddenLibraryTest` — hide, unhide, a folder covering subfolders, search, Home, smart playlists, and a playlist row that stays stored.
 - `TelegramMusicGroupsTest` — chat title versus download subfolder.

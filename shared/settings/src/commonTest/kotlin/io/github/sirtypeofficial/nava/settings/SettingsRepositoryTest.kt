@@ -164,6 +164,10 @@ class SettingsRepositoryTest {
         repository.setSongSort(SongSort(SongSortField.Folder, descending = false))
         assertEquals(FolderSort.SongCount, repository.folderSort.first())
         assertEquals(SongSort(SongSortField.Folder, descending = false), repository.songSort.first())
+        repository.setSongSort(SongSort(SongSortField.PlayCount, descending = true))
+        assertEquals(SongSort(SongSortField.PlayCount, descending = true), repository.songSort.first())
+        repository.setSongSort(SongSort(SongSortField.LastPlayed, descending = false))
+        assertEquals(SongSort(SongSortField.LastPlayed, descending = false), repository.songSort.first())
     }
 
     @Test

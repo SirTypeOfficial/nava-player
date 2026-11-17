@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.paging.Pager
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import io.github.sirtypeofficial.nava.library.ClusterPlayStat
 import io.github.sirtypeofficial.nava.library.LibraryPaging
 import io.github.sirtypeofficial.nava.library.LibraryQuery
 import io.github.sirtypeofficial.nava.library.LibraryRepository
@@ -29,6 +30,7 @@ import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueContext
 import io.github.sirtypeofficial.nava.settings.FolderSort
+import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.ui.playback.playVisible
@@ -46,6 +48,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -65,6 +68,7 @@ data class LibraryUiState(
     val scanFailed: Boolean = false,
     val telegramOnly: Boolean = false,
     val unknownOnly: Boolean = false,
+    val home: LibraryHomeCounts = LibraryHomeCounts(),
 )
 
 class LibraryViewModel(
@@ -75,6 +79,9 @@ class LibraryViewModel(
     private val settings: SettingsRepository,
     private val crashReporter: CrashReporter = NoopCrashReporter,
     private val folderContext: CoroutineContext = EmptyCoroutineContext,
+    private val favoriteKeys: Flow<Set<String>> = flowOf(emptySet()),
+    private val playlistCounts: Flow<Int> = flowOf(0),
+    private val clusterStats: Flow<Map<String, ClusterPlayStat>> = flowOf(emptyMap()),
 ) : ViewModel() {
     private val _state = MutableStateFlow(LibraryUiState())
     val state: StateFlow<LibraryUiState> = _state.asStateFlow()
@@ -84,6 +91,7 @@ class LibraryViewModel(
     private val rescanLibrary = RescanLibrary { scanner.scan(it) }
     private var nextUp = NextUpRule.SameContext
     private var songSort = SongSort()
+    private var playFacts: Map<String, ClusterPlayStat> = emptyMap()
     private var hideDuplicates = true
     private val telegramOnly = MutableStateFlow(false)
     private val unknownOnly = MutableStateFlow(false)
@@ -94,10 +102,12 @@ class LibraryViewModel(
         settings.songSort,
         telegramOnly,
         unknownOnly,
-    ) { hide, sort, telegram, unknown ->
+        clusterStats,
+    ) { hide, sort, telegram, unknown, stats ->
         hideDuplicates = hide
         songSort = sort
         unknownCredits = unknown
+        playFacts = stats
         LibraryQuery(
             hideDuplicates = hide,
             filter = if (telegram) SourceFilter.Telegram else SourceFilter.All,
@@ -106,7 +116,7 @@ class LibraryViewModel(
     }.flatMapLatest { query ->
         repository.pagedSongs(
             query,
-            ordered = { rows -> sortedSongs(rows, songSort) },
+            ordered = { rows -> sortedSongs(rows, songSort, stats = playFacts) },
         )
     }.cachedIn(viewModelScope)
 
@@ -171,6 +181,31 @@ class LibraryViewModel(
         }
         viewModelScope.launch {
             settings.hideDuplicates.collect { hideDuplicates = it }
+        }
+        viewModelScope.launch {
+            val library = combine(
+                repository.observeSongs(),
+                repository.observeAlbums(),
+                repository.observeArtists(),
+                settings.hideDuplicates,
+                settings.libraryScan,
+            ) { songs, albums, artists, hide, scan ->
+                HomeLibrarySlice(songs, albums.size, artists.size, hide, scan)
+            }
+            combine(library, favoriteKeys, playlistCounts, clusterStats) { slice, favorites, playlists, stats ->
+                libraryHomeCounts(
+                    songs = slice.songs,
+                    albumCount = slice.albumCount,
+                    artistCount = slice.artistCount,
+                    hideDuplicates = slice.hideDuplicates,
+                    scan = slice.scan,
+                    favoriteKeys = favorites,
+                    playlistCount = playlists,
+                    stats = stats,
+                )
+            }.collect { counts ->
+                _state.update { it.copy(home = counts) }
+            }
         }
     }
 
@@ -255,7 +290,7 @@ class LibraryViewModel(
 
     fun playAll(shuffle: Boolean) {
         viewModelScope.launch {
-            val ids = repository.songIds(libraryQuery(), ordered = { rows -> sortedSongs(rows, songSort) })
+            val ids = repository.songIds(libraryQuery(), ordered = { rows -> sortedSongs(rows, songSort, stats = playFacts) })
             if (ids.isEmpty()) return@launch
             player.play(
                 PlayRequest(
@@ -297,5 +332,13 @@ class LibraryViewModel(
     )
 
     private suspend fun orderedRows(): List<LibraryRow> =
-        sortedSongs(repository.songs(libraryQuery(), null, Int.MAX_VALUE).items, songSort)
+        sortedSongs(repository.songs(libraryQuery(), null, Int.MAX_VALUE).items, songSort, stats = playFacts)
 }
+
+private data class HomeLibrarySlice(
+    val songs: List<LibraryRow>,
+    val albumCount: Int,
+    val artistCount: Int,
+    val hideDuplicates: Boolean,
+    val scan: LibraryScanFilter,
+)
