@@ -26,6 +26,12 @@ interface PlayerClient {
 
     fun setTrack(mediaId: String, uri: String, playWhenReady: Boolean)
     fun setQueue(items: List<ClientItem>, startIndex: Int, playWhenReady: Boolean)
+
+    /**
+     * Item to prepare after the current one, or null when playback should end
+     * (autoplay off, stop-at-end, or repeat one). An id already in the queue is not inserted again.
+     */
+    fun setNext(item: ClientItem?)
     fun addMediaItem(index: Int, item: ClientItem)
     fun seekToItem(index: Int, playWhenReady: Boolean)
     fun play()

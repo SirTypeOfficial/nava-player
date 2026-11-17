@@ -90,6 +90,13 @@
     <string name="queue_move_up">Move up</string>
     <string name="queue_move_down">Move down</string>
     <string name="queue_remove">Remove</string>
+    <string name="queue_autoplay">Autoplay</string>
+    <string name="queue_stop_at_end">Stop at end of queue</string>
+    <string name="queue_next_in_queue">Next in queue</string>
+    <string name="queue_continuing_from">Continuing from %1$s</string>
+    <string name="queue_save">Save</string>
+    <string name="queue_clear">Clear</string>
+    <string name="queue_saved_name">Queue</string>
     <string name="search_hint">Search titles and artists</string>
     <string name="search_recent">Recent searches</string>
     <string name="search_clear_recent">Clear</string>
@@ -446,8 +453,8 @@
     <string name="widget_now_playing_description">Title, artist, and playback controls on the home screen</string>
     <!-- context: home-screen widget when the queue is empty -->
     <string name="widget_nothing_playing">Nothing playing</string>
-    <string name="state_on">On</string>
-    <string name="state_off">Off</string>
+    <string name="a11y_state_on">On</string>
+    <string name="a11y_state_off">Off</string>
     <string name="settings_privacy_policy">Privacy policy</string>
     <string name="settings_privacy_policy_web">Privacy policy on the web</string>
     <string name="settings_privacy_policy_body">Nava plays music that is already on this device and, if you sign in, audio from your Telegram account.\n\nThe library index, playlists, favorites, play history, and settings stay on this device. Nava does not upload them.\n\nTelegram uses the official TDLib library. You enter your own api_id and api_hash. Nava stores them encrypted on this device and does not bundle them. Traffic for Telegram goes only to Telegram.\n\nIf you choose Offline + online (LRCLIB) under Settings, Playback, and a song has no lyrics on the device, Nava sends the song title, artist, album, and duration to lrclib.net. The audio file is not sent. A result can be saved on this device. Offline only is the default and does not contact lrclib.net.\n\nThe Play store build can send crash reports through Firebase Crashlytics. That switch is off until you turn it on under Settings, Privacy. The build without Google libraries sends no crash reports. There are no ads, no analytics, and no account with Nava.\n\nQuestions go through the GitHub repository: https://github.com/SirTypeOfficial/nava-player</string>

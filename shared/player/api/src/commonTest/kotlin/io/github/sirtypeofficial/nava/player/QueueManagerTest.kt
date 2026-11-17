@@ -168,6 +168,65 @@ class QueueManagerTest {
     }
 
     @Test
+    fun autoplayOffStopsAtTheEndOfTheContext() {
+        val queue = queue()
+        queue.play(PlayRequest(ids("A", "B"), 1, "Album", false))
+        queue.setAutoplay(false)
+        val ended = queue.onTrackEnded()
+        assertEquals(QueueEndKind.Stop, ended.kind)
+        assertEquals(1, queue.snapshot.value.currentIndex)
+        assertFalse(ended.clearStopAtEnd)
+    }
+
+    @Test
+    fun autoplayOnReportsFillNextUpWithoutLeavingTheLastItem() {
+        val queue = queue()
+        queue.play(PlayRequest(ids("A", "B"), 1, "Album", false))
+        val ended = queue.onTrackEnded()
+        assertEquals(QueueEndKind.FillNextUp, ended.kind)
+        assertEquals(1, queue.snapshot.value.currentIndex)
+        assertTrue(queue.snapshot.value.autoplay)
+    }
+
+    @Test
+    fun stopAtEndFiresOnceThenRepeatCanWrap() {
+        val queue = queue()
+        queue.play(PlayRequest(ids("A", "B"), 1, "Album", false))
+        queue.cycleRepeat()
+        queue.setStopAtEnd(true)
+        val fired = queue.onTrackEnded()
+        assertEquals(QueueEndKind.Stop, fired.kind)
+        assertTrue(fired.clearStopAtEnd)
+        assertEquals(1, queue.snapshot.value.currentIndex)
+        assertFalse(queue.snapshot.value.stopAtEnd)
+        val wrapped = queue.onTrackEnded()
+        assertEquals(QueueEndKind.Wrap, wrapped.kind)
+        assertEquals(0, queue.snapshot.value.currentIndex)
+    }
+
+    @Test
+    fun clearUpcomingContextKeepsTheCurrentTrack() {
+        val queue = queue()
+        queue.play(PlayRequest(ids("A", "B", "C"), 0, "Album", false))
+        queue.playNext(CopyId("Z"))
+        queue.clearUpcomingContext()
+        assertEquals(ids("A", "Z"), copies(queue))
+        assertEquals(0, queue.snapshot.value.currentIndex)
+        assertEquals(QueueOrigin.Context, queue.snapshot.value.entries.first().origin)
+    }
+
+    @Test
+    fun saveDraftFollowsUpcomingOrder() {
+        val queue = queue()
+        queue.play(PlayRequest(ids("A", "B", "C"), 0, "Night Drive", false))
+        queue.playNext(CopyId("Z"))
+        queue.addToQueue(CopyId("Y"))
+        val draft = queuePlaylistDraft("Night Drive", "Queue", queue.snapshot.value.entries, 0)
+        assertEquals(listOf("Z", "Y", "B", "C"), draft?.copyIds?.map { it.value })
+        assertEquals(draft?.copyIds, queue.upcomingCopyIds())
+    }
+
+    @Test
     fun skipBudgetPausesAfterTheQueueIsExhausted() {
         assertEquals(SkipDecision.Skip, SkipBudget.recordFailure(0, 4))
         assertEquals(SkipDecision.Skip, SkipBudget.recordFailure(2, 4))

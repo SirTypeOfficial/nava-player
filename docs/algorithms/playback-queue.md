@@ -118,7 +118,19 @@ A play counted for stats: the service emits `listened(copyId)` once per `entryId
 
 ## Gapless
 
-Not inside `QueueManager`. The Android service, when gapless is on and repeat is not One, prepares `entries[currentIndex + 1]` as the next media item. When repeat is All and this is the last item, the next media item is `entries[0]`.
+Not inside `QueueManager`. The Android service, when gapless is on and repeat is not One, prepares `entries[currentIndex + 1]` as the next media item. When repeat is All and this is the last item, the next media item is `entries[0]`, unless stop-at-end is on. Autoplay off at the last item prepares nothing. Autoplay on at the last item reports next-up and does not invent an id. Repeat One prepares no other item. `decideTrackEnd` and `gaplessSuccessor` in `QueueAdvance.kt` are the pure rules.
+
+## Autoplay and stop at end
+
+Autoplay is stored in DataStore (default on). Stop-at-end is session-only and clears when it fires.
+
+- A later queue item always advances. Stop-at-end does not drop those items.
+- On the last item, stop-at-end pauses and clears the flag. That beats Repeat All and Autoplay.
+- On the last item, Repeat All wraps when stop-at-end is off.
+- On the last item, Repeat Off and Autoplay on stays put and reports `FillNextUp`.
+- On the last item, Repeat Off and Autoplay off pauses.
+- Clear removes upcoming context rows and keeps the current row and the user-queue zone.
+- Save builds a playlist from the upcoming rows in the order on screen. The name starts as the context name.
 
 ## Complexity
 

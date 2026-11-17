@@ -14,17 +14,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -35,8 +39,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
@@ -44,7 +51,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.sirtypeofficial.nava.R
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaShapes
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
+import io.github.sirtypeofficial.nava.player.RepeatMode
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.ui.components.ReorderableLazyList
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
@@ -62,6 +71,12 @@ internal fun QueueSheet(
     onRemove: (Int) -> Unit,
     onPlayNext: (Int) -> Unit,
     onAddToQueue: (Int) -> Unit,
+    onShuffle: (Boolean) -> Unit,
+    onRepeat: () -> Unit,
+    onAutoplay: (Boolean) -> Unit,
+    onStopAtEnd: (Boolean) -> Unit,
+    onSave: () -> Unit,
+    onClear: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onClose) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -78,6 +93,16 @@ internal fun QueueSheet(
                     Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.queue_close))
                 }
             }
+            QueuePills(
+                shuffle = state.shuffle,
+                repeat = state.repeat,
+                autoplay = state.autoplay,
+                stopAtEnd = state.stopAtEnd,
+                onShuffle = onShuffle,
+                onRepeat = onRepeat,
+                onAutoplay = onAutoplay,
+                onStopAtEnd = onStopAtEnd,
+            )
             if (state.queue.isEmpty()) {
                 StatusMessage(
                     title = stringResource(R.string.queue_empty_title),
@@ -92,8 +117,23 @@ internal fun QueueSheet(
                     onMove = onMove,
                     modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp),
                 ) { _, item, dragHandle ->
-                    QueueRow(item, state.queue.lastIndex, dragHandle, onJump, onMove, onRemove, onPlayNext, onAddToQueue)
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        QueueSectionLead(state, item, onSave, onClear)
+                        QueueRow(item, state.queue.lastIndex, dragHandle, onJump, onMove, onRemove, onPlayNext, onAddToQueue)
+                    }
                 }
+            }
+            val contextName = state.contextLabel?.takeIf { it.isNotBlank() }
+                ?: stringResource(R.string.queue_saved_name)
+            val hasContextRow = state.queue.any { it.index > state.currentIndex && !it.userQueued }
+            if (state.queue.isNotEmpty() && !hasContextRow) {
+                ContinuingHeader(
+                    name = contextName,
+                    saveEnabled = state.queue.any { it.index > state.currentIndex },
+                    clearEnabled = false,
+                    onSave = onSave,
+                    onClear = onClear,
+                )
             }
         }
     }
@@ -264,4 +304,149 @@ private fun SwipeAway(
         },
         content = { content() },
     )
+}
+
+@Composable
+internal fun QueuePills(
+    shuffle: Boolean,
+    repeat: RepeatMode,
+    autoplay: Boolean,
+    stopAtEnd: Boolean,
+    onShuffle: (Boolean) -> Unit,
+    onRepeat: () -> Unit,
+    onAutoplay: (Boolean) -> Unit,
+    onStopAtEnd: (Boolean) -> Unit,
+) {
+    val on = stringResource(R.string.a11y_state_on)
+    val off = stringResource(R.string.a11y_state_off)
+    val repeatLabel = stringResource(repeatLabel(repeat))
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = NavaSpacing.sm, vertical = NavaSpacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(NavaSpacing.xs),
+        verticalArrangement = Arrangement.spacedBy(NavaSpacing.xs),
+    ) {
+        QueuePill(
+            tag = "queue-pill-shuffle",
+            label = stringResource(R.string.action_shuffle),
+            state = if (shuffle) on else off,
+            selected = shuffle,
+            onClick = { onShuffle(!shuffle) },
+        )
+        QueuePill(
+            tag = "queue-pill-repeat",
+            label = repeatLabel,
+            state = if (repeat == RepeatMode.Off) off else on,
+            selected = repeat != RepeatMode.Off,
+            onClick = onRepeat,
+        )
+        QueuePill(
+            tag = "queue-pill-autoplay",
+            label = stringResource(R.string.queue_autoplay),
+            state = if (autoplay) on else off,
+            selected = autoplay,
+            onClick = { onAutoplay(!autoplay) },
+        )
+        QueuePill(
+            tag = "queue-pill-stop",
+            label = stringResource(R.string.queue_stop_at_end),
+            state = if (stopAtEnd) on else off,
+            selected = stopAtEnd,
+            onClick = { onStopAtEnd(!stopAtEnd) },
+        )
+    }
+}
+
+@Composable
+private fun QueuePill(
+    tag: String,
+    label: String,
+    state: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label, maxLines = 1) },
+        modifier = Modifier
+            .testTag(tag)
+            .heightIn(min = NavaSpacing.touch)
+            .semantics {
+                contentDescription = label
+                stateDescription = state
+            },
+        shape = RoundedCornerShape(LocalNavaShapes.current.pill),
+    )
+}
+
+@Composable
+private fun QueueSectionLead(
+    state: NowPlayingUiState,
+    item: QueueItemUi,
+    onSave: () -> Unit,
+    onClear: () -> Unit,
+) {
+    if (item.current) {
+        SectionTitle(stringResource(R.string.queue_now))
+    }
+    val firstUser = state.queue.firstOrNull { it.index > state.currentIndex && it.userQueued }
+    if (item.entryId == firstUser?.entryId) {
+        SectionTitle(stringResource(R.string.queue_next_in_queue))
+    }
+    val firstContext = state.queue.firstOrNull { it.index > state.currentIndex && !it.userQueued }
+    if (item.entryId == firstContext?.entryId) {
+        val name = state.contextLabel?.takeIf { it.isNotBlank() } ?: stringResource(R.string.queue_saved_name)
+        ContinuingHeader(
+            name = name,
+            saveEnabled = state.queue.any { it.index > state.currentIndex },
+            clearEnabled = true,
+            onSave = onSave,
+            onClear = onClear,
+        )
+    }
+}
+
+@Composable
+private fun ContinuingHeader(
+    name: String,
+    saveEnabled: Boolean,
+    clearEnabled: Boolean,
+    onSave: () -> Unit,
+    onClear: () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = NavaSpacing.sm)) {
+        SectionTitle(stringResource(R.string.queue_continuing_from, name))
+        Row(horizontalArrangement = Arrangement.spacedBy(NavaSpacing.xs)) {
+            TextButton(
+                onClick = onSave,
+                enabled = saveEnabled,
+                modifier = Modifier.heightIn(min = NavaSpacing.touch),
+            ) {
+                Text(stringResource(R.string.queue_save))
+            }
+            TextButton(
+                onClick = onClear,
+                enabled = clearEnabled,
+                modifier = Modifier.heightIn(min = NavaSpacing.touch),
+            ) {
+                Text(stringResource(R.string.queue_clear))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        modifier = Modifier.padding(horizontal = NavaSpacing.sm, vertical = NavaSpacing.xs),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+    )
+}
+
+private fun repeatLabel(mode: RepeatMode): Int = when (mode) {
+    RepeatMode.Off -> R.string.action_repeat
+    RepeatMode.All -> R.string.repeat_all
+    RepeatMode.One -> R.string.repeat_one
 }

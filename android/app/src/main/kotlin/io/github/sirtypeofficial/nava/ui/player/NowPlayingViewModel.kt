@@ -8,11 +8,13 @@ import androidx.lifecycle.viewModelScope
 import io.github.sirtypeofficial.nava.library.FavoriteSource
 import io.github.sirtypeofficial.nava.library.FavoritesRepository
 import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.library.PlaylistRepository
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.model.userMessageKey
 import io.github.sirtypeofficial.nava.player.PlayerController
+import io.github.sirtypeofficial.nava.player.queuePlaylistDraft
 import io.github.sirtypeofficial.nava.player.PlayerState
 import io.github.sirtypeofficial.nava.player.QueueOrigin
 import io.github.sirtypeofficial.nava.player.RepeatMode
@@ -81,6 +83,9 @@ data class NowPlayingUiState(
     val documentUri: String? = null,
     val speed: Float = 1f,
     val pitch: Float = 1f,
+    val autoplay: Boolean = true,
+    val stopAtEnd: Boolean = false,
+    val contextLabel: String? = null,
 )
 
 data class SleepTimerActions(
@@ -97,6 +102,7 @@ class NowPlayingViewModel(
     private val favorites: FavoritesRepository? = null,
     private val sleep: SleepTimer = SleepTimer(clock = { 0L }),
     private val settings: SettingsRepository? = null,
+    private val playlists: PlaylistRepository? = null,
     private val clock: () -> Long = System::currentTimeMillis,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val lyricsReader: TrackLyricsReader? = null,
@@ -170,6 +176,9 @@ class NowPlayingViewModel(
                 }
             }
             viewModelScope.launch {
+                settingsRepository.autoplay.collect { enabled -> player.setAutoplay(enabled) }
+            }
+            viewModelScope.launch {
                 settingsRepository.lyricsSource.collect { incoming ->
                     val changed = incoming != lyricsMode
                     lyricsMode = incoming
@@ -199,6 +208,35 @@ class NowPlayingViewModel(
     fun setShuffle(enabled: Boolean) = player.setShuffle(enabled)
 
     fun cycleRepeat() = player.cycleRepeat()
+
+    fun setAutoplay(enabled: Boolean) {
+        player.setAutoplay(enabled)
+        val repository = settings ?: return
+        viewModelScope.launch {
+            withContext(ioDispatcher) { repository.setAutoplay(enabled) }
+        }
+    }
+
+    fun setStopAtEnd(enabled: Boolean) = player.setStopAtEnd(enabled)
+
+    fun clearContinuing() = player.clearUpcomingContext()
+
+    fun saveUpcoming(fallbackName: String) {
+        val repository = playlists ?: return
+        val playing = player.state.value
+        val draft = queuePlaylistDraft(
+            playing.contextLabel,
+            fallbackName,
+            playing.queue,
+            playing.currentIndex,
+        ) ?: return
+        viewModelScope.launch {
+            withContext(ioDispatcher) {
+                val id = repository.create(draft.name)
+                repository.addCopies(id, draft.copyIds)
+            }
+        }
+    }
 
     fun jumpTo(index: Int) = player.jumpTo(index)
 
@@ -423,6 +461,9 @@ class NowPlayingViewModel(
             documentUri = row?.documentUri,
             speed = previous.speed,
             pitch = previous.pitch,
+            autoplay = playerState.autoplay,
+            stopAtEnd = playerState.stopAtEnd,
+            contextLabel = playerState.contextLabel,
             queue = playerState.queue.mapIndexed { itemIndex, entry ->
                 val song = library[entry.copyId.value]
                 QueueItemUi(

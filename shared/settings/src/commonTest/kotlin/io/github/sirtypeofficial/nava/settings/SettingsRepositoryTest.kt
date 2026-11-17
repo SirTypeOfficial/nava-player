@@ -141,6 +141,16 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun autoplayDefaultsOnAndRoundTrips() = runTest {
+        val repository = DataStoreSettingsRepository(InMemoryPreferencesStore())
+        assertEquals(true, repository.autoplay.first())
+        repository.setAutoplay(false)
+        assertEquals(false, repository.autoplay.first())
+        repository.setAutoplay(true)
+        assertEquals(true, repository.autoplay.first())
+    }
+
+    @Test
     fun nextUpAndSongSortRoundTrip() = runTest {
         val repository = DataStoreSettingsRepository(InMemoryPreferencesStore())
         assertEquals("same_context", repository.nextUpRule.first())

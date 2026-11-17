@@ -82,6 +82,10 @@ class MediaControllerPlayerClient(
         dispatch(Command.Replace(items, startIndex, playWhenReady, 0L), reset = true)
     }
 
+    override fun setNext(item: ClientItem?) {
+        dispatch(Command.SetNext(item), reset = false)
+    }
+
     override fun addMediaItem(index: Int, item: ClientItem) {
         dispatch(Command.Insert(index, item), reset = false)
     }
@@ -163,6 +167,7 @@ class MediaControllerPlayerClient(
                 val at = command.index.coerceIn(0, connected.mediaItemCount)
                 connected.addMediaItem(at, command.item.toMediaItem())
             }
+            is Command.SetNext -> prepareNext(connected, command.item)
             is Command.SeekItem -> {
                 if (connected.mediaItemCount == 0) return
                 val index = command.index.coerceIn(0, connected.mediaItemCount - 1)
@@ -189,6 +194,16 @@ class MediaControllerPlayerClient(
 
     private fun ClientItem.toMediaItem(): MediaItem = toPlaybackItem(unknownArtist, unknownAlbum)
 
+    private fun prepareNext(connected: MediaController, item: ClientItem?) {
+        if (item == null) return
+        val count = connected.mediaItemCount
+        for (index in 0 until count) {
+            if (connected.getMediaItemAt(index).mediaId == item.mediaId) return
+        }
+        val at = (connected.currentMediaItemIndex + 1).coerceIn(0, count)
+        connected.addMediaItem(at, item.toMediaItem())
+    }
+
     private sealed interface Command {
         data class Replace(
             val items: List<ClientItem>,
@@ -198,6 +213,7 @@ class MediaControllerPlayerClient(
         ) : Command
 
         data class Insert(val index: Int, val item: ClientItem) : Command
+        data class SetNext(val item: ClientItem?) : Command
         data class SeekItem(val index: Int, val playWhenReady: Boolean) : Command
         data object Play : Command
         data object Pause : Command

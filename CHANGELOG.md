@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The queue has Shuffle, Repeat, Autoplay, and Stop at end of queue. Autoplay is on until you turn it off. Off stops when this list ends. Stop at end of queue stops after the last queued song, even if Repeat is set to all, and then turns itself off. The queue shows Now playing, Next in queue, and Continuing from the album, playlist, or folder you started, with Save and Clear. Save makes a playlist in the order you see; Clear drops the rest of that list and keeps the current song. English and Persian.
 - Settings, Playback, Lyrics source stays Offline only until you choose Offline + online (LRCLIB). Online lookup runs only when the song has no lyrics on the device. It sends the title, artist, album, and duration to lrclib.net, saves the result on the device, and the lyrics view credits LRCLIB. A network failure stays on the empty lyrics screen. English and Persian.
 - Now Playing opens as a full-screen sheet from the mini player. Drag the handle down, or go back, to close it. Swipe the cover for the next or previous song. Lyrics, audio output, and the queue are the bottom row. The more menu has the sleep timer, album, artist, playlist, share for a song on the phone, and speed and pitch. Synced lyrics keep the current line large and follow playback; tap a line to jump there. English and Persian.
 - Settings, Appearance, Colors from artwork is on until you turn it off. Album, artist, playlist, folder, and chat screens, and Now Playing, take a gradient from the cover and show a blurred cover behind the header. Artwork blur sets how strong that blur is. Reduce motion can follow the system, stay on, or stay off. Titles on those gradients keep readable contrast. English and Persian.
@@ -22,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Songs list returns to the top when the sort or the Telegram filter changes. Opening the list again keeps the place you had scrolled to.
 
 ### Fixed
+- TalkBack on/off state for queue pills, shuffle, sleep-timer fade, Telegram sources, and crash reports says On or Off (روشن or خاموش). Those labels no longer pick up Compose’s English pseudolocale text. English and Persian.
 - The Library Folders tab lists each paged music folder.
 - Cold start keeps the library database, the settings file, and Telegram off the main thread until the first frame is on screen. The first music scan waits for that frame. Folder lists are paged, and song durations are reused while a list scrolls. Debug builds log `time-to-first-frame` and `time-to-library-ready` under the logcat tag `NavaPerf`.
 - A selected Telegram chat or channel lists its songs. Audio sent as a file is included when its type is audio, or when the type is missing and the name is an audio file. A photo or PDF is not listed as a song. A file already on the device, including one Telegram has finished downloading, plays from that file. Each source shows Syncing, Synced N songs, or an error with Retry. English and Persian.

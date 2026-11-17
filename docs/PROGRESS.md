@@ -540,3 +540,18 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: not run on a device. A 404 search picks the closest duration within 3 seconds. A network failure is not cached, so the next open tries again. No new dependency.
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-17 — p34 queue redesign
+- Status: implemented on `feat/queue-redesign`. Gradle was not run (operator runs the gate).
+- Files: `QueueAdvance` (autoplay off, stop-at-end once, clear, save order, gapless successor), `QueueManager`, DataStore `autoplay` (default on), `AndroidPlayerController.setNext`, queue pills and Continuing from Save/Clear. English and Persian.
+- Tests: `QueueAdvanceTest`, `QueueManagerTest` autoplay, stop-at-end, clear, save order, `SettingsRepositoryTest.autoplayDefaultsOnAndRoundTrips`, `PlayerControllerTest.gaplessSetNextRespectsAutoplayAndStopAtEnd`, `QueuePillsTest` four pills on/off.
+- Open: not run on a device. Jump to now playing stays on p38. Autoplay on does not yet append a resolved next-up id; `FillNextUp` / `GaplessSuccessor.NextUp` is the hook and `setNext` stays empty until that id exists. Stop-at-end is not restored after process death.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+
+### 2026-11-17 — p34 gate: player test clash and pill state labels
+- Status: fixed on `feat/queue-redesign`.
+- Root cause: `FakePlayerClient.next` and `setNext` share one JVM setter. `state_on` / `state_off` collide with Compose UI, so qualifier `en` loads the `en-rXC` pseudolocale.
+- Files: `PlayerControllerTest` (`nextItem`), strings renamed to `a11y_state_on` / `a11y_state_off` (English and Persian) and call sites.
+- Tests: `:android:player:compileDebugUnitTestKotlin`, then `.\gradlew.bat check --console=plain`.
+- Open: not run on a device. Same p34 follow-ups as above.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+

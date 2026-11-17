@@ -17,15 +17,19 @@ S14 queue button.
 ```text
 +----------------------------------+
 | Queue                       [x]  |
+| [Shuffle] [Repeat] [Autoplay]    |
+| [Stop at end of queue]           |
 | Now playing                      |
-| art Title                        |
-| Next                             |
-| =  Title                  user   |
+| =  Title                         |
+| Next in queue                    |
+| =  Title                         |
+| Continuing from Album            |
+| [Save] [Clear]                   |
 | =  Title                         |
 +----------------------------------+
 ```
 
-The drag handle is the `=` glyph in the wireframe. User-queue rows show a small "Next up" label.
+The drag handle is the `=` glyph in the wireframe. User-queue rows show a small "Next up" label. Next in queue is hidden when that zone is empty. Save writes the upcoming rows, in the order shown, as a playlist named after the context. Clear drops upcoming context rows and keeps the current track.
 
 ## Components
 
