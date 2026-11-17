@@ -24,7 +24,7 @@ Decide which track plays after the current one, let the user insert tracks witho
    5. **Whole library** — the next library row under the active sort.
 4. **Play next** inserts one track at the front of the user-queue zone (immediately after the current item). **Add to queue** appends to that zone. Neither replaces the context.
 5. Sort options are title, artist, album, date added, duration, and file name. Sort changes upcoming context order. It does not reorder the user-queue zone or the already-played history.
-6. With resume on, a cold start restores the last queue paused: entries, index, position, shuffle, repeat, sort, and next-up rule.
+6. With resume on, a cold start restores the last queue paused: entries, index, position, shuffle, and repeat. The snapshot is written about every five seconds while playing, on pause, on a track change, and when the playback service is swiped away or destroyed. Playback is prepared at the saved position and stays paused until Play. A file that is gone is left out of the restored queue. If none of the saved files remain, nothing is restored.
 7. With gapless on (default), the service sets the already-decided next item while the current item is playing.
 8. Crossfade is off by default. The user sets a duration from 0 to 12 seconds in Settings > Audio. 0 disables it. The service keeps one ExoPlayer. The fade is an equal-power volume ramp (outgoing cos, incoming sin), not a second decoder. 0 leaves gapless playback on that playlist.
 9. ReplayGain is off by default. Track gain or album gain is applied when the tag exists. Optional loudness normalization runs when the tag is missing. It does not upload audio.

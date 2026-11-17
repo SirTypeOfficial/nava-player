@@ -95,7 +95,13 @@ interface PlayerController {
     fun setStopAtEnd(enabled: Boolean)
     fun clearUpcomingContext()
     fun stop()
-    fun restorePaused(ids: List<CopyId>, index: Int, positionMs: Long)
+    fun restorePaused(
+        ids: List<CopyId>,
+        index: Int,
+        positionMs: Long,
+        shuffle: Boolean = false,
+        repeat: RepeatMode = RepeatMode.Off,
+    )
 }
 
 enum class SkipDecision { Skip, Pause }
@@ -307,6 +313,13 @@ class DefaultQueueManager(
     fun restore(snapshot: QueueSnapshot) {
         _snapshot.value = snapshot
         resetListen()
+    }
+
+    /** Restores a saved order. Shuffle is a flag only: the saved order is not shuffled again. */
+    fun restorePausedQueue(ids: List<CopyId>, index: Int, shuffle: Boolean, repeat: RepeatMode) {
+        play(PlayRequest(ids, index, null, false))
+        val snap = _snapshot.value
+        _snapshot.value = snap.copy(shuffle = shuffle, repeat = repeat)
     }
 
     fun openingPosition(positionMs: Long, durationMs: Long): Long {

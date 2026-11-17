@@ -352,7 +352,13 @@ internal class FakePlayerController : PlayerController {
     override fun clearUpcomingContext() = Unit
 
     override fun stop() = Unit
-    override fun restorePaused(ids: List<CopyId>, index: Int, positionMs: Long) = Unit
+    override fun restorePaused(
+        ids: List<CopyId>,
+        index: Int,
+        positionMs: Long,
+        shuffle: Boolean,
+        repeat: RepeatMode,
+    ) = Unit
 }
 
 internal class FakeLibraryRepository(

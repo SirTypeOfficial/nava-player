@@ -76,10 +76,15 @@ class MediaControllerPlayerClient(
         setQueue(listOf(ClientItem(mediaId, uri)), 0, playWhenReady)
     }
 
-    override fun setQueue(items: List<ClientItem>, startIndex: Int, playWhenReady: Boolean) {
-        positionMs = 0
+    override fun setQueue(
+        items: List<ClientItem>,
+        startIndex: Int,
+        playWhenReady: Boolean,
+        startPositionMs: Long = 0L,
+    ) {
+        positionMs = startPositionMs.coerceAtLeast(0L)
         isPlaying = playWhenReady
-        dispatch(Command.Replace(items, startIndex, playWhenReady, 0L), reset = true)
+        dispatch(Command.Replace(items, startIndex, playWhenReady, positionMs), reset = true)
     }
 
     override fun setNext(item: ClientItem?) {
@@ -186,10 +191,17 @@ class MediaControllerPlayerClient(
 
     private fun pullTimeline() {
         val connected = controller ?: return
-        positionMs = connected.currentPosition.coerceAtLeast(0)
+        val reported = connected.currentPosition.coerceAtLeast(0)
         val duration = connected.duration
         durationMs = if (duration < 0) 0 else duration
         isPlaying = connected.isPlaying
+        val ready = connected.playbackState == Player.STATE_READY ||
+            connected.playbackState == Player.STATE_ENDED
+        // A restore seeks inside setMediaItems. Until the player is ready, currentPosition
+        // can still read 0 and would wipe the position we just prepared.
+        if (reported > 0L || ready || connected.isPlaying || positionMs == 0L) {
+            positionMs = reported
+        }
     }
 
     private fun ClientItem.toMediaItem(): MediaItem = toPlaybackItem(unknownArtist, unknownAlbum)

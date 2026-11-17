@@ -59,6 +59,15 @@ class PlaybackResume(
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
+    private val gate = Any()
+
+    /** Writes the live queue and position. Does not delete a snapshot when the player is empty. */
+    fun flush() {
+        synchronized(gate) {
+            writeSnapshot(clearIfEmpty = false)
+        }
+    }
+
     fun start() {
         scope.launch {
             val saved = readOrNull()
@@ -75,7 +84,13 @@ class PlaybackResume(
                 }
             } else {
                 if (saved != null && saved.mediaIds.isNotEmpty()) {
-                    controller.restorePaused(saved.mediaIds.map(::CopyId), saved.index, saved.positionMs)
+                    controller.restorePaused(
+                        saved.mediaIds.map(::CopyId),
+                        saved.index,
+                        saved.positionMs,
+                        saved.shuffle,
+                        saved.repeat,
+                    )
                 }
                 val next = plan.armed
                 if (next != null) {
@@ -92,8 +107,16 @@ class PlaybackResume(
                 }
             }
             try {
+                var previousIndex = Int.MIN_VALUE
+                var previousIds = emptyList<String>()
                 controller.state.collect { state ->
-                    if (!state.isPlaying) lastWriteMs = persist(lastWriteMs, pauseOrStop = true)
+                    val ids = state.queue.map { it.copyId.value }
+                    val trackChanged = state.currentIndex != previousIndex || ids != previousIds
+                    previousIndex = state.currentIndex
+                    previousIds = ids
+                    if (!state.isPlaying || trackChanged) {
+                        lastWriteMs = persist(lastWriteMs, pauseOrStop = true)
+                    }
                 }
             } finally {
                 ticker.cancel()
@@ -129,25 +152,33 @@ class PlaybackResume(
     private fun persist(lastWriteMs: Long, pauseOrStop: Boolean): Long {
         val now = clock()
         if (!ResumeThrottle.shouldWrite(lastWriteMs, now, pauseOrStop)) return lastWriteMs
+        synchronized(gate) {
+            if (!writeSnapshot(clearIfEmpty = true)) return lastWriteMs
+        }
+        return now
+    }
+
+    private fun writeSnapshot(clearIfEmpty: Boolean): Boolean {
         val state = controller.state.value
-        try {
+        return try {
             if (state.queue.isEmpty() || state.currentIndex < 0) {
-                store.write(null)
+                if (clearIfEmpty) store.write(null)
             } else {
-                val position = if (pauseOrStop) state.positionMs else controller.polledPosition()
                 store.write(
                     ResumeState(
                         mediaIds = state.queue.map { it.copyId.value },
-                        index = state.currentIndex,
-                        positionMs = position,
+                        index = state.currentIndex.coerceIn(0, state.queue.lastIndex),
+                        positionMs = controller.polledPosition().coerceAtLeast(0L),
+                        shuffle = state.shuffle,
+                        repeat = state.repeat,
                     ),
                 )
             }
+            true
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            return lastWriteMs
+            false
         }
-        return now
     }
 }

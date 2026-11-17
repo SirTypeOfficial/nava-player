@@ -690,3 +690,11 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: not run on a device. No user-facing change.
 - Operator: `.\gradlew.bat check --console=plain`
 
+### 2026-11-17 — q6 queue swipe, like animation, lyrics overlap, resume
+- Status: implemented on `fix/ui-polish`. Gradle was not run (operator runs the gate).
+- Root cause: Queue `SwipeToDismissBox` always painted the red Remove layer behind a transparent row, so the label covered the title at rest. Song-row Like used `fillMaxSize` for the pink reveal, so the heart grew to the list viewport and a cancelled pointer left the offset in place. Lyrics were drawn on top of Now Playing with no background, so "No lyrics found" sat on the song title. Resume prepared the playlist at 0 and then seeked; ExoPlayer dropped that seek. Pause also saved `state.positionMs`, which stays at the last listener update (often 0), and the service never flushed the file in `onTaskRemoved` or `onDestroy`. Shuffle and repeat were not in the snapshot.
+- Files: `QueueSheet.kt`, `SongSwipe.kt`, `LyricsSheet.kt`, `PlayerScreens.kt`, `Resume.kt`, `PlaybackResume.kt`, `AndroidPlayerController.kt`, `MediaControllerPlayerClient.kt`, `NavaPlaybackService.kt`, `LocalContentUri.kt`.
+- Tests: `QueueSwipeTest`, `SongSwipeSettleTest`, `NowPlayingSheetTest` empty-lyrics bounds (EN, no art, FA), `ResumeTest` v1/v2, `PlayerControllerTest` restore position, missing file, flush. Not run here.
+- Open: not run on a device. Operator smoke on nava34 still needs screenshots of the queue at rest, a like swipe, and empty lyrics.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+

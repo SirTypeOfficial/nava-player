@@ -340,6 +340,7 @@ class NavaPlaybackService : MediaLibraryService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaSession
 
     override fun onTaskRemoved(rootIntent: Intent?) {
+        GlobalContext.getOrNull()?.getOrNull<PlaybackResume>()?.flush()
         val current = player
         if (current == null || !current.playWhenReady || current.mediaItemCount == 0) {
             stopSelf()
@@ -347,6 +348,7 @@ class NavaPlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        GlobalContext.getOrNull()?.getOrNull<PlaybackResume>()?.flush()
         audioRunning = false
         notePlayed()
         commitLoudness(naturalEnd = player?.playbackState == Player.STATE_ENDED, immediate = true)

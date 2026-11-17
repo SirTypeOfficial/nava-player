@@ -11,6 +11,7 @@ import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.PlayerState
 import io.github.sirtypeofficial.nava.player.QueueEndKind
+import io.github.sirtypeofficial.nava.player.RepeatMode
 import io.github.sirtypeofficial.nava.player.QueueEntry
 import io.github.sirtypeofficial.nava.player.decideTrackEnd
 import io.github.sirtypeofficial.nava.player.gaplessSuccessor
@@ -27,6 +28,7 @@ class AndroidPlayerController(
     private val uriOf: (CopyId) -> String? = ::localContentUri,
     private val metaOf: (CopyId) -> PlaybackMetadata? = { null },
     private val blocked: (String) -> Boolean = { false },
+    private val present: (String) -> Boolean = { true },
 ) : PlayerController {
     private val stateFlow = MutableStateFlow(publishValue())
     override val state: StateFlow<PlayerState> = stateFlow.asStateFlow()
@@ -174,12 +176,29 @@ class AndroidPlayerController(
         publish()
     }
 
-    override fun restorePaused(ids: List<CopyId>, index: Int, positionMs: Long) {
+    override fun restorePaused(
+        ids: List<CopyId>,
+        index: Int,
+        positionMs: Long,
+        shuffle: Boolean = false,
+        repeat: RepeatMode = RepeatMode.Off,
+    ) {
         if (ids.isEmpty()) return
         val start = index.coerceIn(0, ids.lastIndex)
-        queue.play(PlayRequest(ids, start, null, false))
-        show(start, play = false)
-        client.seekTo(positionMs)
+        val kept = ArrayList<Pair<Int, CopyId>>(ids.size)
+        for (i in ids.indices) {
+            val uri = uriOf(ids[i]) ?: continue
+            if (!present(uri)) continue
+            kept += i to ids[i]
+        }
+        if (kept.isEmpty()) return
+        val exact = kept.indexOfFirst { it.first == start }
+        val newIndex = when {
+            exact >= 0 -> exact
+            else -> kept.indexOfFirst { it.first > start }.let { if (it >= 0) it else kept.lastIndex }
+        }
+        queue.restorePausedQueue(kept.map { it.second }, newIndex, shuffle, repeat)
+        show(newIndex, play = false, startPositionMs = positionMs.coerceAtLeast(0L))
         publish()
     }
 
@@ -247,11 +266,7 @@ class AndroidPlayerController(
         publish()
     }
 
-    private fun show(index: Int, play: Boolean) {
-        show(index, play, stripping = true)
-    }
-
-    private fun show(index: Int, play: Boolean, stripping: Boolean) {
+    private fun show(index: Int, play: Boolean, stripping: Boolean = true, startPositionMs: Long = 0L) {
         if (stripping && stripBlocked()) {
             val after = queue.snapshot.value
             if (after.entries.isEmpty()) {
@@ -261,7 +276,13 @@ class AndroidPlayerController(
                 publish()
                 return
             }
-            show(after.currentIndex.coerceAtLeast(0), play, stripping = false)
+            val sameSong = after.currentIndex == index
+            show(
+                after.currentIndex.coerceAtLeast(0),
+                play,
+                stripping = false,
+                startPositionMs = if (sameSong) startPositionMs else 0L,
+            )
             return
         }
         val snap = queue.snapshot.value
@@ -285,9 +306,10 @@ class AndroidPlayerController(
         client.error = null
         if (ids == loadedIds && index in items.indices) {
             client.seekToItem(index, play)
+            if (startPositionMs > 0L) client.seekTo(startPositionMs)
         } else {
             loadedIds = ids
-            client.setQueue(items, index, play)
+            client.setQueue(items, index, play, startPositionMs)
         }
         applyGapless(index)
         publish()
