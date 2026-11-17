@@ -497,6 +497,7 @@ private fun NowPlayingLayout(
             .semantics { testTag = "now-playing-sheet" },
     ) {
         val art = minOf(maxWidth - NavaSpacing.lg * 2, maxHeight * 0.42f).coerceAtLeast(0.dp)
+        if (lyrics.phase == LyricsPhase.Closed) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -658,8 +659,7 @@ private fun NowPlayingLayout(
                 onQueue = { queueOpen = true },
             )
         }
-    }
-    if (queueOpen) {
+        if (queueOpen) {
         QueueSheet(
             state = state,
             onClose = { queueOpen = false },
@@ -688,15 +688,16 @@ private fun NowPlayingLayout(
             onClose = { speedOpen = false },
         )
     }
-    if (lyrics.phase != LyricsPhase.Closed) {
-        LyricsSheet(
-            player = state,
-            lyrics = lyrics,
-            onColor = onColor,
-            reduced = reduced,
-            onSeek = onSeek,
-            onClose = onHideLyrics,
-        )
+        } else {
+            LyricsSheet(
+                player = state,
+                lyrics = lyrics,
+                onColor = onColor,
+                reduced = reduced,
+                onSeek = onSeek,
+                onClose = onHideLyrics,
+            )
+        }
     }
 }
 

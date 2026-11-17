@@ -5,6 +5,7 @@ package io.github.sirtypeofficial.nava.ui.player
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,8 +14,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -42,15 +45,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
+import io.github.sirtypeofficial.nava.ui.components.AlbumArt
+import io.github.sirtypeofficial.nava.ui.format.isolate
 import io.github.sirtypeofficial.nava.settings.currentLineIndex
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
 import kotlinx.coroutines.delay
@@ -107,8 +114,10 @@ internal fun LyricsSheet(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(bottom = NavaSpacing.lg),
+            .padding(bottom = NavaSpacing.lg)
+            .testTag("lyrics-sheet"),
     ) {
         Row(
             modifier = Modifier
@@ -128,6 +137,8 @@ internal fun LyricsSheet(
                 Icon(Icons.Filled.Close, contentDescription = closeLabel, tint = onColor)
             }
         }
+        LyricsTrackHeading(player, onColor)
+        Spacer(Modifier.height(NavaSpacing.lg))
         when {
             lyrics.phase == LyricsPhase.Loading -> {
                 Box(
@@ -162,7 +173,8 @@ internal fun LyricsSheet(
                     icon = Icons.Filled.Subject,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f),
+                        .weight(1f)
+                        .testTag("lyrics-empty"),
                 )
             }
             else -> {
@@ -204,6 +216,48 @@ internal fun LyricsSheet(
                 }
                 if (lyrics.fromLrcLib) LyricsCredit(credit, onColor)
             }
+        }
+    }
+}
+
+@Composable
+private fun LyricsTrackHeading(player: NowPlayingUiState, onColor: Color) {
+    val title = player.title.ifBlank { stringResource(R.string.unknown_title) }
+    val artist = player.artist.ifBlank { stringResource(R.string.unknown_artist) }
+    val hasArt = (player.mediaStoreAlbumId ?: 0L) != 0L || (player.mediaStoreId ?: 0L) != 0L
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = NavaSpacing.lg)
+            .heightIn(min = NavaSpacing.touch)
+            .testTag("lyrics-heading"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(NavaSpacing.md),
+    ) {
+        if (hasArt) {
+            AlbumArt(
+                albumId = player.mediaStoreAlbumId,
+                mediaStoreId = player.mediaStoreId,
+                modifier = Modifier.size(NavaSpacing.touch),
+                contentDescription = stringResource(R.string.cd_artwork),
+            )
+        }
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = isolate(title),
+                style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Content),
+                color = onColor,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("lyrics-track-title"),
+            )
+            Text(
+                text = isolate(artist),
+                style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
+                color = onColor.copy(alpha = 0.8f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

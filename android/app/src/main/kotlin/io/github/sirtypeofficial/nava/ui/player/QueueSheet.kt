@@ -34,13 +34,15 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
@@ -180,7 +182,11 @@ private fun QueueRow(
             modifier = dragHandle.size(NavaSpacing.touch).padding(NavaSpacing.md),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        SwipeAway(onRemove = { onRemove(item.index) }, modifier = Modifier.weight(1f)) {
+        QueueSwipeAway(
+            rowKey = item.entryId,
+            onRemove = { onRemove(item.index) },
+            modifier = Modifier.weight(1f),
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -290,44 +296,67 @@ private fun QueueRow(
 }
 
 @Composable
-private fun SwipeAway(
+internal fun QueueSwipeAway(
+    rowKey: Any,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     val remove = rememberUpdatedState(onRemove)
-    val once = remember { AtomicBoolean(false) }
-    val state = rememberSwipeToDismissBoxState(
-        confirmValueChange = { value ->
-            val dismiss = value != SwipeToDismissBoxValue.Settled
-            if (dismiss && once.compareAndSet(false, true)) remove.value()
-            dismiss
-        },
-    )
-    SwipeToDismissBox(
-        state = state,
-        modifier = modifier,
-        backgroundContent = {
-            val alignment = if (state.targetValue == SwipeToDismissBoxValue.EndToStart) {
-                Alignment.CenterEnd
-            } else {
-                Alignment.CenterStart
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.errorContainer)
-                    .padding(horizontal = NavaSpacing.lg),
-                contentAlignment = alignment,
-            ) {
-                Text(
-                    text = stringResource(R.string.queue_remove),
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                )
-            }
-        },
-        content = { content() },
-    )
+    key(rowKey) {
+        val once = remember { AtomicBoolean(false) }
+        val state = rememberSwipeToDismissBoxState(
+            confirmValueChange = { value ->
+                val dismiss = value != SwipeToDismissBoxValue.Settled
+                if (dismiss && once.compareAndSet(false, true)) remove.value()
+                dismiss
+            },
+        )
+        val offset = try {
+            state.requireOffset()
+        } catch (_: IllegalStateException) {
+            0f
+        }
+        val swiping = offset != 0f ||
+            state.currentValue != SwipeToDismissBoxValue.Settled ||
+            state.targetValue != SwipeToDismissBoxValue.Settled
+        SwipeToDismissBox(
+            state = state,
+            modifier = modifier.clipToBounds(),
+            backgroundContent = {
+                if (swiping) {
+                    val alignment = if (state.targetValue == SwipeToDismissBoxValue.StartToEnd) {
+                        Alignment.CenterStart
+                    } else {
+                        Alignment.CenterEnd
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.errorContainer)
+                            .padding(horizontal = NavaSpacing.lg)
+                            .testTag("queue-remove-background"),
+                        contentAlignment = alignment,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.queue_remove),
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.testTag("queue-remove-label"),
+                        )
+                    }
+                }
+            },
+            content = {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow),
+                ) {
+                    content()
+                }
+            },
+        )
+    }
 }
 
 @Composable

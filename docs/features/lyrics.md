@@ -31,7 +31,7 @@ The response, including a miss, is stored under the app cache directory. A miss 
 
 Lyrics open over the Now Playing sheet. The current synced line is large, bold, and full opacity in the on-colour. Other lines are smaller, at reduced opacity, and slightly blurred on API 31 and newer. Auto-scroll keeps the active line about one third of the way down the list. Tapping a synced line seeks. If the listener scrolls the list, auto-follow waits three seconds before it takes over again. Plain lyrics only scroll. Reduce motion skips the blur and jumps to the active line instead of animating. Each line uses the content text direction, so Persian and English can share a song.
 
-Empty state title: "No lyrics found". Hint: put a `.lrc` file next to the song, with the same name. English and Persian, with content descriptions on the control, the close button, and seekable lines.
+Empty state title: "No lyrics found". Hint: put a `.lrc` file next to the song, with the same name. The sheet has its own opaque background. The song title and artist sit under the Lyrics heading, with the cover when the track has one, and the empty message, loading indicator, or lyric lines sit below that block so they do not cover the title. Long titles ellipsize. English and Persian, with content descriptions on the control, the close button, and seekable lines.
 
 ## Tests
 

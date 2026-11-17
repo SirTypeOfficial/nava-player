@@ -28,6 +28,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertTrue
 import io.github.sirtypeofficial.nava.designsystem.NavaTheme
 import io.github.sirtypeofficial.nava.designsystem.ThemeSettings
 import io.github.sirtypeofficial.nava.settings.settingsModule
@@ -116,6 +117,70 @@ class NowPlayingSheetTest {
         compose.onNodeWithText("Audio output").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Queue").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Play").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun emptyLyricsStayBelowALongTitleWithArtwork() {
+        val title = "A very long night drive title that must stay clear of the empty lyrics"
+        showEmptyLyrics(sheetTrack().copy(title = title))
+        compose.onNodeWithText(title, substring = true).assertIsDisplayed()
+        compose.onNodeWithText("No lyrics found").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Album artwork").assertIsDisplayed()
+        assertLyricsDoNotCoverTheHeading()
+    }
+
+    @Test
+    fun emptyLyricsStayBelowALongTitleWithoutArtwork() {
+        val title = "A very long night drive title that must stay clear of the empty lyrics"
+        showEmptyLyrics(sheetTrack().copy(title = title, mediaStoreId = null))
+        compose.onNodeWithText(title, substring = true).assertIsDisplayed()
+        compose.onNodeWithText("No lyrics found").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Album artwork").assertDoesNotExist()
+        assertLyricsDoNotCoverTheHeading()
+    }
+
+    @Test
+    @Config(sdk = [30], qualifiers = "fa-rIR-w480dp-h2000dp", application = Application::class)
+    fun emptyLyricsStayBelowALongPersianTitle() {
+        val title = "یک عنوان خیلی طولانی برای این ترانه که نباید روی پیام خالی بیفتد"
+        showEmptyLyrics(sheetTrack().copy(title = title, artist = "خواننده", mediaStoreId = null))
+        compose.onNodeWithText("متن ترانه پیدا نشد").assertIsDisplayed()
+        compose.onNodeWithText(title, substring = true).assertIsDisplayed()
+        assertLyricsDoNotCoverTheHeading()
+    }
+
+    private fun showEmptyLyrics(state: NowPlayingUiState) {
+        compose.setContent {
+            NavaTheme(settings = ThemeSettings(reduceMotion = true)) {
+                Box(Modifier.fillMaxSize()) {
+                    NowPlayingScreen(
+                        state = state,
+                        lyrics = LyricsUiState(phase = LyricsPhase.Empty),
+                        onBack = {},
+                        onToggle = {},
+                        onPrevious = {},
+                        onNext = {},
+                        onSeek = {},
+                        onShuffle = {},
+                        onRepeat = {},
+                        onJump = {},
+                        onMove = { _, _ -> },
+                        onRemove = {},
+                        onRetry = {},
+                        onFavorite = {},
+                        onPlayNext = {},
+                        onAddToQueue = {},
+                        sleepActions = idleSleep(),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun assertLyricsDoNotCoverTheHeading() {
+        val heading = compose.onNodeWithTag("lyrics-heading").fetchSemanticsNode().boundsInRoot
+        val empty = compose.onNodeWithTag("lyrics-empty").fetchSemanticsNode().boundsInRoot
+        assertTrue(empty.top >= heading.bottom)
     }
 }
 

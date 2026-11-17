@@ -39,7 +39,7 @@ The navigation pill uses the same glass tokens: Home, Library, and Folders, with
 
 States: default, pressed, selected (multi-select is Phase 2, leave the parameter off until then). `clusterCount > 1` shows badge `×{count}`. Duration is `m:ss` under one hour and `h:mm:ss` at or above one hour.
 
-A song row can take a swipe target. Swipe toward the layout end and toward the layout start run the actions saved in Settings (defaults: Like, and Add to queue). The reveal is coloured, the icon is labelled, and the threshold ticks a haptic. The row springs back. Reorder mode and the queue do not use this swipe. The same actions are custom accessibility actions. The whole row stays a button.
+A song row can take a swipe target. Swipe toward the layout end and toward the layout start run the actions saved in Settings (defaults: Like, and Add to queue). The reveal is coloured, the icon is labelled, and the threshold ticks a haptic. Like uses the accent and plays a heart inside the row, then the row springs back. Reduce motion skips the heart and still toggles the like. The reveal is clipped to the row. Reorder mode and the queue do not use this swipe. The same actions are custom accessibility actions. The whole row stays a button.
 
 ## AlbumCard
 
