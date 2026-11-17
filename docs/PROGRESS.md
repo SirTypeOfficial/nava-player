@@ -627,3 +627,10 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: not run on a device. Library emptiness after the old crash is the process restart, not a wipe.
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-17 — q1 segment test compile
+- Root cause: `SettingSegmentsTest` read `DpRect.height` and `DpRect.width`, which are extensions in `androidx.compose.ui.unit`. `height` was not imported, and `import androidx.compose.foundation.layout.width` bound `width` to `Modifier.width`, so both unit-test compiles failed. After that, Robolectric rejected qualifier `w360dp-h800dp-en` (locale must come first), and its legacy paint measures about one pixel per glyph, so the single-line width check could not pass.
+- Status: done on `fix/settings-sources-crash`. `.\gradlew.bat check --console=plain` succeeded.
+- Files: `SettingSegmentsTest.kt` (extension imports, `en-w360dp-h800dp`, `@GraphicsMode(NATIVE)`).
+- Tests: `SettingSegmentsTest` (English and Persian one-line bounds, click selects).
+- Open: not run on a device.
+
