@@ -454,3 +454,11 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: none for these two casts.
 - Operator: `.\gradlew.bat check --console=plain`
 
+### 2026-11-17 — p48 index Telegram app downloads via Shizuku
+- Root cause: official Telegram keeps downloads in `Android/data/org.telegram.messenger/files/Telegram` (also `.web` and `.beta`). That tree is app-private on Android 11+, and SAF cannot grant it on Android 13+. MediaStore and the p43 document walk never see it, so music already on the device stayed invisible. The shell user, reached through Shizuku, can read it. Nava had only a placeholder card.
+- Status: implemented in source. Gradle was not run (operator runs the gate).
+- Files: Shizuku user service and path whitelist, `ShizukuTelegramSource`, read-only `ShizukuAudioProvider`, Sources card, queue skip, version catalog, NOTICE. English and Persian.
+- Tests: `ShizukuSourceTest` (whitelist, symlinks, traversal, other packages, paging, availability), `ShizukuAudioTest` (opener, sniffer, dead binder), `SourcesShizukuCardTest`, `PlayerControllerTest` skip.
+- Open: a device with Shizuku running still has to confirm playback of a real `Android/data` file. The user service is kept by name in ProGuard; a release build should be checked once.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+
