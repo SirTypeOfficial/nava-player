@@ -605,7 +605,7 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
 ### 2026-11-17 — p40b Telegram login with a QR code
-- Status: implemented on `feat/telegram-qr-login`. Gradle was not run (operator runs the gate).
+- Status: implemented on `feat/telegram-qr-login`. `.\gradlew.bat check --console=plain` passed after the TDLib QR request used a positional argument and the screen test scrolled the phone action and error line into view.
 - Files: auth state `WaitOtherDevice`, `requestQrCodeAuthentication` on the TDLib client, phone-step QR action, on-device QR image (ZXing), English and Persian strings.
 - Tests: `AuthReducerTest` (QR link, refresh, password or ready, phone again, expiry, log line without the token), `TelegramLoginViewModelTest`, `TelegramLoginScreenTest`, `LoginQrTest`.
 - Open: not run on a device. The QR is drawn off the main thread; a scanner check needs a signed-in Telegram client. `docs/PRODUCT_SPEC.fa.md` §5.2 already described this flow.

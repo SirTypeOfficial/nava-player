@@ -88,7 +88,7 @@ class TdlibTelegramClient(
     override suspend fun requestQrCodeAuthentication() {
         start()
         try {
-            send(TdApi.RequestQrCodeAuthentication(otherUserIds = longArrayOf()), TdApi.Ok::class.java)
+            send(TdApi.RequestQrCodeAuthentication(longArrayOf()), TdApi.Ok::class.java)
         } catch (error: TelegramRequestException) {
             publish(AuthSignal.Failed(AuthFailure(error.type, error.retryAfterSeconds)))
         }

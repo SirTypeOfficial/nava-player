@@ -7,12 +7,12 @@ import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import io.github.sirtypeofficial.nava.designsystem.NavaTheme
 import io.github.sirtypeofficial.nava.telegram.AuthErrorType
 import io.github.sirtypeofficial.nava.telegram.AuthState
@@ -87,30 +87,32 @@ class TelegramLoginScreenTest {
         compose.waitForIdle()
         compose.onNodeWithText("QR code refreshed").assertIsDisplayed()
         compose.onNodeWithContentDescription("QR code for Telegram login").assertIsDisplayed()
-        compose.onNodeWithText("Use phone number instead").performClick()
+        compose.onNodeWithText("Use phone number instead").performScrollTo().performClick()
         assertTrue(usedPhone)
     }
 
     @Test
     fun qrAndNetworkErrorsUseTheExistingErrorLine() {
         val step = AuthState.WaitOtherDevice("tg://login?token=one")
-        show(
-            TelegramLoginUiState(
-                auth = AuthState.Error(AuthErrorType.QrExpired),
-                step = step,
-                failure = AuthErrorType.QrExpired,
-            ),
-        )
-        compose.onNodeWithText("This QR code expired. Wait for a new one, or try again.").assertIsDisplayed()
+        var failure by mutableStateOf(AuthErrorType.QrExpired)
+        compose.setContent {
+            NavaTheme {
+                loginScreen(
+                    TelegramLoginUiState(
+                        auth = AuthState.Error(failure),
+                        step = step,
+                        failure = failure,
+                    ),
+                )
+            }
+        }
+        compose.onNodeWithText("This QR code expired. Wait for a new one, or try again.")
+            .performScrollTo()
+            .assertIsDisplayed()
 
-        show(
-            TelegramLoginUiState(
-                auth = AuthState.Error(AuthErrorType.Network),
-                step = step,
-                failure = AuthErrorType.Network,
-            ),
-        )
-        compose.onNodeWithText("No network connection.").assertIsDisplayed()
+        failure = AuthErrorType.Network
+        compose.waitForIdle()
+        compose.onNodeWithText("No network connection.").performScrollTo().assertIsDisplayed()
     }
 
     private fun show(
