@@ -6,6 +6,7 @@ package io.github.sirtypeofficial.nava.ui.components
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,11 +14,21 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -72,5 +83,79 @@ class JumpToNowPlayingTest {
             }
         }
         compose.onNodeWithContentDescription("Jump to now playing").assertDoesNotExist()
+    }
+
+    @Test
+    fun highlightedSongRowIsSelected() {
+        compose.setContent {
+            MaterialTheme {
+                Column {
+                    TrackRow(
+                        title = "2 Eta",
+                        artist = "Unknown artist",
+                        durationMs = 43_000,
+                        onClick = {},
+                        selected = true,
+                    )
+                    TrackRow(
+                        title = "10 Theta",
+                        artist = "Unknown artist",
+                        durationMs = 45_000,
+                        onClick = {},
+                        selected = false,
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("2 Eta", substring = true).assertIsSelected()
+        compose.onNodeWithText("10 Theta", substring = true).assertIsNotSelected()
+    }
+
+    @Test
+    fun jumpButtonSitsFullyInsideTheHostInLtrAndRtl() {
+        assertJumpButtonInset(LayoutDirection.Ltr)
+        assertJumpButtonInset(LayoutDirection.Rtl)
+    }
+
+    private fun assertJumpButtonInset(direction: LayoutDirection) {
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                val listState = rememberLazyListState()
+                MaterialTheme {
+                    Box(
+                        Modifier
+                            .width(360.dp)
+                            .height(280.dp)
+                            .testTag("jump-host"),
+                    ) {
+                        LazyColumn(state = listState, modifier = Modifier.height(280.dp)) {
+                            items(12) { index ->
+                                Text("Song $index", modifier = Modifier.height(80.dp))
+                            }
+                        }
+                        JumpToNowPlayingButton(
+                            listState = listState,
+                            targetIndex = 8,
+                            itemCount = { 12 },
+                            modifier = Modifier.align(Alignment.BottomEnd),
+                        )
+                    }
+                }
+            }
+        }
+        val host = compose.onNodeWithTag("jump-host").fetchSemanticsNode().boundsInRoot
+        val button = compose.onNodeWithContentDescription("Jump to now playing").fetchSemanticsNode().boundsInRoot
+        val minTouch = with(compose.density) { 48.dp.toPx() }
+        val inset = with(compose.density) { 8.dp.toPx() }
+        assertTrue(button.right <= host.right - inset)
+        assertTrue(button.left >= host.left)
+        assertTrue(button.bottom <= host.bottom - inset)
+        assertTrue(button.height >= minTouch - 1f)
+        assertTrue(button.width >= minTouch - 1f)
+        if (direction == LayoutDirection.Rtl) {
+            assertTrue(button.left >= host.left + inset)
+        } else {
+            assertTrue(button.right <= host.right - inset)
+        }
     }
 }

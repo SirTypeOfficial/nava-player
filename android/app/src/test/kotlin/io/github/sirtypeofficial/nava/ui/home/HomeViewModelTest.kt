@@ -11,6 +11,7 @@ import io.github.sirtypeofficial.nava.library.HomeShelf
 import io.github.sirtypeofficial.nava.library.HomeShelfKind
 import io.github.sirtypeofficial.nava.library.LibrarySummary
 import io.github.sirtypeofficial.nava.library.UserPlaylist
+import io.github.sirtypeofficial.nava.local.ScanProgress
 import io.github.sirtypeofficial.nava.local.SyncReason
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.ui.FakePermissions
@@ -127,6 +128,35 @@ class HomeViewModelTest {
         advanceUntilIdle()
         assertEquals(listOf(SyncReason.AfterPermission), scanner.reasons)
         assertFalse(viewModel.state.value.needsPermission)
+    }
+
+    @Test
+    fun `plays songs already found while the scan is still running`() = runVmTest {
+        val home = FakeHome(
+            HomeModel(
+                greeting = Greeting.Night,
+                shelves = listOf(
+                    HomeShelf(
+                        kind = HomeShelfKind.RecentlyAdded,
+                        key = "recently-added",
+                        items = listOf(track("a"), track("b")),
+                    ),
+                ),
+                accentAlbumId = null,
+            ),
+        )
+        val player = FakePlayerController()
+        val scanner = FakeScanner()
+        scanner.progress.value = ScanProgress.Scanning(phase = 1, done = 450, total = 5036)
+        val viewModel = homeVm(home, player, scanner, granted = true)
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value.scanning)
+        assertEquals(450, viewModel.state.value.scannedSongs)
+        assertFalse(viewModel.state.value.empty)
+        viewModel.playTrack("recently-added", "a")
+        val queued = player.plays.single()
+        assertEquals(listOf(CopyId("a"), CopyId("b")), queued.copyIds)
+        assertEquals(0, queued.startIndex)
     }
 
     @Test

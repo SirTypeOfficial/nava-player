@@ -35,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import io.github.sirtypeofficial.nava.settings.accessibilitySwipeActions
 import io.github.sirtypeofficial.nava.settings.rowSwipeActive
@@ -136,6 +137,7 @@ fun TrackRow(
     durationMs: Long?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    selected: Boolean = false,
     trackNumber: Int? = null,
     trailing: @Composable (() -> Unit)? = null,
     albumId: Long? = null,
@@ -158,11 +160,12 @@ fun TrackRow(
     } else {
         emptyList()
     }
+    val marked = modifier.nowPlayingHighlight(selected)
     if (gestures && swipe != null && controller != null) {
         SongSwipeBox(
             settings = controller.settings,
             onAction = { controller.perform(swipe, it) },
-            modifier = modifier,
+            modifier = marked,
         ) {
             TrackRowContent(
                 title = title,
@@ -176,6 +179,7 @@ fun TrackRow(
                 mediaStoreId = mediaStoreId,
                 onLongClick = onLongClick,
                 extraActions = swipeActions,
+                selected = selected,
             )
         }
     } else {
@@ -184,13 +188,14 @@ fun TrackRow(
             artist = artist,
             durationMs = durationMs,
             onClick = onClick,
-            modifier = modifier,
+            modifier = marked,
             trackNumber = trackNumber,
             trailing = trailing,
             albumId = albumId,
             sourceLabel = sourceLabel,
             mediaStoreId = mediaStoreId,
             onLongClick = onLongClick,
+            selected = selected,
         )
     }
 }
@@ -209,6 +214,7 @@ private fun TrackRowContent(
     mediaStoreId: Long? = null,
     onLongClick: (() -> Unit)? = null,
     extraActions: List<CustomAccessibilityAction> = emptyList(),
+    selected: Boolean = false,
 ) {
     Row(
         modifier = modifier
@@ -234,6 +240,8 @@ private fun TrackRowContent(
                         } else {
                             Modifier.semantics { customActions = extraActions }
                         },
+                    ).then(
+                        if (selected) Modifier.semantics { this.selected = true } else Modifier,
                     ),
                 )
                 .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),

@@ -5,8 +5,6 @@
 
 package io.github.sirtypeofficial.nava.ui.components
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -28,17 +26,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
-import io.github.sirtypeofficial.nava.ui.library.HIGHLIGHT_HOLD_MS
+import io.github.sirtypeofficial.nava.ui.library.rowFullyInView
 import io.github.sirtypeofficial.nava.ui.library.showJumpToNowPlaying
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -64,36 +64,12 @@ fun rememberCopyIndex(
     return index
 }
 
-@Composable
-fun rememberHeldHighlight(copyId: String?): String? {
-    var held by remember(copyId) { mutableStateOf(copyId?.takeIf { it.isNotBlank() }) }
-    LaunchedEffect(copyId) {
-        if (copyId.isNullOrBlank()) {
-            held = null
-            return@LaunchedEffect
-        }
-        held = copyId
-        delay(HIGHLIGHT_HOLD_MS)
-        held = null
-    }
-    return held
-}
-
-/** Solid primary wash that fades out. Reduce motion holds the wash, then drops it. */
+/** Primary wash plus selected semantics. Stays while [active] is true, in every theme. */
 @Composable
 fun Modifier.nowPlayingHighlight(active: Boolean): Modifier {
-    val reduced = reducedMotion()
-    val alpha = remember { Animatable(0f) }
-    LaunchedEffect(active, reduced) {
-        if (!active) {
-            alpha.snapTo(0f)
-            return@LaunchedEffect
-        }
-        alpha.snapTo(1f)
-        if (!reduced) alpha.animateTo(0f, tween(HIGHLIGHT_HOLD_MS.toInt()))
-    }
-    val tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f * alpha.value)
-    return background(tint)
+    if (!active) return this
+    val tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+    return background(tint).semantics { selected = true }
 }
 
 @Composable
@@ -101,11 +77,12 @@ fun ScrollToCopyEffect(
     listState: LazyListState,
     index: Int?,
     reduced: Boolean,
+    copyKey: Any? = null,
     itemCount: () -> Int,
 ) {
-    LaunchedEffect(index) {
+    LaunchedEffect(index, copyKey) {
         val target = index ?: return@LaunchedEffect
-        scrollToCopy(listState, target, reduced, itemCount)
+        scrollToCopy(listState, target, reduced, itemCount, copyKey)
     }
 }
 
@@ -119,7 +96,15 @@ fun JumpToNowPlayingButton(
     val info = listState.layoutInfo
     val first = info.visibleItemsInfo.firstOrNull()?.index ?: -1
     val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
-    if (!showJumpToNowPlaying(targetIndex, first, last)) return
+    val placed = info.visibleItemsInfo.firstOrNull { it.index == targetIndex }
+    val fullyVisible = placed != null && rowFullyInView(
+        placed.offset,
+        placed.size,
+        info.viewportStartOffset,
+        info.viewportEndOffset,
+    )
+    if (fullyVisible) return
+    if (placed == null && !showJumpToNowPlaying(targetIndex, first, last)) return
     val art = LocalPlayingArt.current
     val label = stringResource(R.string.action_jump_now_playing)
     val reduced = reducedMotion()
@@ -127,11 +112,12 @@ fun JumpToNowPlayingButton(
     Surface(
         onClick = {
             val index = targetIndex ?: return@Surface
-            scope.launch { scrollToCopy(listState, index, reduced, itemCount) }
+            scope.launch { scrollToCopy(listState, index, reduced, itemCount, art.copyId) }
         },
         shape = RoundedCornerShape(percent = 50),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = modifier
+            .padding(end = NavaSpacing.lg, bottom = NavaSpacing.lg)
             .heightIn(min = NavaSpacing.touch)
             .semantics(mergeDescendants = true) {
                 role = Role.Button
@@ -159,16 +145,37 @@ internal suspend fun scrollToCopy(
     index: Int,
     reduced: Boolean,
     itemCount: () -> Int,
+    copyKey: Any? = null,
 ) {
     var stalled = 0
-    while (itemCount() <= index && stalled < 4) {
+    while (itemCount() <= index && stalled < 8) {
         val count = itemCount()
         if (count <= 0) return
-        listState.scrollToItem(count - 1)
+        listState.scrollToItem((count - 1).coerceAtLeast(0))
         delay(50)
         if (itemCount() <= count) stalled++ else stalled = 0
     }
-    if (index < itemCount()) {
-        if (reduced) listState.scrollToItem(index) else listState.animateScrollToItem(index)
+    if (index >= itemCount()) return
+    // The first scroll can run before rows have a real height and leave the title clipped.
+    if (reduced) listState.scrollToItem(index) else listState.animateScrollToItem(index)
+    repeat(3) {
+        withFrameNanos { }
+        val keyed = copyKey?.let { key ->
+            listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }?.index
+        }
+        val target = keyed ?: index
+        listState.scrollToItem(target)
+        withFrameNanos { }
+        val info = listState.layoutInfo
+        val placed = info.visibleItemsInfo.firstOrNull { it.index == target }
+        if (placed != null && rowFullyInView(
+                placed.offset,
+                placed.size,
+                info.viewportStartOffset,
+                info.viewportEndOffset,
+            )
+        ) {
+            return
+        }
     }
 }

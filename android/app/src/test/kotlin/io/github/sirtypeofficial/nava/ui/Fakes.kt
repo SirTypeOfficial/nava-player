@@ -280,7 +280,8 @@ internal class FakeScanner : LibraryScanner {
     val reasons = mutableListOf<SyncReason>()
     var failure: Exception? = null
     var report = io.github.sirtypeofficial.nava.local.SyncReport(0, 0, 0)
-    override val scanProgress: StateFlow<ScanProgress> = MutableStateFlow(ScanProgress.Idle)
+    val progress = MutableStateFlow<ScanProgress>(ScanProgress.Idle)
+    override val scanProgress: StateFlow<ScanProgress> = progress.asStateFlow()
     override suspend fun scan(reason: SyncReason): io.github.sirtypeofficial.nava.local.SyncReport {
         reasons += reason
         failure?.let { throw it }
