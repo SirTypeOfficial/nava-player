@@ -63,6 +63,18 @@ class LibraryAudioSettingsTest {
         assertFalse(scanAccepts(60_000, "Music", LibraryScanFilter(excludeFolders = setOf("Music"), includeFolders = setOf("Music"))))
         assertTrue(scanAccepts(1_000, "Anywhere", LibraryScanFilter(minDuration = MinTrackDuration.Off)))
         assertTrue(scanAccepts(0, "Music/Rock", filter))
+        val limited = LibraryScanFilter(includeFolders = setOf("Podcasts"))
+        assertFalse(scanAccepts(60_000, "Music/Telegram", limited))
+        assertTrue(scanAccepts(60_000, "Music/Telegram", limited, forceInclude = true))
+        assertFalse(scanAccepts(1_000, "Music/Telegram", limited, forceInclude = true))
+        assertFalse(
+            scanAccepts(
+                60_000,
+                "Music/Telegram",
+                LibraryScanFilter(excludeFolders = setOf("Music")),
+                forceInclude = true,
+            ),
+        )
         assertEquals(listOf("keep", "short", "excluded"), disk)
     }
 

@@ -35,14 +35,33 @@ object TelegramDownloadLocations {
         "com.exteragram.messenger",
     )
 
+    const val MUSIC_TREE_DOCUMENT_ID: String = "primary:Music/Telegram"
+    const val DOWNLOAD_TREE_DOCUMENT_ID: String = "primary:Download/Telegram"
+
+    /** Reserved for the Shizuku-backed lister. This build does not open those files. */
+    const val SHIZUKU_SOURCE_ID: String = "shizuku"
+
     fun classify(relativePathOrAbsolutePath: String): TelegramDownloadSource? {
         val segments = pathSegments(relativePathOrAbsolutePath)
         if (segments.isEmpty()) return null
         val lower = segments.map { it.lowercase() }
+        if (underAndroidData(lower)) return null
         mediaPackage(lower)?.let { return it }
         downloadRoot(lower)?.let { return it }
         legacyTelegram(lower)?.let { return it }
+        sharedStorageTelegram(lower)?.let { return it }
         return genericFolder(lower)
+    }
+
+    /**
+     * Public Telegram save folders and Android/media trees stay in the library even when
+     * the include list points somewhere else. Android/data is never included here.
+     */
+    fun isAlwaysIndexedTelegramPath(path: String): Boolean {
+        if (path.isBlank()) return false
+        val lower = pathSegments(path).map { it.lowercase() }
+        if (underAndroidData(lower)) return false
+        return classify(path) != null
     }
 
     fun sourceKindForPaths(displayPath: String, relativeFolder: String): String {
@@ -54,12 +73,38 @@ object TelegramDownloadLocations {
         for (index in 0 until lower.size - 3) {
             if (lower[index] != "android" || lower[index + 1] != "media") continue
             if (lower[index + 3] != "telegram") continue
-            val kind = folderKind(lower.getOrNull(index + 4)) ?: continue
+            val kind = folderKind(lower.getOrNull(index + 4)) ?: TelegramFolderKind.Download
             val pkg = lower[index + 2]
             val client = pkg.takeIf { '.' in it }
             return TelegramDownloadSource(client, kind)
         }
         return null
+    }
+
+    private fun sharedStorageTelegram(lower: List<String>): TelegramDownloadSource? {
+        if (underAndroidMedia(lower) || underAndroidData(lower)) return null
+        for (index in lower.indices) {
+            if (lower[index] != "telegram") continue
+            val parent = lower.getOrNull(index - 1)
+            val kind = when (parent) {
+                "music" -> TelegramFolderKind.Music
+                "download", "downloads" -> TelegramFolderKind.Download
+                else -> folderKind(lower.getOrNull(index + 1)) ?: TelegramFolderKind.Download
+            }
+            return TelegramDownloadSource("org.telegram.messenger", kind)
+        }
+        return null
+    }
+
+    private fun underAndroidData(lower: List<String>): Boolean = underPair(lower, "android", "data")
+
+    private fun underAndroidMedia(lower: List<String>): Boolean = underPair(lower, "android", "media")
+
+    private fun underPair(lower: List<String>, first: String, second: String): Boolean {
+        for (index in 0 until lower.size - 1) {
+            if (lower[index] == first && lower[index + 1] == second) return true
+        }
+        return false
     }
 
     private fun downloadRoot(lower: List<String>): TelegramDownloadSource? {
