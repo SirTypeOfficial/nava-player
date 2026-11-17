@@ -241,6 +241,7 @@
     <string name="settings_telegram_signed_out">Not signed in</string>
     <string name="settings_telegram_connected">Connected</string>
     <string name="settings_telegram_sign_in">Sign in</string>
+    <string name="telegram_sign_in_parked_body">Signing in to Telegram is turned off in this version. Music already saved by Telegram on this phone stays in your library.</string>
     <string name="settings_telegram_advanced">Custom API keys</string>
     <string name="settings_telegram_advanced_body">Use your own api_id and api_hash.</string>
     <string name="settings_telegram_signing_out">Signing out</string>
@@ -491,7 +492,7 @@
     <string name="home_play_cd">Play %1$s</string>
     <string name="home_loading">Gathering your shelves</string>
     <string name="home_empty_title">Your music will land here</string>
-    <string name="home_empty_body">Scan this phone, or bring songs in from Telegram.</string>
+    <string name="home_empty_body">Scan this phone. Music Telegram already saved on it stays in your library.</string>
     <string name="home_action_scan">Scan music</string>
     <string name="home_action_telegram">Open Telegram</string>
     <string name="home_failed_title">Home did not load</string>

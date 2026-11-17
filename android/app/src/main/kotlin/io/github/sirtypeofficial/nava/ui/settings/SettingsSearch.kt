@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import io.github.sirtypeofficial.nava.ENABLE_TELEGRAM_SIGN_IN
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.model.TextFold
@@ -60,7 +61,11 @@ fun settingsSearchHits(
 ): List<SettingsSearchEntry> {
     val tokens = TextFold.fold(query).split(' ').filter { it.isNotEmpty() }
     if (tokens.isEmpty()) return emptyList()
-    return index.filter { entry -> tokens.all { entry.folded.contains(it) } }
+    return index.filter { entry ->
+        // The Telegram account row opens TDLib sign-in. Parked for 0.8.1+. Do not delete the catalog entry.
+        if (!ENABLE_TELEGRAM_SIGN_IN && entry.target is SettingsSearchTarget.Telegram) return@filter false
+        tokens.all { entry.folded.contains(it) }
+    }
 }
 
 @Composable

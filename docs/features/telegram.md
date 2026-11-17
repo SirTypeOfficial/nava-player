@@ -2,6 +2,10 @@
 
 Milestone: 0.4.0, in progress. The native library build is running. Android uses official TDLib **1.8.69** through Java/JNI (`org.drinkless.tdlib.TdApi`, `libtdjni.so`). ADR-0002 still records the `td_json` proposal. It is not rewritten.
 
+## Parked in 0.8.1
+
+`ENABLE_TELEGRAM_SIGN_IN` in `TelegramSignIn.kt` is `false`. Phone login, QR login, custom API keys, and chat or channel selection stay in the source and are not shown. Do not delete that code. The library Telegram section is only files already saved by Telegram apps on the phone. Opening it does not start TDLib.
+
 ## Purpose
 
 Play audio the user already has in their own Telegram account, in the same library as on-device music, without a Nava server and without shipping API credentials.

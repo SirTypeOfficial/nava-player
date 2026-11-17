@@ -67,6 +67,7 @@ import io.github.sirtypeofficial.nava.library.FavoritesRepository
 import io.github.sirtypeofficial.nava.library.Greeting
 import io.github.sirtypeofficial.nava.library.HomeItem
 import io.github.sirtypeofficial.nava.library.HomeRepository
+import io.github.sirtypeofficial.nava.ENABLE_TELEGRAM_SIGN_IN
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.library.PinnedFolderRepository
 import io.github.sirtypeofficial.nava.library.PlaylistRepository
@@ -351,14 +352,17 @@ private fun EmptyHome(modifier: Modifier, onScan: () -> Unit, onTelegram: () -> 
             action = stringResource(R.string.home_action_scan),
             onAction = onScan,
         )
-        TextButton(
-            onClick = onTelegram,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = NavaSpacing.touch)
-                .padding(horizontal = NavaSpacing.lg),
-        ) {
-            Text(stringResource(R.string.home_action_telegram))
+        // "Open Telegram" starts TDLib sign-in. Parked for 0.8.1+. Do not delete this button.
+        if (ENABLE_TELEGRAM_SIGN_IN) {
+            TextButton(
+                onClick = onTelegram,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = NavaSpacing.touch)
+                    .padding(horizontal = NavaSpacing.lg),
+            ) {
+                Text(stringResource(R.string.home_action_telegram))
+            }
         }
     }
 }

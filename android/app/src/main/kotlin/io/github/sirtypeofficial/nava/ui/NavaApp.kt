@@ -152,6 +152,10 @@ import io.github.sirtypeofficial.nava.ui.settings.settingsStoreOwner
 import io.github.sirtypeofficial.nava.ui.settings.LocalSettingsAnchor
 import io.github.sirtypeofficial.nava.ui.settings.SettingsAnchorState
 import io.github.sirtypeofficial.nava.ui.settings.settingsViewModel
+import io.github.sirtypeofficial.nava.TELEGRAM_LIBRARY_ROUTE
+import io.github.sirtypeofficial.nava.TELEGRAM_SIGN_IN_ROUTE
+import io.github.sirtypeofficial.nava.telegramBrowseRoute
+import io.github.sirtypeofficial.nava.telegramSignInRouteOrNull
 import io.github.sirtypeofficial.nava.ui.telegram.TelegramRoute
 import io.github.sirtypeofficial.nava.ui.player.NowPlayingScreen
 import io.github.sirtypeofficial.nava.ui.player.NowPlayingViewModel
@@ -160,9 +164,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 
-private const val TELEGRAM_MUSIC = "library/telegram"
+private const val TELEGRAM_MUSIC = TELEGRAM_LIBRARY_ROUTE
 private const val SETTINGS = SETTINGS_ROUTE
-private const val TELEGRAM = "settings/telegram"
+private const val TELEGRAM = TELEGRAM_SIGN_IN_ROUTE
 private const val TELEGRAM_KEYS = "settings/telegram/keys"
 
 @Composable
@@ -383,7 +387,7 @@ fun NavaApp(
                     onAlbum = { nav.navigate(albumRoute(it)) },
                     onPlaylist = { nav.navigate(userPlaylistRoute(it)) },
                     onSmartPlaylist = { nav.navigate(smartPlaylistRoute(it)) },
-                    onTelegram = { nav.navigate(TELEGRAM) { launchSingleTop = true } },
+                    onTelegram = { nav.openTelegramSignIn() },
                     onSettings = { nav.openSettings() },
                     onOpenSources = { nav.navigate(SettingsDestination.Sources.route) { launchSingleTop = true } },
                     onOpenPinned = { folder ->
@@ -438,7 +442,7 @@ fun NavaApp(
                     onOpenAlbums = { nav.openLibraryTab(LibraryTab.Albums) },
                     onOpenPlaylists = { nav.openLibraryTab(LibraryTab.Playlists) },
                     onOpenFolders = { nav.openTab(ShellTab.Folders.route) },
-                    onOpenTelegram = { nav.navigate(TELEGRAM) { launchSingleTop = true } },
+                    onOpenTelegram = { nav.navigate(telegramBrowseRoute()) { launchSingleTop = true } },
                 )
                 }
             }
@@ -521,7 +525,7 @@ fun NavaApp(
                     onOpen = { destination ->
                         nav.navigate(destination.route) { launchSingleTop = true }
                     },
-                    onTelegram = { nav.navigate(TELEGRAM) { launchSingleTop = true } },
+                    onTelegram = { nav.openTelegramSignIn() },
                 )
             }
             val graph = this
@@ -544,6 +548,7 @@ fun NavaApp(
                     )
                 }
             }
+            // Sign-in routes stay registered. TelegramRoute shows no login while the flag is off.
             composable(TELEGRAM) {
                 TelegramRoute(
                     onBack = { nav.popBackStack() },
@@ -745,6 +750,12 @@ private fun NavHostController.openLibraryTab(tab: LibraryTab) {
 private fun folderRoute(path: String): String = "folder/${Uri.encode(path)}"
 
 private fun telegramGroupRoute(id: String): String = "library/telegram/group/${Uri.encode(id)}"
+
+private fun NavHostController.openTelegramSignIn() {
+    // Phone, QR, API keys, and chat selection are parked for 0.8.1+. Do not delete the route.
+    val route = telegramSignInRouteOrNull() ?: return
+    navigate(route) { launchSingleTop = true }
+}
 
 private fun openFolder(nav: NavHostController, path: String) {
     if (path == TELEGRAM_SECTION_ID) {
