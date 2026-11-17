@@ -3,7 +3,6 @@
 
 package io.github.sirtypeofficial.nava.library
 
-internal const val HOME_JUMP_BACK_LIMIT = 6
 internal const val HOME_SHELF_LIMIT = 12
 internal const val HOME_MIX_LIMIT = 4
 internal const val HOME_MIX_TRACKS = 25
@@ -16,23 +15,15 @@ enum class Greeting {
     Night,
 }
 
-object HomeSmartRoutes {
-    const val FAVORITES = "favorites"
-    const val RECENTLY_PLAYED = "recently_played"
-    const val MOST_PLAYED = "most_played"
-    const val RECENTLY_ADDED = "recently_added"
-    const val NEVER_PLAYED = "never_played"
-}
-
 enum class HomeShelfKind {
+    ContinueListening,
     PinnedFolders,
-    JumpBackIn,
     RecentlyPlayed,
-    MostPlayed,
+    NewFromTelegram,
     RecentlyAdded,
-    Favorites,
-    Playlists,
+    MostPlayed,
     Mixes,
+    NotHeard,
 }
 
 data class HomeTrack(
@@ -50,6 +41,7 @@ data class HomeTrack(
     val favoritedAtMs: Long?,
     val mediaStoreAlbumId: Long?,
     val telegram: Boolean,
+    val folder: String = "",
     val preferred: Boolean = true,
 )
 
@@ -126,6 +118,17 @@ sealed interface HomeItem {
         val kind: PinnedFolderKind,
         val title: String,
         val albumIds: List<Long>,
+        val songCount: Int = 0,
+        val parentPath: String = "",
+    ) : HomeItem
+
+    data class Resume(
+        override val key: String,
+        val title: String,
+        val subtitle: String,
+        val copyIds: List<String>,
+        val startIndex: Int,
+        val mediaStoreAlbumId: Long?,
     ) : HomeItem
 }
 
@@ -173,17 +176,15 @@ fun buildHome(input: HomeInput, hour: Int): HomeModel {
     val recent = recentlyPlayed(tracks, now)
     val most = mostPlayed(tracks, window, now)
     val added = tracks.sortedWith(byAdded)
-    val hearts = favorites(tracks, now)
-    val never = tracks.filter { it.playCount == 0 }
     val shelves = listOfNotNull(
-        pinnedShelf(input.pinned),
-        jumpBack(tracks, input, now),
+        continueListening(tracks, input),
+        pinnedShelf(input.pinned, tracks),
         trackShelf(HomeShelfKind.RecentlyPlayed, "recently-played", recent),
+        trackShelf(HomeShelfKind.NewFromTelegram, "new-telegram", added.filter { it.telegram }),
+        trackShelf(HomeShelfKind.RecentlyAdded, "recently-added", added.filter { !it.telegram }),
         trackShelf(HomeShelfKind.MostPlayed, "most-played", most),
-        trackShelf(HomeShelfKind.RecentlyAdded, "recently-added", added),
-        trackShelf(HomeShelfKind.Favorites, "favorites", hearts),
-        playlistShelf(tracks, input.playlists, recent, most, added, hearts, never),
         mixShelf(tracks, window),
+        notHeard(tracks, now),
     )
     return HomeModel(
         greeting = greetingFor(hour),
@@ -207,13 +208,6 @@ private fun windowCounts(plays: List<HomePlay>, now: Long): Map<String, Int> {
 private fun recentlyPlayed(tracks: List<HomeTrack>, now: Long): List<HomeTrack> =
     tracks.mapNotNull { track ->
         val at = track.lastPlayedAtMs?.takeIf { it <= now } ?: return@mapNotNull null
-        at to track
-    }.sortedWith(compareByDescending<Pair<Long, HomeTrack>> { it.first }.thenBy { it.second.copyId })
-        .map { it.second }
-
-private fun favorites(tracks: List<HomeTrack>, now: Long): List<HomeTrack> =
-    tracks.mapNotNull { track ->
-        val at = track.favoritedAtMs?.takeIf { it <= now } ?: return@mapNotNull null
         at to track
     }.sortedWith(compareByDescending<Pair<Long, HomeTrack>> { it.first }.thenBy { it.second.copyId })
         .map { it.second }
@@ -243,99 +237,83 @@ private fun mostPlayed(
     }
 }
 
-private data class Jump(val at: Long, val key: String, val item: HomeItem)
-
-private fun jumpBack(tracks: List<HomeTrack>, input: HomeInput, now: Long): HomeShelf? {
-    val albums = input.albums.associateBy { it.id }
-    val albumJumps = tracks
-        .filter { it.albumId != null }
+private fun continueListening(tracks: List<HomeTrack>, input: HomeInput): HomeShelf? {
+    val latest = tracks
         .mapNotNull { track ->
-            val at = track.lastPlayedAtMs?.takeIf { it <= now } ?: return@mapNotNull null
-            track.albumId!! to (at to track)
+            val at = track.lastPlayedAtMs?.takeIf { it <= input.nowMs } ?: return@mapNotNull null
+            at to track
         }
-        .groupBy({ it.first }, { it.second })
-        .map { (id, rows) ->
-            val last = rows.maxOf { it.first }
-            val sample = rows.maxBy { it.first }.second
-            val album = albums[id]
-            Jump(
-                at = last,
-                key = "album:$id",
-                item = HomeItem.Album(
-                    key = "album:$id",
-                    albumId = id,
-                    title = album?.title ?: sample.albumTitle.orEmpty(),
-                    subtitle = album?.artistName ?: sample.artistName,
-                    mediaStoreAlbumId = (album?.mediaStoreAlbumId ?: sample.mediaStoreAlbumId).artwork(),
-                ),
+        .maxWithOrNull(compareBy<Pair<Long, HomeTrack>> { it.first }.thenBy { it.second.copyId })
+        ?.second ?: return null
+    val albumMates = latest.albumId?.let { id -> tracks.filter { it.albumId == id } }.orEmpty()
+    val playlist = input.playlists
+        .filter { latest.clusterKey in it.clusterKeys }
+        .maxByOrNull { list ->
+            tracks.filter { it.clusterKey in list.clusterKeys }.mapNotNull { it.lastPlayedAtMs }.maxOrNull() ?: Long.MIN_VALUE
+        }
+    val playlistMates = playlist?.let { list -> tracks.filter { it.clusterKey in list.clusterKeys } }.orEmpty()
+    val folderMates = latest.folder.takeIf { it.isNotBlank() }?.let { folder ->
+        tracks.filter { it.folder == folder }
+    }.orEmpty()
+    val playedAt = latest.lastPlayedAtMs
+    val item = when {
+        playlist != null && playlistMates.size > 1 &&
+            playlistMates.mapNotNull { it.lastPlayedAtMs }.maxOrNull() == playedAt ->
+            resumeList(playlist.name, playlist.name, ordered(playlistMates), latest)
+        albumMates.size > 1 -> {
+            val album = input.albums.find { it.id == latest.albumId }
+            resumeList(
+                album?.title ?: latest.albumTitle.orEmpty().ifBlank { latest.title },
+                album?.artistName ?: latest.artistName,
+                ordered(albumMates),
+                latest,
             )
         }
-    val playlistJumps = input.playlists.mapNotNull { list ->
-        val last = tracks
-            .filter { it.clusterKey in list.clusterKeys }
-            .mapNotNull { it.lastPlayedAtMs?.takeIf { at -> at <= now } }
-            .maxOrNull() ?: return@mapNotNull null
-        val art = tracks
-            .filter { it.clusterKey in list.clusterKeys }
-            .mapNotNull { it.mediaStoreAlbumId.artwork() }
-            .firstOrNull()
-        Jump(
-            at = last,
-            key = "user:${list.id}",
-            item = HomeItem.Playlist(
-                key = "user:${list.id}",
-                playlistId = list.id,
-                smartRoute = null,
-                title = list.name,
-                mediaStoreAlbumId = art,
-            ),
+        folderMates.size > 1 -> resumeList(
+            folderParentName(latest.folder),
+            folderParentLine(latest.folder),
+            ordered(folderMates),
+            latest,
         )
+        else -> resumeList(latest.title, latest.artistName, listOf(latest), latest)
     }
-    val items = (albumJumps + playlistJumps)
-        .sortedWith(compareByDescending<Jump> { it.at }.thenBy { it.key })
-        .take(HOME_JUMP_BACK_LIMIT)
-        .map { it.item }
-    return if (items.isEmpty()) null else HomeShelf(HomeShelfKind.JumpBackIn, "jump-back", items)
+    return HomeShelf(HomeShelfKind.ContinueListening, "continue", listOf(item))
 }
 
-private fun playlistShelf(
-    tracks: List<HomeTrack>,
-    playlists: List<HomePlaylistInput>,
-    recent: List<HomeTrack>,
-    most: List<HomeTrack>,
-    added: List<HomeTrack>,
-    hearts: List<HomeTrack>,
-    never: List<HomeTrack>,
-): HomeShelf? {
-    val smart = listOf(
-        HomeSmartRoutes.FAVORITES to hearts,
-        HomeSmartRoutes.RECENTLY_PLAYED to recent,
-        HomeSmartRoutes.MOST_PLAYED to most,
-        HomeSmartRoutes.RECENTLY_ADDED to added,
-        HomeSmartRoutes.NEVER_PLAYED to never,
-    ).mapNotNull { (route, rows) ->
-        if (rows.isEmpty()) null else HomeItem.Playlist(
-            key = "smart:$route",
-            playlistId = null,
-            smartRoute = route,
-            title = "",
-            mediaStoreAlbumId = rows.firstNotNullOfOrNull { it.mediaStoreAlbumId.artwork() },
-        )
-    }
-    val user = playlists
-        .sortedWith(compareByDescending<HomePlaylistInput> { it.updatedAtMs }.thenBy { it.id })
-        .map { list ->
-            val members = tracks.filter { it.clusterKey in list.clusterKeys }
-            HomeItem.Playlist(
-                key = "user:${list.id}",
-                playlistId = list.id,
-                smartRoute = null,
-                title = list.name,
-                mediaStoreAlbumId = members.firstNotNullOfOrNull { it.mediaStoreAlbumId.artwork() },
-            )
-        }
-    val items = smart + user
-    return if (items.isEmpty()) null else HomeShelf(HomeShelfKind.Playlists, "playlists", items)
+private fun ordered(rows: List<HomeTrack>): List<HomeTrack> =
+    rows.sortedWith(compareByDescending<HomeTrack> { it.lastPlayedAtMs ?: 0L }.thenBy { it.copyId })
+
+private fun resumeList(
+    title: String,
+    subtitle: String,
+    rows: List<HomeTrack>,
+    latest: HomeTrack,
+): HomeItem.Resume {
+    val ids = rows.map { it.copyId }
+    val start = ids.indexOf(latest.copyId).coerceAtLeast(0)
+    return HomeItem.Resume(
+        key = "continue",
+        title = title.ifBlank { latest.title },
+        subtitle = subtitle,
+        copyIds = ids,
+        startIndex = start,
+        mediaStoreAlbumId = latest.mediaStoreAlbumId.artwork(),
+    )
+}
+
+private fun folderParentName(path: String): String {
+    val normalized = path.trim().replace('\\', '/').trim('/')
+    return normalized.substringAfterLast('/').ifBlank { normalized }
+}
+
+private fun notHeard(tracks: List<HomeTrack>, now: Long): HomeShelf? {
+    val cutoff = now - HOME_MOST_PLAYED_WINDOW_MS
+    val rows = tracks.mapNotNull { track ->
+        val at = track.lastPlayedAtMs?.takeIf { it <= cutoff } ?: return@mapNotNull null
+        at to track
+    }.sortedWith(compareBy<Pair<Long, HomeTrack>> { it.first }.thenBy { it.second.copyId })
+        .map { it.second }
+    return trackShelf(HomeShelfKind.NotHeard, "not-heard", rows)
 }
 
 private fun mixShelf(tracks: List<HomeTrack>, window: Map<String, Int>): HomeShelf? {
@@ -431,8 +409,8 @@ private fun HomeTrack.toItem(): HomeItem.Track = HomeItem.Track(
     artistLibraryId = artistId,
 )
 
-private fun pinnedShelf(pins: List<PinnedFolder>): HomeShelf? {
-    if (pins.isEmpty()) return null
+private fun pinnedShelf(pins: List<PinnedFolder>, tracks: List<HomeTrack>): HomeShelf? {
+    if (pins.isEmpty() || tracks.isEmpty()) return null
     return HomeShelf(
         kind = HomeShelfKind.PinnedFolders,
         key = "pinned-folders",
@@ -443,6 +421,8 @@ private fun pinnedShelf(pins: List<PinnedFolder>): HomeShelf? {
                 kind = pin.kind,
                 title = pin.displayName.ifBlank { pin.key },
                 albumIds = pin.albumIds,
+                songCount = pin.songCount,
+                parentPath = pin.parentPath.ifBlank { folderParentLine(pin.key) },
             )
         },
     )
@@ -454,6 +434,7 @@ private fun HomeItem.artworkId(): Long? = when (this) {
     is HomeItem.Playlist -> mediaStoreAlbumId
     is HomeItem.Mix -> mediaStoreAlbumId
     is HomeItem.Folder -> albumIds.firstOrNull { it != 0L }
+    is HomeItem.Resume -> mediaStoreAlbumId
 }
 
 private fun Long?.artwork(): Long? = this?.takeIf { it != 0L }

@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -67,6 +68,8 @@ import io.github.sirtypeofficial.nava.library.FavoritesRepository
 import io.github.sirtypeofficial.nava.library.Greeting
 import io.github.sirtypeofficial.nava.library.HomeItem
 import io.github.sirtypeofficial.nava.library.HomeRepository
+import io.github.sirtypeofficial.nava.local.ShizukuAvailability
+import io.github.sirtypeofficial.nava.local.platform.ShizukuAudioGate
 import io.github.sirtypeofficial.nava.ENABLE_TELEGRAM_SIGN_IN
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.library.PinnedFolderRepository
@@ -135,6 +138,7 @@ fun HomeRoute(
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val shizuku by ShizukuAudioGate.availability.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
@@ -169,6 +173,9 @@ fun HomeRoute(
         onRetry = viewModel::refresh,
         onPlayTrack = viewModel::playTrack,
         onPlayMix = viewModel::playMix,
+        onPlayResume = viewModel::playResume,
+        shizuku = shizuku,
+        onShizuku = onOpenSources,
         onPlayNext = viewModel::playNext,
         onAddToQueue = viewModel::addToQueue,
         onGrant = requestAccess,
@@ -207,6 +214,9 @@ fun HomeScreen(
     onRetry: () -> Unit,
     onPlayTrack: (String, String) -> Unit,
     onPlayMix: (String) -> Unit,
+    onPlayResume: (String) -> Unit = {},
+    shizuku: ShizukuAvailability = ShizukuAvailability.NotApplicable,
+    onShizuku: () -> Unit = {},
     onPlayNext: (String) -> Unit,
     onAddToQueue: (String) -> Unit,
     onGrant: () -> Unit,
@@ -290,7 +300,16 @@ fun HomeScreen(
                         action = stringResource(R.string.action_retry),
                         onAction = onRetry,
                     )
-                    state.empty -> EmptyHome(Modifier.weight(1f), onScan, onTelegram)
+                    state.empty -> ScanOnboarding(
+                        modifier = Modifier.weight(1f),
+                        scanning = state.scanning,
+                        scannedSongs = state.scannedSongs,
+                        shizuku = shizuku,
+                        onAllow = onGrant,
+                        onScan = onScan,
+                        onShizuku = onShizuku,
+                        onTelegram = onTelegram,
+                    )
                     else -> {
                     val listState = rememberLazyListState()
                     ApplyShellScroll(listState)
@@ -322,6 +341,7 @@ fun HomeScreen(
                                     onPlayFolder = onPlayPinned,
                                     onUnpinFolder = onUnpinPinned,
                                     onReorderFolders = onReorderPinned,
+                                    onPlayResume = onPlayResume,
                                     onShortcutFolder = { item ->
                                         pinShortcut(
                                             manualShortcutId(item.folderKey),
@@ -343,25 +363,76 @@ fun HomeScreen(
 }
 
 @Composable
-private fun EmptyHome(modifier: Modifier, onScan: () -> Unit, onTelegram: () -> Unit) {
-    Column(modifier) {
-        StatusMessage(
-            title = stringResource(R.string.home_empty_title),
-            body = stringResource(R.string.home_empty_body),
-            icon = Icons.Filled.MusicNote,
-            action = stringResource(R.string.home_action_scan),
-            onAction = onScan,
-        )
-        // "Open Telegram" starts TDLib sign-in. Parked for 0.8.1+. Do not delete this button.
-        if (ENABLE_TELEGRAM_SIGN_IN) {
+private fun ScanOnboarding(
+    modifier: Modifier,
+    scanning: Boolean,
+    scannedSongs: Int,
+    shizuku: ShizukuAvailability,
+    onAllow: () -> Unit,
+    onScan: () -> Unit,
+    onShizuku: () -> Unit,
+    onTelegram: () -> Unit = {},
+) {
+    val title = stringResource(R.string.home_onboarding_title)
+    val body = stringResource(R.string.home_onboarding_body)
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(NavaSpacing.lg)
+            .testTag("home_onboarding")
+            .semantics { contentDescription = "$title. $body" },
+    ) {
+        Column(Modifier.padding(NavaSpacing.lg)) {
+            Text(text = title, style = MaterialTheme.typography.titleLarge)
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = NavaSpacing.sm),
+            )
+            if (scanning) {
+                Text(
+                    text = if (scannedSongs > 0) {
+                        stringResource(R.string.library_scanning_songs, scannedSongs)
+                    } else {
+                        stringResource(R.string.library_scanning_start)
+                    },
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(top = NavaSpacing.md),
+                )
+            }
             TextButton(
-                onClick = onTelegram,
+                onClick = onAllow,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = NavaSpacing.touch)
-                    .padding(horizontal = NavaSpacing.lg),
+                    .heightIn(min = NavaSpacing.touch),
+            ) { Text(stringResource(R.string.home_onboarding_allow)) }
+            TextButton(
+                onClick = onScan,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = NavaSpacing.touch),
+            ) { Text(stringResource(R.string.home_action_scan)) }
+            if (shizuku == ShizukuAvailability.NotInstalled ||
+                shizuku == ShizukuAvailability.NotRunning ||
+                shizuku == ShizukuAvailability.PermissionNeeded
             ) {
-                Text(stringResource(R.string.home_action_telegram))
+                TextButton(
+                    onClick = onShizuku,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = NavaSpacing.touch)
+                        .testTag("home_onboarding_shizuku"),
+                ) { Text(stringResource(R.string.home_onboarding_shizuku)) }
+            }
+            // "Open Telegram" starts TDLib sign-in. Parked for 0.8.1+. Do not delete this button.
+            if (ENABLE_TELEGRAM_SIGN_IN) {
+                TextButton(
+                    onClick = onTelegram,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = NavaSpacing.touch),
+                ) { Text(stringResource(R.string.home_action_telegram)) }
             }
         }
     }

@@ -5,13 +5,11 @@ package io.github.sirtypeofficial.nava.ui.library
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,9 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Forum
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.QueueMusic
@@ -202,9 +198,7 @@ fun LibraryHomeScreen(
         HomeRow("library_section_artists", R.string.library_tab_artists, counts.artists, Icons.Filled.Person, onArtists),
         HomeRow("library_section_albums", R.string.library_tab_albums, counts.albums, Icons.Filled.Album, onAlbums),
         HomeRow("library_section_songs", R.string.library_tab_songs, counts.songs, Icons.Filled.MusicNote, onSongs),
-        HomeRow("library_section_folders", R.string.library_tab_folders, counts.folders, Icons.Filled.Folder, onFolders),
         HomeRow("library_section_telegram", R.string.source_telegram, counts.telegram, Icons.Filled.Forum, onTelegram),
-        HomeRow("library_section_recent", R.string.playlist_recently_played, counts.recentlyPlayed, Icons.Filled.History, onRecentlyPlayed),
     )
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
@@ -235,32 +229,6 @@ fun LibraryHomeScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(NavaSpacing.lg),
         ) {
-            item(key = "pinned-folders", contentType = "pinned") {
-                if (pinned.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .testTag("library_pinned_folders_slot"),
-                    )
-                } else {
-                    Column(Modifier.fillMaxWidth().testTag("library_pinned_folders_slot")) {
-                        Text(
-                            text = stringResource(R.string.library_pinned_section),
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.padding(bottom = NavaSpacing.sm),
-                        )
-                        PinnedFolderStrip(
-                            cards = pinned,
-                            onOpen = onOpenPinned,
-                            onPlay = onPlayPinned,
-                            onUnpin = onUnpinPinned,
-                            onShortcut = onShortcutPinned,
-                            onReorder = onReorderPinned,
-                        )
-                    }
-                }
-            }
             item(key = "liked", contentType = "liked") {
                 LikedSongsTile(count = counts.liked, onClick = onLiked)
             }

@@ -5,8 +5,19 @@
 
 package io.github.sirtypeofficial.nava.ui.library
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
@@ -50,6 +61,8 @@ import io.github.sirtypeofficial.nava.designsystem.NavaTokens
 import io.github.sirtypeofficial.nava.library.LibraryQuery
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.library.PinnedFolderKind
+import io.github.sirtypeofficial.nava.model.NavaDispatchers
+import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.library.PinnedFolderRepository
 import io.github.sirtypeofficial.nava.library.folderShortcutUri
 import io.github.sirtypeofficial.nava.library.manualShortcutId
@@ -60,7 +73,6 @@ import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueContext
-import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.ui.components.AdaptiveHeader
 import io.github.sirtypeofficial.nava.ui.components.JumpToNowPlayingButton
 import io.github.sirtypeofficial.nava.ui.components.LocalPlayingArt
@@ -81,7 +93,10 @@ import io.github.sirtypeofficial.nava.ui.components.TrackMenuButton
 import io.github.sirtypeofficial.nava.ui.playlist.rememberLibraryTrackOpen
 import io.github.sirtypeofficial.nava.ui.shell.ApplyShellScroll
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -92,8 +107,12 @@ fun FolderListRoute(
     onFolder: (String) -> Unit,
 ) {
     val koin = remember { GlobalContext.get() }
-    val viewModel = viewModel { FolderListViewModel(koin.get()) }
+    val viewModel = viewModel {
+        FolderListViewModel(koin.get(), koin.get(), koin.get<NavaDispatchers>().io)
+    }
     val folders by viewModel.folders.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val internal = stringResource(R.string.settings_internal_storage)
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
             title = {
@@ -116,12 +135,21 @@ fun FolderListRoute(
             val listState = rememberLazyListState()
             ApplyShellScroll(listState)
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-                items(folders, key = { it }, contentType = { "folder" }) { folder ->
-                    TrackRow(
-                        title = isolate(folder),
-                        artist = "",
-                        durationMs = null,
-                        onClick = { onFolder(folder) },
+                items(folders, key = { it.path }, contentType = { "folder" }) { folder ->
+                    FolderTreeRow(
+                        folder = folder,
+                        parent = folderSecondary(folder.path, internal),
+                        onOpen = { onFolder(folder.path) },
+                        onPlay = {
+                            scope.launch {
+                                playPinnedFolder(koin.get(), koin.get(), koin.get(), folder.path, PinnedFolderKind.Local, false)
+                            }
+                        },
+                        onShuffle = {
+                            scope.launch {
+                                playPinnedFolder(koin.get(), koin.get(), koin.get(), folder.path, PinnedFolderKind.Local, true)
+                            }
+                        },
                     )
                 }
             }
@@ -262,11 +290,74 @@ fun FolderSongsRoute(
     }
 }
 
+@Composable
+internal fun FolderTreeRow(
+    folder: LibraryFolder,
+    parent: String,
+    onOpen: () -> Unit,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+) {
+    val count = pluralStringResource(R.plurals.song_count, folder.songCount, folder.songCount)
+    val description = stringResource(R.string.home_open_cd, folder.name) + ". " + parent + ". " + count
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = NavaSpacing.touch)
+            .clickable(onClick = onOpen)
+            .semantics { contentDescription = description }
+            .testTag("folder_row_${folder.path}")
+            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(NavaSpacing.md),
+    ) {
+        FolderArtwork(folder.covers, Modifier.size(NavaSpacing.touch))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = isolate(folder.name),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (parent.isNotBlank()) {
+                Text(
+                    text = isolate(parent),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("folder_parent_${folder.path}"),
+                )
+            }
+            Text(
+                text = count,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        IconButton(onClick = onPlay) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.cd_pinned_play, folder.name))
+        }
+        IconButton(onClick = onShuffle) {
+            Icon(Icons.Filled.Shuffle, contentDescription = stringResource(R.string.cd_pinned_shuffle, folder.name))
+        }
+    }
+}
+
 private class FolderListViewModel(
     repository: LibraryRepository,
+    settings: SettingsRepository,
+    io: CoroutineContext,
 ) : ViewModel() {
-    val folders = repository.observeFolders()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val folders = combine(
+        repository.observeSongs(),
+        settings.libraryScan,
+        settings.folderSort,
+        settings.hideDuplicates,
+    ) { rows, filter, sort, hide ->
+        val visible = if (hide) rows.filter { it.isPreferred } else rows
+        sortFolders(aggregateFolders(visible, filter), sort, folderCollator())
+    }.flowOn(io).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 }
 
 private class FolderSongsViewModel(

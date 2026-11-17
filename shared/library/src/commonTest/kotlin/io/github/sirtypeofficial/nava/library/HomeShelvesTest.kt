@@ -40,12 +40,18 @@ class HomeShelvesTest {
         val cards = model.shelves.first().items.filterIsInstance<HomeItem.Folder>()
         assertEquals(listOf("Music/موسیقی", "chat:7"), cards.map { it.folderKey })
         assertEquals(listOf("موسیقی", "Channel"), cards.map { it.title })
+        assertEquals("Music", cards[0].parentPath)
         assertEquals(PinnedFolderKind.TelegramGroup, cards[1].kind)
+        val played = buildHome(input(listOf(track(id = "t", played = 5L))).copy(pinned = pins), 10)
+        assertEquals(
+            listOf(HomeShelfKind.ContinueListening, HomeShelfKind.PinnedFolders),
+            played.shelves.take(2).map { it.kind },
+        )
         val onlyPins = buildHome(
             HomeInput(emptyList(), emptyList(), emptyList(), emptyList(), 0L, pins),
             10,
         )
-        assertEquals(listOf(HomeShelfKind.PinnedFolders), onlyPins.shelves.map { it.kind })
+        assertTrue(onlyPins.shelves.isEmpty())
     }
 
     @Test
@@ -73,20 +79,16 @@ class HomeShelvesTest {
         )
         assertEquals(
             listOf(
-                HomeShelfKind.JumpBackIn,
+                HomeShelfKind.ContinueListening,
                 HomeShelfKind.RecentlyPlayed,
-                HomeShelfKind.MostPlayed,
                 HomeShelfKind.RecentlyAdded,
-                HomeShelfKind.Favorites,
-                HomeShelfKind.Playlists,
+                HomeShelfKind.MostPlayed,
                 HomeShelfKind.Mixes,
             ),
             model.shelves.map { it.kind },
         )
         assertTrue(model.shelves.all { it.items.isNotEmpty() })
-        val jump = model.shelves.first()
-        assertEquals(HOME_JUMP_BACK_LIMIT, jump.items.size)
-        assertEquals("alb-1", (jump.items.first() as HomeItem.Album).albumId)
+        assertTrue(model.shelves.none { it.kind == HomeShelfKind.NewFromTelegram })
         val recent = shelf(model, HomeShelfKind.RecentlyPlayed)
         assertEquals(HOME_SHELF_LIMIT, recent.items.size)
         assertEquals("t1", (recent.items.first() as HomeItem.Track).copyId)
@@ -102,12 +104,22 @@ class HomeShelvesTest {
         )
         val tiedRecent = shelf(tied, HomeShelfKind.RecentlyPlayed).items.map { (it as HomeItem.Track).copyId }
         assertEquals(listOf("a", "b"), tiedRecent)
-        val hearts = shelf(model, HomeShelfKind.Favorites).items.map { (it as HomeItem.Track).copyId }
-        assertEquals(listOf("heart"), hearts)
-        val lists = shelf(model, HomeShelfKind.Playlists).items.filterIsInstance<HomeItem.Playlist>()
-        assertEquals(HomeSmartRoutes.FAVORITES, lists.first().smartRoute)
-        assertTrue(lists.none { it.smartRoute == null && it.title.isEmpty() })
         assertEquals(1L, model.accentAlbumId)
+    }
+
+    @Test
+    fun newFromTelegramIgnoresANormalMusicFolder() {
+        val model = buildHome(
+            input(
+                listOf(
+                    track(id = "amir", added = 5L, folder = "Music/Amir Tataloo"),
+                    track(id = "tg", added = 9L, telegram = true, folder = "Telegram/Music"),
+                ),
+            ),
+            10,
+        )
+        assertEquals(listOf("tg"), ids(shelf(model, HomeShelfKind.NewFromTelegram)))
+        assertEquals(listOf("amir"), ids(shelf(model, HomeShelfKind.RecentlyAdded)))
     }
 
     @Test
@@ -172,23 +184,31 @@ class HomeShelvesTest {
     }
 
     @Test
-    fun jumpBackKeepsTheNewestAlbumsAndPlaylists() {
-        val tracks = (1..7).map { track(id = "t$it", album = "alb-$it", played = it.toLong()) } +
-            track(id = "in-list", played = 100L, album = null)
-        val albums = (1..7).map { HomeAlbum("alb-$it", "Album $it", null, null) }
-        val model = buildHome(
+    fun continueListeningUsesTheNewestListThenTheTrack() {
+        val albumTracks = listOf(
+            track(id = "a1", album = "alb", played = 10L),
+            track(id = "a2", album = "alb", played = 40L),
+        )
+        val albums = listOf(HomeAlbum("alb", "Night", "Ada", 3L))
+        val fromAlbum = buildHome(input(albumTracks, albums = albums, now = 50L), 8)
+        val resume = shelf(fromAlbum, HomeShelfKind.ContinueListening).items.single() as HomeItem.Resume
+        assertEquals("Night", resume.title)
+        assertEquals("a2", resume.copyIds[resume.startIndex])
+        val single = buildHome(input(listOf(track(id = "solo", played = 3L)), now = 10L), 8)
+        val trackResume = shelf(single, HomeShelfKind.ContinueListening).items.single() as HomeItem.Resume
+        assertEquals(listOf("solo"), trackResume.copyIds)
+        val staleNow = HOME_MOST_PLAYED_WINDOW_MS + 5_000L
+        val stale = buildHome(
             input(
-                tracks,
-                albums = albums,
-                playlists = listOf(HomePlaylistInput("pl", "Road", 1L, setOf("in-list"))),
-                now = 200L,
+                listOf(
+                    track(id = "old", played = 1L),
+                    track(id = "new", played = staleNow - 1_000L, added = 2L),
+                ),
+                now = staleNow,
             ),
             8,
         )
-        val jump = shelf(model, HomeShelfKind.JumpBackIn).items
-        assertEquals("user:pl", jump.first().key)
-        assertEquals(HOME_JUMP_BACK_LIMIT, jump.size)
-        assertTrue(jump.none { it.key == "album:alb-1" })
+        assertEquals(listOf("old"), ids(shelf(stale, HomeShelfKind.NotHeard)))
     }
 
     @Test
@@ -228,6 +248,8 @@ private fun track(
     genre: String? = null,
     art: Long? = album?.removePrefix("alb-")?.toLongOrNull(),
     cluster: String? = null,
+    telegram: Boolean = false,
+    folder: String = "",
     preferred: Boolean = true,
 ) = HomeTrack(
     copyId = id,
@@ -243,6 +265,7 @@ private fun track(
     lastPlayedAtMs = played,
     favoritedAtMs = favorite,
     mediaStoreAlbumId = art,
-    telegram = false,
+    telegram = telegram,
+    folder = folder,
     preferred = preferred,
 )

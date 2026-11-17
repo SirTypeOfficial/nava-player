@@ -8,16 +8,18 @@ Home is the first destination on the floating glass pill (Home, Library, Folders
 
 ## Shelves
 
-Empty shelves are omitted. Order, when a shelf has items:
+Empty shelves are omitted. Continue listening is first when there is something to resume. Pinned folders are next, or first when nothing is waiting to resume. Order, when a shelf has items:
 
-1. Pinned folders — the folders and Telegram groups you pinned, in your order. This shelf is always first when it has something to show. A hidden or excluded folder is omitted. The cards match Library: collage, Play, Shuffle, reorder, unpin, and add to home screen.
-2. Jump back in — up to 6 recently played albums and playlists, shown as equal-width pairs (at most 8). An odd last tile spans the row.
+1. Continue listening — one large card for the last album, playlist, folder, or track. One tap resumes that list at the last track.
+2. Pinned folders — cover mosaic (up to four artworks), song count, parent path when the folder has one, Play, Shuffle, reorder, and unpin. A hidden or excluded folder is omitted. No songs in the library means this shelf stays hidden.
 3. Recently played — up to 12 tracks.
-4. Most played — play events in the last 30 days. If that window is empty, all-time play counts.
-5. Recently added — by scan or import time, up to 12 tracks.
-6. Favorites — up to 12 tracks.
-7. Your playlists — non-empty smart playlists, then user playlists.
-8. Made for you — up to 4 daily mixes, one per top artist.
+4. New from Telegram — up to 12 recently added files whose path is a known Telegram tree. A normal Music folder does not appear here.
+5. Recently added — phone files only, not the Telegram tree, up to 12 tracks.
+6. Most played — play events in the last 30 days, or all-time counts when that window is empty.
+7. Your top artists — up to 4 mixes, one per top artist.
+8. Haven't heard in a while — tracks last played more than 30 days ago, up to 12.
+
+An empty library shows one onboarding card: allow music access, scan, live scan progress, and a Shizuku action when Shizuku is installed but not ready. The card hides once any shelf has something to show. A scan that is still running can keep the small “Scanning… N songs” line.
 
 A daily mix is that artist's tracks, then tracks that share an album or a genre, in that order. The same input always builds the same mix. Genre is honoured when the snapshot has one. The database does not store genre yet, so today's mixes add same-album tracks only.
 
@@ -36,7 +38,9 @@ Shelf building is one snapshot on the injected IO dispatcher. Lists use stable k
 ## Tests
 
 - `HomeDedupeTest` — repeated id, preferred cluster copy, summed play counts, limit refill, stable order.
-- `HomeShelvesTest` — order, limits, hidden shelves, mix order, greeting, one copy per cluster.
+- `HomeShelvesTest` — order, limits, hidden shelves, Telegram versus a normal Music folder, continue listening, mix order, greeting, one copy per cluster.
+- `HomeShelfVisibilityTest` — empty library shows onboarding, shelves appear only with data, pinned follows continue, two Music folders keep different parents.
+- `ShellBackStackTest.homeContentReturnsAfterLibraryAndFolders` — Home’s composable is on screen again after Library and after Folders.
 - `HomeJumpLayoutTest` — pair widths and the spanning odd tile.
 - `HomeRepositoryTest` — a recorded play shows up on the recent shelf.
 - `HomeViewModelTest` — snapshot, play, empty, failure, scan permission.

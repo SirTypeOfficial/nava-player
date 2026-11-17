@@ -38,7 +38,16 @@ data class PinnedFolder(
     val position: Int,
     val pinnedAtMs: Long,
     val albumIds: List<Long> = emptyList(),
+    val songCount: Int = 0,
+    val parentPath: String = "",
 )
+
+/** Parent path under the folder name, so two folders named Music stay distinct. */
+fun folderParentLine(path: String): String {
+    val normalized = path.trim().replace('\\', '/').trim('/')
+    val slash = normalized.lastIndexOf('/')
+    return if (slash <= 0) "" else normalized.substring(0, slash)
+}
 
 fun normalizePinKey(path: String?): String =
     path?.trim()?.replace('\\', '/')?.trim('/')?.trim().orEmpty()
@@ -53,11 +62,13 @@ internal fun visiblePinKeys(visible: List<StoredCopyRow>, allRows: List<StoredCo
     return (folders + groups).toSet()
 }
 
-internal fun coverAlbumIds(
+internal data class PinFace(val albumIds: List<Long>, val songCount: Int)
+
+internal fun pinFace(
     visible: List<StoredCopyRow>,
     allRows: List<StoredCopyRow>,
     pin: PinnedFolder,
-): List<Long> {
+): PinFace {
     val links = localChatIds(allRows)
     val matched = visible.filter { row ->
         when (pin.kind) {
@@ -70,7 +81,7 @@ internal fun coverAlbumIds(
         val album = row.mediaStoreAlbumId?.takeIf { it != 0L } ?: continue
         if (seen.add(album) && seen.size == 4) break
     }
-    return seen.toList()
+    return PinFace(seen.toList(), matched.size)
 }
 
 interface PinnedFolderRepository {
@@ -104,7 +115,12 @@ class PinnedFolderRepositoryImpl(
                 val visible = copies.filter { hidden.isEmpty() || !it.excludedBy(hidden) }
                 val keys = visiblePinKeys(visible, copies)
                 shownPinned(rows.mapNotNull { it.toPinned() }, keys).map { pin ->
-                    pin.copy(albumIds = coverAlbumIds(visible, copies, pin))
+                    val face = pinFace(visible, copies, pin)
+                    pin.copy(
+                        albumIds = face.albumIds,
+                        songCount = face.songCount,
+                        parentPath = folderParentLine(pin.key),
+                    )
                 }
             }
 

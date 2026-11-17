@@ -167,6 +167,16 @@ class HomeViewModel(
         play(ids, index)
     }
 
+    fun playResume(key: String) {
+        val resume = mutable.value.shelves
+            .asSequence()
+            .flatMap { it.items }
+            .filterIsInstance<HomeItem.Resume>()
+            .find { it.key == key } ?: return
+        if (resume.copyIds.isEmpty()) return
+        play(resume.copyIds, resume.startIndex)
+    }
+
     fun playMix(mixKey: String) {
         val mix = mutable.value.shelves
             .asSequence()
