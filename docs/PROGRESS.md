@@ -660,3 +660,11 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: copy the host timing line into this block after the gate. No device smoke. WorkManager was not added; the next launch resumes from the fingerprint. No `MANAGE_EXTERNAL_STORAGE`.
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-17 — q2 scan cancellation test compile
+- Root cause: `cancelKeepsTheCommittedPageAndALaterScanFinishes` called `coroutineContext.cancel()` without `kotlinx.coroutines.cancel`, so `:android:local:compileDebugUnitTestKotlin` failed. That call also cancels the `runBlocking` job. `runCatching` swallows the first `CancellationException`, then `observeSongs().first()` throws `JobCancellationException` because the test job stays cancelled.
+- Status: done on `perf/progressive-scan`. `.\gradlew.bat check --console=plain` passed (BUILD SUCCESSFUL in 1m 29s, lint included).
+- Files: `MediaStoreMusicSourceTest.kt` (child `scanJob`; the first sync runs in `withContext(scanJob)`).
+- Tests: `MediaStoreMusicSourceTest.cancelKeepsTheCommittedPageAndALaterScanFinishes`, then `check`.
+- Open: device cold start is still not measured. The host timing line is still not copied into the q2 block above.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+

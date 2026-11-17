@@ -25,9 +25,11 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -346,6 +348,7 @@ class MediaStoreMusicSourceTest {
         val hashes = AtomicInteger()
         val cancelOnce = AtomicBoolean(true)
         val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        val scanJob = Job(coroutineContext[Job])
         try {
             val repository = LibraryRepositoryImpl(db.libraryDao())
             val source = MediaStoreMusicSource(
@@ -359,10 +362,12 @@ class MediaStoreMusicSourceTest {
                     "h"
                 },
                 onPageCommitted = { committed ->
-                    if (committed == 1 && cancelOnce.compareAndSet(true, false)) coroutineContext.cancel()
+                    if (committed == 1 && cancelOnce.compareAndSet(true, false)) scanJob.cancel()
                 },
             )
-            val cancelled = runCatching { source.sync(SyncReason.ColdStart) }
+            val cancelled = runCatching {
+                withContext(scanJob) { source.sync(SyncReason.ColdStart) }
+            }
             assertTrue(cancelled.exceptionOrNull() is CancellationException)
             assertTrue(repository.observeSongs().first().isNotEmpty())
             assertEquals(0, hashes.get())
@@ -370,6 +375,7 @@ class MediaStoreMusicSourceTest {
             assertTrue(hashes.get() > 0)
             assertEquals(2, repository.observeSongs().first().size)
         } finally {
+            scanJob.cancel()
             db.close()
         }
     }
