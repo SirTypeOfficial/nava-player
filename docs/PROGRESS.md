@@ -730,3 +730,13 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: operator tags `v0.8.1` after merge. Same upload key in `~/.nava-keys/`. Do not publish a GitHub Release.
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-18 — q9 smoke fixes
+- Status: implemented on `fix/smoke-081-locate`. Gradle was not run (operator runs the gate). versionName 0.8.1 and versionCode 10 are unchanged.
+- Root cause (Go to folder): the folder opened on the right copy id, and Ambient’s three rows were already on screen. The highlight was a 1.5s primary fade (`nowPlayingHighlight` animated alpha to 0 and `rememberHeldHighlight` then cleared the id). The row never set `semantics { selected = true }`, so the UI dump stayed `selected=false` and the row matched its neighbours.
+- Root cause (Jump to now playing): the button was `align(BottomEnd)` with no end padding, so its bounds ended on the screen edge (`[880,1801][1080,1927]`). The index itself was the sorted-list index of 2 Eta (the post-tap dump still shows that row’s 0:43 duration, with the title clipped above the list). `animateScrollToItem` ran before the row had a measured height, and any overlap counted as visible, so the button hid while the title stayed off screen. Album and playlist jumps already add the header item; that offset now goes through `songIndexWithHeaders`.
+- Root cause (A3 play during scan): no scan guard blocks playback. Home and Library rows stay clickable, and `playTrack` builds the queue from the songs already on the shelf. The smoke tap hit the greeting, so this was not shown on device. A unit test now plays while `ScanProgress.Scanning` is set.
+- Files: `FolderJump.kt`, `JumpToNowPlaying.kt`, `Rows.kt`, `LibraryScreen.kt`, `FolderBrowseScreen.kt`, `TelegramSectionScreen.kt`, `DetailScreens.kt`, `PlaylistDetailScreen.kt`, `QueueSheet.kt`, tests, `CHANGELOG.md`, `docs/features/library.md`, `docs/features/queue-context.md`.
+- Tests: `FolderJumpTest` (sorted/filtered index plus headers, clipped row), `JumpToNowPlayingTest` (selected row, button inset in LTR and RTL), `HomeViewModelTest` (play while scanning). Not run here.
+- Open: not run on a device. Paging drops pages outside a 240-row window (`enablePlaceholders = false`); a jump whose song is not in that window still depends on scrolling pages in. Confirm on the 0.8.1 emulator that 2 Eta is `selected=true` and fully visible after Go to folder and Jump.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+

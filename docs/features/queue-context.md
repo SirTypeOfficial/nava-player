@@ -53,7 +53,7 @@ Decide which track plays after the current one, let the user insert tracks witho
 
 ## Queue sheet controls (0.8.0)
 
-Jump to now playing sits on the queue list when the current song is scrolled out of view. Tapping it scrolls to that row. The same button is on Songs, albums, playlists, folders, and Telegram chats.
+Jump to now playing sits on the queue list when the current song is scrolled out of view, inset from the end and above the mini player. Tapping it scrolls that row fully into view and marks it selected. The same button is on Songs, albums, playlists, folders, and Telegram chats. A row that is only partly on screen still counts as off screen.
 
 The queue sheet header has four pills: Shuffle, Repeat (off, all, one), Autoplay, and Stop at end of queue. Autoplay is saved (default on). When it is on, finishing the queue reports that the next-up rule should add one track. Nothing is invented: gapless `setNext` stays empty until that id exists. When Autoplay is off, playback stops at the end of the context. Stop at end of queue is a one-shot for this session: playback stops after the last queued item, including when Repeat is All, and the switch turns off after it fires.
 
