@@ -263,6 +263,17 @@ fun HomeScreen(
                 if (state.needsPermission) {
                     AudioAccessBanner(onAllow = onGrant)
                 }
+                if (state.scanning) {
+                    Text(
+                        text = if (state.scannedSongs > 0) {
+                            stringResource(R.string.library_scanning_songs, state.scannedSongs)
+                        } else {
+                            stringResource(R.string.library_scanning_start)
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
+                    )
+                }
                 if (state.showTelegramMusic) {
                     TelegramMusicCard(onOpen = onOpenSources, onDismiss = onDismissTelegram)
                 }

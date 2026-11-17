@@ -165,6 +165,8 @@ data class MediaStoreCopy(
     val albumGainDb: Float? = null,
     val albumPeak: Float? = null,
     val replayGainSeen: Boolean = false,
+    val displayPath: String = "",
+    val durationMs: Long = 0,
 )
 
 data class MediaStoreHashUpdate(
@@ -210,8 +212,11 @@ interface LibraryRepository {
         drafts: List<LocalCopyDraft>,
         known: List<MediaStoreCopy>,
         nowEpochMs: Long,
+        prune: Boolean = true,
         onWritten: (Int) -> Unit = {},
     ): SyncReport
+
+    suspend fun removeCopies(copyIds: List<String>)
     suspend fun updateMediaStoreHashes(updates: List<MediaStoreHashUpdate>, nowEpochMs: Long)
     suspend fun finishMediaStoreScan(generation: String, nowEpochMs: Long)
     suspend fun readMeta(key: String): String?
@@ -460,7 +465,7 @@ class LibraryRepositoryImpl(
         generation: String,
         nowEpochMs: Long,
     ): SyncReport {
-        val report = writeMediaStoreMetadata(drafts, loadMediaStoreCopies(), nowEpochMs) {}
+        val report = writeMediaStoreMetadata(drafts, loadMediaStoreCopies(), nowEpochMs, prune = true) {}
         finishMediaStoreScan(generation, nowEpochMs)
         return report
     }
@@ -483,6 +488,8 @@ class LibraryRepositoryImpl(
                 albumGainDb = row.albumGainDb,
                 albumPeak = row.albumPeak,
                 replayGainSeen = row.replayGainSeen,
+                displayPath = row.displayPath,
+                durationMs = row.durationMs,
             )
         }
 
@@ -490,11 +497,12 @@ class LibraryRepositoryImpl(
         drafts: List<LocalCopyDraft>,
         known: List<MediaStoreCopy>,
         nowEpochMs: Long,
+        prune: Boolean,
         onWritten: (Int) -> Unit,
     ): SyncReport {
         val byId = known.associateBy { it.mediaStoreId }
         val incoming = drafts.map { it.copyId().value }.toSet()
-        val removed = known.map { it.copyId }.filter { it !in incoming }
+        val removed = if (prune) known.map { it.copyId }.filter { it !in incoming } else emptyList()
         var written = 0
         drafts.chunked(METADATA_BATCH).forEach { batch ->
             dao.upsertMediaStoreBatch(
@@ -511,8 +519,12 @@ class LibraryRepositoryImpl(
             onWritten(written)
         }
         if (drafts.isEmpty()) onWritten(0)
-        removed.chunked(METADATA_BATCH).forEach { ids -> if (ids.isNotEmpty()) dao.deleteCopies(ids) }
+        if (prune) removed.chunked(METADATA_BATCH).forEach { ids -> if (ids.isNotEmpty()) dao.deleteCopies(ids) }
         return SyncReport(upserted = drafts.size, removed = removed.size, failed = 0)
+    }
+
+    override suspend fun removeCopies(copyIds: List<String>) {
+        copyIds.chunked(METADATA_BATCH).forEach { ids -> dao.deleteCopies(ids) }
     }
 
     override suspend fun updateMediaStoreHashes(updates: List<MediaStoreHashUpdate>, nowEpochMs: Long) {

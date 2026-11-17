@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- A large library shows the first saved songs while the rest of the scan continues. Unchanged files are not read again, and a file that cannot be hashed does not make the next launch scan forever. The first launch still asks for music access before Home; if that stays off, Home and Library keep the Allow banner.
+
 ### Fixed
 - Telegram downloads already on the phone show up from the official app’s `Android/media` and `Android/data` folders (Audio, Documents, Music, and cache), including Telegram Web, Telegram X, and an SD card. Shizuku lists those trees when it is allowed. `Android/media` can also appear from the music library without Shizuku when Android has indexed it. Music folders such as an artist or “CD 1” are no longer shown as Telegram chats. Telegram songs are grouped by artist and album, with the folder name as a source chip. A copy that is also in the music library is one row with a Telegram badge. English and Persian.
 - Back from Settings, Sources no longer closes the app when Settings is not still open behind that screen, including when Sources was opened from Home or after app data was cleared. Back returns to Settings when that screen is open, and to the previous screen otherwise.

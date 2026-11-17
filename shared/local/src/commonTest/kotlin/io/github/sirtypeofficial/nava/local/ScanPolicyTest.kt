@@ -65,9 +65,14 @@ class ScanPolicyTest {
 
     @Test
     fun emptyLibraryDoesNotSkipAMatchingGeneration() {
-        assertFalse(skipGenerationMatch(storedCopies = 0, missingHash = false, needsTags = false))
-        assertTrue(skipGenerationMatch(storedCopies = 3, missingHash = false, needsTags = false))
-        assertFalse(skipGenerationMatch(storedCopies = 3, missingHash = true, needsTags = false))
+        assertFalse(skipGenerationMatch(storedCopies = 0, needsTags = false))
+        assertTrue(skipGenerationMatch(storedCopies = 3, needsTags = false))
+        assertFalse(skipGenerationMatch(storedCopies = 3, needsTags = true))
+    }
+
+    @Test
+    fun failedHashDoesNotForceAnotherFullScan() {
+        assertTrue(skipGenerationMatch(storedCopies = 3, needsTags = false))
     }
 
     @Test

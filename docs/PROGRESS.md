@@ -651,3 +651,20 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: not run on a device.
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-17 — q2 progressive scan and first-launch music permission
+- Root cause: `scanBody` held every Room write until the MediaStore cursor, a `MediaMetadataRetriever` open for each 0 duration, and a ReplayGain read had all finished. Library stayed on the full-screen skeleton (`loading && !scanning`) for that whole pass. A file whose hash stayed null made `skipGenerationMatch` refuse the next cold start, so an 8,643-song library scanned again and did not finish. Clear data does not revoke an OS grant, so the prompt appears only when `READ_MEDIA_AUDIO` / `READ_EXTERNAL_STORAGE` is actually missing; after the user answers, later launches show the banner.
+- Before: first row visible only after the full tag pass (owner: never finished, 8,643 songs). After: first page is 150 rows before any tag IO. Host wall clock is the `progressive-scan firstPageMs=… totalMs=… rows=5000` line from `ProgressiveInsertTimingTest`. Not measured in this session. Device cold start: not measured.
+- Status: implemented on `perf/progressive-scan`. Gradle was not run (operator runs the gate).
+- Files: `ScanPolicy.kt`, `MediaStoreMusicSource.kt`, `LibraryRepository.kt`, `LibraryDao.kt`, `NavaApp.kt`, `HomeScreen.kt`, `LibraryHome.kt`, `LibraryScreen.kt`, `tools/gen-perf-fixture.py`, `docs/features/library.md`.
+- Tests: `ProgressiveScanTest` (first page, cancel, fingerprint, observer cap); `ProgressiveInsertTimingTest` (5,000 rows); `MusicAccessGateTest`; `MediaStoreMusicSourceTest` first page, cancel, observer upsert. Not run here.
+- Open: copy the host timing line into this block after the gate. No device smoke. WorkManager was not added; the next launch resumes from the fingerprint. No `MANAGE_EXTERNAL_STORAGE`.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+
+### 2026-11-17 — q2 scan cancellation test compile
+- Root cause: `cancelKeepsTheCommittedPageAndALaterScanFinishes` called `coroutineContext.cancel()` without `kotlinx.coroutines.cancel`, so `:android:local:compileDebugUnitTestKotlin` failed. That call also cancels the `runBlocking` job. `runCatching` swallows the first `CancellationException`, then `observeSongs().first()` throws `JobCancellationException` because the test job stays cancelled.
+- Status: done on `perf/progressive-scan`. `.\gradlew.bat check --console=plain` passed (BUILD SUCCESSFUL in 1m 29s, lint included).
+- Files: `MediaStoreMusicSourceTest.kt` (child `scanJob`; the first sync runs in `withContext(scanJob)`).
+- Tests: `MediaStoreMusicSourceTest.cancelKeepsTheCommittedPageAndALaterScanFinishes`, then `check`.
+- Open: device cold start is still not measured. The host timing line is still not copied into the q2 block above.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+

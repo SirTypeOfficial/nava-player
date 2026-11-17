@@ -64,6 +64,22 @@ fun notificationPermission(): String? = if (Build.VERSION.SDK_INT >= Build.VERSI
 
 enum class AudioAccess { Granted, Denied, PermanentlyDenied }
 
+/** Stored when the user has answered the first music-access request, either way. */
+const val AUDIO_PERMISSION_HANDLED: String = "audio_permission_handled"
+
+enum class MusicAccessGate { Onboarding, Banner, Ready }
+
+/**
+ * First launch with no grant shows onboarding. After the user has answered,
+ * a missing grant is the Home and Library banner. A grant is ready to scan.
+ * Notification permission is not part of this gate.
+ */
+fun musicAccessGate(granted: Boolean, requestHandled: Boolean): MusicAccessGate = when {
+    granted -> MusicAccessGate.Ready
+    requestHandled -> MusicAccessGate.Banner
+    else -> MusicAccessGate.Onboarding
+}
+
 /**
  * Before the first request, Android also reports that the rationale should not be shown.
  * That is [Denied], not [PermanentlyDenied]. Permanent denial is only after a request
