@@ -41,6 +41,7 @@ import io.github.sirtypeofficial.nava.model.ClusterId
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.CopyIds
 import io.github.sirtypeofficial.nava.model.LibraryRow
+import io.github.sirtypeofficial.nava.model.mediaCreditOrNull
 import io.github.sirtypeofficial.nava.model.Page
 import io.github.sirtypeofficial.nava.model.PageCursor
 import io.github.sirtypeofficial.nava.model.SourceFilter
@@ -181,6 +182,7 @@ interface LibraryRepository {
     suspend fun updateMediaStoreHashes(updates: List<MediaStoreHashUpdate>, nowEpochMs: Long)
     suspend fun finishMediaStoreScan(generation: String, nowEpochMs: Long)
     suspend fun readMeta(key: String): String?
+    suspend fun writeMeta(key: String, value: String)
     suspend fun upsertTelegramTracks(messages: List<TelegramAudio>, nowEpochMs: Long)
     suspend fun removeTelegramExcept(keepChatIds: Set<Long>)
     suspend fun removeAllTelegram()
@@ -469,6 +471,10 @@ class LibraryRepositoryImpl(
 
     override suspend fun readMeta(key: String): String? = dao.meta(key)
 
+    override suspend fun writeMeta(key: String, value: String) {
+        dao.upsertMeta(LibraryMetaEntity(key, value))
+    }
+
     override suspend fun upsertTelegramTracks(messages: List<TelegramAudio>, nowEpochMs: Long) {
         messages.forEach { message ->
             val copyId = CopyIds.telegram(AccountIds.device, message.chatId, message.messageId)
@@ -477,7 +483,7 @@ class LibraryRepositoryImpl(
             val titleText = message.title.ifBlank {
                 message.fileName.substringBeforeLast('.').ifBlank { message.fileName }
             }.ifBlank { "Audio" }
-            val artistText = message.performer.trim()
+            val artistText = mediaCreditOrNull(message.performer).orEmpty()
             val codec = codecOfMime(message.mimeType)
             val foldedArtist = TextFold.fold(artistText)
             val artist = artistText.takeIf { it.isNotBlank() && foldedArtist.isNotEmpty() }?.let { name ->
@@ -784,8 +790,8 @@ private fun MediaStoreHashUpdate.copyId(): CopyId = CopyIds.mediaStore(volumeNam
 
 private fun LocalCopyDraft.toCopy(nowEpochMs: Long, existing: MediaStoreCopy?): TrackCopyEntity {
     val titleText = title.ifBlank { displayPath.substringAfterLast('/') }
-    val artistText = artist.orEmpty()
-    val albumText = album?.takeIf { it.isNotBlank() }
+    val artistText = mediaCreditOrNull(artist).orEmpty()
+    val albumText = mediaCreditOrNull(album)
     val hash = fastHash ?: if (reuseStoredHash) existing?.fastHash else null
     return TrackCopyEntity(
         id = copyId().value,
@@ -831,14 +837,14 @@ private fun LocalCopyDraft.toLocal(): LocalAudioEntity = LocalAudioEntity(
 )
 
 private fun LocalCopyDraft.toArtist(): ArtistEntity? {
-    val name = artist?.takeIf { it.isNotBlank() } ?: return null
+    val name = mediaCreditOrNull(artist) ?: return null
     val key = TextFold.fold(name)
     if (key.isEmpty()) return null
     return ArtistEntity(id = "artist:$key", displayName = name, sortKey = key)
 }
 
 private fun LocalCopyDraft.toAlbum(): AlbumEntity? {
-    val name = album?.takeIf { it.isNotBlank() } ?: return null
+    val name = mediaCreditOrNull(album) ?: return null
     val key = TextFold.fold(name)
     if (key.isEmpty()) return null
     val artistKey = artist?.let(TextFold::fold).orEmpty()
@@ -866,8 +872,8 @@ private fun StoredCopyRow.toTrackCopy(): TrackCopy = TrackCopy(
     source = sourceKindFromStorage(sourceKind),
     accountScope = AccountId(accountScope),
     title = title,
-    artists = artistDisplay.takeIf { it.isNotBlank() }?.let(::listOf).orEmpty(),
-    album = albumDisplay,
+    artists = mediaCreditOrNull(artistDisplay)?.let(::listOf).orEmpty(),
+    album = mediaCreditOrNull(albumDisplay),
     durationMs = durationMs,
     bitrateBps = bitrateBps,
     codec = codecFromStorage(codec),
@@ -883,8 +889,8 @@ private fun TrackCopyEntity.toTrackCopy(): TrackCopy = TrackCopy(
     source = sourceKindFromStorage(sourceKind),
     accountScope = AccountId(accountScope),
     title = title,
-    artists = artistDisplay.takeIf { it.isNotBlank() }?.let(::listOf).orEmpty(),
-    album = albumDisplay,
+    artists = mediaCreditOrNull(artistDisplay)?.let(::listOf).orEmpty(),
+    album = mediaCreditOrNull(albumDisplay),
     durationMs = durationMs,
     bitrateBps = bitrateBps,
     codec = codecFromStorage(codec),
@@ -897,8 +903,8 @@ private fun TrackCopyEntity.toTrackCopy(): TrackCopy = TrackCopy(
 
 private fun AlbumRow.toAlbum(): Album = Album(
     id = AlbumId(id),
-    title = title,
-    artistName = artistName,
+    title = mediaCreditOrNull(title).orEmpty(),
+    artistName = mediaCreditOrNull(artistName),
     year = year,
     artwork = null,
     trackCount = trackCount.toInt(),
@@ -907,7 +913,7 @@ private fun AlbumRow.toAlbum(): Album = Album(
 
 private fun ArtistRow.toArtist(): Artist = Artist(
     id = ArtistId(id),
-    name = name,
+    name = mediaCreditOrNull(name).orEmpty(),
     albumCount = albumCount.toInt(),
     trackCount = trackCount.toInt(),
 )
@@ -967,8 +973,8 @@ private fun bestRank(title: String, extra: String?, query: String): Int? {
 private fun DedupSourceRow.toDedupCopy(): DedupCopy {
     var tags = 0
     if (mediaStoreAlbumId != null && mediaStoreAlbumId != 0L) tags += 4
-    if (!albumDisplay.isNullOrBlank()) tags += 2
-    if (artistDisplay.isNotBlank()) tags += 2
+    if (mediaCreditOrNull(albumDisplay) != null) tags += 2
+    if (mediaCreditOrNull(artistDisplay) != null) tags += 2
     return DedupCopy(
         id = id,
         remoteUniqueId = remoteUniqueId.orEmpty(),
@@ -976,7 +982,7 @@ private fun DedupSourceRow.toDedupCopy(): DedupCopy {
         fastHash = fastHash,
         title = title,
         fileName = fileName,
-        artists = artistDisplay.takeIf { it.isNotBlank() }?.let(::listOf).orEmpty(),
+        artists = mediaCreditOrNull(artistDisplay)?.let(::listOf).orEmpty(),
         durationMs = durationMs,
         downloadedOrLocal = downloaded != 0,
         lossless = lossless,
@@ -986,6 +992,6 @@ private fun DedupSourceRow.toDedupCopy(): DedupCopy {
         timeEpochMs = mtimeMs ?: addedAtMs,
         clusterId = clusterId,
         linkedCopyId = linkedCopyId,
-        album = albumDisplay,
+        album = mediaCreditOrNull(albumDisplay),
     )
 }

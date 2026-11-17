@@ -32,6 +32,7 @@ class WidgetStateTest {
         )
         assertEquals("Hello…", state.title)
         assertEquals("Ada", state.artist)
+        assertEquals("", widgetArtist("<unknown>", "<unknown>"))
         assertTrue(state.isPlaying)
         assertTrue(state.hasMedia)
         assertNull(state.artworkKey)

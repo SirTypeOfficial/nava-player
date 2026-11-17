@@ -195,7 +195,8 @@ fun folderSelected(folder: String, selected: String): Boolean {
  */
 fun scanAccepts(durationMs: Long, relativeFolder: String, filter: LibraryScanFilter): Boolean {
     val rules = filter.normalized()
-    if (durationMs < rules.minDuration.millis) return false
+    // A missing MediaStore duration is 0 or null. Keep the row and read the duration later.
+    if (durationMs > 0L && durationMs < rules.minDuration.millis) return false
     if (rules.excludeFolders.any { folderSelected(relativeFolder, it) }) return false
     if (rules.includeFolders.isEmpty()) return true
     return rules.includeFolders.any { folderSelected(relativeFolder, it) }

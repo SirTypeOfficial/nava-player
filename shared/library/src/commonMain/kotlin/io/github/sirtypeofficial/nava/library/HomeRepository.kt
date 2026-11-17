@@ -8,6 +8,7 @@ import io.github.sirtypeofficial.nava.database.LibraryDao
 import io.github.sirtypeofficial.nava.database.PlayStatsEntity
 import io.github.sirtypeofficial.nava.database.PlaylistDao
 import io.github.sirtypeofficial.nava.database.StoredCopyRow
+import io.github.sirtypeofficial.nava.model.mediaCreditOrNull
 import kotlinx.coroutines.flow.first
 
 interface HomeRepository {
@@ -79,10 +80,10 @@ private fun StoredCopyRow.toHomeTrack(
         copyId = id,
         clusterKey = cluster,
         title = title,
-        artistName = artistDisplay,
+        artistName = mediaCreditOrNull(artistDisplay).orEmpty(),
         artistId = artistOf[id],
         albumId = albumId,
-        albumTitle = albumDisplay,
+        albumTitle = mediaCreditOrNull(albumDisplay),
         genre = null,
         addedAtMs = addedAtMs,
         playCount = stat?.playCount ?: 0,

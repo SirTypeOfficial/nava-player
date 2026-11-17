@@ -62,6 +62,7 @@ class LibraryAudioSettingsTest {
         assertFalse(scanAccepts(60_000, "Music/Skip/Live", filter))
         assertFalse(scanAccepts(60_000, "Music", LibraryScanFilter(excludeFolders = setOf("Music"), includeFolders = setOf("Music"))))
         assertTrue(scanAccepts(1_000, "Anywhere", LibraryScanFilter(minDuration = MinTrackDuration.Off)))
+        assertTrue(scanAccepts(0, "Music/Rock", filter))
         assertEquals(listOf("keep", "short", "excluded"), disk)
     }
 

@@ -5,6 +5,7 @@ package io.github.sirtypeofficial.nava.player.platform
 
 import android.content.Context
 import io.github.sirtypeofficial.nava.database.LibraryDao
+import io.github.sirtypeofficial.nava.model.mediaCreditOrNull
 import io.github.sirtypeofficial.nava.player.DefaultQueueManager
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueManager
@@ -31,12 +32,13 @@ internal fun playbackMetadata(dao: LibraryDao, copyId: String): PlaybackMetadata
     val track = dao.track(copyId) ?: return@runBlocking null
     val local = dao.localAudio(copyId)
     val telegram = dao.telegramAudio(copyId)
-    val artist = track.artistDisplay.takeIf { it.isNotBlank() }
+    val artist = mediaCreditOrNull(track.artistDisplay)
+    val album = mediaCreditOrNull(track.albumDisplay)
     PlaybackMetadata(
         title = track.title.takeIf { it.isNotBlank() },
         artist = artist,
-        albumTitle = track.albumDisplay?.takeIf { it.isNotBlank() },
-        albumArtist = artist?.takeIf { !track.albumDisplay.isNullOrBlank() },
+        albumTitle = album,
+        albumArtist = artist?.takeIf { album != null },
         durationMs = track.durationMs.takeIf { it > 0L },
         artworkUri = albumArtKey(local?.mediaStoreAlbumId) ?: imageFileUri(telegram?.localPath),
     )

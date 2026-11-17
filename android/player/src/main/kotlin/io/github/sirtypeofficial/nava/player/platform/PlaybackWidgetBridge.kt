@@ -146,7 +146,8 @@ class PlaybackWidgetBridge(
             val albumId = if (dao != null && id.isNotEmpty()) dao.localAudio(id)?.mediaStoreAlbumId else null
             WidgetPlayback(
                 title = widgetTitle(track?.title, item.mediaMetadata.title?.toString(), id),
-                artist = widgetArtist(track?.artistDisplay, item.mediaMetadata.artist?.toString()),
+                artist = widgetArtist(track?.artistDisplay, item.mediaMetadata.artist?.toString())
+                    .ifBlank { service.getString(R.string.player_unknown_artist) },
                 isPlaying = exo.isPlaying,
                 hasMedia = true,
                 artworkKey = albumArtKey(albumId),

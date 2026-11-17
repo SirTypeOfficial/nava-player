@@ -46,4 +46,17 @@ class PlaybackMetadataTest {
         assertNotEquals(id, fromId)
         assertEquals("", playbackTitle(null, null, id))
     }
+
+    @Test
+    fun unknownCreditBecomesTheLocalizedFallback() {
+        val item = ClientItem(
+            mediaId = "ms:external:1",
+            uri = "content://media/external/audio/media/1",
+            title = "Tone",
+            artist = "<unknown>",
+            albumTitle = " ",
+        ).toPlaybackItem(unknownArtist = "Unknown artist", unknownAlbum = "Unknown album")
+        assertEquals("Unknown artist", item.mediaMetadata.artist.toString())
+        assertEquals("Unknown album", item.mediaMetadata.albumTitle.toString())
+    }
 }

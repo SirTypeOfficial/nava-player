@@ -8,6 +8,7 @@ package io.github.sirtypeofficial.nava.player.platform
 import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import io.github.sirtypeofficial.nava.model.mediaCreditOrNull
 
 data class PlaybackMetadata(
     val title: String?,
@@ -39,16 +40,21 @@ fun fileStemFromUri(uri: String?): String {
     return (if (dot > 0) decoded.substring(0, dot) else decoded).trim()
 }
 
-fun ClientItem.toPlaybackItem(): MediaItem {
+fun ClientItem.toPlaybackItem(
+    unknownArtist: String = "Unknown artist",
+    unknownAlbum: String = "Unknown album",
+): MediaItem {
     val display = playbackTitle(title, uri, mediaId)
+    val artistName = mediaCreditOrNull(artist) ?: unknownArtist
+    val albumName = mediaCreditOrNull(albumTitle) ?: unknownAlbum
     val metadata = MediaMetadata.Builder()
         .setTitle(display)
         .setDisplayTitle(display)
         .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+        .setArtist(artistName)
+        .setAlbumTitle(albumName)
         .apply {
-            artist?.takeIf { it.isNotBlank() }?.let { setArtist(it) }
-            albumTitle?.takeIf { it.isNotBlank() }?.let { setAlbumTitle(it) }
-            albumArtist?.takeIf { it.isNotBlank() }?.let { setAlbumArtist(it) }
+            mediaCreditOrNull(albumArtist)?.let { setAlbumArtist(it) }
             if (durationMs != null && durationMs > 0L) setDurationMs(durationMs)
             artworkUri?.takeIf { it.isNotBlank() }?.let { setArtworkUri(Uri.parse(it)) }
         }
