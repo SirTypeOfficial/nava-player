@@ -77,6 +77,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDirection
@@ -250,11 +251,11 @@ fun LibraryScreen(
     val playNextMessage = stringResource(R.string.snackbar_play_next)
     val queuedMessage = stringResource(R.string.snackbar_added_to_queue)
     val hiddenMessage = stringResource(R.string.snackbar_hidden)
-    val context = LocalContext.current
+    val resources = LocalResources.current
     WithSnackbar(Modifier.fillMaxSize()) { report ->
         LaunchedEffect(foundSongs) {
             foundSongs.collect { count ->
-                report(context.getString(R.string.library_scan_found, count))
+                report(resources.getString(R.string.library_scan_found, count))
             }
         }
         LibraryColumn(
