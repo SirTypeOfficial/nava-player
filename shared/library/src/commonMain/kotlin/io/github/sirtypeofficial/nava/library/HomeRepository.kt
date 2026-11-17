@@ -32,14 +32,17 @@ class HomeRepositoryImpl(
 
     @Suppress("UNUSED_PARAMETER") // Home shelves always dedupe; the library switch is not applied.
     private suspend fun read(now: Long, hideDuplicates: Boolean): HomeInput {
+        val hidden = library.hiddenItems()
+        val allCopies = library.observeCopies().first()
+        val copies = allCopies.filter { hidden.isEmpty() || !it.excludedBy(hidden) }
+        if (copies.isEmpty()) {
+            return HomeInput(emptyList(), emptyList(), emptyList(), emptyList(), now)
+        }
         val artistOf = library.copyArtistLinks()
             .groupBy { it.copyId }
             .mapValues { (_, rows) -> rows.minBy { it.position }.artistId }
         val stats = playlists.allStats().associateBy { it.clusterKey }
         val favorites = playlists.allFavorites().associateBy { it.clusterKey }
-        val hidden = library.hiddenItems()
-        val allCopies = library.observeCopies().first()
-        val copies = allCopies.filter { hidden.isEmpty() || !it.excludedBy(hidden) }
         val visibleAlbums = copies.mapNotNull { it.albumId }.toSet()
         val albumRows = library.observeAlbumRows().first().mapNotNull { row ->
             if (hidden.isNotEmpty() && row.id !in visibleAlbums) return@mapNotNull null
@@ -85,7 +88,8 @@ class HomeRepositoryImpl(
                 pinnedAtMs = row.pinnedAt,
             )
         }.let { pins -> shownPinned(pins, keys) }.map { pin ->
-            pin.copy(albumIds = coverAlbumIds(visible, allCopies, pin))
+            val face = pinFace(visible, allCopies, pin)
+            pin.copy(albumIds = face.albumIds, songCount = face.songCount, parentPath = folderParentLine(pin.key))
         }
     }
 }
@@ -126,7 +130,9 @@ private fun StoredCopyRow.toHomeTrack(
         lastPlayedAtMs = stat?.lastPlayedAtMs,
         favoritedAtMs = favorite?.favoritedAtMs,
         mediaStoreAlbumId = mediaStoreAlbumId,
-        telegram = sourceKind == "telegram" || sourceKind == "telegram_downloaded",
+        telegram = sourceKind == "telegram" || sourceKind == "telegram_downloaded" ||
+            isTelegramSource(sourceKind, displayPath, relativeFolder),
+        folder = relativeFolder?.trim().orEmpty(),
         preferred = clusterId == null || preferredCopyId == null || preferredCopyId == id,
     )
 }

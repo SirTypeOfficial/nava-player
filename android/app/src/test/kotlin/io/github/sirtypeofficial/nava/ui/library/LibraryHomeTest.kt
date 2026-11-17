@@ -57,7 +57,8 @@ class LibraryHomeTest {
                 )
             }
         }
-        compose.onNodeWithTag("library_pinned_folders_slot").assertExists()
+        compose.onNodeWithText("Continue listening").assertDoesNotExist()
+        compose.onNodeWithText("New from Telegram").assertDoesNotExist()
         compose.onNodeWithText("Liked Songs").assertIsDisplayed()
         compose.onNodeWithText("4").assertIsDisplayed()
         compose.onNodeWithTag("library_liked_songs").performClick()
@@ -66,16 +67,14 @@ class LibraryHomeTest {
             "library_section_artists" to "artists",
             "library_section_albums" to "albums",
             "library_section_songs" to "songs",
-            "library_section_folders" to "folders",
             "library_section_telegram" to "telegram",
-            "library_section_recent" to "recent",
         ).forEach { (tag, name) ->
             compose.onNode(hasScrollAction()).performScrollToNode(hasTestTag(tag))
             compose.onNodeWithTag(tag).performClick()
             assertEquals(name, opened.last())
         }
         assertEquals(
-            listOf("liked", "playlists", "artists", "albums", "songs", "folders", "telegram", "recent"),
+            listOf("liked", "playlists", "artists", "albums", "songs", "telegram"),
             opened,
         )
     }

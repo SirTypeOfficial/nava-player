@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -86,9 +89,15 @@ internal fun HomeShelfBlock(
     onUnpinFolder: (HomeItem.Folder) -> Unit = {},
     onReorderFolders: (List<String>) -> Unit = {},
     onShortcutFolder: (HomeItem.Folder) -> Unit = {},
+    onPlayResume: (String) -> Unit = {},
 ) {
+    if (shelf.kind == HomeShelfKind.ContinueListening) {
+        val resume = shelf.items.filterIsInstance<HomeItem.Resume>().firstOrNull() ?: return
+        ContinueCard(resume, onPlay = { onPlayResume(resume.key) })
+        return
+    }
     if (shelf.kind == HomeShelfKind.PinnedFolders) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth().testTag("home_shelf_pinned")) {
             Text(
                 text = shelfTitle(shelf),
                 modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
@@ -108,16 +117,13 @@ internal fun HomeShelfBlock(
         }
         return
     }
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth().testTag("home_shelf_${shelf.key}")) {
         Text(
             text = shelfTitle(shelf),
             modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
             style = MaterialTheme.typography.titleLarge,
         )
-        if (shelf.kind == HomeShelfKind.JumpBackIn) {
-            JumpGrid(shelf, reduced, onAlbum, onPlaylist, onSmart)
-        } else {
-            LazyRow(
+        LazyRow(
                 contentPadding = PaddingValues(horizontal = NavaSpacing.lg),
                 horizontalArrangement = Arrangement.spacedBy(NavaSpacing.md),
             ) {
@@ -141,6 +147,7 @@ internal fun HomeShelfBlock(
                         is HomeItem.Playlist -> PlaylistCard(item, reduced, onPlaylist, onSmart)
                         is HomeItem.Mix -> MixCard(item, reduced, onPlayMix)
                         is HomeItem.Folder -> Unit
+                        is HomeItem.Resume -> Unit
                     }
                 }
             }
@@ -354,14 +361,57 @@ private fun MixCard(
 }
 
 @Composable
+private fun ContinueCard(item: HomeItem.Resume, onPlay: () -> Unit) {
+    val description = stringResource(R.string.home_continue_cd, item.title)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm)
+            .heightIn(min = 112.dp)
+            .clip(RoundedCornerShape(NavaRadius.medium))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable(role = Role.Button, onClick = onPlay)
+            .semantics { contentDescription = description }
+            .testTag("home_shelf_continue")
+            .padding(NavaSpacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(NavaSpacing.md),
+    ) {
+        AlbumArt(albumId = item.mediaStoreAlbumId, modifier = Modifier.size(96.dp), contentDescription = null)
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.home_continue),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                text = isolate(item.title),
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (item.subtitle.isNotBlank()) {
+                Text(
+                    text = isolate(item.subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun shelfTitle(shelf: HomeShelf): String = when (shelf.kind) {
-    HomeShelfKind.JumpBackIn -> stringResource(R.string.home_jump_back)
+    HomeShelfKind.ContinueListening -> stringResource(R.string.home_continue)
     HomeShelfKind.RecentlyPlayed -> stringResource(R.string.playlist_recently_played)
+    HomeShelfKind.NewFromTelegram -> stringResource(R.string.home_new_telegram)
     HomeShelfKind.MostPlayed -> stringResource(R.string.playlist_most_played)
     HomeShelfKind.RecentlyAdded -> stringResource(R.string.playlist_recently_added)
-    HomeShelfKind.Favorites -> stringResource(R.string.playlist_favorites)
-    HomeShelfKind.Playlists -> stringResource(R.string.playlist_section_yours)
-    HomeShelfKind.Mixes -> stringResource(R.string.home_for_you)
+    HomeShelfKind.Mixes -> stringResource(R.string.home_top_artists)
+    HomeShelfKind.NotHeard -> stringResource(R.string.home_not_heard)
     HomeShelfKind.PinnedFolders -> stringResource(R.string.library_pinned_section)
 }
 
@@ -372,6 +422,7 @@ private fun itemTitle(item: HomeItem): String = when (item) {
     is HomeItem.Playlist -> playlistTitle(item)
     is HomeItem.Mix -> stringResource(R.string.home_daily_mix)
     is HomeItem.Folder -> item.title
+    is HomeItem.Resume -> item.title
 }
 
 @Composable
@@ -398,6 +449,7 @@ private fun open(
         is HomeItem.Track -> Unit
         is HomeItem.Mix -> Unit
         is HomeItem.Folder -> Unit
+        is HomeItem.Resume -> Unit
     }
 }
 
@@ -407,6 +459,7 @@ private fun HomeItem.artwork(): Long? = when (this) {
     is HomeItem.Playlist -> mediaStoreAlbumId
     is HomeItem.Mix -> mediaStoreAlbumId
     is HomeItem.Folder -> albumIds.firstOrNull()
+    is HomeItem.Resume -> mediaStoreAlbumId
 }
 
 @Composable

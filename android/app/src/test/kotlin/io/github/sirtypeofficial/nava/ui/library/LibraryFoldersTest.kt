@@ -4,6 +4,8 @@
 package io.github.sirtypeofficial.nava.ui.library
 
 import io.github.sirtypeofficial.nava.settings.FolderSort
+import io.github.sirtypeofficial.nava.ui.settings.folderDisplayName
+import io.github.sirtypeofficial.nava.ui.settings.shortenFolderPath
 import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
 import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.settings.SongSortField
@@ -43,6 +45,17 @@ class LibraryFoldersTest {
         val fileCover = aggregateFolders(listOf(song("down", "Downloads", media = 7)), LibraryScanFilter())
         assertEquals(7L, fileCover.single().covers.single().mediaStoreId)
         assertEquals(null, fileCover.single().covers.single().albumId)
+    }
+
+    @Test
+    fun sameNameFoldersKeepDistinctParents() {
+        val sd = folderSecondary("storage/ABCD-1234/Songs/Music", "Internal storage")
+        val telegram = folderSecondary("Telegram/Music", "Internal storage")
+        assertEquals("Music", folderDisplayName(shortenFolderPath("storage/ABCD-1234/Songs/Music"), "Internal storage"))
+        assertEquals("Music", folderDisplayName(shortenFolderPath("Telegram/Music"), "Internal storage"))
+        assertTrue(sd.isNotBlank())
+        assertTrue(telegram.isNotBlank())
+        assertTrue(sd != telegram)
     }
 
     @Test

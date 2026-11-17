@@ -485,6 +485,15 @@
     <string name="home_greeting_evening">Good evening</string>
     <string name="home_greeting_night">Good night</string>
     <string name="home_jump_back">Jump back in</string>
+    <string name="home_continue">Continue listening</string>
+    <string name="home_continue_cd">Continue listening, %1$s</string>
+    <string name="home_new_telegram">New from Telegram</string>
+    <string name="home_top_artists">Your top artists</string>
+    <string name="home_not_heard">Haven\'t heard in a while</string>
+    <string name="home_onboarding_title">Scan this phone</string>
+    <string name="home_onboarding_body">Allow access to the music on this phone. If Telegram saved songs in a private folder, Shizuku can read that folder too.</string>
+    <string name="home_onboarding_allow">Allow music access</string>
+    <string name="home_onboarding_shizuku">Set up Shizuku</string>
     <string name="home_for_you">Made for you</string>
     <string name="home_daily_mix">Daily mix</string>
     <string name="home_daily_mix_cd">Daily mix, %1$s</string>

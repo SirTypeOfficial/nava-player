@@ -981,7 +981,7 @@ private fun FolderRow(
 }
 
 @Composable
-private fun FolderArtwork(covers: List<FolderCover>, modifier: Modifier) {
+internal fun FolderArtwork(covers: List<FolderCover>, modifier: Modifier) {
     when {
         covers.isEmpty() -> ArtworkPlaceholder(modifier)
         covers.size == 1 -> AlbumArt(

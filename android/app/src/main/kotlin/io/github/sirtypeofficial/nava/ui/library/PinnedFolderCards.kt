@@ -26,7 +26,9 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.material3.Text
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,6 +59,7 @@ import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.library.HomeItem
 import io.github.sirtypeofficial.nava.library.PinnedFolder
 import io.github.sirtypeofficial.nava.library.PinnedFolderKind
+import io.github.sirtypeofficial.nava.library.folderParentLine
 import io.github.sirtypeofficial.nava.ui.components.AlbumArt
 import io.github.sirtypeofficial.nava.ui.components.ArtworkPlaceholder
 import io.github.sirtypeofficial.nava.ui.components.dragStep
@@ -69,6 +72,8 @@ data class PinnedCard(
     val kind: PinnedFolderKind,
     val title: String,
     val albumIds: List<Long>,
+    val songCount: Int = 0,
+    val parentPath: String = "",
 )
 
 fun PinnedFolder.toCard(): PinnedCard = PinnedCard(
@@ -76,6 +81,8 @@ fun PinnedFolder.toCard(): PinnedCard = PinnedCard(
     kind = kind,
     title = displayName.ifBlank { key },
     albumIds = albumIds,
+    songCount = songCount,
+    parentPath = parentPath.ifBlank { folderParentLine(key) },
 )
 
 fun HomeItem.Folder.toCard(): PinnedCard = PinnedCard(
@@ -83,6 +90,8 @@ fun HomeItem.Folder.toCard(): PinnedCard = PinnedCard(
     kind = kind,
     title = title,
     albumIds = albumIds,
+    songCount = songCount,
+    parentPath = parentPath,
 )
 
 @Composable
@@ -283,6 +292,23 @@ private fun PinnedFolderCard(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        if (card.parentPath.isNotBlank()) {
+            Text(
+                text = isolate(card.parentPath),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("folder_parent_${card.key}"),
+            )
+        }
+        if (card.songCount > 0) {
+            Text(
+                text = pluralStringResource(R.plurals.song_count, card.songCount, card.songCount),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onPlay) {
                 Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.cd_pinned_play, card.title))

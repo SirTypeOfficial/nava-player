@@ -4,9 +4,11 @@ Milestone: 0.7.0. The Folders tab and folder sort landed in p29. Song, album, an
 
 ## Library home
 
-The Library tab opens a home, not a tab. Pinned folders (Persian: سنجاق‌شده) are the first row: square cards with a cover collage, Play, Shuffle, and a menu to unpin, add a home-screen shortcut, or move the card. A hidden or excluded folder stays pinned in the database and is left out of this row. Under it, a large gradient tile shows Liked Songs (Persian: آهنگ‌های پسندیده) and the favourites count. Tapping it opens Favorites.
+The Library tab opens a home for browsing, not a copy of Home. It does not show Continue listening, pinned folders, Recently played, New from Telegram, Recently added, Most played, or the auto mixes. A large gradient tile shows Liked Songs (Persian: آهنگ‌های پسندیده) and the favourites count. Tapping it opens Favorites.
 
-The icon list under the tile is Playlists, Artists, Albums, Songs, Folders, Telegram, and Recently played. Each row has a tinted icon, the title, a count, and a chevron. Playlists, Artists, Albums, Songs, and Folders open the existing tab screens, which keep their tab row. Telegram opens the Telegram groups screen. Recently played opens that smart playlist. Counts follow the visible library: songs, albums, artists, folders allowed by the Music folders rules, Telegram songs, user playlists, favourites still in the library, and songs that have a play on their cluster.
+The icon list under the tile is Playlists, Artists, Albums, Songs, and Telegram. Each row has a tinted icon, the title, a count, and a chevron. Playlists, Artists, Albums, and Songs open the existing tab screens, which keep their tab row and the sort, filter, and hide actions. Telegram opens groups that contain only Telegram-path files, grouped by artist and album, with the folder or chat as a secondary line. Counts follow the visible library.
+
+The Folders pill is a folder tree, not a path dump and not a second Library. Each row has a cover mosaic, the song count, Play, and Shuffle. Two folders with the same name show different parent paths, so “Music” under an SD card is not the same row as “Music” under Telegram. Pinned folder cards use the same mosaic, count, and parent line.
 
 ## Tabs
 
