@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-17
+
 ### Added
 - Telegram sign-in can use a QR code from the phone step. Scan it from Telegram on a phone that is already signed in: Settings, Devices, Link Desktop Device. The code updates when Telegram sends a new link. Use phone number instead returns to the phone step. A password step still appears when the account has one. English and Persian.
 - Pin a folder or a Telegram group from its row menu or from the screen menu. Pinned folders stay at the top of Library and are the first Home shelf. Play and Shuffle use the folder as it is now. Drag to reorder, or use Move up and Move down. Unpin removes the shortcut from those lists. Add to home screen pins a folder, a Telegram group, or a playlist you made. If the launcher cannot add a shortcut, Nava says so. The top four pinned folders are also launcher shortcuts and open that folder already playing. English and Persian.

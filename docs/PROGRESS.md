@@ -611,3 +611,10 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: not run on a device. The QR is drawn off the main thread; a scanner check needs a signed-in Telegram client. `docs/PRODUCT_SPEC.fa.md` §5.2 already described this flow.
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-17 — p41 Release 0.8.0
+- Status: release notes cut on `chore/release-0.8.0`. Gradle was not run (operator runs the gate). No tag and no GitHub Release.
+- Files: `android/app/build.gradle.kts` (0.8.0 / 9); `CHANGELOG.md` (`[Unreleased]` emptied into `[0.8.0] - 2026-11-17`); `fastlane/metadata/android/{en-US,fa-IR}/changelogs/9.txt`; `docs/ROADMAP.md` (0.8.0 Done, 0.9.0 Next); `docs/PROGRESS.md`.
+- Tests: none added. `StoreMetadataTest` reads `versionCode` and requires `changelogs/9.txt` in both locales, at most 500 code points, and no GramMusic under `fastlane/`. Not run here.
+- Open: operator tags `v0.8.0` after merge. Same upload key in `~/.nava-keys/`. Do not publish a GitHub Release.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+
