@@ -16,7 +16,7 @@ class NavaDatabaseTest {
         val db = openInMemoryNavaDatabase(Dispatchers.IO)
         try {
             val dao = db.libraryDao()
-            assertEquals("v6", dao.meta(LibraryMetaKeys.SCHEMA_NOTE))
+            assertEquals("v7", dao.meta(LibraryMetaKeys.SCHEMA_NOTE))
             dao.upsertCopy(copy("tg:demo:1:2", "telegram"))
             dao.upsertTelegram(
                 TelegramAudioEntity(

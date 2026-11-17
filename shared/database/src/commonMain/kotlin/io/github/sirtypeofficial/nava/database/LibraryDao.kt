@@ -120,6 +120,30 @@ data class MediaStoreUpsert(
     val local: LocalAudioEntity,
     val artist: ArtistEntity?,
     val album: AlbumEntity?,
+    val moreArtists: List<ArtistEntity> = emptyList(),
+    val trackNumber: Int? = null,
+)
+
+data class ExternalKnownRow(
+    val documentUri: String?,
+    val copyId: String,
+    val sizeBytes: Long,
+    val mtimeMs: Long,
+    val fastHash: String?,
+    val clusterId: String?,
+    val manualPreferred: Boolean,
+    val hidden: Boolean,
+    val addedAtMs: Long,
+    val trackGainDb: Float?,
+    val trackPeak: Float?,
+    val albumGainDb: Float?,
+    val albumPeak: Float?,
+    val replayGainSeen: Boolean,
+)
+
+data class ExternalSourceRef(
+    val copyId: String,
+    val sourceId: String?,
 )
 
 data class FastHashRow(val id: String, val fastHash: String?)
@@ -130,6 +154,11 @@ data class TelegramFileRef(
     val copyId: String,
     val remoteFileId: String,
     val chatId: Long,
+)
+
+data class LocalDocumentRow(
+    val copyId: String,
+    val documentUri: String?,
 )
 
 data class LocalSizeCandidate(
@@ -306,6 +335,39 @@ abstract class LibraryDao {
     @Query("SELECT * FROM local_audio WHERE copy_id = :id")
     abstract suspend fun localAudio(id: String): LocalAudioEntity?
 
+    @Query(
+        """
+        SELECT l.document_uri AS documentUri, l.copy_id AS copyId, l.size_bytes AS sizeBytes,
+            l.mtime_ms AS mtimeMs, c.fast_hash AS fastHash, c.cluster_id AS clusterId,
+            c.manual_preferred AS manualPreferred, c.hidden AS hidden, c.added_at_ms AS addedAtMs,
+            c.replay_gain_track_db AS trackGainDb, c.replay_gain_track_peak AS trackPeak,
+            c.replay_gain_album_db AS albumGainDb, c.replay_gain_album_peak AS albumPeak,
+            c.replay_gain_seen AS replayGainSeen
+        FROM local_audio l
+        INNER JOIN track_copy c ON c.id = l.copy_id
+        WHERE l.source_id = :sourceId
+        """,
+    )
+    abstract suspend fun externalKnown(sourceId: String): List<ExternalKnownRow>
+
+    @Query(
+        """
+        SELECT copy_id AS copyId, source_id AS sourceId
+        FROM local_audio
+        WHERE source_id IS NOT NULL AND source_id LIKE :prefix || '%'
+        """,
+    )
+    abstract suspend fun externalSources(prefix: String): List<ExternalSourceRef>
+
+    @Query(
+        """
+        SELECT copy_id AS copyId, document_uri AS documentUri
+        FROM local_audio
+        WHERE document_uri IS NOT NULL AND document_uri != ''
+        """,
+    )
+    abstract suspend fun localDocumentUris(): List<LocalDocumentRow>
+
     @Query("SELECT id FROM track_copy WHERE source_kind IN ('mediaStore', 'telegram_downloaded')")
     abstract suspend fun mediaStoreIds(): List<String>
 
@@ -396,15 +458,15 @@ abstract class LibraryDao {
         upsertLocalAudio(row.local)
         deleteCopyArtists(row.copy.id)
         deleteCopyAlbum(row.copy.id)
-        val artist = row.artist
-        if (artist != null) {
+        val artists = listOfNotNull(row.artist) + row.moreArtists
+        artists.forEachIndexed { index, artist ->
             upsertArtist(artist)
-            upsertCopyArtist(CopyArtistEntity(row.copy.id, artist.id, 0))
+            upsertCopyArtist(CopyArtistEntity(row.copy.id, artist.id, index))
         }
         val album = row.album
         if (album != null) {
             upsertAlbum(album)
-            upsertCopyAlbum(CopyAlbumEntity(row.copy.id, album.id, disc = 1, trackNumber = null))
+            upsertCopyAlbum(CopyAlbumEntity(row.copy.id, album.id, disc = 1, trackNumber = row.trackNumber))
         }
     }
 

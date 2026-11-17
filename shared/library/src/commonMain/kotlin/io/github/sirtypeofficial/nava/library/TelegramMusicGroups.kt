@@ -60,10 +60,31 @@ internal fun StoredCopyRow.telegramGroupOf(
     val chat = chatId ?: links[id]
     val chatTitle = chat?.let { titles[it] }?.trim().orEmpty()
     if (chat != null && chatTitle.isNotEmpty()) return "chat:$chat" to chatTitle
+    val folderChat = chatNameFromFolder(relativeFolder, displayPath)
+    if (folderChat != null) return "folder-chat:$folderChat" to folderChat
     val folder = telegramSubfolderId(this)
     if (folder != null) return "folder:$folder" to folder
     if (sourceKind == "telegram" || sourceKind == "telegram_downloaded") return "folder:other" to "other"
     return null
+}
+
+internal fun chatNameFromFolder(relativeFolder: String?, displayPath: String?): String? {
+    val raw = relativeFolder?.takeIf { it.isNotBlank() } ?: displayPath.orEmpty()
+    val segments = raw.split('/', '\\').filter { it.isNotBlank() }
+    if (segments.isEmpty()) return null
+    val last = segments.last()
+    val extension = last.substringAfterLast('.', "")
+    val name = if ('.' in last && extension.length in 1..5 && extension.none { it.isWhitespace() }) {
+        segments.getOrNull(segments.lastIndex - 1).orEmpty()
+    } else {
+        last
+    }
+    val lower = name.lowercase()
+    if (lower.isEmpty() || lower == "telegram" || lower == "music" || lower == "download" || lower == "downloads") {
+        return null
+    }
+    if (lower.startsWith("telegram ")) return null
+    return name
 }
 
 private fun telegramSubfolderId(row: StoredCopyRow): String? {

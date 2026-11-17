@@ -451,6 +451,59 @@ class TelegramLogoutCleanupTest {
             db.close()
         }
     }
+
+    @Test
+    fun indexedFileLinksATelegramMessageAndDoesNotScheduleADownload() = runTest {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val library = LibraryRepositoryImpl(db.libraryDao())
+            val uri = "content://docs/night"
+            library.replaceExternalScan(
+                sourceId = "saf:tree",
+                presentDocumentUris = setOf(uri),
+                changed = listOf(
+                    LocalCopyDraft(
+                        volumeName = "external",
+                        mediaStoreId = 0,
+                        title = "Night",
+                        artist = "Ada",
+                        album = "Hits",
+                        durationMs = 180_000,
+                        bitrateBps = 128_000,
+                        codec = AudioCodec.Mp3,
+                        lossless = false,
+                        sizeBytes = 5_000,
+                        displayPath = "Music/Telegram/Night.mp3",
+                        mtimeEpochMs = 5,
+                        relativeFolder = "Music/Telegram",
+                        documentUri = uri,
+                        sourceId = "saf:tree",
+                    ),
+                ),
+                nowEpochMs = 10,
+            )
+            assertEquals(false, shouldStartTelegram(hasCredentials = false, hadSession = false))
+            assertTrue(library.telegramFileIds().isEmpty())
+            val store = MemoryImportStore()
+            store.setSelectedChatIds(setOf(1L))
+            var scheduled = 0
+            val sync = TelegramLibrarySync(
+                client = PagingClient(listOf(audio(1, 1, title = "Night", size = 5_000))),
+                library = library,
+                store = store,
+                nowMs = { 20L },
+                downloads = TelegramDownloadScheduler { scheduled++ },
+            )
+            sync.sync()
+            assertEquals(0, scheduled)
+            assertEquals(
+                CopyIds.saf(uri).value,
+                library.linkedLocalCopy(CopyIds.telegram(AccountIds.device, 1, 1)),
+            )
+        } finally {
+            db.close()
+        }
+    }
 }
 
 /** Room runs on real IO threads, so wait in real time for the background collector. */

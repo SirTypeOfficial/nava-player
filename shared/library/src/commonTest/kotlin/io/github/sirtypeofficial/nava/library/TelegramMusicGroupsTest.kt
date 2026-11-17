@@ -35,6 +35,18 @@ class TelegramMusicGroupsTest {
         assertEquals("folder:download", groups.single().id)
         assertEquals(1, groups.single().count)
     }
+
+    @Test
+    fun folderNameIsTheChatWhenNoMessageIsLinked() {
+        val file = row(
+            id = "saf:1",
+            source = "telegram_downloaded",
+            folder = "Download/Telegram/Night Channel",
+            path = "Download/Telegram/Night Channel/a.mp3",
+        )
+        val groups = telegramGroups(listOf(file), listOf(file), emptyMap())
+        assertEquals("Night Channel", groups.single().title)
+    }
 }
 
 private fun row(
