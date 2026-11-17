@@ -46,6 +46,10 @@
     <string name="sort_descending">نزولی</string>
     <string name="settings_playback">پخش</string>
     <string name="settings_next_up">آهنگ بعدی</string>
+    <string name="settings_lyrics_source">منبع متن ترانه</string>
+    <string name="settings_lyrics_offline">فقط آفلاین</string>
+    <string name="settings_lyrics_online">آفلاین + آنلاین (LRCLIB)</string>
+    <string name="settings_lyrics_online_body">در حالت آنلاین فقط عنوان آهنگ، هنرمند، آلبوم و مدت به lrclib.net فرستاده می&#x200c;شود.</string>
     <string name="next_up_same_context">همین فهرست</string>
     <string name="next_up_same_folder">همین پوشه</string>
     <string name="next_up_same_album">همین آلبوم</string>
@@ -389,6 +393,8 @@
     <string name="lyrics_close">بستن متن ترانه</string>
     <string name="lyrics_empty_title">متن ترانه پیدا نشد</string>
     <string name="lyrics_empty_hint">یک فایل &#x200e;.lrc با همان نام را کنار آهنگ بگذارید.</string>
+    <string name="lyrics_from_lrclib">متن ترانه از LRCLIB</string>
+    <string name="lyrics_instrumental">بی&#x200c;کلام</string>
     <string name="cd_lyrics_seek_line">رفتن به این سطر</string>
     <string name="sleep_timer_title">تایمر خواب</string>
     <string name="sleep_timer_close">بستن تایمر خواب</string>
@@ -427,7 +433,7 @@
     <string name="state_off">خاموش</string>
     <string name="settings_privacy_policy">سیاست حریم خصوصی</string>
     <string name="settings_privacy_policy_web">سیاست حریم خصوصی در وب</string>
-    <string name="settings_privacy_policy_body">نوا موسیقی را که از قبل روی این دستگاه است پخش می&#x200c;کند و، اگر وارد شوید، صوت حساب تلگرام شما را هم پخش می&#x200c;کند.\n\nنمایه کتابخانه، فهرست&#x200c;های پخش، علاقه&#x200c;مندی&#x200c;ها، تاریخچه پخش و تنظیمات روی همین دستگاه می&#x200c;مانند. نوا آن&#x200c;ها را بارگذاری نمی&#x200c;کند.\n\nتلگرام با کتابخانه رسمی TDLib کار می&#x200c;کند. api_id و api_hash را خودتان وارد می&#x200c;کنید. نوا آن&#x200c;ها را رمزشده روی این دستگاه نگه می&#x200c;دارد و داخل برنامه قرار نمی&#x200c;دهد. ترافیک تلگرام فقط به تلگرام می&#x200c;رود.\n\nنسخه فروشگاه Play می&#x200c;تواند گزارش خرابی را از راه Firebase Crashlytics بفرستد. این کلید تا وقتی در تنظیمات، حریم خصوصی، روشنش نکنید خاموش است. نسخه&#x200c;ای که کتابخانه گوگل ندارد گزارش خرابی نمی&#x200c;فرستد. تبلیغ، آمارگیری و حساب کاربری نزد نوا وجود ندارد.\n\nپرسش&#x200c;ها از راه مخزن گیت&#x200c;هاب همین پروژه فرستاده می&#x200c;شوند: https://github.com/SirTypeOfficial/nava-player</string>
+    <string name="settings_privacy_policy_body">نوا موسیقی را که از قبل روی این دستگاه است پخش می&#x200c;کند و، اگر وارد شوید، صوت حساب تلگرام شما را هم پخش می&#x200c;کند.\n\nنمایه کتابخانه، فهرست&#x200c;های پخش، علاقه&#x200c;مندی&#x200c;ها، تاریخچه پخش و تنظیمات روی همین دستگاه می&#x200c;مانند. نوا آن&#x200c;ها را بارگذاری نمی&#x200c;کند.\n\nتلگرام با کتابخانه رسمی TDLib کار می&#x200c;کند. api_id و api_hash را خودتان وارد می&#x200c;کنید. نوا آن&#x200c;ها را رمزشده روی این دستگاه نگه می&#x200c;دارد و داخل برنامه قرار نمی&#x200c;دهد. ترافیک تلگرام فقط به تلگرام می&#x200c;رود.\n\nاگر در تنظیمات، پخش، منبع متن ترانه را روی «آفلاین + آنلاین (LRCLIB)» بگذارید و آهنگ روی دستگاه متن نداشته باشد، نوا عنوان، هنرمند، آلبوم و مدت را به lrclib.net می&#x200c;فرستد. فایل صوتی فرستاده نمی&#x200c;شود. پاسخ می&#x200c;تواند روی همین دستگاه ذخیره شود. پیش&#x200c;فرض «فقط آفلاین» است و با lrclib.net تماسی نمی&#x200c;گیرد.\n\nنسخه فروشگاه Play می&#x200c;تواند گزارش خرابی را از راه Firebase Crashlytics بفرستد. این کلید تا وقتی در تنظیمات، حریم خصوصی، روشنش نکنید خاموش است. نسخه&#x200c;ای که کتابخانه گوگل ندارد گزارش خرابی نمی&#x200c;فرستد. تبلیغ، آمارگیری و حساب کاربری نزد نوا وجود ندارد.\n\nپرسش&#x200c;ها از راه مخزن گیت&#x200c;هاب همین پروژه فرستاده می&#x200c;شوند: https://github.com/SirTypeOfficial/nava-player</string>
     <string name="action_hide">پنهان کردن</string>
     <string name="action_unhide">نمایش</string>
     <string name="action_unhide_all">نمایش همه</string>

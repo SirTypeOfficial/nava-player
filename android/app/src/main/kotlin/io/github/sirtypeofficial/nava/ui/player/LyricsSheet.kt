@@ -71,6 +71,8 @@ internal fun LyricsSheet(
     val emptyTitle = stringResource(R.string.lyrics_empty_title)
     val emptyHint = stringResource(R.string.lyrics_empty_hint)
     val seekPrefix = stringResource(R.string.cd_lyrics_seek_line)
+    val credit = stringResource(R.string.lyrics_from_lrclib)
+    val instrumentalLabel = stringResource(R.string.lyrics_instrumental)
     val position = rememberLyricPosition(player)
     val activeIndex = if (lyrics.synced) currentLineIndex(lyrics.lines, position) else -1
     val listState = rememberLazyListState()
@@ -137,6 +139,22 @@ internal fun LyricsSheet(
                     CircularProgressIndicator(color = onColor)
                 }
             }
+            lyrics.phase == LyricsPhase.Ready && lyrics.instrumental -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = instrumentalLabel,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = onColor,
+                        modifier = Modifier.semantics { contentDescription = instrumentalLabel },
+                    )
+                }
+                if (lyrics.fromLrcLib) LyricsCredit(credit, onColor)
+            }
             lyrics.phase != LyricsPhase.Ready || lyrics.lines.isEmpty() -> {
                 StatusMessage(
                     title = emptyTitle,
@@ -184,9 +202,23 @@ internal fun LyricsSheet(
                         )
                     }
                 }
+                if (lyrics.fromLrcLib) LyricsCredit(credit, onColor)
             }
         }
     }
+}
+
+@Composable
+private fun LyricsCredit(credit: String, onColor: Color) {
+    Text(
+        text = credit,
+        style = MaterialTheme.typography.bodySmall,
+        color = onColor.copy(alpha = 0.7f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm)
+            .semantics { contentDescription = credit },
+    )
 }
 
 @Composable

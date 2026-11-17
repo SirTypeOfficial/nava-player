@@ -96,9 +96,9 @@ Same spine as GramMusic's resolver, in commonMain:
 5. Provider. `null` records a miss. A thrown error records nothing.
 6. Logout `clear()` cancels in-flight work and drops memory and disk.
 
-Provider order for lyrics: embedded or sidecar already stored, then LRCLIB if the setting is on and the device is online. A cached LRCLIB hit wins over a later embedded read. A cached embedded hit does not block a future LRCLIB lookup when online. That split is the `api` cache versus the `file` cache from the iOS resolver.
+Provider order for lyrics: sidecar `.lrc`, then embedded tags, then LRCLIB only when Settings is Offline + online and the offline read found nothing. A file lyric always wins over a cached online lyric. Offline only makes no request.
 
-LRCLIB request, when the ticket lands: `GET https://lrclib.net/api/get?track_name&artist_name&album_name&duration` with duration in seconds, rounded. Timeout 10 seconds. Send no account id. If the user disabled lyrics lookup, do not call.
+LRCLIB request: `GET https://lrclib.net/api/get?track_name&artist_name&album_name&duration` with duration in seconds, rounded. Header `User-Agent: Nava/<versionName> (https://github.com/SirTypeOfficial/nava-player)`. Timeout 8 seconds. A 404 may try `/api/search` once and keep the hit within 3 seconds. `syncedLyrics`, then `plainLyrics`. `instrumental` shows Instrumental. Send no account id and no audio file. A miss is cached for 7 days. A network failure is not cached.
 
 ## Complexity
 

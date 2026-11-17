@@ -87,7 +87,7 @@ MVP processes:
 - TDLib to Telegram's servers.
 - Nothing else.
 
-Phase 3 may call LRCLIB and the iTunes Search API with title, artist, and duration only, and only when the user has not turned lyrics/artwork lookup off. No account identifier is sent. Ktor is the client. Timeouts are 10 seconds.
+Lyrics can call LRCLIB when Settings, Playback, Lyrics source is Offline + online. The default is Offline only, which makes no lyrics request. The request sends the title, artist, album, and duration, with an 8 second timeout, and no account identifier. The client is `HttpURLConnection`. A result, including a miss for seven days, is cached on the device. iTunes artwork lookup is not implemented.
 
 There is no Nava server.
 

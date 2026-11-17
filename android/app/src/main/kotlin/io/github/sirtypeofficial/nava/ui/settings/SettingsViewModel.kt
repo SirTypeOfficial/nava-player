@@ -20,6 +20,7 @@ import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.player.platform.EqualizerSupport
 import io.github.sirtypeofficial.nava.settings.AudioSettings
 import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
+import io.github.sirtypeofficial.nava.settings.LyricsSource
 import io.github.sirtypeofficial.nava.settings.MinTrackDuration
 import io.github.sirtypeofficial.nava.settings.ReduceMotionMode
 import io.github.sirtypeofficial.nava.settings.ReplayGainMode
@@ -73,6 +74,7 @@ data class SettingsUiState(
     val telegramSavedCount: Int = 0,
     val shizuku: ShizukuAvailability = ShizukuAvailability.NotInstalled,
     val shizukuSongs: Int = 0,
+    val lyricsSource: LyricsSource = LyricsSource.OfflineOnly,
 )
 
 class SettingsViewModel(
@@ -166,7 +168,9 @@ class SettingsViewModel(
     }
 
     val state: StateFlow<SettingsUiState> = combine(
-        combine(base, telegramAuth) { ui, auth -> ui.copy(telegram = auth) },
+        combine(base, telegramAuth, settings.lyricsSource) { ui, auth, lyrics ->
+            ui.copy(telegram = auth, lyricsSource = lyrics)
+        },
         settings.audioSettings,
         settings.libraryScan,
         extras,
@@ -289,6 +293,10 @@ class SettingsViewModel(
 
     fun setPauseOnBecomingNoisy(enabled: Boolean) {
         viewModelScope.launch { settings.setPauseOnBecomingNoisy(enabled) }
+    }
+
+    fun setLyricsSource(source: LyricsSource) {
+        viewModelScope.launch { settings.setLyricsSource(source) }
     }
 
     fun clearSearchHistory() {

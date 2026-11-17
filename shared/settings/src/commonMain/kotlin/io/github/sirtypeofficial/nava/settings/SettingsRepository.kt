@@ -79,6 +79,9 @@ interface SettingsRepository {
     val pauseOnBecomingNoisy: Flow<Boolean>
     suspend fun setPauseOnBecomingNoisy(enabled: Boolean)
 
+    val lyricsSource: Flow<LyricsSource>
+    suspend fun setLyricsSource(source: LyricsSource)
+
     val equalizerCatalog: Flow<EqualizerCatalog>
     suspend fun setEqualizerCatalog(value: EqualizerCatalog)
 
@@ -342,6 +345,13 @@ class DataStoreSettingsRepository(
         store.edit { prefs -> prefs[PAUSE_NOISY] = enabled }
     }
 
+    override val lyricsSource: Flow<LyricsSource> =
+        store.data.map { prefs -> lyricsSourceOf(prefs[LYRICS_SOURCE]) }
+
+    override suspend fun setLyricsSource(source: LyricsSource) {
+        store.edit { prefs -> prefs[LYRICS_SOURCE] = source.storageKey() }
+    }
+
     override val equalizerCatalog: Flow<EqualizerCatalog> =
         store.data.map { prefs -> prefs.toEqualizerCatalog() }
 
@@ -446,6 +456,7 @@ private val MIN_DURATION = stringPreferencesKey("min_track_duration")
 private val INCLUDE_FOLDERS = stringSetPreferencesKey("library_include_folders")
 private val EXCLUDE_FOLDERS = stringSetPreferencesKey("library_exclude_folders")
 private val PAUSE_NOISY = booleanPreferencesKey("pause_on_becoming_noisy")
+private val LYRICS_SOURCE = stringPreferencesKey("lyrics_source")
 private val SEARCH_HISTORY = stringPreferencesKey("search_history")
 private val SEARCH_HISTORY_PREFIXES_DROPPED = booleanPreferencesKey("search_history_prefixes_dropped")
 
