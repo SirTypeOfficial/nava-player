@@ -18,8 +18,8 @@ Feature specs for work that is not finished live in `docs/features/`. There is n
 | 0.5.0 | Queue and playback | Done |
 | 0.6.0 | Playlists | Done (shipped in 0.4.0). Test APK planned from master |
 | 0.7.0 | Premium UI | Done |
-| 0.8.0 | Octave-style redesign, folders & themes | Next |
-| 0.9.0 | Hardening / RC | In progress |
+| 0.8.0 | Octave-style redesign, folders & themes | Done |
+| 0.9.0 | Hardening / RC | Next |
 | 1.0.0 | Sellable | Later |
 
 ## 0.1.0 — Foundation — Done
@@ -123,13 +123,15 @@ Spec: `docs/features/now-playing-ui.md`. Home shelves: `docs/features/home.md`.
 - Still open: a device-generated baseline profile.
 - On master in `[Unreleased]`: the baseline profile seed (`docs/performance/baseline-profile.md`) and the Now Playing widget. A device-generated profile is still open.
 
-## 0.8.0 — Octave-style redesign, folders & themes — Next
+## 0.8.0 — Octave-style redesign, folders & themes — Done
+
+Released 2026-11-17 (versionCode 9).
 
 Spec: [docs/PRODUCT_SPEC.fa.md](PRODUCT_SPEC.fa.md).
 
 | PR | Work | Status |
 |---|---|---|
-| p31 | Product spec and design tokens | Next |
+| p31 | Product spec and design tokens | Done |
 | p32 | Adaptive theming from cover art | Done |
 | p33 | Now Playing sheet and synced lyrics | Done |
 | p33b | Lyrics source: offline only, or offline plus LRCLIB | Done |
@@ -139,14 +141,14 @@ Spec: [docs/PRODUCT_SPEC.fa.md](PRODUCT_SPEC.fa.md).
 | p37 | Row swipe actions and card-style Settings | Done |
 | p38 | Go to folder and Jump to now playing | Done |
 | p39 | Pinned folders and home-screen shortcuts | Done |
-| p40 | Theme settings section | Next |
+| p40 | Theme settings section | Done |
 | p40b | Telegram login with a QR code | Done |
-| p41 | Release 0.8.0 | Next |
-| p42 | Local music scan on Android 13+ and a manual rescan | This branch |
-| p44 | Selected Telegram chats list their songs, with sync status | This branch |
-| p45 | Per-tab back stacks, tab reselect, recent search on submit | This branch |
-| p46 | Cold start off the main thread, paged folders, baseline seed | This branch |
-| p48 | Telegram private downloads via optional Shizuku | This branch |
+| p41 | Release 0.8.0 | Done |
+| p42 | Local music scan on Android 13+ and a manual rescan | Done |
+| p44 | Selected Telegram chats list their songs, with sync status | Done |
+| p45 | Per-tab back stacks, tab reselect, recent search on submit | Done |
+| p46 | Cold start off the main thread, paged folders, baseline seed | Done |
+| p48 | Telegram private downloads via optional Shizuku | Done |
 
 ### Shipped earlier
 
@@ -157,7 +159,7 @@ The settings surface is already on master. This milestone does not rebuild it.
 
 Appearance (0.3.0) and the `gms` crash-report switch (0.3.x) are already shipped. 0.8 groups them with the controls above.
 
-## 0.9.0 — Hardening / RC — In progress
+## 0.9.0 — Hardening / RC — Next
 
 - Accessibility: TalkBack labels were reviewed in code (`docs/accessibility.md`). A device TalkBack pass and font scale are still open. Contrast for built-in themes is `ContrastTest`.
 - RTL and Persian string keys are checked by `StringParityTest`. A device pass is still open.
