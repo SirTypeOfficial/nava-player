@@ -421,7 +421,9 @@ private fun LibraryColumn(
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             ) {
                 Text(
-                    text = if (state.scanTotal > 0) {
+                    text = if (state.scanDone > 0) {
+                        stringResource(R.string.library_scanning_songs, state.scanDone)
+                    } else if (state.scanTotal > 0) {
                         stringResource(R.string.library_scanning_songs, state.scanTotal)
                     } else {
                         stringResource(R.string.library_scanning_start)

@@ -91,9 +91,13 @@ import io.github.sirtypeofficial.nava.settings.RowSwipeAction
 import io.github.sirtypeofficial.nava.settings.RowSwipeSettings
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
+import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.ui.access.AUDIO_PERMISSION_HANDLED
 import io.github.sirtypeofficial.nava.ui.access.AndroidDevicePermissions
 import io.github.sirtypeofficial.nava.ui.access.AudioAccess
+import io.github.sirtypeofficial.nava.ui.access.MusicAccessGate
 import io.github.sirtypeofficial.nava.ui.access.MusicAccessScreen
+import io.github.sirtypeofficial.nava.ui.access.musicAccessGate
 import io.github.sirtypeofficial.nava.ui.access.applicationSettingsIntent
 import io.github.sirtypeofficial.nava.ui.access.audioAccess
 import io.github.sirtypeofficial.nava.ui.access.audioPermission
@@ -152,6 +156,7 @@ import io.github.sirtypeofficial.nava.ui.telegram.TelegramRoute
 import io.github.sirtypeofficial.nava.ui.player.NowPlayingScreen
 import io.github.sirtypeofficial.nava.ui.player.NowPlayingViewModel
 import io.github.sirtypeofficial.nava.ui.player.SleepTimerActions
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 
@@ -213,13 +218,21 @@ fun NavaApp(
     val playerState by nowPlaying.state.collectAsStateWithLifecycle()
     val shizuku by ShizukuAudioGate.availability.collectAsStateWithLifecycle()
     val audioPermissions = remember { AndroidDevicePermissions(context.applicationContext) }
+    val library = remember { koin.get<LibraryRepository>() }
+    val scope = rememberCoroutineScope()
     var audioGranted by remember { mutableStateOf(audioPermissions.audioGranted()) }
     var askedAudio by remember { mutableStateOf(false) }
-    var onboardingDone by remember { mutableStateOf(audioGranted) }
+    var requestHandled by remember { mutableStateOf(false) }
+    var requestLoaded by remember { mutableStateOf(audioGranted) }
+    fun markAccessHandled() {
+        requestHandled = true
+        requestLoaded = true
+        scope.launch { library.writeMeta(AUDIO_PERMISSION_HANDLED, "1") }
+    }
     val audioLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         askedAudio = true
         audioGranted = granted
-        onboardingDone = true
+        markAccessHandled()
     }
     val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     var askedNotification by remember { mutableStateOf(false) }
@@ -228,7 +241,6 @@ fun NavaApp(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 audioGranted = audioPermissions.audioGranted()
-                if (audioGranted) onboardingDone = true
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -242,7 +254,18 @@ fun NavaApp(
         val allowed = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
         if (!allowed) notificationLauncher.launch(permission)
     }
-    val showOnboarding = !audioGranted && !onboardingDone
+    LaunchedEffect(Unit) {
+        if (library.readMeta(AUDIO_PERMISSION_HANDLED) == "1") requestHandled = true
+        requestLoaded = true
+    }
+    val accessGate = if (audioGranted) {
+        MusicAccessGate.Ready
+    } else if (!requestLoaded) {
+        null
+    } else {
+        musicAccessGate(granted = false, requestHandled = requestHandled)
+    }
+    val showOnboarding = accessGate == MusicAccessGate.Onboarding
     val showRationale = context.findActivity()?.let { activity ->
         androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(activity, audioPermission())
     } == true
@@ -251,7 +274,6 @@ fun NavaApp(
     val routes = nav.shellRoutes()
     val reduced = reducedMotion()
     val fade = tween<Float>(if (reduced) 0 else 200)
-    val scope = rememberCoroutineScope()
     val rowSwipe by remember { koin.get<SettingsRepository>() }
         .rowSwipe
         .collectAsStateWithLifecycle(initialValue = RowSwipeSettings())
@@ -323,11 +345,14 @@ fun NavaApp(
             .background(MaterialTheme.colorScheme.background)
             .consumeWindowInsets(WindowInsets.navigationBars),
     ) {
-        if (showOnboarding) {
+        if (accessGate == null) {
+            Box(Modifier.fillMaxSize())
+        } else if (showOnboarding) {
             MusicAccessScreen(
                 permanentlyDenied = audioAccess(false, askedAudio, showRationale) == AudioAccess.PermanentlyDenied,
                 onAllow = {
                     if (audioAccess(false, askedAudio, showRationale) == AudioAccess.PermanentlyDenied) {
+                        markAccessHandled()
                         context.startActivity(context.applicationSettingsIntent())
                     } else {
                         audioLauncher.launch(audioPermission())

@@ -3,6 +3,9 @@
 
 package io.github.sirtypeofficial.nava.local
 
+import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.ensureActive
+
 /**
  * Volumes to query. API 30+ uses every name [MediaStore.getExternalVolumeNames]
  * reports. The merged `external` volume is always included so a device that only
@@ -63,9 +66,86 @@ fun fateOf(
     return RowFate.Kept
 }
 
-/** A generation match skips the scan only when the library already has copies to keep. */
-fun skipGenerationMatch(storedCopies: Int, missingHash: Boolean, needsTags: Boolean): Boolean =
-    storedCopies > 0 && !missingHash && !needsTags
+/**
+ * A generation match skips the scan only when the library already has copies and
+ * every file has been through the tag pass. A hash that failed stays null and must
+ * not schedule another full scan: that loop never finishes on a large library.
+ */
+fun skipGenerationMatch(storedCopies: Int, needsTags: Boolean): Boolean =
+    storedCopies > 0 && !needsTags
+
+/** Rows written to the database before tag and hash IO starts. */
+const val SCAN_COMMIT_PAGE: Int = 150
+
+/** Simultaneous file reads while tags and hashes catch up. */
+const val TAG_READ_PARALLELISM: Int = 4
+
+/**
+ * Same path, size, and modified time. An empty stored path is not a change:
+ * older rows did not keep one, and treating that as a change re-reads every file.
+ */
+fun fingerprintUnchanged(
+    storedPath: String,
+    storedSize: Long?,
+    storedMtime: Long,
+    path: String,
+    sizeBytes: Long,
+    mtimeEpochMs: Long,
+): Boolean {
+    if (storedSize != sizeBytes || storedMtime != mtimeEpochMs) return false
+    if (storedPath.isNotEmpty() && storedPath != path) return false
+    return true
+}
+
+data class TagCandidate(
+    val id: Long,
+    val path: String,
+    val sizeBytes: Long,
+    val mtimeEpochMs: Long,
+    val tagged: Boolean,
+)
+
+/** Files whose path, size, or mtime changed, and files that have not been tagged yet. */
+fun tagReadsNeeded(known: Map<Long, TagCandidate>, incoming: List<TagCandidate>): List<Long> =
+    incoming.mapNotNull { row ->
+        val previous = known[row.id] ?: return@mapNotNull row.id
+        val same = fingerprintUnchanged(
+            previous.path,
+            previous.sizeBytes,
+            previous.mtimeEpochMs,
+            row.path,
+            row.sizeBytes,
+            row.mtimeEpochMs,
+        )
+        if (same && previous.tagged) null else row.id
+    }
+
+/**
+ * Writes [rows] in pages. Each page is committed before the next page is required,
+ * so a collector can see the first page while later pages are still pending.
+ * Cancelling the coroutine stops the following pages and keeps the pages already committed.
+ */
+suspend fun <T> commitPages(
+    rows: List<T>,
+    pageSize: Int = SCAN_COMMIT_PAGE,
+    commit: suspend (page: List<T>, committed: Int, total: Int) -> Unit,
+) {
+    if (rows.isEmpty()) return
+    val size = pageSize.coerceAtLeast(1)
+    var committed = 0
+    rows.chunked(size).forEach { page ->
+        coroutineContext.ensureActive()
+        committed += page.size
+        commit(page, committed, rows.size)
+    }
+}
+
+/**
+ * Observer pulses that arrive during one scan collapse into a single follow-up.
+ * That follow-up does not queue itself. [pulses] of 0 is one scan; any positive
+ * count is two scans, not one scan per pulse.
+ */
+fun scansForObserverPulses(pulses: Int): Int = if (pulses > 0) 2 else 1
 
 data class ScanReport(
     val scannedAtEpochMs: Long,

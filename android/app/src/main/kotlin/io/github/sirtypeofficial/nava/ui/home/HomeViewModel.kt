@@ -11,6 +11,7 @@ import io.github.sirtypeofficial.nava.library.HomeRepository
 import io.github.sirtypeofficial.nava.library.HomeShelf
 import io.github.sirtypeofficial.nava.library.LibrarySummary
 import io.github.sirtypeofficial.nava.library.UserPlaylist
+import io.github.sirtypeofficial.nava.local.ScanProgress
 import io.github.sirtypeofficial.nava.local.SyncReason
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.player.PlayRequest
@@ -41,6 +42,8 @@ data class HomeUiState(
     val loading: Boolean = true,
     val failed: Boolean = false,
     val needsPermission: Boolean = false,
+    val scanning: Boolean = false,
+    val scannedSongs: Int = 0,
     val greeting: Greeting = Greeting.Night,
     val shelves: List<HomeShelf> = emptyList(),
     val accentAlbumId: Long? = null,
@@ -73,6 +76,19 @@ class HomeViewModel(
     val state: StateFlow<HomeUiState> = mutable.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            scanner.scanProgress.collect { progress ->
+                mutable.update { current ->
+                    when (progress) {
+                        ScanProgress.Idle -> current.copy(scanning = false, scannedSongs = 0)
+                        is ScanProgress.Scanning -> current.copy(
+                            scanning = true,
+                            scannedSongs = if (progress.phase == 1) progress.done else current.scannedSongs,
+                        )
+                    }
+                }
+            }
+        }
         viewModelScope.launch {
             telegramPrompt.collect { show -> mutable.update { it.copy(showTelegramMusic = show) } }
         }

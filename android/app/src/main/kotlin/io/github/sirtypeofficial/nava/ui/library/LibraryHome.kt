@@ -144,6 +144,7 @@ fun LibraryHomeRoute(
         counts = state.home,
         needsPermission = state.access == AccessState.NeedsPermission,
         scanning = state.scanning,
+        scanCount = state.scanDone,
         onGrant = onGrant,
         onLiked = onLiked,
         onPlaylists = onPlaylists,
@@ -176,6 +177,7 @@ fun LibraryHomeScreen(
     counts: LibraryHomeCounts,
     needsPermission: Boolean,
     scanning: Boolean,
+    scanCount: Int = 0,
     onGrant: () -> Unit,
     onLiked: () -> Unit,
     onPlaylists: () -> Unit,
@@ -215,6 +217,15 @@ fun LibraryHomeScreen(
         )
         if (scanning) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            Text(
+                text = if (scanCount > 0) {
+                    stringResource(R.string.library_scanning_songs, scanCount)
+                } else {
+                    stringResource(R.string.library_scanning_start)
+                },
+                style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
+            )
         }
         if (needsPermission) {
             AudioAccessBanner(onAllow = onGrant)

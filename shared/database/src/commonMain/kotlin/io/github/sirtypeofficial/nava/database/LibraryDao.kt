@@ -106,6 +106,8 @@ data class MediaStoreSnapshotRow(
     val albumGainDb: Float?,
     val albumPeak: Float?,
     val replayGainSeen: Boolean,
+    val displayPath: String,
+    val durationMs: Long,
 )
 
 data class ReplayGainRow(
@@ -437,7 +439,9 @@ abstract class LibraryDao {
             c.replay_gain_track_peak AS trackPeak,
             c.replay_gain_album_db AS albumGainDb,
             c.replay_gain_album_peak AS albumPeak,
-            c.replay_gain_seen AS replayGainSeen
+            c.replay_gain_seen AS replayGainSeen,
+            l.display_path AS displayPath,
+            c.duration_ms AS durationMs
         FROM local_audio l
         INNER JOIN track_copy c ON c.id = l.copy_id
         WHERE c.source_kind IN ('mediaStore', 'telegram_downloaded') AND l.media_store_id IS NOT NULL

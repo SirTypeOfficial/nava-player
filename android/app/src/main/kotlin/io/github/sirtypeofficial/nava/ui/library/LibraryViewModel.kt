@@ -157,7 +157,7 @@ class LibraryViewModel(
                         ScanProgress.Idle -> current.copy(scanning = false, scanDone = 0, scanTotal = 0)
                         is ScanProgress.Scanning -> current.copy(
                             scanning = true,
-                            scanDone = progress.done,
+                            scanDone = if (progress.phase == 1) progress.done else current.scanDone,
                             scanTotal = if (progress.phase == 1) progress.total else current.scanTotal,
                             loading = false,
                         )

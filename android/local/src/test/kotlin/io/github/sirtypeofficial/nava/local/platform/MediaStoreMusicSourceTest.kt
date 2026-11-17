@@ -19,7 +19,10 @@ import io.github.sirtypeofficial.nava.local.SyncReason
 import io.github.sirtypeofficial.nava.model.CrashReporter
 import io.github.sirtypeofficial.nava.model.ErrorArea
 import io.github.sirtypeofficial.nava.model.SanitizedError
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -299,6 +302,94 @@ class MediaStoreMusicSourceTest {
         assertNull(changed.trackGainDb)
         assertFalse(changed.replayGainSeen)
         assertFalse(changed.reuseStoredHash)
+    }
+
+    @Test
+    fun firstPageIsQueryableBeforeTagReadsFinish() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        insert(context, "Song A", 60_000)
+        insert(context, "Song B", 60_000)
+        val hashed = AtomicBoolean(false)
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val repository = LibraryRepositoryImpl(db.libraryDao())
+            var sawFirstPage = false
+            val source = MediaStoreMusicSource(
+                context = context,
+                repository = repository,
+                scope = CoroutineScope(Dispatchers.IO),
+                now = { 42L },
+                pageSize = 1,
+                hashContent = { _, _, _ ->
+                    hashed.set(true)
+                    "h"
+                },
+                onPageCommitted = { committed ->
+                    if (committed == 1) {
+                        sawFirstPage = repository.observeSongs().first().isNotEmpty() && !hashed.get()
+                    }
+                },
+            )
+            source.sync(SyncReason.ColdStart)
+            assertTrue(sawFirstPage)
+            assertEquals(2, repository.observeSongs().first().size)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun cancelKeepsTheCommittedPageAndALaterScanFinishes() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        insert(context, "Song A", 60_000)
+        insert(context, "Song B", 60_000)
+        val hashes = AtomicInteger()
+        val cancelOnce = AtomicBoolean(true)
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val repository = LibraryRepositoryImpl(db.libraryDao())
+            val source = MediaStoreMusicSource(
+                context = context,
+                repository = repository,
+                scope = CoroutineScope(Dispatchers.IO),
+                now = { 42L },
+                pageSize = 1,
+                hashContent = { _, _, _ ->
+                    hashes.incrementAndGet()
+                    "h"
+                },
+                onPageCommitted = { committed ->
+                    if (committed == 1 && cancelOnce.compareAndSet(true, false)) coroutineContext.cancel()
+                },
+            )
+            val cancelled = runCatching { source.sync(SyncReason.ColdStart) }
+            assertTrue(cancelled.exceptionOrNull() is CancellationException)
+            assertTrue(repository.observeSongs().first().isNotEmpty())
+            assertEquals(0, hashes.get())
+            source.sync(SyncReason.UserRefresh)
+            assertTrue(hashes.get() > 0)
+            assertEquals(2, repository.observeSongs().first().size)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun observerUpsertsANewFileWithoutRereadingTheOldOne() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        insert(context, "Song A", 60_000)
+        val hashes = AtomicInteger()
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val source = source(context, LibraryRepositoryImpl(db.libraryDao()), hashes)
+            source.sync(SyncReason.ColdStart)
+            assertEquals(1, hashes.get())
+            insert(context, "Song B", 60_000)
+            source.sync(SyncReason.Observer)
+            assertEquals(2, hashes.get())
+        } finally {
+            db.close()
+        }
     }
 }
 

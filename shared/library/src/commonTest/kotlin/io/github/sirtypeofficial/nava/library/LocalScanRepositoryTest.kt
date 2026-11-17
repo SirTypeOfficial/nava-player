@@ -49,6 +49,7 @@ class LocalScanRepositoryTest {
                 listOf(draft(1, "A").copy(reuseStoredHash = false)),
                 known,
                 3,
+                prune = true,
             ) {}
             assertNull(repository.loadMediaStoreCopies().single().fastHash)
             repository.updateMediaStoreHashes(listOf(MediaStoreHashUpdate("external", 1, "h2")), 4)

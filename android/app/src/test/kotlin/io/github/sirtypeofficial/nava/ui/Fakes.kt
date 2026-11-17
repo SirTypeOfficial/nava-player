@@ -417,8 +417,11 @@ internal class FakeLibraryRepository(
         drafts: List<LocalCopyDraft>,
         known: List<MediaStoreCopy>,
         nowEpochMs: Long,
+        prune: Boolean,
         onWritten: (Int) -> Unit,
     ): SyncReport = SyncReport(0, 0, 0)
+
+    override suspend fun removeCopies(copyIds: List<String>) = Unit
     override suspend fun updateMediaStoreHashes(updates: List<MediaStoreHashUpdate>, nowEpochMs: Long) = Unit
     override suspend fun finishMediaStoreScan(generation: String, nowEpochMs: Long) = Unit
     val meta = mutableMapOf<String, String>()
