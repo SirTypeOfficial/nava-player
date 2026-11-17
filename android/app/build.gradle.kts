@@ -81,6 +81,8 @@ dependencies {
     implementation(libs.compose.material.icons.extended)
     implementation(libs.koin.core)
     implementation(libs.coil.compose)
+    // QR images only. Apache-2.0, not a Google Play or Firebase library.
+    implementation(libs.zxing.core)
     implementation(libs.androidx.palette)
     implementation(libs.coroutines.core)
     implementation(libs.coroutines.android)

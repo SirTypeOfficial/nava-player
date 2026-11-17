@@ -59,6 +59,7 @@ class TelegramLoginViewModel(
     )
     val state: StateFlow<TelegramLoginUiState> = mutable.asStateFlow()
     private var floodJob: Job? = null
+    private var preferPhone = false
 
     init {
         viewModelScope.launch {
@@ -114,6 +115,21 @@ class TelegramLoginViewModel(
         launchSubmit { client.submitPhone(phone) }
     }
 
+    fun requestQrCode() {
+        preferPhone = false
+        val current = mutable.value.auth as? AuthState.WaitOtherDevice
+        if (current != null) {
+            mutable.update { it.copy(step = current, failure = null) }
+            return
+        }
+        launchSubmit { client.requestQrCodeAuthentication() }
+    }
+
+    fun usePhoneNumber() {
+        preferPhone = true
+        mutable.update { it.copy(step = AuthState.WaitPhone) }
+    }
+
     fun submitCode() {
         val code = mutable.value.code.trim()
         if (code.isEmpty()) return
@@ -159,6 +175,7 @@ class TelegramLoginViewModel(
     private fun applyAuth(auth: AuthState) {
         floodJob?.cancel()
         floodJob = null
+        if (auth !is AuthState.WaitOtherDevice && auth !is AuthState.Error) preferPhone = false
         mutable.update { ui ->
             when (auth) {
                 is AuthState.Error -> ui.copy(
@@ -171,9 +188,14 @@ class TelegramLoginViewModel(
                 else -> {
                     val holdCredentials = ui.builtInCredentials && !ui.credentialOverride &&
                         auth is AuthState.NeedsCredentials
+                    val step = when {
+                        holdCredentials -> AuthState.WaitPhone
+                        preferPhone && auth is AuthState.WaitOtherDevice -> AuthState.WaitPhone
+                        else -> auth
+                    }
                     ui.copy(
                         auth = auth,
-                        step = if (holdCredentials) AuthState.WaitPhone else auth,
+                        step = step,
                         failure = null,
                         retryAfterSeconds = 0,
                         submitting = false,

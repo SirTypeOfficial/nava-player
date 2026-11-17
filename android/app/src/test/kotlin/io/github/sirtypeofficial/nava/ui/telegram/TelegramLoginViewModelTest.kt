@@ -190,6 +190,73 @@ class TelegramLoginViewModelTest {
         advanceUntilIdle()
         assertEquals(0, viewModel.state.value.retryAfterSeconds)
     }
+
+    @Test
+    fun qrLoginRefreshesThenConfirmsWithPasswordOrReady() = runVmTest {
+        val fake = FakeTelegramClient(AuthState.WaitPhone)
+        val viewModel = TelegramLoginViewModel(fake, ioDispatcher = StandardTestDispatcher(testScheduler))
+        runCurrent()
+        viewModel.requestQrCode()
+        runCurrent()
+        assertEquals(listOf("qr"), fake.calls)
+        assertEquals(AuthState.WaitOtherDevice("tg://login?token=one"), viewModel.state.value.step)
+
+        fake.emit(AuthState.WaitOtherDevice("tg://login?token=two"))
+        runCurrent()
+        assertEquals(AuthState.WaitOtherDevice("tg://login?token=two"), viewModel.state.value.step)
+
+        fake.emit(AuthState.Error(AuthErrorType.QrExpired))
+        runCurrent()
+        assertEquals(AuthState.WaitOtherDevice("tg://login?token=two"), viewModel.state.value.step)
+        assertEquals(AuthErrorType.QrExpired, viewModel.state.value.failure)
+
+        fake.emit(AuthState.WaitPassword("hint"))
+        runCurrent()
+        assertEquals(AuthState.WaitPassword("hint"), viewModel.state.value.step)
+        assertNull(viewModel.state.value.failure)
+
+        fake.emit(AuthState.Ready)
+        runCurrent()
+        assertEquals(AuthState.Ready, viewModel.state.value.auth)
+    }
+
+    @Test
+    fun qrConfirmationCanSkipThePassword() = runVmTest {
+        val link = AuthState.WaitOtherDevice("tg://login?token=one")
+        val fake = FakeTelegramClient(link)
+        val viewModel = TelegramLoginViewModel(fake, ioDispatcher = StandardTestDispatcher(testScheduler))
+        runCurrent()
+        assertEquals(link, viewModel.state.value.step)
+        fake.emit(AuthState.Ready)
+        runCurrent()
+        assertEquals(AuthState.Ready, viewModel.state.value.auth)
+    }
+
+    @Test
+    fun usePhoneNumberReturnsToTheExistingPhoneFlow() = runVmTest {
+        val fake = FakeTelegramClient(AuthState.WaitPhone)
+        val viewModel = TelegramLoginViewModel(fake, ioDispatcher = StandardTestDispatcher(testScheduler))
+        runCurrent()
+        viewModel.requestQrCode()
+        runCurrent()
+        viewModel.usePhoneNumber()
+        assertEquals(AuthState.WaitPhone, viewModel.state.value.step)
+
+        fake.emit(AuthState.WaitOtherDevice("tg://login?token=two"))
+        runCurrent()
+        assertEquals(AuthState.WaitPhone, viewModel.state.value.step)
+
+        viewModel.requestQrCode()
+        assertEquals(AuthState.WaitOtherDevice("tg://login?token=two"), viewModel.state.value.step)
+        assertEquals(listOf("qr"), fake.calls)
+
+        viewModel.usePhoneNumber()
+        viewModel.onPhone("+100")
+        viewModel.submitPhone()
+        runCurrent()
+        assertEquals(listOf("qr", "phone"), fake.calls)
+        assertEquals(CodeDelivery.Sms, (viewModel.state.value.step as AuthState.WaitCode).codeInfo.type)
+    }
 }
 
 private class FakeTelegramClient(
@@ -211,6 +278,11 @@ private class FakeTelegramClient(
     override suspend fun submitPhone(phone: String) {
         calls += "phone"
         mutable.value = AuthState.WaitCode(CodeInfo(CodeDelivery.Sms, 5, null, 0))
+    }
+
+    override suspend fun requestQrCodeAuthentication() {
+        calls += "qr"
+        mutable.value = AuthState.WaitOtherDevice("tg://login?token=one")
     }
 
     override suspend fun submitCode(code: String) {

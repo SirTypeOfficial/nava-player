@@ -24,7 +24,7 @@ S04 save. Logout when credentials remain.
 |                                  |
 | inline error                     |
 | [ Send code ]                    |
-| [ Use a QR code instead ]        |
+| [ Log in with QR code ]          |
 +----------------------------------+
 ```
 
@@ -48,7 +48,7 @@ Country list: a checked-in JSON of English name, native name, ISO code, calling 
 |---|---|
 | Pick country | Sets dialing prefix |
 | Send code | `submitPhone`. On `WaitCode`, go to S06. On `WaitPassword`, go to S07. On `Ready`, go to import |
-| Use QR | `QrLogin` |
+| Log in with QR code | `requestQrCodeAuthentication`, then the QR step |
 
 ## Navigation
 

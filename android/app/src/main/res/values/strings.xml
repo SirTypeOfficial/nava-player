@@ -255,6 +255,15 @@
     <string name="telegram_phone_title">Phone number</string>
     <string name="telegram_phone_body">Enter the number for your Telegram account, including the country code.</string>
     <string name="telegram_phone">Phone number</string>
+    <!-- context: secondary action on the phone step -->
+    <string name="telegram_qr_login">Log in with QR code</string>
+    <string name="telegram_qr_title">Scan with Telegram</string>
+    <string name="telegram_qr_steps">Open Telegram on your phone → Settings → Devices → Link Desktop Device → scan this code</string>
+    <string name="telegram_qr_use_phone">Use phone number instead</string>
+    <!-- context: TalkBack description of the login QR image -->
+    <string name="telegram_qr_code">QR code for Telegram login</string>
+    <!-- context: TalkBack announcement when Telegram replaces the login QR -->
+    <string name="telegram_qr_refreshed">QR code refreshed</string>
     <string name="telegram_code_title">Login code</string>
     <string name="telegram_code_body">Enter the code Telegram sent you.</string>
     <string name="telegram_code">Code</string>
@@ -300,6 +309,7 @@
     <string name="err_auth_credentials">Those API credentials were not accepted.</string>
     <string name="err_auth_flood">Try again in %1$d seconds.</string>
     <string name="err_auth_registration">This number is not registered. Nava does not create Telegram accounts.</string>
+    <string name="err_auth_qr">This QR code expired. Wait for a new one, or try again.</string>
     <string name="err_auth_network">No network connection.</string>
     <string name="err_auth_unsupported">This sign-in step is not supported.</string>
     <string name="err_auth_unknown">Telegram could not continue. Try again.</string>

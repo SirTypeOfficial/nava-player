@@ -944,7 +944,11 @@ private fun telegramStatus(auth: AuthState): String = when (auth) {
     AuthState.LoggingOut -> stringResource(R.string.settings_telegram_signing_out)
     is AuthState.Error -> stringResource(R.string.err_auth_unknown)
     AuthState.NeedsCredentials, AuthState.Closed -> stringResource(R.string.settings_telegram_signed_out)
-    AuthState.WaitPhone, is AuthState.WaitCode, is AuthState.WaitPassword -> stringResource(R.string.settings_telegram_sign_in)
+    AuthState.WaitPhone,
+    is AuthState.WaitOtherDevice,
+    is AuthState.WaitCode,
+    is AuthState.WaitPassword,
+    -> stringResource(R.string.settings_telegram_sign_in)
 }
 
 @Composable

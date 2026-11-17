@@ -14,12 +14,12 @@ Play audio the user already has in their own Telegram account, in the same libra
 - Library rows with a Telegram source badge (S09)
 - Settings, Sources, for music already saved by Telegram or another client, without signing in
 
-QR login and in-app registration are out of this milestone. `authorizationStateWaitRegistration` is an error, not a sign-up form.
+In-app registration is out of this milestone. `authorizationStateWaitRegistration` is an error, not a sign-up form. Sign-in can use a QR code instead of the phone number.
 
 ## User flows
 
 1. When the build carries keys from the out-of-repo `~/.nava-keys/telegram.properties` file (see `docs/architecture/security.md` and `docs/telegram.md`), sign-in never shows the `api_id` / `api_hash` form. The first frame is a connecting state, then the phone number, and those keys are sent to TDLib before that frame. Settings > Telegram > Advanced opens the form. Keys saved there replace the built-in ones; clearing them returns to the built-in keys. A build without that file still asks on the sign-in screen. Stored keys stay encrypted (Android Keystore).
-2. The user enters a phone number, then the login code, then the 2FA password if Telegram asks. Errors (invalid code, flood wait) stay on that step. Flood wait disables the submit button until the wait ends.
+2. The user enters a phone number, then the login code, then the 2FA password if Telegram asks. Errors (invalid code, flood wait) stay on that step. Flood wait disables the submit button until the wait ends. On the phone step, **Log in with QR code** calls `requestQrCodeAuthentication` with an empty `otherUserIds` list. TDLib answers with `authorizationStateWaitOtherDeviceConfirmation` and a `tg://login?token=…` link. Nava draws that link as a QR code on the device (black modules on white, quiet zone) and draws it again whenever TDLib sends a new link. The steps on screen are: open Telegram on your phone, Settings, Devices, Link Desktop Device, then scan this code. **Use phone number instead** returns to the phone step; submitting the number calls `setAuthenticationPhoneNumber`, which TDLib accepts in this state. After the other device confirms, the existing password step runs when Telegram asks for 2FA, otherwise the session is ready. An expired QR token and a network failure use the same error line as the other sign-in errors. The link is not written to the log. English and Persian.
 3. After authorization, Settings > Telegram lists chats and channels from the main list and the archive. `loadChats` runs until TDLib returns 404, then `getChats` (up to 10,000 ids). Duplicate ids are dropped. The list loads off the main thread, can be filtered by title, and shows a loading state or an error with retry. Selected chat ids and the newest imported message id per chat are stored in DataStore. Skipping leaves the set empty and the local library usable.
 4. For each selected chat, the app calls `getChat` (and `loadChats` if that chat is not loaded yet), opens the chat, then lists audio with `searchChatMessages` (`SearchMessagesFilterAudio`, empty query, `fromMessageId` 0 then the previous page's `nextFromMessageId`). It stops on an empty page, `nextFromMessageId` 0, or when a short page has already reached `totalCount`. Documents use `SearchMessagesFilterDocument` and are kept when the MIME is `audio/*`, or when the MIME is missing or `application/octet-stream` and the file name has an audio extension. A stated non-audio type is left out. A forum whose unscoped search is empty is searched once per topic. Sync runs at most two chats at once, resumes from the stored cursor, and on flood wait waits `retry_after` before trying that chat again. A failure keeps tracks already imported and does not move the cursor. The source list shows Syncing, Synced N songs, or an error with Retry, in English and Persian. Chat titles are stored so the library group uses the chat name. Unchecking a chat removes that chat's copies on the next sync.
 5. Play starts a stream from `nava-tg://file/<fileId>` only when no local copy is already on the device. Resolution order: the linked local file (a readable path or MediaStore URI), then TDLib's completed local file (`local.is_downloading_completed` and a non-empty path, stored on the row, no new download), then `downloadFile` (priority 32, synchronous false). The stream waits until TDLib's downloaded prefix covers the offset (`downloadOffset` + `downloadedPrefixSize`, or `getFileDownloadedPrefixSize`). The on-disk length is not used for a partial file, because TDLib preallocates. A seek outside the current prefix requests that offset again. The wait defaults to 8 seconds and is configurable on `TdlibDataSource`. Timeout, a file that cannot be downloaded, and a failed download throw a Media3 `DataSourceException` so the player can retry or skip. Closing the data source cancels the wait and the active download. Local content URIs still go through `DefaultDataSource`. Bytes the user has not requested are not uploaded anywhere. Spec: `docs/specs/telegram-downloads-reuse.md`.
@@ -43,6 +43,7 @@ QR login and in-app registration are out of this milestone. `authorizationStateW
 ## Acceptance criteria
 
 - A fake TDLib client walks phone, code, and password without a socket. Registration state produces the error screen state.
+- QR login walks from the phone step to a link, refreshes that link, then reaches the password step or ready. Use phone number instead returns to `submitPhone`. The encoder returns a non-empty matrix. The log line does not contain the token.
 - Credentials round-trip in the secure store. A release selector test does not read debug BuildConfig when the secure store is empty.
 - Importing two messages with one unique id yields one visible row when hide is on and two when it is off.
 - Unchecking a chat removes its copies on the next sync.
@@ -52,7 +53,9 @@ QR login and in-app registration are out of this milestone. `authorizationStateW
 
 ## Tests
 
-- Auth reducer table: wait phone, wait code, wait password, ready, flood wait, registration error.
+- Auth reducer table: wait phone, wait code, wait password, ready, flood wait, registration error, QR link, QR refresh, QR expiry, and a log line with no token.
+- `TelegramLoginViewModelTest` and `TelegramLoginScreenTest`: QR request, link refresh, phone fallback, built-in keys still skip the credential form.
+- `LoginQrTest`: a sample `tg://login` link encodes to a non-empty matrix with a quiet zone.
 - Secure-store round-trip and the release credential selector.
 - `LibraryMergeTest` / dedup: L1 on file unique id, hide on and off.
 - `TdlibDataSourceTest`: offset read, priority passed to `downloadFile`, timeout.

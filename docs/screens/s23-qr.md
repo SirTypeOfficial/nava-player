@@ -10,45 +10,46 @@ Show a QR code another logged-in Telegram client can scan.
 
 ## Entry points
 
-S05 "Use a QR code instead".
+S05 "Log in with QR code".
 
 ## Layout
 
 ```text
 +----------------------------------+
 | Scan with Telegram               |
-| Open Telegram on a device that   |
-| is already signed in, then       |
-| Settings, Devices, Link device.  |
+| Open Telegram on your phone →    |
+| Settings → Devices →             |
+| Link Desktop Device →            |
+| scan this code.                  |
 |                                  |
 | +------------------------------+ |
 | |          QR image            | |
 | +------------------------------+ |
 |                                  |
-| [ New code ]                     |
-| [ Use a phone number instead ]   |
+| QR code refreshed (after a new   |
+| link from TDLib)                 |
+| [ Use phone number instead ]     |
 +----------------------------------+
 ```
 
 ## Components
 
-QR image generated locally from `AuthState.WaitQr.link`, primary and text buttons.
+QR image generated locally from `AuthState.WaitOtherDevice.link`, and a text button back to the phone step.
 
 ## States
 
 | State | What shows |
 |---|---|
-| Loading | A placeholder square until `startQr` returns |
-| Content | The image |
-| Error | `QrExpired` enables New code. `Telegram.Offline` inline |
+| Loading | A white square until the image is drawn |
+| Content | The image. A new TDLib link replaces it and announces the refresh |
+| Error | Expired QR and network use the existing error line |
 
 ## Actions
 
 | Action | Result |
 |---|---|
-| New code | `startQr` again |
-| Use phone | Pop to `Phone` |
-| Other device confirms | `AuthState.Ready` navigates to `ImportChats` |
+| Use phone number instead | Back to the phone step. Submit calls `setAuthenticationPhoneNumber` |
+| Other device confirms | Password step when Telegram asks, otherwise ready |
 
 Poll is not a timer we invent: collect `authState`.
 
@@ -62,4 +63,4 @@ The instructions wrap. The QR square is centered and not mirrored.
 
 ## Accessibility
 
-The image's content description is "QR code for Telegram sign-in". The instructions are the text alternative for people who cannot scan: they can switch to the phone flow.
+The image's content description is "QR code for Telegram login". The instructions are read by TalkBack. A new link announces "QR code refreshed". People who cannot scan use the phone step.

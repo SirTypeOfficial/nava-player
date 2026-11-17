@@ -29,6 +29,8 @@ Third-party components, when added by later implementation tickets:
 - Shizuku (dev.rikka.shizuku:api and dev.rikka.shizuku:provider, Apache-2.0), optional
   read-only access to files the shell user can already read.
   https://github.com/RikkaApps/Shizuku-API
+- ZXing (com.google.zxing:core, Apache-2.0), draws the Telegram login QR on the device.
+  https://github.com/zxing/zxing
 
 Ship each component's own license text beside it when the binary or font
 lands. Do not strip those notices.

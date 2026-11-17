@@ -15,6 +15,8 @@ sealed interface AuthSignal {
 
     data object Phone : AuthSignal
 
+    data class OtherDevice(val link: String) : AuthSignal
+
     data class Code(val info: CodeInfo) : AuthSignal
 
     data class Password(val hint: String) : AuthSignal
@@ -36,6 +38,7 @@ fun reduceAuth(current: AuthState, signal: AuthSignal): AuthState {
         AuthSignal.Unavailable -> AuthState.Unavailable
         AuthSignal.ParametersNeeded -> AuthState.NeedsCredentials
         AuthSignal.Phone -> AuthState.WaitPhone
+        is AuthSignal.OtherDevice -> AuthState.WaitOtherDevice(signal.link)
         is AuthSignal.Code -> AuthState.WaitCode(signal.info)
         is AuthSignal.Password -> AuthState.WaitPassword(signal.hint)
         AuthSignal.Ready -> AuthState.Ready
@@ -44,6 +47,26 @@ fun reduceAuth(current: AuthState, signal: AuthSignal): AuthState {
         AuthSignal.Registration -> AuthState.Error(AuthErrorType.RegistrationNotSupported)
         is AuthSignal.Failed -> AuthState.Error(signal.failure.type, signal.failure.retryAfterSeconds)
     }
+}
+
+/**
+ * One stable line for logcat. The QR link, phone, code, and password are never included.
+ */
+fun logAuth(logger: (String) -> Unit, signal: AuthSignal) {
+    val line = when (signal) {
+        AuthSignal.Unavailable -> "auth unavailable"
+        AuthSignal.ParametersNeeded -> "auth parameters"
+        AuthSignal.Phone -> "auth phone"
+        is AuthSignal.OtherDevice -> "auth wait-other-device"
+        is AuthSignal.Code -> "auth code"
+        is AuthSignal.Password -> "auth password"
+        AuthSignal.Ready -> "auth ready"
+        AuthSignal.LoggingOut -> "auth logging-out"
+        AuthSignal.Closed -> "auth closed"
+        AuthSignal.Registration -> "auth registration"
+        is AuthSignal.Failed -> "auth failed ${signal.failure.type.name}"
+    }
+    logger(line)
 }
 
 private val FLOOD_WAIT = Regex("""FLOOD_WAIT_(\d+)""")
@@ -68,6 +91,7 @@ fun classifyTdlibError(code: Int, message: String): AuthFailure {
         "PASSWORD_HASH_INVALID" -> AuthFailure(AuthErrorType.InvalidPassword)
         "PHONE_NUMBER_UNOCCUPIED" -> AuthFailure(AuthErrorType.RegistrationNotSupported)
         "API_ID_INVALID" -> AuthFailure(AuthErrorType.InvalidCredentials)
+        "AUTH_TOKEN_EXPIRED", "AUTH_TOKEN_INVALID", "QR_CODE_EXPIRED" -> AuthFailure(AuthErrorType.QrExpired)
         else -> when (code) {
             500, 502, 503 -> AuthFailure(AuthErrorType.Network)
             else -> AuthFailure(AuthErrorType.Unknown)
