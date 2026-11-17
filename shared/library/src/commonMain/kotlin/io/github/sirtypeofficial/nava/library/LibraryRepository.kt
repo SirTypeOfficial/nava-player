@@ -42,6 +42,7 @@ import io.github.sirtypeofficial.nava.model.AudioCodec
 import io.github.sirtypeofficial.nava.model.ClusterId
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.CopyIds
+import io.github.sirtypeofficial.nava.model.DisplayMetadataNormalizer
 import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.model.mediaCreditOrNull
 import io.github.sirtypeofficial.nava.model.Page
@@ -377,13 +378,33 @@ class LibraryRepositoryImpl(
     ): List<CopyId> = ordered(songs(query, null, Int.MAX_VALUE).items).map { it.copy.id }
 
     override suspend fun search(text: String, hideDuplicates: Boolean): LibrarySearch {
-        val folded = TextFold.fold(text)
+        val folded = DisplayMetadataNormalizer.searchKey(text)
         if (folded.isEmpty()) return LibrarySearch(emptyList(), emptyList(), emptyList())
         val hidden = dao.hiddenItems()
-        val songs = dao.searchCopies("$folded%", "%$folded%", if (hideDuplicates) 1 else 0)
+        val songs = dao.observeCopies().first()
+            .asSequence()
             .filter { hidden.isEmpty() || !it.excludedBy(hidden) }
             .filter { it.localCopyId.isNullOrBlank() || it.sourceKind != "telegram" }
-            .map { it.toLibraryRow() }
+            .filter { !hideDuplicates || it.clusterId == null || it.id == it.preferredCopyId }
+            .mapNotNull { row ->
+                val shown = DisplayMetadataNormalizer.present(row.title, row.artistDisplay, row.albumDisplay, row.displayPath)
+                val titleKey = TextFold.fold(shown.title)
+                val artistKey = TextFold.fold(shown.artist)
+                val albumKey = TextFold.fold(shown.album)
+                val rank = when {
+                    titleKey.startsWith(folded) -> 0
+                    artistKey.startsWith(folded) -> 1
+                    albumKey.startsWith(folded) -> 2
+                    titleKey.contains(folded) -> 3
+                    artistKey.contains(folded) -> 4
+                    albumKey.contains(folded) -> 5
+                    else -> return@mapNotNull null
+                }
+                rank to row
+            }
+            .sortedWith(compareBy({ it.first }, { it.second.title }, { it.second.id }))
+            .map { it.second.toLibraryRow() }
+            .toList()
         val albums = observeAlbums().first().mapNotNull { album ->
             val rank = bestRank(TextFold.fold(album.title), album.artistName?.let(TextFold::fold), folded)
                 ?: return@mapNotNull null
@@ -558,8 +579,9 @@ class LibraryRepositoryImpl(
             }.ifBlank { "Audio" }
             val artistText = mediaCreditOrNull(message.performer).orEmpty()
             val codec = codecOfMime(message.mimeType)
-            val foldedArtist = TextFold.fold(artistText)
-            val artist = artistText.takeIf { it.isNotBlank() && foldedArtist.isNotEmpty() }?.let { name ->
+            val shown = DisplayMetadataNormalizer.present(titleText, artistText, null, message.fileName)
+            val foldedArtist = TextFold.fold(shown.artist)
+            val artist = shown.artist.takeIf { it.isNotBlank() && it != UNKNOWN_CREDIT_BUCKET && foldedArtist.isNotEmpty() }?.let { name ->
                 ArtistEntity(id = "artist:$foldedArtist", displayName = name, sortKey = foldedArtist)
             }
             val linked = linkLocalCopy(message)
@@ -583,7 +605,7 @@ class LibraryRepositoryImpl(
                     hidden = existing?.hidden ?: false,
                     addedAtMs = existing?.addedAtMs ?: nowEpochMs,
                     updatedAtMs = nowEpochMs,
-                    titleFolded = TextFold.fold(titleText),
+                    titleFolded = TextFold.fold(shown.title),
                     artistFolded = foldedArtist,
                     albumFolded = "",
                     replayGainTrackDb = existing?.replayGainTrackDb,
@@ -797,9 +819,10 @@ class LibraryRepositoryImpl(
         if (query.chatId != null && chatId != query.chatId) return false
         val folder = relativeFolder
         if (query.folderPrefix != null && (folder == null || !folder.startsWith(query.folderPrefix))) return false
-        val text = query.text?.let(TextFold::fold)
-        if (text != null) {
-            val haystack = TextFold.fold("$title $artistDisplay ${albumDisplay.orEmpty()}")
+        val text = query.text?.let(DisplayMetadataNormalizer::searchKey)
+        if (!text.isNullOrEmpty()) {
+            val shown = DisplayMetadataNormalizer.present(title, artistDisplay, albumDisplay, displayPath)
+            val haystack = TextFold.fold("${shown.title} ${shown.artist} ${shown.album}")
             if (!haystack.contains(text)) return false
         }
         if (query.unknownCredits && artistDisplay != UNKNOWN_CREDIT_BUCKET && albumDisplay != UNKNOWN_CREDIT_BUCKET) {
@@ -932,6 +955,7 @@ private fun LocalCopyDraft.toCopy(
     val artistText = organised?.artistDisplay ?: mediaCreditOrNull(artist).orEmpty()
     val albumText = organised?.album ?: mediaCreditOrNull(album)
     val hash = fastHash ?: if (reuseStoredHash) existing?.fastHash else null
+    val shown = DisplayMetadataNormalizer.present(titleText, artistText, albumText, displayPath)
     return TrackCopyEntity(
         id = copyId().value,
         accountScope = AccountIds.device.value,
@@ -954,9 +978,9 @@ private fun LocalCopyDraft.toCopy(
         hidden = existing?.hidden ?: false,
         addedAtMs = existing?.addedAtMs ?: nowEpochMs,
         updatedAtMs = nowEpochMs,
-        titleFolded = TextFold.fold(titleText),
-        artistFolded = TextFold.fold(artistText),
-        albumFolded = TextFold.fold(albumText.orEmpty()),
+        titleFolded = TextFold.fold(shown.title),
+        artistFolded = TextFold.fold(shown.artist),
+        albumFolded = TextFold.fold(shown.album),
         replayGainTrackDb = trackGainDb,
         replayGainTrackPeak = trackPeak,
         replayGainAlbumDb = albumGainDb,
@@ -981,20 +1005,22 @@ private fun LocalCopyDraft.toLocal(): LocalAudioEntity = LocalAudioEntity(
 )
 
 private fun LocalCopyDraft.toArtist(): ArtistEntity? {
-    val name = mediaCreditOrNull(artist) ?: return null
+    val name = DisplayMetadataNormalizer.present(null, artist, null, displayPath).artist
+    if (name.isEmpty() || name == UNKNOWN_CREDIT_BUCKET) return null
     val key = TextFold.fold(name)
     if (key.isEmpty()) return null
     return ArtistEntity(id = "artist:$key", displayName = name, sortKey = key)
 }
 
 private fun LocalCopyDraft.toAlbum(): AlbumEntity? {
-    val name = mediaCreditOrNull(album) ?: return null
+    val name = DisplayMetadataNormalizer.present(null, null, album, displayPath).album
+    if (name.isEmpty() || name == UNKNOWN_CREDIT_BUCKET) return null
     val key = TextFold.fold(name)
     if (key.isEmpty()) return null
-    val artistKey = artist?.let(TextFold::fold).orEmpty()
+    val credited = toArtist()
     return AlbumEntity(
-        id = "album:$artistKey:$key",
-        artistId = toArtist()?.id,
+        id = "album:${credited?.sortKey.orEmpty()}:$key",
+        artistId = credited?.id,
         displayName = name,
         sortKey = key,
         year = year,
@@ -1092,13 +1118,15 @@ private fun StoredCopyRow.toLibraryRow(): LibraryRow = LibraryRow(
     artistLibraryId = artistId,
 )
 
-private fun StoredCopyRow.toTrackCopy(): TrackCopy = TrackCopy(
+private fun StoredCopyRow.toTrackCopy(): TrackCopy {
+    val shown = DisplayMetadataNormalizer.present(title, artistDisplay, albumDisplay, displayPath)
+    return TrackCopy(
     id = CopyId(id),
     source = sourceKindFromStorage(sourceKind),
     accountScope = AccountId(accountScope),
-    title = title,
-    artists = mediaCreditOrNull(artistDisplay)?.let(::listOf).orEmpty(),
-    album = mediaCreditOrNull(albumDisplay),
+    title = shown.title,
+    artists = displayedArtists(artistDisplay, shown.artist),
+    album = displayedAlbum(albumDisplay, shown.album),
     durationMs = durationMs,
     bitrateBps = bitrateBps,
     codec = codecFromStorage(codec),
@@ -1107,15 +1135,18 @@ private fun StoredCopyRow.toTrackCopy(): TrackCopy = TrackCopy(
     artwork = null,
     clusterId = clusterId?.let(::ClusterId),
     addedAtEpochMs = addedAtMs,
-)
+    )
+}
 
-private fun TrackCopyEntity.toTrackCopy(): TrackCopy = TrackCopy(
+private fun TrackCopyEntity.toTrackCopy(): TrackCopy {
+    val shown = DisplayMetadataNormalizer.present(title, artistDisplay, albumDisplay, null)
+    return TrackCopy(
     id = CopyId(id),
     source = sourceKindFromStorage(sourceKind),
     accountScope = AccountId(accountScope),
-    title = title,
-    artists = mediaCreditOrNull(artistDisplay)?.let(::listOf).orEmpty(),
-    album = mediaCreditOrNull(albumDisplay),
+    title = shown.title,
+    artists = displayedArtists(artistDisplay, shown.artist),
+    album = displayedAlbum(albumDisplay, shown.album),
     durationMs = durationMs,
     bitrateBps = bitrateBps,
     codec = codecFromStorage(codec),
@@ -1124,21 +1155,39 @@ private fun TrackCopyEntity.toTrackCopy(): TrackCopy = TrackCopy(
     artwork = null,
     clusterId = clusterId?.let(::ClusterId),
     addedAtEpochMs = addedAtMs,
-)
+    )
+}
+
+private fun displayedArtists(stored: String, shown: String): List<String> = when {
+    stored == UNKNOWN_CREDIT_BUCKET -> listOf(UNKNOWN_CREDIT_BUCKET)
+    shown.isEmpty() || shown == UNKNOWN_CREDIT_BUCKET -> emptyList()
+    else -> listOf(shown)
+}
+
+private fun displayedAlbum(stored: String?, shown: String): String? = when {
+    stored == UNKNOWN_CREDIT_BUCKET -> UNKNOWN_CREDIT_BUCKET
+    shown.isEmpty() || shown == UNKNOWN_CREDIT_BUCKET -> null
+    else -> shown
+}
 
 private fun AlbumRow.toAlbum(): Album = Album(
     id = AlbumId(id),
-    title = mediaCreditOrNull(title).orEmpty(),
-    artistName = mediaCreditOrNull(artistName),
+    title = displayedCredit(title),
+    artistName = artistName?.let(::displayedCredit)?.ifEmpty { null },
     year = year,
     artwork = null,
     trackCount = trackCount.toInt(),
     mediaStoreAlbumId = mediaStoreAlbumId,
 )
 
+private fun displayedCredit(raw: String): String {
+    if (raw == UNKNOWN_CREDIT_BUCKET) return raw
+    return DisplayMetadataNormalizer.clean(raw)
+}
+
 private fun ArtistRow.toArtist(): Artist = Artist(
     id = ArtistId(id),
-    name = mediaCreditOrNull(name).orEmpty(),
+    name = displayedCredit(name),
     albumCount = albumCount.toInt(),
     trackCount = trackCount.toInt(),
 )

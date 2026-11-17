@@ -668,3 +668,10 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: device cold start is still not measured. The host timing line is still not copied into the q2 block above.
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-17 — q3 display cleanup of junk titles and artists
+- Status: implemented on `feat/metadata-cleanup`. Gradle was not run (operator runs the gate).
+- Files: `DisplayMetadataNormalizer.kt`, library/home/telegram/playlist/dedup presentation, playback notification metadata, `docs/features/library.md`, `docs/features/search.md`.
+- Tests: `DisplayMetadataNormalizerTest` (the four promo examples, Persian, ZWNJ, Artist - Title fallback, feat/&/comma splits); `SearchRepositoryTest.junkTagsStayStoredButDisplayAndSearchUseTheSong`; `DuplicateDetectionTest.promoJunkUsesTheSameDuplicateKey`; `PlaybackMetadataTest.promoTitleFallsBackToTheFileAndTheArtistIsCleaned`. Not run here.
+- Open: search reads the cleaned text, so a site name should already miss. Not run on a device. Audio files are not modified.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+

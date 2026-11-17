@@ -5,6 +5,7 @@ package io.github.sirtypeofficial.nava.library
 
 import io.github.sirtypeofficial.nava.database.ClusterCopyRow
 import io.github.sirtypeofficial.nava.database.PlaylistDao
+import io.github.sirtypeofficial.nava.model.DisplayMetadataNormalizer
 
 data class SmartPlaylistRow(
     val clusterKey: String,
@@ -88,7 +89,7 @@ class SmartPlaylists(
                 SmartPlaylistRow(
                     clusterKey = key,
                     copyId = representative.copyId,
-                    title = representative.title,
+                    title = DisplayMetadataNormalizer.clean(representative.title),
                     addedAtMs = members.minOf { it.addedAtMs },
                     sourceKind = representative.sourceKind,
                     playCount = stat?.playCount ?: 0,

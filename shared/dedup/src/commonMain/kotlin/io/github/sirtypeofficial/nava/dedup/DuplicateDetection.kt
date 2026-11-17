@@ -3,6 +3,7 @@
 
 package io.github.sirtypeofficial.nava.dedup
 
+import io.github.sirtypeofficial.nava.model.DisplayMetadataNormalizer
 import io.github.sirtypeofficial.nava.model.TextFold
 
 enum class EdgeLevel { L1, L2, L3, Manual }
@@ -90,11 +91,17 @@ private val NOISE = setOf(
 private val TRACK_OR_AUDIO = Regex("^track \\d+$|^audio \\d+$")
 
 fun l3Key(copy: DedupCopy): L3Key {
-    val rawTitle = copy.title.ifBlank { fileStem(copy.fileName.orEmpty()) }
+    val shown = DisplayMetadataNormalizer.present(
+        title = copy.title,
+        artist = copy.artists.joinToString(" "),
+        album = copy.album,
+        fileName = copy.fileName,
+    )
+    val rawTitle = shown.title.ifBlank { fileStem(copy.fileName.orEmpty()) }
     val tokens = dropLeadingIndex(TextFold.tokens(rawTitle))
     val keywords = tokens.filter { it in VERSION }.toSet()
     val core = tokens.filter { it !in VERSION && it !in NOISE }.joinToString(" ")
-    val artist = removeFeat(TextFold.tokens(copy.artists.joinToString(" "))).joinToString(" ")
+    val artist = removeFeat(TextFold.tokens(shown.artist)).joinToString(" ")
     return L3Key(core, keywords, artist)
 }
 
@@ -218,8 +225,8 @@ private fun localDuplicate(a: DedupCopy, b: DedupCopy, toleranceMs: Long): Boole
 }
 
 private fun albumsCompatible(leftAlbum: String?, rightAlbum: String?): Boolean {
-    val left = TextFold.fold(leftAlbum.orEmpty())
-    val right = TextFold.fold(rightAlbum.orEmpty())
+    val left = TextFold.fold(DisplayMetadataNormalizer.clean(leftAlbum.orEmpty()))
+    val right = TextFold.fold(DisplayMetadataNormalizer.clean(rightAlbum.orEmpty()))
     if (left.isEmpty() || right.isEmpty()) return true
     return left == right
 }
@@ -233,8 +240,9 @@ private fun equalPositiveSize(a: DedupCopy, b: DedupCopy): Boolean {
 private fun filenameTitle(copy: DedupCopy): Boolean {
     val stem = fileStem(copy.fileName.orEmpty())
     if (stem.isEmpty()) return false
-    val title = copy.title.trim()
-    return title.isEmpty() || title.equals(stem, ignoreCase = true)
+    val title = DisplayMetadataNormalizer.clean(copy.title)
+    val named = DisplayMetadataNormalizer.clean(stem)
+    return title.isEmpty() || title.equals(named, ignoreCase = true)
 }
 
 private fun sameSizeDurationTitle(a: DedupCopy, b: DedupCopy, toleranceMs: Long): Boolean {

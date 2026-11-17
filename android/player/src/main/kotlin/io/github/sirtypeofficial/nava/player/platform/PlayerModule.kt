@@ -5,7 +5,8 @@ package io.github.sirtypeofficial.nava.player.platform
 
 import android.content.Context
 import io.github.sirtypeofficial.nava.database.LibraryDao
-import io.github.sirtypeofficial.nava.model.mediaCreditOrNull
+import io.github.sirtypeofficial.nava.model.DisplayMetadataNormalizer
+import io.github.sirtypeofficial.nava.model.UNKNOWN_CREDIT_BUCKET
 import io.github.sirtypeofficial.nava.player.DefaultQueueManager
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueManager
@@ -36,10 +37,12 @@ internal suspend fun playbackMetadata(dao: LibraryDao, copyId: String): Playback
     val track = dao.track(copyId) ?: return null
     val local = dao.localAudio(copyId)
     val telegram = dao.telegramAudio(copyId)
-    val artist = mediaCreditOrNull(track.artistDisplay)
-    val album = mediaCreditOrNull(track.albumDisplay)
+    val fileName = local?.displayPath ?: telegram?.fileName
+    val shown = DisplayMetadataNormalizer.present(track.title, track.artistDisplay, track.albumDisplay, fileName)
+    val artist = shown.artist.takeIf { it.isNotBlank() && it != UNKNOWN_CREDIT_BUCKET }
+    val album = shown.album.takeIf { it.isNotBlank() && it != UNKNOWN_CREDIT_BUCKET }
     return PlaybackMetadata(
-        title = track.title.takeIf { it.isNotBlank() },
+        title = shown.title.takeIf { it.isNotBlank() },
         artist = artist,
         albumTitle = album,
         albumArtist = artist?.takeIf { album != null },

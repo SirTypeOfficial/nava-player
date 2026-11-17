@@ -55,6 +55,8 @@ Library’s overflow and Settings, Library & folders, can rescan. The scan runs 
 
 A blank artist or album, and the MediaStore text “&lt;unknown&gt;”, is shown as Unknown artist or Unknown album in lists, Home, the mini player, and the notification. A credit joined with `feat.`, `ft.`, `featuring`, `&`, `x`, `/`, or a Persian comma is the main artist plus featured artists. The Persian comma is recognised with or without a space before it. Arabic and Persian forms of the same letters share one artist.
 
+Titles, artists, and albums are cleaned only when shown, searched, or compared as duplicates. A stored tag keeps the text from the file. Domains, links, @handles, Telegram ads (تلگرام، کانال، telegram), and bracket or pipe wrappers around that junk are dropped. Arabic ي، ى، and ك are shown as Persian ی and ک. A tag that is empty or only junk falls back to a file name of the form Artist - Title. `feat.`, `ft.`, `&`, commas, and the Persian comma still separate artists. The audio file is not rewritten.
+
 ## Tests
 
 - `LibraryFoldersTest` — counts, newest song, distinct covers, include/exclude, name and count sorts, natural file-name order, group headers.
@@ -65,4 +67,6 @@ A blank artist or album, and the MediaStore text “&lt;unknown&gt;”, is shown
 - `LibrarySortMenuTest` — glass sort options are selectable and expose a state description.
 - `SettingsRepositoryTest.nextUpAndSongSortRoundTrip` — folder sort, the Folder song sort, play count, and last played survive a restart.
 - `HiddenLibraryTest` — hide, unhide, a folder covering subfolders, search, Home, smart playlists, and a playlist row that stays stored.
+- `DisplayMetadataNormalizerTest` — promo domains, handles, and Telegram ads drop out; Persian text stays; a junk tag falls back to Artist - Title.
+- `SearchRepositoryTest.junkTagsStayStoredButDisplayAndSearchUseTheSong` — the stored tag is unchanged, the row shows the song, and a site name does not match.
 - `TelegramMusicGroupsTest` — chat title versus download subfolder.

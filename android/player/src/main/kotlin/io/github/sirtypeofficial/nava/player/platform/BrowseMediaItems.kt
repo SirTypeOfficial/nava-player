@@ -13,6 +13,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaLibraryService
+import io.github.sirtypeofficial.nava.model.DisplayMetadataNormalizer
 
 @OptIn(UnstableApi::class)
 internal fun browseLabels(context: Context): BrowseLabels = BrowseLabels(
@@ -39,12 +40,19 @@ internal fun BrowseEntry.toMediaItem(): MediaItem {
         .setMediaType(mediaType.toMedia3())
         .apply {
             if (!subtitle.isNullOrBlank()) {
-                setSubtitle(subtitle)
-                if (mediaType == BrowseMediaType.Song) setArtist(subtitle)
+                val credit = if (mediaType == BrowseMediaType.Song) {
+                    DisplayMetadataNormalizer.clean(subtitle).ifBlank { null }
+                } else {
+                    subtitle
+                }
+                if (!credit.isNullOrBlank()) {
+                    setSubtitle(credit)
+                    if (mediaType == BrowseMediaType.Song) setArtist(credit)
+                }
             }
             if (mediaType == BrowseMediaType.Song) {
-                album?.takeIf { it.isNotBlank() }?.let { setAlbumTitle(it) }
-                albumArtist?.takeIf { it.isNotBlank() }?.let { setAlbumArtist(it) }
+                DisplayMetadataNormalizer.clean(album).takeIf { it.isNotBlank() }?.let { setAlbumTitle(it) }
+                DisplayMetadataNormalizer.clean(albumArtist).takeIf { it.isNotBlank() }?.let { setAlbumArtist(it) }
                 if (durationMs > 0L) setDurationMs(durationMs)
             }
             artworkUri?.let { setArtworkUri(Uri.parse(it)) }
@@ -64,9 +72,9 @@ internal fun ResolvedTrack.toPlayableItem(): MediaItem {
         .setIsBrowsable(false)
         .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
         .apply {
-            if (!artist.isNullOrBlank()) setArtist(artist)
-            album?.takeIf { it.isNotBlank() }?.let { setAlbumTitle(it) }
-            albumArtist?.takeIf { it.isNotBlank() }?.let { setAlbumArtist(it) }
+            DisplayMetadataNormalizer.clean(artist).takeIf { it.isNotBlank() }?.let { setArtist(it) }
+            DisplayMetadataNormalizer.clean(album).takeIf { it.isNotBlank() }?.let { setAlbumTitle(it) }
+            DisplayMetadataNormalizer.clean(albumArtist).takeIf { it.isNotBlank() }?.let { setAlbumArtist(it) }
             if (durationMs > 0L) setDurationMs(durationMs)
             artworkUri?.let { setArtworkUri(Uri.parse(it)) }
         }

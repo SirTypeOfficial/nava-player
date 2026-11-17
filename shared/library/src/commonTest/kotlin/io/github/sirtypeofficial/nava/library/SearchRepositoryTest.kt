@@ -32,11 +32,48 @@ class SearchRepositoryTest {
             val found = repository.search("\u06A9\u062A\u0627\u0628", hideDuplicates = false)
             assertEquals(listOf("ms:external:1", "ms:external:2"), found.songs.map { it.copy.id.value })
             assertEquals(11L, found.songs.first().mediaStoreAlbumId)
-            assertEquals(listOf("\u0643\u062A\u0627\u0628"), found.albums.map { it.title })
+            assertEquals(listOf("\u06A9\u062A\u0627\u0628"), found.albums.map { it.title })
             val night = repository.search("NIGHT", hideDuplicates = false)
             assertEquals(listOf("Night"), night.songs.map { it.copy.title })
             val yeh = repository.search("\u0645\u0648\u0632\u06CC\u06A9", hideDuplicates = false)
-            assertEquals(listOf("\u0645\u0648\u0632\u064A\u06A9"), yeh.songs.map { it.copy.title })
+            assertEquals(listOf("\u0645\u0648\u0632\u06CC\u06A9"), yeh.songs.map { it.copy.title })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun junkTagsStayStoredButDisplayAndSearchUseTheSong() = runTest {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val repository = LibraryRepositoryImpl(db.libraryDao())
+            val junkTitle = "Night [BargMusic18.Com - BargMusic.Com]"
+            repository.replaceMediaStoreScan(
+                drafts = listOf(
+                    draft(1, title = junkTitle, artist = "Ada |@musicstar2|", album = "Hits :::Myteh-Song.biz::"),
+                    draft(
+                        2,
+                        title = ":::Myteh-Song.biz::",
+                        artist = "@AHNGE_SISTEMI تلگرام",
+                        album = "[BargMusic18.Com - BargMusic.Com]",
+                        path = "/Music/Sara - Dawn.mp3",
+                    ),
+                ),
+                generation = "gen",
+                nowEpochMs = 20,
+            )
+            val stored = db.libraryDao().track("ms:external:1")
+            assertEquals(junkTitle, stored?.title)
+            assertEquals("Ada |@musicstar2|", stored?.artistDisplay)
+            val songs = repository.songs(LibraryQuery(), null, 10).items.associateBy { it.copy.id.value }
+            assertEquals("Night", songs.getValue("ms:external:1").copy.title)
+            assertEquals(listOf("Ada"), songs.getValue("ms:external:1").copy.artists)
+            assertEquals("Hits", songs.getValue("ms:external:1").copy.album)
+            assertEquals("Dawn", songs.getValue("ms:external:2").copy.title)
+            assertEquals(listOf("Sara"), songs.getValue("ms:external:2").copy.artists)
+            assertEquals(emptyList(), repository.search("BargMusic", hideDuplicates = false).songs)
+            assertEquals(listOf("Night"), repository.search("night", hideDuplicates = false).songs.map { it.copy.title })
+            assertEquals(listOf("Dawn"), repository.search("dawn", hideDuplicates = false).songs.map { it.copy.title })
         } finally {
             db.close()
         }
@@ -110,6 +147,7 @@ private fun draft(
     album: String = "Ones",
     duration: Long = 60_000,
     albumId: Long? = null,
+    path: String? = null,
 ) = LocalCopyDraft(
     volumeName = "external",
     mediaStoreId = id,
@@ -121,7 +159,7 @@ private fun draft(
     codec = AudioCodec.Mp3,
     lossless = false,
     sizeBytes = 1_000,
-    displayPath = "/Music/$title.mp3",
+    displayPath = path ?: "/Music/$title.mp3",
     mtimeEpochMs = 5,
     relativeFolder = "/Music",
     mediaStoreAlbumId = albumId,

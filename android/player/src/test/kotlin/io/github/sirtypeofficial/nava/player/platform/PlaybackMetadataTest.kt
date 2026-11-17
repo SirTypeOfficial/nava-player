@@ -48,6 +48,20 @@ class PlaybackMetadataTest {
     }
 
     @Test
+    fun promoTitleFallsBackToTheFileAndTheArtistIsCleaned() {
+        val item = ClientItem(
+            mediaId = "ms:external:1",
+            uri = "file:///sdcard/Music/Ada - Dawn.mp3",
+            title = ":::Myteh-Song.biz::",
+            artist = "|@musicstar2|",
+            albumTitle = "[BargMusic18.Com - BargMusic.Com]",
+        ).toPlaybackItem(unknownArtist = "Unknown artist", unknownAlbum = "Unknown album")
+        assertEquals("Dawn", item.mediaMetadata.title.toString())
+        assertEquals("Ada", item.mediaMetadata.artist.toString())
+        assertEquals("Unknown album", item.mediaMetadata.albumTitle.toString())
+    }
+
+    @Test
     fun unknownCreditBecomesTheLocalizedFallback() {
         val item = ClientItem(
             mediaId = "ms:external:1",
