@@ -101,10 +101,8 @@ object ShizukuAudioGate {
         }.getOrDefault(ShizukuAvailability.NotInstalled)
     }
 
-    private companion object {
-        const val SHIZUKU_PACKAGE: String = "moe.shizuku.privileged.api"
-        const val PERMISSION_REQUEST: Int = 48
-    }
+    private const val SHIZUKU_PACKAGE: String = "moe.shizuku.privileged.api"
+    private const val PERMISSION_REQUEST: Int = 48
 }
 
 internal fun isPackageInstalled(context: Context, packageName: String): Boolean = try {
