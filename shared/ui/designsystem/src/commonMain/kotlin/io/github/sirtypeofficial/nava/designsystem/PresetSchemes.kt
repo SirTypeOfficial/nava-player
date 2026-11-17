@@ -344,8 +344,10 @@ fun headerContrast(
     onSurface: Color,
     minimum: Double = 4.5,
 ): HeaderContrast {
-    if (accent == null) return HeaderContrast(surface, onColorFor(surface, onSurface, minimum))
-    var top = accent
+    // Color is a value class. A smart-cast of accent is not part of the stable
+    // type of a var that this loop reassigns, so top must be declared non-null.
+    val seed = accent ?: return HeaderContrast(surface, onColorFor(surface, onSurface, minimum))
+    var top: Color = seed
     repeat(16) {
         val on = onColorForBoth(top, surface, onSurface, minimum)
         if (on != null) return HeaderContrast(top, on)

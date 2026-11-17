@@ -559,11 +559,12 @@ private fun AppearanceSettingsPage(state: SettingsUiState, onBack: () -> Unit, v
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        val reduceMotionDescription = stringResource(R.string.settings_reduce_motion)
         SingleChoiceSegmentedButtonRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = NavaSpacing.lg)
-                .semantics { contentDescription = stringResource(R.string.settings_reduce_motion) },
+                .semantics { contentDescription = reduceMotionDescription },
         ) {
             ReduceMotionMode.entries.forEachIndexed { index, mode ->
                 SegmentedButton(
