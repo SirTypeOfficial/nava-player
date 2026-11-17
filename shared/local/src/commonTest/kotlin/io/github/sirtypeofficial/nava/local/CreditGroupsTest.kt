@@ -24,6 +24,7 @@ class CreditGroupsTest {
         val persian = splitArtistCredit("آدا، بابک")
         assertEquals("آدا", persian.primary)
         assertEquals(listOf("بابک"), persian.featured)
+        assertEquals(listOf("بابک"), splitArtistCredit("آدا،بابک").featured)
         assertEquals(TextFold.fold("علی"), splitArtistCredit("علي").groupKey)
         assertEquals(TextFold.fold("کتاب"), splitArtistCredit("كتاب").groupKey)
         assertEquals(UNKNOWN_GROUP_KEY, splitArtistCredit("<unknown>").groupKey)

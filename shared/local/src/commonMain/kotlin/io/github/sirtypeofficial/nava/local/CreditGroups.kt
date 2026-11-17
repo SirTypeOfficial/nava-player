@@ -9,8 +9,10 @@ import io.github.sirtypeofficial.nava.model.mediaCreditOrNull
 
 const val UNKNOWN_GROUP_KEY: String = "unknown"
 
+// Latin separators need spaces on both sides so a letter like "x" is not a split.
+// The Persian comma sits against the previous word (آدا، بابک), so space before it is optional.
 private val COLLABORATION = Regex(
-    """\s+(?:feat\.?|ft\.?|featuring|&|x|،|/)\s+""",
+    """\s+(?:feat\.?|ft\.?|featuring|&|x|/)\s+|\s*،\s*""",
     RegexOption.IGNORE_CASE,
 )
 private val SPACES = Regex("""\s+""")

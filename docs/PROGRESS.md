@@ -438,3 +438,11 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: none for this lint error.
 - Operator: `.\gradlew.bat :android:app:lintFossDebug --console=plain` then `.\gradlew.bat check --console=plain`
 
+### 2026-11-17 — p43 gate: Persian comma artist split
+- Root cause: `splitArtistCredit` required whitespace on both sides of every collaboration mark, including the Persian comma. Persian writes that comma against the previous word (`آدا، بابک`), so the pattern never matched and the whole string stayed the primary artist. `CreditGroupsTest` line 25 expected `آدا`.
+- Status: fixed in source. Gradle did not run: the shell hook returned invalid JSON and blocked the command.
+- Files: `CreditGroups.kt`, `CreditGroupsTest.kt`, `CHANGELOG.md`, `docs/features/library.md`
+- Tests: `CreditGroupsTest.splitsCollaborationsAndPersianLettersShareAGroupKey` (comma with a following space, and with no space).
+- Open: none for this split.
+- Operator: `.\gradlew.bat :shared:local:allTests --console=plain` then `.\gradlew.bat check --console=plain`
+
