@@ -51,7 +51,7 @@ Each row runs the matching action and dismisses. File info stays open and shows 
 
 ## Navigation
 
-May push Album or Artist. Go to folder is wired but stays hidden until p38.
+May push Album, Artist, or the song’s folder. A Telegram song that is not on the phone opens its chat. A hidden or excluded folder shows a snackbar.
 
 ## RTL
 

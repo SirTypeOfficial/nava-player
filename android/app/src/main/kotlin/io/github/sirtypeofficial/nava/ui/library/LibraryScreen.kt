@@ -72,6 +72,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
@@ -119,7 +120,10 @@ import io.github.sirtypeofficial.nava.ui.components.GlassSortMenu
 import io.github.sirtypeofficial.nava.ui.components.ArtworkPlaceholder
 import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
+import io.github.sirtypeofficial.nava.ui.components.JumpToNowPlayingButton
+import io.github.sirtypeofficial.nava.ui.components.LocalPlayingArt
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
+import io.github.sirtypeofficial.nava.ui.components.rememberCopyIndex
 import io.github.sirtypeofficial.nava.ui.components.toSongSwipe
 import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
 import io.github.sirtypeofficial.nava.ui.components.TrackMenuButton
@@ -219,6 +223,7 @@ fun LibraryRoute(
         onPlayNext = viewModel::playNext,
         onAddToQueue = viewModel::addToQueue,
         onPlayAll = viewModel::playAll,
+        resolveSongIndex = viewModel::indexOfCopy,
         onSort = viewModel::setSongSort,
         onFolderSort = viewModel::setFolderSort,
         onTelegramOnly = viewModel::setTelegramOnly,
@@ -273,6 +278,7 @@ fun LibraryScreen(
     onCancelScan: () -> Unit,
     foundSongs: Flow<Int>,
     onSettings: () -> Unit,
+    resolveSongIndex: suspend (String) -> Int? = { null },
 ) {
     val playNextMessage = stringResource(R.string.snackbar_play_next)
     val queuedMessage = stringResource(R.string.snackbar_added_to_queue)
@@ -300,6 +306,7 @@ fun LibraryScreen(
                 report(queuedMessage)
             },
             onPlayAll = onPlayAll,
+            resolveSongIndex = resolveSongIndex,
             onSort = onSort,
             onFolderSort = onFolderSort,
             onTelegramOnly = onTelegramOnly,
@@ -352,6 +359,7 @@ private fun LibraryColumn(
     onSettings: () -> Unit,
     report: (String) -> Unit,
     playlistContent: @Composable (report: (String) -> Unit) -> Unit,
+    resolveSongIndex: suspend (String) -> Int? = { null },
 ) {
     val songListState = rememberLazyListState()
     ApplyShellScroll(songListState)
@@ -527,6 +535,7 @@ private fun LibraryColumn(
                     onPlayAll,
                     state.songSort,
                     songListState,
+                    resolveSongIndex,
                     )
                 }
                 state.tab == LibraryTab.Albums -> AlbumGrid(albums, onAlbum)
@@ -547,6 +556,7 @@ private fun SongPagingList(
     onPlayAll: (Boolean) -> Unit,
     songSort: SongSort,
     listState: LazyListState,
+    resolveSongIndex: suspend (String) -> Int? = { null },
 ) {
     val unknownTitle = stringResource(R.string.unknown_title)
     val unknownArtist = stringResource(R.string.unknown_artist)
@@ -554,6 +564,8 @@ private fun SongPagingList(
     val unknownFolder = stringResource(R.string.folder_unknown)
     val internal = stringResource(R.string.settings_internal_storage)
     val grouped = songSort.field == SongSortField.Folder
+    val playingIndex = rememberCopyIndex(LocalPlayingArt.current.copyId, resolveSongIndex, songSort)
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(modifier = Modifier.fillMaxSize()) {
         if (songs.itemCount > 0) {
             SongPlayActions(onPlayAll)
@@ -597,6 +609,13 @@ private fun SongPagingList(
                 PagingAppend(songs.loadState.append, songs::retry)
             }
         }
+    }
+    JumpToNowPlayingButton(
+        listState = listState,
+        targetIndex = playingIndex,
+        itemCount = { songs.itemCount },
+        modifier = Modifier.align(Alignment.BottomEnd),
+    )
     }
 }
 

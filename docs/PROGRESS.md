@@ -583,3 +583,10 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: not run on a device.
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-17 — p38 Go to folder and Jump to now playing
+- Status: implemented on `feat/go-to-folder-jump-now-playing`. Gradle was not run (operator runs the gate).
+- Files: `FolderJump` (argument encoding, blocked folder, jump visibility, copy index), Go to folder from the track sheet and Now Playing, highlight on the folder or Telegram chat, Jump to now playing on Songs, album, playlist, folder, Telegram chat, and the queue. English and Persian.
+- Tests: `FolderJumpTest` (sort indexes, visibility, Persian path round-trip), `JumpToNowPlayingTest` (button label), `PlayerSheetLogicTest` folder menu row.
+- Open: not run on a device. Paging lists scroll by resolving the copy index, then `scrollToItem`; a song past the loaded page waits for the next page. Album and playlist indexes include the header row.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+

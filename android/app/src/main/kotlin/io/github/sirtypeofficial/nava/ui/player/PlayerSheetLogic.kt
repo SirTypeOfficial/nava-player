@@ -9,10 +9,7 @@ import kotlin.math.abs
 /** How long a manual lyrics scroll holds auto-follow. */
 const val LYRICS_FOLLOW_PAUSE_MS = 3_000L
 
-/**
- * Overflow on the Now Playing sheet.
- * [GoToFolder] is the p38 hook. [playerMenuActions] does not emit it.
- */
+/** Overflow on the Now Playing sheet. Go to folder is included when the song has a folder or chat. */
 enum class PlayerMenuAction {
     SleepTimer,
     GoToAlbum,
@@ -49,10 +46,11 @@ fun lyricsAutoFollow(nowMs: Long, pausedUntilMs: Long): Boolean = nowMs >= pause
  */
 fun lyricAnchorOffset(viewportPx: Int): Int = if (viewportPx <= 0) 0 else -(viewportPx / 3)
 
-fun playerMenuActions(canShare: Boolean): List<PlayerMenuAction> = buildList {
+fun playerMenuActions(canShare: Boolean, canGoToFolder: Boolean = false): List<PlayerMenuAction> = buildList {
     add(PlayerMenuAction.SleepTimer)
     add(PlayerMenuAction.GoToAlbum)
     add(PlayerMenuAction.GoToArtist)
+    if (canGoToFolder) add(PlayerMenuAction.GoToFolder)
     add(PlayerMenuAction.AddToPlaylist)
     if (canShare) add(PlayerMenuAction.Share)
     add(PlayerMenuAction.SpeedPitch)

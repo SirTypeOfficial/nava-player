@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,9 +35,9 @@ fun <T> ReorderableLazyList(
     key: (T) -> Any,
     onMove: (fromIndex: Int, toIndex: Int) -> Unit,
     modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
     row: @Composable (index: Int, item: T, dragHandle: Modifier) -> Unit,
 ) {
-    val listState = rememberLazyListState()
     val itemsState = rememberUpdatedState(items)
     val keyState = rememberUpdatedState(key)
     val onMoveState = rememberUpdatedState(onMove)

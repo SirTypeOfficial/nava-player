@@ -21,6 +21,7 @@ import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueContext
 import io.github.sirtypeofficial.nava.ui.components.reorderTarget
+import io.github.sirtypeofficial.nava.ui.library.indexOfOrderedCopy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -166,6 +167,8 @@ class PlaylistDetailViewModel(
             playIds(ids, start, shuffle = false)
         }
     }
+
+    suspend fun indexOfCopy(copyId: String): Int? = indexOfOrderedCopy(listedIds().map { it.value }, copyId)
 
     fun playCopy(copyId: String) {
         viewModelScope.launch {

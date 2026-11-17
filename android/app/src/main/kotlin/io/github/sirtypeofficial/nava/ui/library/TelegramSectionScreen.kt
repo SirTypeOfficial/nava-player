@@ -4,6 +4,7 @@
 package io.github.sirtypeofficial.nava.ui.library
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Forum
@@ -47,6 +49,13 @@ import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueContext
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.ui.components.AdaptiveHeader
+import io.github.sirtypeofficial.nava.ui.components.JumpToNowPlayingButton
+import io.github.sirtypeofficial.nava.ui.components.LocalPlayingArt
+import io.github.sirtypeofficial.nava.ui.components.ScrollToCopyEffect
+import io.github.sirtypeofficial.nava.ui.components.nowPlayingHighlight
+import io.github.sirtypeofficial.nava.ui.components.rememberCopyIndex
+import io.github.sirtypeofficial.nava.ui.components.rememberHeldHighlight
+import io.github.sirtypeofficial.nava.ui.components.reducedMotion
 import io.github.sirtypeofficial.nava.ui.components.DetailTopBar
 import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
@@ -96,6 +105,7 @@ fun TelegramGroupsRoute(
 fun TelegramGroupSongsRoute(
     groupId: String,
     onBack: () -> Unit,
+    highlightCopyId: String? = null,
 ) {
     val koin = remember { GlobalContext.get() }
     val viewModel = viewModel(key = groupId) {
@@ -123,6 +133,11 @@ fun TelegramGroupSongsRoute(
                         style = MaterialTheme.typography.bodyLarge,
                     )
                 else -> {
+                    val listState = rememberLazyListState()
+                    val held = rememberHeldHighlight(highlightCopyId)
+                    val highlightIndex = rememberCopyIndex(highlightCopyId, viewModel::indexOfCopy)
+                    val playingIndex = rememberCopyIndex(LocalPlayingArt.current.copyId, viewModel::indexOfCopy)
+                    ScrollToCopyEffect(listState, highlightIndex, reducedMotion()) { songs.itemCount }
                     val coverAlbum = songs.peek(0)?.mediaStoreAlbumId
                     AdaptiveHeader(albumId = coverAlbum) {
                         Text(
@@ -133,7 +148,8 @@ fun TelegramGroupSongsRoute(
                         )
                         if (songs.itemCount > 0) SongPlayActions(viewModel::playAll)
                     }
-                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                         items(
                             count = songs.itemCount,
                             key = { index -> songs.peek(index)?.copy?.id?.value ?: "tg-song-$index" },
@@ -146,6 +162,7 @@ fun TelegramGroupSongsRoute(
                                 onAddToQueue = { viewModel.addToQueue(row.copy.id.value) },
                             )
                             TrackRow(
+                                modifier = Modifier.nowPlayingHighlight(held == row.copy.id.value),
                                 title = row.copy.title.ifBlank { unknownTitle },
                                 artist = creditLabel(row.copy.artists.joinToString(), stringResource(R.string.credits_unknown), unknownArtist),
                                 durationMs = row.copy.durationMs,
@@ -158,6 +175,13 @@ fun TelegramGroupSongsRoute(
                                 swipe = row.toSongSwipe(),
                             )
                         }
+                    }
+                    JumpToNowPlayingButton(
+                        listState = listState,
+                        targetIndex = playingIndex,
+                        itemCount = { songs.itemCount },
+                        modifier = Modifier.align(Alignment.BottomEnd),
+                    )
                     }
                 }
             }
@@ -234,6 +258,9 @@ private class TelegramGroupSongsViewModel(
             settings.nextUpRule.collect { nextUp = NextUpRule.fromKey(it) }
         }
     }
+
+    suspend fun indexOfCopy(copyId: String): Int? =
+        indexOfOrderedCopy(rows().map { it.copy.id.value }, copyId)
 
     fun play(copyId: String) {
         viewModelScope.launch {

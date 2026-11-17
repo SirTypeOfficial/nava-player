@@ -483,6 +483,10 @@
     <string name="action_file_info">File info</string>
     <!-- context: song context sheet, open the folder that contains this song -->
     <string name="action_go_to_folder">Go to folder</string>
+    <!-- context: floating button that scrolls a long list to the song that is playing -->
+    <string name="action_jump_now_playing">Jump to now playing</string>
+    <!-- context: snackbar when Go to folder cannot open a hidden or excluded folder -->
+    <string name="snackbar_folder_unavailable">That folder is hidden or excluded</string>
     <!-- context: snackbar action that restores a song just hidden -->
     <string name="action_undo">Undo</string>
     <string name="file_info_format">Format</string>

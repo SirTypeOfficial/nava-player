@@ -5,6 +5,7 @@
 
 package io.github.sirtypeofficial.nava.ui.library
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +19,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,6 +47,13 @@ import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueContext
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.ui.components.AdaptiveHeader
+import io.github.sirtypeofficial.nava.ui.components.JumpToNowPlayingButton
+import io.github.sirtypeofficial.nava.ui.components.LocalPlayingArt
+import io.github.sirtypeofficial.nava.ui.components.ScrollToCopyEffect
+import io.github.sirtypeofficial.nava.ui.components.nowPlayingHighlight
+import io.github.sirtypeofficial.nava.ui.components.rememberCopyIndex
+import io.github.sirtypeofficial.nava.ui.components.rememberHeldHighlight
+import io.github.sirtypeofficial.nava.ui.components.reducedMotion
 import io.github.sirtypeofficial.nava.ui.components.DetailTopBar
 import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
@@ -108,6 +117,7 @@ fun FolderListRoute(
 fun FolderSongsRoute(
     folder: String,
     onBack: () -> Unit,
+    highlightCopyId: String? = null,
 ) {
     val koin = remember { GlobalContext.get() }
     val viewModel = viewModel(key = folder) {
@@ -148,6 +158,11 @@ fun FolderSongsRoute(
                         style = MaterialTheme.typography.bodyLarge,
                     )
                 else -> {
+                    val listState = rememberLazyListState()
+                    val held = rememberHeldHighlight(highlightCopyId)
+                    val highlightIndex = rememberCopyIndex(highlightCopyId, viewModel::indexOfCopy)
+                    val playingIndex = rememberCopyIndex(LocalPlayingArt.current.copyId, viewModel::indexOfCopy)
+                    ScrollToCopyEffect(listState, highlightIndex, reducedMotion()) { songs.itemCount }
                     val coverAlbum = songs.peek(0)?.mediaStoreAlbumId
                     AdaptiveHeader(albumId = coverAlbum) {
                         Text(
@@ -158,7 +173,8 @@ fun FolderSongsRoute(
                         )
                         if (songs.itemCount > 0) SongPlayActions(viewModel::playAll)
                     }
-                    LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                         items(
                             count = songs.itemCount,
                             key = { index -> songs.peek(index)?.copy?.id?.value ?: "folder-song-$index" },
@@ -177,6 +193,7 @@ fun FolderSongsRoute(
                                 },
                             )
                             TrackRow(
+                                modifier = Modifier.nowPlayingHighlight(held == row.copy.id.value),
                                 title = row.copy.title.ifBlank { unknownTitle },
                                 artist = creditLabel(row.copy.artists.joinToString(), stringResource(R.string.credits_unknown), unknownArtist),
                                 durationMs = row.copy.durationMs,
@@ -189,6 +206,13 @@ fun FolderSongsRoute(
                                 swipe = row.toSongSwipe(),
                             )
                         }
+                    }
+                    JumpToNowPlayingButton(
+                        listState = listState,
+                        targetIndex = playingIndex,
+                        itemCount = { songs.itemCount },
+                        modifier = Modifier.align(Alignment.BottomEnd),
+                    )
                     }
                 }
             }
@@ -275,6 +299,9 @@ private class FolderSongsViewModel(
             player.addToQueue(CopyId(copyId))
         }
     }
+
+    suspend fun indexOfCopy(copyId: String): Int? =
+        indexOfOrderedCopy(orderedRows().map { it.copy.id.value }, copyId)
 
     private suspend fun orderedRows() =
         repository.songs(LibraryQuery(folderPrefix = folder, hideDuplicates = hideDuplicates), null, Int.MAX_VALUE)
