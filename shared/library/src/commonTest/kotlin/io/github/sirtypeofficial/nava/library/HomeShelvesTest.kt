@@ -27,6 +27,28 @@ class HomeShelvesTest {
     }
 
     @Test
+    fun pinnedFoldersAreFirstAndOmittedWhenEmpty() {
+        val track = track(id = "t")
+        val bare = buildHome(input(listOf(track)), 10)
+        assertTrue(bare.shelves.none { it.kind == HomeShelfKind.PinnedFolders })
+        val pins = listOf(
+            PinnedFolder("Music/موسیقی", PinnedFolderKind.Local, "موسیقی", 0, 1, listOf(4L)),
+            PinnedFolder("chat:7", PinnedFolderKind.TelegramGroup, "Channel", 1, 2),
+        )
+        val model = buildHome(input(listOf(track)).copy(pinned = pins), 10)
+        assertEquals(HomeShelfKind.PinnedFolders, model.shelves.first().kind)
+        val cards = model.shelves.first().items.filterIsInstance<HomeItem.Folder>()
+        assertEquals(listOf("Music/موسیقی", "chat:7"), cards.map { it.folderKey })
+        assertEquals(listOf("موسیقی", "Channel"), cards.map { it.title })
+        assertEquals(PinnedFolderKind.TelegramGroup, cards[1].kind)
+        val onlyPins = buildHome(
+            HomeInput(emptyList(), emptyList(), emptyList(), emptyList(), 0L, pins),
+            10,
+        )
+        assertEquals(listOf(HomeShelfKind.PinnedFolders), onlyPins.shelves.map { it.kind })
+    }
+
+    @Test
     fun emptyLibraryHidesEveryShelf() {
         val model = buildHome(input(emptyList()), 10)
         assertTrue(model.shelves.isEmpty())

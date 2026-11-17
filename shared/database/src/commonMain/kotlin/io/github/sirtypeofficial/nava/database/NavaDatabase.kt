@@ -43,14 +43,16 @@ object LibraryMetaKeys {
         PlaybackStateEntity::class,
         LibraryMetaEntity::class,
         HiddenItemEntity::class,
+        PinnedFolderEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 @ConstructedBy(NavaDatabaseConstructor::class)
 abstract class NavaDatabase : RoomDatabase() {
     abstract fun libraryDao(): LibraryDao
     abstract fun playlistDao(): PlaylistDao
+    abstract fun pinnedFolderDao(): PinnedFolderDao
 }
 
 @Suppress("NO_ACTUAL_FOR_EXPECT", "KotlinNoActualForExpect")
@@ -62,7 +64,7 @@ internal object LibraryMetaSeed : RoomDatabase.Callback() {
     override fun onCreate(connection: SQLiteConnection) {
         exec(
             connection,
-            "INSERT INTO library_meta (key, value) VALUES ('${LibraryMetaKeys.SCHEMA_NOTE}', 'v7')",
+            "INSERT INTO library_meta (key, value) VALUES ('${LibraryMetaKeys.SCHEMA_NOTE}', 'v8')",
         )
     }
 
@@ -210,6 +212,24 @@ object Migration4To5 : Migration(4, 5) {
 object Migration6To7 : Migration(6, 7) {
     override fun migrate(connection: SQLiteConnection) {
         exec(connection, "ALTER TABLE local_audio ADD COLUMN source_id TEXT")
+    }
+
+    private fun exec(connection: SQLiteConnection, sql: String) {
+        connection.prepare(sql).use { statement ->
+            while (statement.step()) Unit
+        }
+    }
+}
+
+/** Pinned folders. Existing library rows are left as they are. */
+object Migration7To8 : Migration(7, 8) {
+    override fun migrate(connection: SQLiteConnection) {
+        exec(
+            connection,
+            "CREATE TABLE IF NOT EXISTS `pinned_folders` (" +
+                "`folder_key` TEXT NOT NULL, `kind` TEXT NOT NULL, `display_name` TEXT NOT NULL, " +
+                "`position` INTEGER NOT NULL, `pinned_at` INTEGER NOT NULL, PRIMARY KEY(`folder_key`))",
+        )
     }
 
     private fun exec(connection: SQLiteConnection, sql: String) {

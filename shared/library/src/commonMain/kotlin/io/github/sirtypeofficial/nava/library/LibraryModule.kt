@@ -4,11 +4,16 @@
 package io.github.sirtypeofficial.nava.library
 
 import io.github.sirtypeofficial.nava.database.LibraryDao
+import io.github.sirtypeofficial.nava.database.PinnedFolderDao
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
 fun libraryModule(): Module = module {
     single<LibraryRepository> { LibraryRepositoryImpl(get<LibraryDao>()) }
+    single<PinnedFolderRepository> {
+        PinnedFolderRepositoryImpl(get(), get(), { System.currentTimeMillis() })
+    }
+    single { PlaybackCatalog(get(), get(), get()) }
     single<PlaylistRepository> { PlaylistRepositoryImpl(get()) { System.currentTimeMillis() } }
     single<FavoritesRepository> { FavoritesRepositoryImpl(get()) { System.currentTimeMillis() } }
     single<PlayStatsRepository> { PlayStatsRepositoryImpl(get()) }
@@ -25,6 +30,7 @@ fun libraryModule(): Module = module {
             library = get(),
             playlists = get(),
             clock = { System.currentTimeMillis() },
+            pinned = get<PinnedFolderDao>(),
         )
     }
 }

@@ -4,7 +4,7 @@ Milestone: 0.7.0. The Folders tab and folder sort landed in p29. Song, album, an
 
 ## Library home
 
-The Library tab opens a home, not a tab. A slot at the very top is reserved for pinned folders (filled in p39). Under it, a large gradient tile shows Liked Songs (Persian: آهنگ‌های پسندیده) and the favourites count. Tapping it opens Favorites.
+The Library tab opens a home, not a tab. Pinned folders (Persian: سنجاق‌شده) are the first row: square cards with a cover collage, Play, Shuffle, and a menu to unpin, add a home-screen shortcut, or move the card. A hidden or excluded folder stays pinned in the database and is left out of this row. Under it, a large gradient tile shows Liked Songs (Persian: آهنگ‌های پسندیده) and the favourites count. Tapping it opens Favorites.
 
 The icon list under the tile is Playlists, Artists, Albums, Songs, Folders, Telegram, and Recently played. Each row has a tinted icon, the title, a count, and a chevron. Playlists, Artists, Albums, Songs, and Folders open the existing tab screens, which keep their tab row. Telegram opens the Telegram groups screen. Recently played opens that smart playlist. Counts follow the visible library: songs, albums, artists, folders allowed by the Music folders rules, Telegram songs, user playlists, favourites still in the library, and songs that have a play on their cluster.
 
@@ -59,7 +59,7 @@ A blank artist or album, and the MediaStore text “&lt;unknown&gt;”, is shown
 - `LibraryFoldersPagingTest` — the Folders tab shows a folder supplied as a page.
 - `LibraryViewModelTest` — the Folders tab, excluded folders, saved folder and song sorts, icon-list counts, and play-count order.
 - `LibrarySongSortTest` — play count and last played, ties by title, missing stats last.
-- `LibraryHomeTest` — the Liked Songs tile, the reserved pinned-folders slot, and each icon-list destination.
+- `LibraryHomeTest` — the Liked Songs tile, the pinned-folders slot (empty until a folder is pinned), and each icon-list destination.
 - `LibrarySortMenuTest` — glass sort options are selectable and expose a state description.
 - `SettingsRepositoryTest.nextUpAndSongSortRoundTrip` — folder sort, the Folder song sort, play count, and last played survive a restart.
 - `HiddenLibraryTest` — hide, unhide, a folder covering subfolders, search, Home, smart playlists, and a playlist row that stays stored.

@@ -16,6 +16,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -26,22 +27,33 @@ import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSettings
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
+import androidx.lifecycle.lifecycleScope
+import io.github.sirtypeofficial.nava.library.PlaybackCatalog
+import io.github.sirtypeofficial.nava.library.parsePlaybackLink
+import io.github.sirtypeofficial.nava.library.resolvePlaybackLink
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
 import io.github.sirtypeofficial.nava.player.platform.EXTRA_OPEN_NOW_PLAYING
+import io.github.sirtypeofficial.nava.shortcuts.ShortcutLaunch
 import io.github.sirtypeofficial.nava.settings.ReduceMotionMode
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.resolveReduceMotion
 import io.github.sirtypeofficial.nava.ui.components.animatorDurationScale
 import io.github.sirtypeofficial.nava.ui.NavaApp
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.core.context.GlobalContext
 
 class MainActivity : ComponentActivity() {
     private var openNowPlayingRequest by mutableIntStateOf(0)
+    private var shortcutSerial = 0
+    private var shortcutLaunch by mutableStateOf<ShortcutLaunch?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) noteOpenNowPlaying(intent)
+        if (savedInstanceState == null) {
+            noteOpenNowPlaying(intent)
+            noteShortcut(intent)
+        }
         enableEdgeToEdge()
         val koin = GlobalContext.get()
         val settingsRepository = koin.get<SettingsRepository>()
@@ -74,7 +86,12 @@ class MainActivity : ComponentActivity() {
                 ),
                 dynamicScheme = dynamicSchemeOrNull(source, dark),
             ) {
-                if (databaseReady) NavaApp(openNowPlayingRequest = openNowPlayingRequest)
+                if (databaseReady) {
+                    NavaApp(
+                        openNowPlayingRequest = openNowPlayingRequest,
+                        shortcutLaunch = shortcutLaunch,
+                    )
+                }
             }
         }
     }
@@ -83,6 +100,23 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         noteOpenNowPlaying(intent)
+        noteShortcut(intent)
+    }
+
+    private fun noteShortcut(intent: Intent) {
+        val raw = intent.dataString ?: return
+        if (!raw.startsWith("nava://")) return
+        intent.data = null
+        val serial = ++shortcutSerial
+        val koin = GlobalContext.get()
+        val io = koin.get<NavaDispatchers>().io
+        lifecycleScope.launch {
+            val target = withContext(io) {
+                val parsed = parsePlaybackLink(raw) ?: return@withContext null
+                resolvePlaybackLink(parsed, koin.get<PlaybackCatalog>().targets())
+            } ?: return@launch
+            shortcutLaunch = ShortcutLaunch(serial, target)
+        }
     }
 
     private fun noteOpenNowPlaying(intent: Intent) {

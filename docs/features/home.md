@@ -10,13 +10,14 @@ Home is the first destination on the floating glass pill (Home, Library, Folders
 
 Empty shelves are omitted. Order, when a shelf has items:
 
-1. Jump back in — up to 6 recently played albums and playlists, shown as equal-width pairs (at most 8). An odd last tile spans the row.
-2. Recently played — up to 12 tracks.
-3. Most played — play events in the last 30 days. If that window is empty, all-time play counts.
-4. Recently added — by scan or import time, up to 12 tracks.
-5. Favorites — up to 12 tracks.
-6. Your playlists — non-empty smart playlists, then user playlists.
-7. Made for you — up to 4 daily mixes, one per top artist.
+1. Pinned folders — the folders and Telegram groups you pinned, in your order. This shelf is always first when it has something to show. A hidden or excluded folder is omitted. The cards match Library: collage, Play, Shuffle, reorder, unpin, and add to home screen.
+2. Jump back in — up to 6 recently played albums and playlists, shown as equal-width pairs (at most 8). An odd last tile spans the row.
+3. Recently played — up to 12 tracks.
+4. Most played — play events in the last 30 days. If that window is empty, all-time play counts.
+5. Recently added — by scan or import time, up to 12 tracks.
+6. Favorites — up to 12 tracks.
+7. Your playlists — non-empty smart playlists, then user playlists.
+8. Made for you — up to 4 daily mixes, one per top artist.
 
 A daily mix is that artist's tracks, then tracks that share an album or a genre, in that order. The same input always builds the same mix. Genre is honoured when the snapshot has one. The database does not store genre yet, so today's mixes add same-album tracks only.
 

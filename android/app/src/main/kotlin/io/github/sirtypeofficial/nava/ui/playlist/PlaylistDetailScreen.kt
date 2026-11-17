@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +52,9 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.library.manualShortcutId
+import io.github.sirtypeofficial.nava.library.playlistShortcutUri
+import io.github.sirtypeofficial.nava.shortcuts.rememberPinShortcut
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
@@ -86,6 +90,7 @@ fun PlaylistDetailRoute(
     playlistId: String?,
     smart: SmartList?,
     onBack: () -> Unit,
+    autoPlay: Boolean = false,
 ) {
     val koin = remember { GlobalContext.get() }
     val viewModel = viewModel(key = playlistId ?: smart?.route ?: "missing") {
@@ -100,6 +105,13 @@ fun PlaylistDetailRoute(
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var played by rememberSaveable(playlistId) { mutableStateOf(false) }
+    LaunchedEffect(playlistId, autoPlay) {
+        if (autoPlay && playlistId != null && !played) {
+            played = true
+            viewModel.playAll(false)
+        }
+    }
     val tracks = viewModel.tracks.collectAsLazyPagingItems()
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, viewModel, smart) {
@@ -118,6 +130,7 @@ fun PlaylistDetailRoute(
     val exportWritten = stringResource(R.string.snackbar_export_written)
     val exportFailed = stringResource(R.string.snackbar_export_failed)
     WithSnackbar(Modifier.fillMaxSize()) { report ->
+        val pinShortcut = rememberPinShortcut(report)
         val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/x-mpegurl")) { uri ->
             val text = pendingExport
             pendingExport = null
@@ -145,6 +158,15 @@ fun PlaylistDetailRoute(
             onDelete = viewModel::delete,
             onBeginNaming = viewModel::beginNaming,
             copyIndex = viewModel::indexOfCopy,
+            onAddToHome = {
+                val id = playlistId ?: return@PlaylistDetailScreen
+                pinShortcut(
+                    manualShortcutId(id),
+                    state.title.ifBlank { id },
+                    playlistShortcutUri(id),
+                    listOfNotNull(tracks.peek(0)?.mediaStoreAlbumId),
+                )
+            },
             onExport = {
                 scope.launch {
                     val text = viewModel.export() ?: return@launch
@@ -179,6 +201,7 @@ private fun PlaylistDetailScreen(
     onDelete: () -> Unit,
     onBeginNaming: () -> Unit,
     onExport: () -> Unit,
+    onAddToHome: () -> Unit,
     nameError: Boolean,
     nameSaved: Boolean,
     onNameSaved: () -> Unit,
@@ -232,6 +255,7 @@ private fun PlaylistDetailScreen(
                             renaming = true
                         },
                         onExport = onExport,
+                        onAddToHome = onAddToHome,
                         onDelete = { deleting = true },
                     )
                 }
@@ -462,6 +486,7 @@ private fun PlaylistPagingAppend(append: LoadState, onRetry: () -> Unit) {
 private fun DetailMenu(
     onRename: () -> Unit,
     onExport: () -> Unit,
+    onAddToHome: () -> Unit,
     onDelete: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -482,6 +507,13 @@ private fun DetailMenu(
                 onClick = {
                     open = false
                     onExport()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_add_to_home)) },
+                onClick = {
+                    open = false
+                    onAddToHome()
                 },
             )
             DropdownMenuItem(

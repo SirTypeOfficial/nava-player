@@ -65,9 +65,15 @@ import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.designsystem.NavaTokens
 import io.github.sirtypeofficial.nava.library.FavoritesRepository
 import io.github.sirtypeofficial.nava.library.Greeting
+import io.github.sirtypeofficial.nava.library.HomeItem
 import io.github.sirtypeofficial.nava.library.HomeRepository
 import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.library.PinnedFolderRepository
 import io.github.sirtypeofficial.nava.library.PlaylistRepository
+import io.github.sirtypeofficial.nava.library.folderShortcutUri
+import io.github.sirtypeofficial.nava.library.manualShortcutId
+import io.github.sirtypeofficial.nava.shortcuts.rememberPinShortcut
+import io.github.sirtypeofficial.nava.ui.library.playPinnedFolder
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.ui.access.AndroidDevicePermissions
@@ -89,7 +95,10 @@ import io.github.sirtypeofficial.nava.ui.player.rememberArtworkAccent
 import io.github.sirtypeofficial.nava.ui.playlist.SmartList
 import io.github.sirtypeofficial.nava.ui.shell.ApplyShellScroll
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
+import androidx.compose.runtime.rememberCoroutineScope
 
 @Composable
 fun HomeRoute(
@@ -99,13 +108,19 @@ fun HomeRoute(
     onTelegram: () -> Unit,
     onSettings: () -> Unit,
     onOpenSources: () -> Unit = {},
+    onOpenPinned: (HomeItem.Folder) -> Unit = {},
 ) {
     val context = LocalContext.current
     val koin = remember { GlobalContext.get() }
+    val scope = rememberCoroutineScope()
+    val pins = remember { koin.get<PinnedFolderRepository>() }
     val viewModel = viewModel {
         HomeViewModel(
             home = koin.get<HomeRepository>(),
-            librarySignals = koin.get<LibraryRepository>().observeSummary(),
+            librarySignals = combine(
+                koin.get<LibraryRepository>().observeSummary(),
+                pins.observe(),
+            ) { summary, _ -> summary },
             playlistSignals = koin.get<PlaylistRepository>().observeAll(),
             favoriteSignals = koin.get<FavoritesRepository>().observe(),
             player = koin.get(),
@@ -161,6 +176,21 @@ fun HomeRoute(
             onOpenSources()
         },
         onDismissTelegram = viewModel::dismissTelegramMusic,
+        onOpenPinned = onOpenPinned,
+        onPlayPinned = { item, shuffle ->
+            scope.launch {
+                playPinnedFolder(
+                    repository = koin.get(),
+                    player = koin.get(),
+                    settings = koin.get(),
+                    key = item.folderKey,
+                    kind = item.kind,
+                    shuffle = shuffle,
+                )
+            }
+        },
+        onUnpinPinned = { item -> scope.launch { pins.unpin(item.folderKey) } },
+        onReorderPinned = { keys -> scope.launch { pins.reorder(keys) } },
     )
 }
 
@@ -181,6 +211,10 @@ fun HomeScreen(
     onGrant: () -> Unit,
     onOpenSources: () -> Unit = {},
     onDismissTelegram: () -> Unit = {},
+    onOpenPinned: (HomeItem.Folder) -> Unit = {},
+    onPlayPinned: (HomeItem.Folder, Boolean) -> Unit = { _, _ -> },
+    onUnpinPinned: (HomeItem.Folder) -> Unit = {},
+    onReorderPinned: (List<String>) -> Unit = {},
 ) {
     val reduced = reducedMotion()
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -189,6 +223,7 @@ fun HomeScreen(
     val played = stringResource(R.string.snackbar_play_next)
     val queued = stringResource(R.string.snackbar_added_to_queue)
     WithSnackbar(Modifier.fillMaxSize()) { report ->
+        val pinShortcut = rememberPinShortcut(report)
         Box(Modifier.fillMaxSize()) {
             if (accent != null) {
                 Box(
@@ -270,6 +305,18 @@ fun HomeScreen(
                                     onAddToQueue = { id ->
                                         onAddToQueue(id)
                                         report(queued)
+                                    },
+                                    onOpenFolder = onOpenPinned,
+                                    onPlayFolder = onPlayPinned,
+                                    onUnpinFolder = onUnpinPinned,
+                                    onReorderFolders = onReorderPinned,
+                                    onShortcutFolder = { item ->
+                                        pinShortcut(
+                                            manualShortcutId(item.folderKey),
+                                            item.title,
+                                            folderShortcutUri(item.folderKey),
+                                            item.albumIds,
+                                        )
                                     },
                                 )
                             }

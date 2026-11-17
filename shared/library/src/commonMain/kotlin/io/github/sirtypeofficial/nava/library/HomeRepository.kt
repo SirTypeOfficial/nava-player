@@ -5,6 +5,7 @@ package io.github.sirtypeofficial.nava.library
 
 import io.github.sirtypeofficial.nava.database.FavoriteEntity
 import io.github.sirtypeofficial.nava.database.LibraryDao
+import io.github.sirtypeofficial.nava.database.PinnedFolderDao
 import io.github.sirtypeofficial.nava.database.PlayStatsEntity
 import io.github.sirtypeofficial.nava.database.PlaylistDao
 import io.github.sirtypeofficial.nava.database.StoredCopyRow
@@ -19,6 +20,7 @@ class HomeRepositoryImpl(
     private val library: LibraryDao,
     private val playlists: PlaylistDao,
     private val clock: () -> Long,
+    private val pinned: PinnedFolderDao,
 ) : HomeRepository {
     override suspend fun load(zoneOffsetMinutes: Int, hideDuplicates: Boolean): HomeModel {
         val now = clock()
@@ -34,7 +36,8 @@ class HomeRepositoryImpl(
         val stats = playlists.allStats().associateBy { it.clusterKey }
         val favorites = playlists.allFavorites().associateBy { it.clusterKey }
         val hidden = library.hiddenItems()
-        val copies = library.observeCopies().first().filter { hidden.isEmpty() || !it.excludedBy(hidden) }
+        val allCopies = library.observeCopies().first()
+        val copies = allCopies.filter { hidden.isEmpty() || !it.excludedBy(hidden) }
         val visibleAlbums = copies.mapNotNull { it.albumId }.toSet()
         val albumRows = library.observeAlbumRows().first().mapNotNull { row ->
             if (hidden.isNotEmpty() && row.id !in visibleAlbums) return@mapNotNull null
@@ -64,7 +67,24 @@ class HomeRepositoryImpl(
             playlists = lists,
             plays = plays,
             nowMs = now,
+            pinned = shownPins(allCopies, copies),
         )
+    }
+
+    private suspend fun shownPins(allCopies: List<StoredCopyRow>, visible: List<StoredCopyRow>): List<PinnedFolder> {
+        val keys = visiblePinKeys(visible, allCopies)
+        return pinned.all().mapNotNull { row ->
+            val kind = PinnedFolderKind.fromStorage(row.kind) ?: return@mapNotNull null
+            PinnedFolder(
+                key = row.folderKey,
+                kind = kind,
+                displayName = row.displayName,
+                position = row.position,
+                pinnedAtMs = row.pinnedAt,
+            )
+        }.let { pins -> shownPinned(pins, keys) }.map { pin ->
+            pin.copy(albumIds = coverAlbumIds(visible, allCopies, pin))
+        }
     }
 }
 

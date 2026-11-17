@@ -75,7 +75,10 @@ import io.github.sirtypeofficial.nava.local.ShizukuAvailability
 import io.github.sirtypeofficial.nava.local.platform.ShizukuAudioGate
 import io.github.sirtypeofficial.nava.BuildConfig
 import io.github.sirtypeofficial.nava.R
+import io.github.sirtypeofficial.nava.library.PinnedFolderKind
 import io.github.sirtypeofficial.nava.library.PlaylistRepository
+import io.github.sirtypeofficial.nava.library.ResolvedPlayback
+import io.github.sirtypeofficial.nava.shortcuts.ShortcutLaunch
 import io.github.sirtypeofficial.nava.local.platform.localLyricsReader
 import io.github.sirtypeofficial.nava.settings.lrcLibUserAgent
 import io.github.sirtypeofficial.nava.ui.player.FileLyricsCache
@@ -154,7 +157,10 @@ private const val TELEGRAM = "settings/telegram"
 private const val TELEGRAM_KEYS = "settings/telegram/keys"
 
 @Composable
-fun NavaApp(openNowPlayingRequest: Int = 0) {
+fun NavaApp(
+    openNowPlayingRequest: Int = 0,
+    shortcutLaunch: ShortcutLaunch? = null,
+) {
     val context = LocalContext.current
     val nav = rememberNavController()
     var homeScroll by remember { mutableIntStateOf(0) }
@@ -325,6 +331,16 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                 },
             )
         } else {
+        val launch = shortcutLaunch
+        LaunchedEffect(launch?.serial) {
+            val target = launch?.target ?: return@LaunchedEffect
+            val route = when (target) {
+                is ResolvedPlayback.LocalFolder -> "${folderRoute(target.key)}?play=${target.play}"
+                is ResolvedPlayback.TelegramGroup -> "${telegramGroupRoute(target.key)}?play=${target.play}"
+                is ResolvedPlayback.Playlist -> "${userPlaylistRoute(target.id)}?play=${target.play}"
+            }
+            nav.navigate(route) { launchSingleTop = true }
+        }
         NavHost(
             navController = nav,
             startDestination = ShellTab.Home.route,
@@ -341,6 +357,12 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                     onTelegram = { nav.navigate(TELEGRAM) { launchSingleTop = true } },
                     onSettings = { nav.openSettings() },
                     onOpenSources = { nav.navigate(SettingsDestination.Sources.route) { launchSingleTop = true } },
+                    onOpenPinned = { folder ->
+                        when (folder.kind) {
+                            PinnedFolderKind.Local -> openFolder(nav, folder.folderKey)
+                            PinnedFolderKind.TelegramGroup -> nav.navigate(telegramGroupRoute(folder.folderKey))
+                        }
+                    },
                 )
                 }
             }
@@ -360,6 +382,12 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                         nav.navigate(smartPlaylistRoute(SmartList.RecentlyPlayed)) { launchSingleTop = true }
                     },
                     onSettings = { nav.openSettings() },
+                    onOpenPinned = { card ->
+                        when (card.kind) {
+                            PinnedFolderKind.Local -> openFolder(nav, card.key)
+                            PinnedFolderKind.TelegramGroup -> nav.navigate(telegramGroupRoute(card.key))
+                        }
+                    },
                 )
                 }
             }
@@ -424,12 +452,16 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                 )
             }
             composable(
-                route = "folder/{path}",
-                arguments = listOf(navArgument("path") { type = NavType.StringType }),
+                route = "folder/{path}?play={play}",
+                arguments = listOf(
+                    navArgument("path") { type = NavType.StringType },
+                    navArgument("play") { type = NavType.BoolType; defaultValue = false },
+                ),
             ) { entry ->
                 FolderSongsRoute(
                     folder = Uri.decode(entry.arguments?.getString("path").orEmpty()),
                     onBack = { nav.popBackStack() },
+                    autoPlay = entry.arguments?.getBoolean("play") == true,
                 )
             }
             composable(TELEGRAM_MUSIC) {
@@ -439,12 +471,16 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                 )
             }
             composable(
-                route = "library/telegram/group/{id}",
-                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+                route = "library/telegram/group/{id}?play={play}",
+                arguments = listOf(
+                    navArgument("id") { type = NavType.StringType },
+                    navArgument("play") { type = NavType.BoolType; defaultValue = false },
+                ),
             ) { entry ->
                 TelegramGroupSongsRoute(
                     groupId = Uri.decode(entry.arguments?.getString("id").orEmpty()),
                     onBack = { nav.popBackStack() },
+                    autoPlay = entry.arguments?.getBoolean("play") == true,
                 )
             }
             composable(HIDDEN_ITEMS_ROUTE) {
@@ -511,13 +547,17 @@ fun NavaApp(openNowPlayingRequest: Int = 0) {
                 )
             }
             composable(
-                route = "playlist/user/{id}",
-                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+                route = "playlist/user/{id}?play={play}",
+                arguments = listOf(
+                    navArgument("id") { type = NavType.StringType },
+                    navArgument("play") { type = NavType.BoolType; defaultValue = false },
+                ),
             ) { entry ->
                 PlaylistDetailRoute(
                     playlistId = Uri.decode(entry.arguments?.getString("id").orEmpty()),
                     smart = null,
                     onBack = { nav.popBackStack() },
+                    autoPlay = entry.arguments?.getBoolean("play") == true,
                 )
             }
             composable(

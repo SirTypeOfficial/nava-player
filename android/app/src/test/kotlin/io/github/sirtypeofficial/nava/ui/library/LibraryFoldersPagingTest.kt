@@ -10,14 +10,22 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
 import io.github.sirtypeofficial.nava.designsystem.NavaTheme
+import io.github.sirtypeofficial.nava.library.PinnedFolder
+import io.github.sirtypeofficial.nava.library.PinnedFolderKind
+import io.github.sirtypeofficial.nava.library.PinnedFolderRepository
 import io.github.sirtypeofficial.nava.model.Album
 import io.github.sirtypeofficial.nava.model.Artist
 import io.github.sirtypeofficial.nava.model.LibraryRow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
+import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -26,6 +34,32 @@ import org.robolectric.annotation.Config
 class LibraryFoldersPagingTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Before
+    fun setUp() {
+        runCatching { stopKoin() }
+        startKoin {
+            modules(
+                module {
+                    single<PinnedFolderRepository> {
+                        object : PinnedFolderRepository {
+                            override fun observe() = flowOf(emptyList<PinnedFolder>())
+                            override fun observeShown() = flowOf(emptyList<PinnedFolder>())
+                            override suspend fun pin(key: String, kind: PinnedFolderKind, displayName: String) = Unit
+                            override suspend fun unpin(key: String) = Unit
+                            override suspend fun reorder(orderedKeys: List<String>) = Unit
+                            override suspend fun isPinned(key: String) = false
+                        }
+                    }
+                },
+            )
+        }
+    }
+
+    @After
+    fun tearDown() {
+        runCatching { stopKoin() }
+    }
 
     @Test
     fun foldersTabShowsAPagedFolder() {

@@ -46,7 +46,7 @@ internal class SongArtworkFetcher(
         )
     }
 
-    private fun load(): Bitmap? {
+    internal fun load(): Bitmap? {
         val mediaId = data.mediaStoreId?.takeIf { it != 0L }
         val albumId = data.albumId?.takeIf { it != 0L }
         if (mediaId != null) {
