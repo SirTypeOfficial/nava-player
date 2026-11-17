@@ -3,8 +3,8 @@
 
 package io.github.sirtypeofficial.nava.ui.shell
 
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
-import androidx.navigation.findStartDestination
 
 enum class ShellSelect {
     Switched,
@@ -19,9 +19,9 @@ enum class ShellSelect {
 fun NavHostController.selectShellDestination(route: String): ShellSelect {
     val routes = currentBackStack.value.map { it.destination.route }
     if (shellStackOwner(routes) != route) {
-        val startId = graph.findStartDestination().id
+        val startRoute = graph.findStartDestination().route ?: ShellTab.Home.route
         navigate(route) {
-            popUpTo(startId) { saveState = true }
+            popUpTo(startRoute) { saveState = true }
             launchSingleTop = true
             restoreState = true
         }

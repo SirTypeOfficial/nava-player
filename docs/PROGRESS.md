@@ -387,6 +387,14 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Why: owner rule — systematic root-cause debugging and TDD for the real-device bugs and all later work.
 - Tests: none (docs only); gate: check.
 
+### 2026-11-17 — p45 compile: findStartDestination and saveState
+- Root cause: Navigation 2.9 (KMP) moved `findStartDestination` from a top-level `androidx.navigation` function onto `NavGraph.Companion`. The old import did not resolve, so `popUpTo` never bound `PopUpToBuilder` and `saveState` was resolved on `NavOptionsBuilder`, where that property is private. Popping to the start destination’s route uses `popUpTo(String)`, which takes `PopUpToBuilder`.
+- Status: fixed in source. `:android:app:compileFossDebugKotlin` was not re-run here (the shell hook blocked Gradle).
+- Files: `android/app/src/main/kotlin/io/github/sirtypeofficial/nava/ui/shell/ShellNavigation.kt`
+- Tests: existing `ShellBackStackTest` (reselect, restore, back). No new behavior.
+- Open: operator still runs the full gate.
+- Operator: `.\gradlew.bat :android:app:compileFossDebugKotlin --console=plain`
+
 ### 2026-11-17 — p45 tab reselect and recent search
 - Root cause: `openTab` always navigated with `restoreState`. Reselect saved the tab’s nested screens and restored them, so the tab never returned to its root. The pill also treated every album route as Library, even when that album was opened from Home. Recent search called `rememberSearch` from the debounced query collector, so each keystroke (`A`, `AL`, `ALZ`) was stored.
 - Status: implemented. Gradle was not run in this session (operator runs the gate).
