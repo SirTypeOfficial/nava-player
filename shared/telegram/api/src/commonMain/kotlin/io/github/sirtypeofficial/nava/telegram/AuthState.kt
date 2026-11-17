@@ -10,6 +10,7 @@ enum class AuthErrorType {
     InvalidCredentials,
     FloodWait,
     RegistrationNotSupported,
+    QrExpired,
     Network,
     Unsupported,
     Unknown,
@@ -42,6 +43,9 @@ sealed interface AuthState {
     data object NeedsCredentials : AuthState
 
     data object WaitPhone : AuthState
+
+    /** `tg://login?token=…` link from TDLib. The token is not logged. */
+    data class WaitOtherDevice(val link: String) : AuthState
 
     data class WaitCode(val codeInfo: CodeInfo) : AuthState
 

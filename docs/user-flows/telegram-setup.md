@@ -50,7 +50,7 @@ flowchart TD
 | 6 | S06 | Numeric code. If `codeLength` is known, auto-submit when that many digits are entered. Resend is visible after 30 seconds | MVP |
 | 7 | S07 | Password field, obscure toggle, hint from TDLib if present. The hint is not logged | MVP |
 | 8 | Ready | Navigate to import. Do not skip import on first success | MVP |
-| 9 | S05 | "Sign in with QR" calls `startQr`, shows a QR of the returned `tg://login?token=` link, rendered on device | MVP |
+| 9 | S05 | "Log in with QR code" calls `requestQrCodeAuthentication`. The `tg://login?token=` link is drawn on the device and replaced when TDLib sends a new one. Confirming can ask for the 2FA password. "Use phone number instead" returns to `submitPhone` | MVP |
 | 10 | Settings | Log out asks for confirmation and runs the wipe order in `architecture/security.md` | MVP |
 
 Validation of the hash shape is a client-side check so we don't send an obvious typo. TDLib remains the authority: `API_ID_INVALID` maps to `NavaError.Auth.InvalidCredentials`.
@@ -67,7 +67,7 @@ Validation of the hash shape is a client-side check so we don't send an obvious 
 | `PASSWORD_HASH_INVALID` | `InvalidPassword` | Stay on S07 |
 | `FLOOD_WAIT_N` | `FloodWait` | Disable the primary button for N seconds, show the count |
 | `authorizationStateWaitRegistration` | `RegistrationNotSupported` | Explain that Nava does not create Telegram accounts |
-| QR link expired | `QrExpired` | Button "New code" |
+| QR link expired | `QrExpired` | The existing error line on the QR step. A new TDLib link replaces the image |
 | No network | `Telegram.Offline` | Retry on the same screen |
 | User opens demo phone `+15550100` | not an error | Same as Try demo, and a sentence explains that this number is the demo sentinel |
 

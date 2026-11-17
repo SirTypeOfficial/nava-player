@@ -51,16 +51,15 @@ English is the `values` text. Persian is `values-fa`.
 | `credentials_invalid` | Check the api id and the 32-character hash. | شناسه و هش ۳۲ حرفی را بررسی کنید. |
 | `phone_title` | Your phone number | شمارهٔ تلفن |
 | `send_code` | Send code | فرستادن رمز |
-| `use_qr` | Use a QR code instead | ورود با کد QR |
+| `use_qr` | Log in with QR code | ورود با کد QR |
 | `code_title` | Enter the code | رمز را وارد کنید |
 | `code_sent_to` | Sent to %1$s | به %1$s فرستاده شد |
 | `resend_code` | Resend code | فرستادن دوباره |
 | `password_title` | Two-step verification | تأیید دومرحله‌ای |
 | `password_hint` | Hint: %1$s | راهنما: %1$s |
 | `qr_title` | Scan with Telegram | با تلگرام اسکن کنید |
-| `qr_body` | On a device that is already signed in, open Settings, Devices, Link device. | در دستگاهی که وارد شده‌اید، تنظیمات، دستگاه‌ها، پیوند دستگاه را باز کنید. |
-| `new_code` | New code | رمز تازه |
-| `use_phone` | Use a phone number instead | ورود با شماره |
+| `qr_body` | Open Telegram on your phone → Settings → Devices → Link Desktop Device → scan this code | تلگرام را روی گوشی باز کنید، سپس تنظیمات، دستگاه‌ها، پیوند دستگاه دسکتاپ، و این کد را اسکن کنید. |
+| `use_phone` | Use phone number instead | به‌جای آن با شماره تلفن وارد شوید |
 | `import_title` | Chats | گفتگوها |
 | `import_action` | Import | افزودن |
 | `skip_for_now` | Skip for now | بعداً |

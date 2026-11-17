@@ -245,6 +245,12 @@
     <string name="telegram_phone_title">شماره تلفن</string>
     <string name="telegram_phone_body">شماره حساب تلگرام را با کد کشور وارد کنید.</string>
     <string name="telegram_phone">شماره تلفن</string>
+    <string name="telegram_qr_login">ورود با کد QR</string>
+    <string name="telegram_qr_title">با تلگرام اسکن کنید</string>
+    <string name="telegram_qr_steps">تلگرام را روی گوشی باز کنید، سپس تنظیمات، دستگاه‌ها، پیوند دستگاه دسکتاپ، و این کد را اسکن کنید.</string>
+    <string name="telegram_qr_use_phone">به&#x200c;جای آن با شماره تلفن وارد شوید</string>
+    <string name="telegram_qr_code">کد QR برای ورود به تلگرام</string>
+    <string name="telegram_qr_refreshed">کد QR به&#x200c;روز شد</string>
     <string name="telegram_code_title">کد ورود</string>
     <string name="telegram_code_body">کدی را که تلگرام فرستاده وارد کنید.</string>
     <string name="telegram_code">کد</string>
@@ -287,6 +293,7 @@
     <string name="err_auth_credentials">این کلیدهای API پذیرفته نشد.</string>
     <string name="err_auth_flood">پس از %1$d ثانیه دوباره تلاش کنید.</string>
     <string name="err_auth_registration">این شماره ثبت نشده است. نوا حساب تلگرام نمی&#x200c;سازد.</string>
+    <string name="err_auth_qr">این کد QR منقضی شد. برای کد تازه صبر کنید، یا دوباره تلاش کنید.</string>
     <string name="err_auth_network">اتصال شبکه نیست.</string>
     <string name="err_auth_unsupported">این مرحله از ورود پشتیبانی نمی&#x200c;شود.</string>
     <string name="err_auth_unknown">تلگرام ادامه نداد. دوباره تلاش کنید.</string>

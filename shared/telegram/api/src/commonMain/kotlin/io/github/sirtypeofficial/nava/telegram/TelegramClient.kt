@@ -16,6 +16,9 @@ interface TelegramClient {
 
     suspend fun submitPhone(phone: String)
 
+    /** `requestQrCodeAuthentication` with no other user ids. No-op for a client that cannot sign in. */
+    suspend fun requestQrCodeAuthentication() {}
+
     suspend fun submitCode(code: String)
 
     suspend fun submitPassword(password: String)

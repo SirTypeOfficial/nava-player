@@ -5,6 +5,7 @@ package io.github.sirtypeofficial.nava.telegram
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AuthReducerTest {
@@ -49,6 +50,34 @@ class AuthReducerTest {
             AuthState.Unavailable,
             reduceAuth(AuthState.Unavailable, AuthSignal.Phone),
         )
+    }
+
+    @Test
+    fun qrLoginReachesPasswordOrReadyAndCanReturnToPhone() {
+        val first = "tg://login?token=one"
+        val second = "tg://login?token=two"
+        var state = reduceAuth(AuthState.WaitPhone, AuthSignal.OtherDevice(first))
+        assertEquals(AuthState.WaitOtherDevice(first), state)
+        state = reduceAuth(state, AuthSignal.OtherDevice(second))
+        assertEquals(AuthState.WaitOtherDevice(second), state)
+        assertEquals(AuthState.WaitPassword("hint"), reduceAuth(state, AuthSignal.Password("hint")))
+        assertEquals(AuthState.Ready, reduceAuth(state, AuthSignal.Ready))
+        assertEquals(AuthState.WaitPhone, reduceAuth(state, AuthSignal.Phone))
+    }
+
+    @Test
+    fun qrLinkIsNotLoggedAndExpiryDropsTheMessage() {
+        val token = "secret-token-value"
+        val expired = classifyTdlibError(400, "AUTH_TOKEN_EXPIRED: tg://login?token=$token")
+        assertEquals(AuthErrorType.QrExpired, expired.type)
+        assertEquals(0, expired.retryAfterSeconds)
+        assertEquals(AuthErrorType.QrExpired, classifyTdlibError(400, "AUTH_TOKEN_INVALID").type)
+        assertEquals(AuthErrorType.QrExpired, classifyTdlibError(400, "QR_CODE_EXPIRED").type)
+        val lines = mutableListOf<String>()
+        logAuth({ lines += it }, AuthSignal.OtherDevice("tg://login?token=$token"))
+        logAuth({ lines += it }, AuthSignal.Failed(AuthFailure(AuthErrorType.QrExpired)))
+        assertEquals(listOf("auth wait-other-device", "auth failed QrExpired"), lines)
+        assertFalse(lines.any { token in it || "tg://" in it })
     }
 
     @Test

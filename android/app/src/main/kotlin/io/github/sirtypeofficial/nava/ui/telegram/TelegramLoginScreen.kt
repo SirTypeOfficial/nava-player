@@ -5,11 +5,15 @@
 
 package io.github.sirtypeofficial.nava.ui.telegram
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -26,17 +30,32 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import io.github.sirtypeofficial.nava.BuildConfig
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
@@ -89,6 +108,8 @@ fun TelegramRoute(
         onLogOut = viewModel::logOut,
         onOpenAdvanced = onOpenAdvanced,
         onUseBuiltIn = viewModel::useBuiltInKeys,
+        onRequestQr = viewModel::requestQrCode,
+        onUsePhone = viewModel::usePhoneNumber,
         sources = { TelegramSourcesRoute() },
     )
 }
@@ -109,6 +130,8 @@ fun TelegramLoginScreen(
     onLogOut: () -> Unit,
     onOpenAdvanced: () -> Unit = {},
     onUseBuiltIn: () -> Unit = {},
+    onRequestQr: () -> Unit = {},
+    onUsePhone: () -> Unit = {},
     sources: @Composable () -> Unit = {},
 ) {
     val step = state.step
@@ -137,6 +160,7 @@ fun TelegramLoginScreen(
                 state.connecting &&
                     step !is AuthState.Ready && state.auth !is AuthState.Ready &&
                     step !is AuthState.WaitCode && step !is AuthState.WaitPassword &&
+                    step !is AuthState.WaitOtherDevice &&
                     step !is AuthState.LoggingOut && state.auth !is AuthState.LoggingOut -> ConnectingBody()
                 step is AuthState.Ready || state.auth is AuthState.Ready -> {
                     ConnectedBody(
@@ -147,7 +171,8 @@ fun TelegramLoginScreen(
                 }
                 step is AuthState.WaitPassword -> PasswordBody(state, onPassword, onSubmitPassword)
                 step is AuthState.WaitCode -> CodeBody(state, onCode, onSubmitCode)
-                step is AuthState.WaitPhone -> PhoneBody(state, onPhone, onSubmitPhone)
+                step is AuthState.WaitOtherDevice -> QrBody(step.link, state.canSubmit, onUsePhone)
+                step is AuthState.WaitPhone -> PhoneBody(state, onPhone, onSubmitPhone, onRequestQr)
                 step is AuthState.Closed -> {
                     Text(stringResource(R.string.settings_telegram_signed_out), style = MaterialTheme.typography.bodyLarge)
                 }
@@ -250,6 +275,7 @@ private fun PhoneBody(
     state: TelegramLoginUiState,
     onPhone: (String) -> Unit,
     onSubmit: () -> Unit,
+    onRequestQr: () -> Unit,
 ) {
     Text(stringResource(R.string.telegram_phone_title), style = MaterialTheme.typography.titleMedium)
     Text(
@@ -272,7 +298,94 @@ private fun PhoneBody(
         enabled = state.canSubmit && state.phone.isNotBlank(),
         onClick = onSubmit,
     )
+    TextButton(
+        onClick = onRequestQr,
+        enabled = state.canSubmit,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = NavaSpacing.touch),
+    ) {
+        Text(stringResource(R.string.telegram_qr_login))
+    }
 }
+
+@Composable
+private fun QrBody(link: String, enabled: Boolean, onUsePhone: () -> Unit) {
+    Text(stringResource(R.string.telegram_qr_title), style = MaterialTheme.typography.titleMedium)
+    Text(
+        text = stringResource(R.string.telegram_qr_steps),
+        modifier = Modifier.padding(top = NavaSpacing.sm),
+        style = MaterialTheme.typography.bodyLarge,
+    )
+    LoginQrImage(link)
+    QrRefreshAnnouncement(link)
+    TextButton(
+        onClick = onUsePhone,
+        enabled = enabled,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = NavaSpacing.touch),
+    ) {
+        Text(stringResource(R.string.telegram_qr_use_phone))
+    }
+}
+
+@Composable
+private fun LoginQrImage(link: String) {
+    val description = stringResource(R.string.telegram_qr_code)
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, link) {
+        value = withContext(Dispatchers.Default) {
+            runCatching { encodeLoginQr(link).toImageBitmap() }.getOrNull()
+        }
+    }
+    Box(
+        modifier = Modifier
+            .padding(top = NavaSpacing.md)
+            .fillMaxWidth(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(QrSize)
+                .background(Color.White)
+                .semantics { contentDescription = description },
+        ) {
+            val image = bitmap
+            if (image != null) {
+                Image(
+                    bitmap = image,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit,
+                    filterQuality = FilterQuality.None,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QrRefreshAnnouncement(link: String) {
+    var baseline by remember { mutableStateOf(link) }
+    var showRefresh by remember { mutableStateOf(false) }
+    SideEffect {
+        if (link != baseline) showRefresh = true
+        baseline = link
+    }
+    if (showRefresh) {
+        key(link) {
+            Text(
+                text = stringResource(R.string.telegram_qr_refreshed),
+                modifier = Modifier
+                    .padding(top = NavaSpacing.sm)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+}
+
+private val QrSize = 280.dp
 
 @Composable
 private fun CodeBody(
@@ -397,6 +510,7 @@ private fun FailureText(failure: AuthErrorType?, retryAfterSeconds: Int) {
         AuthErrorType.InvalidCredentials -> stringResource(R.string.err_auth_credentials)
         AuthErrorType.FloodWait -> stringResource(R.string.err_auth_flood, retryAfterSeconds)
         AuthErrorType.RegistrationNotSupported -> stringResource(R.string.err_auth_registration)
+        AuthErrorType.QrExpired -> stringResource(R.string.err_auth_qr)
         AuthErrorType.Network -> stringResource(R.string.err_auth_network)
         AuthErrorType.Unsupported -> stringResource(R.string.err_auth_unsupported)
         AuthErrorType.Unknown -> stringResource(R.string.err_auth_unknown)

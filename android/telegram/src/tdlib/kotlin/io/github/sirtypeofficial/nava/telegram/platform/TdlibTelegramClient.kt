@@ -17,6 +17,7 @@ import io.github.sirtypeofficial.nava.telegram.TelegramChat
 import io.github.sirtypeofficial.nava.telegram.TelegramClient
 import io.github.sirtypeofficial.nava.telegram.TelegramRequestException
 import io.github.sirtypeofficial.nava.telegram.classifyTdlibError
+import io.github.sirtypeofficial.nava.telegram.logAuth
 import io.github.sirtypeofficial.nava.telegram.mergeTelegramAudioPage
 import io.github.sirtypeofficial.nava.telegram.mergeTelegramChats
 import io.github.sirtypeofficial.nava.telegram.reduceAuth
@@ -79,6 +80,15 @@ class TdlibTelegramClient(
         start()
         try {
             send(TdApi.SetAuthenticationPhoneNumber(phone, null), TdApi.Ok::class.java)
+        } catch (error: TelegramRequestException) {
+            publish(AuthSignal.Failed(AuthFailure(error.type, error.retryAfterSeconds)))
+        }
+    }
+
+    override suspend fun requestQrCodeAuthentication() {
+        start()
+        try {
+            send(TdApi.RequestQrCodeAuthentication(otherUserIds = longArrayOf()), TdApi.Ok::class.java)
         } catch (error: TelegramRequestException) {
             publish(AuthSignal.Failed(AuthFailure(error.type, error.retryAfterSeconds)))
         }
@@ -265,6 +275,10 @@ class TdlibTelegramClient(
                 parametersNeeded = false
                 publish(AuthSignal.Phone)
             }
+            is TdApi.AuthorizationStateWaitOtherDeviceConfirmation -> {
+                parametersNeeded = false
+                publish(AuthSignal.OtherDevice(state.link.orEmpty()))
+            }
             is TdApi.AuthorizationStateWaitCode -> publish(AuthSignal.Code(state.codeInfo.toCodeInfo()))
             is TdApi.AuthorizationStateWaitPassword -> publish(AuthSignal.Password(state.passwordHint.orEmpty()))
             is TdApi.AuthorizationStateReady -> publish(AuthSignal.Ready)
@@ -311,6 +325,7 @@ class TdlibTelegramClient(
     }
 
     private fun publish(signal: AuthSignal) {
+        logAuth({ line -> Log.d(TAG, line) }, signal)
         auth.value = reduceAuth(auth.value, signal)
     }
 

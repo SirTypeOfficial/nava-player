@@ -6,6 +6,8 @@ Release builds read `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` from `~/.nava-keys
 
 When the build has keys and the user has not saved custom ones, sign-in does not show the `api_id` / `api_hash` form, not even filled in and not for the first frame. The screen starts on a connecting state. The keys are sent to TDLib before that frame. The next step is the phone number, then the code, then the 2FA password if Telegram asks.
 
+The phone step also offers **Log in with QR code**. Telegram on another signed-in device scans the code (Settings, Devices, Link Desktop Device). A new link from TDLib replaces the image. **Use phone number instead** returns to the phone number. The credential form stays the Advanced path only.
+
 ## Advanced override
 
 Settings > Telegram > Advanced opens the existing credential form. Keys saved there replace the built-in ones. **Use built-in keys** deletes the saved file and the next sign-in uses the built-in keys again. Saved keys still win over the built-in ones for as long as the file exists.
