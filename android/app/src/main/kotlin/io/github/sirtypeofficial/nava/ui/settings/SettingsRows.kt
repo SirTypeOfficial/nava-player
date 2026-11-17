@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -203,7 +204,10 @@ internal fun SettingsSectionCard(
             .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs)
             .heightIn(min = 72.dp)
             .testTag(tag)
-            .semantics { contentDescription = title },
+            .semantics {
+                role = Role.Button
+                contentDescription = title
+            },
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {

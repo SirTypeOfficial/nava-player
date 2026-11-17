@@ -576,3 +576,10 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: not run on a device. Home shelf cards stay taps because a sideways swipe would fight the shelf. Queue rows keep swipe-to-remove.
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-17 — p37 gate: settings card button role
+- Status: fixed on `feat/swipe-actions-settings-cards`. `.\gradlew.bat check --console=plain` passed on 2026-11-17 (foss and gms unit tests, lint).
+- Files: `SettingsSectionCard` sets `Role.Button`. Material3 `Surface(onClick)` exposes a click and does not set that role.
+- Tests: `SettingsCardsTest.sectionCardIsAButtonWithItsTitle`.
+- Open: not run on a device.
+- Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
+

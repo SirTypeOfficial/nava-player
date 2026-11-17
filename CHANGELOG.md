@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Songs list returns to the top when the sort or the Telegram filter changes. Opening the list again keeps the place you had scrolled to.
 
 ### Fixed
+- Settings section cards are buttons for TalkBack, so each section is announced with its title and can be activated from the card.
 - TalkBack on/off state for queue pills, shuffle, sleep-timer fade, Telegram sources, and crash reports says On or Off (روشن or خاموش). Those labels no longer pick up Compose’s English pseudolocale text. English and Persian.
 - The Library Folders tab lists each paged music folder.
 - Cold start keeps the library database, the settings file, and Telegram off the main thread until the first frame is on screen. The first music scan waits for that frame. Folder lists are paged, and song durations are reused while a list scrolls. Debug builds log `time-to-first-frame` and `time-to-library-ready` under the logcat tag `NavaPerf`.
