@@ -256,15 +256,7 @@ class MediaStoreMusicSource(
         hiddenIds: Set<Long>,
     ): List<ClassifiedRow> {
         val api = Build.VERSION.SDK_INT
-        val reported = if (api >= Build.VERSION_CODES.R) {
-            try {
-                MediaStore.getExternalVolumeNames(context)
-            } catch (_: RuntimeException) {
-                emptySet()
-            }
-        } else {
-            emptySet()
-        }
+        val reported = externalVolumeNames()
         val rows = volumesToQuery(api, reported).flatMap { volume ->
             readVolume(resolver, volume, filter, hiddenIds)
         }
@@ -416,6 +408,20 @@ class MediaStoreMusicSource(
             droppedDuplicate = duplicates,
             kept = (base.kept - duplicates).coerceAtLeast(0),
         )
+    }
+
+    /**
+     * Names from [MediaStore.getExternalVolumeNames] (API 29). The scan uses them
+     * only on API 30+, matching [volumesToQuery]. A direct [Build.VERSION.SDK_INT]
+     * check is required: lint does not treat a local copy of the level as a guard.
+     */
+    private fun externalVolumeNames(): Set<String> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return emptySet()
+        return try {
+            MediaStore.getExternalVolumeNames(context)
+        } catch (_: RuntimeException) {
+            emptySet()
+        }
     }
 
     private fun generation(): String {

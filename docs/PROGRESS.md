@@ -373,6 +373,14 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: operator re-runs the gate. No user-facing change.
 - Operator: `.\gradlew.bat :android:local:testDebugUnitTest --tests "io.github.sirtypeofficial.nava.local.platform.MediaStoreMusicSourceTest" --console=plain` then `.\gradlew.bat check` and `.\gradlew.bat :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-17 — p42 NewApi on MediaStore volume names
+- Root cause: `MediaStore.getExternalVolumeNames` is API 29. The call sat in an if-expression whose condition was a local copy of `SDK_INT` (`api >= R`). Lint's NewApi check does not treat that copy as a version guard, so the call was checked against minSdk 26 and `:android:local:lintDebug` failed. Runtime was already API 30+; `volumesToQuery` still ignores reported names below 30.
+- Status: fixed in source. `:android:local:lintDebug` was blocked by the shell hook, so it was not re-run here.
+- Files: `android/local/.../MediaStoreMusicSource.kt` (`externalVolumeNames` uses a direct `SDK_INT` check, same shape as `generation()`).
+- Tests: no new unit test; the failure is lint, not scan behavior. `ScanPolicyTest` still covers `volumesToQuery`.
+- Open: operator re-runs the gate. No user-facing change.
+- Operator: `.\gradlew.bat :android:local:lintDebug --console=plain`
+
 ### 2026-11-17 — Vendored Superpowers process skills
 - Status: done.
 - Files: .cursor/skills/vendor/superpowers/{systematic-debugging,test-driven-development,verification-before-completion,writing-plans}, NOTICE.md, LICENSE (MIT); docs/SKILLS.md.
