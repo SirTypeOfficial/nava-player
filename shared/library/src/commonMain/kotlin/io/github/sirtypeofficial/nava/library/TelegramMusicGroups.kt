@@ -6,7 +6,9 @@ package io.github.sirtypeofficial.nava.library
 import io.github.sirtypeofficial.nava.database.StoredCopyRow
 import io.github.sirtypeofficial.nava.local.TelegramDownloadLocations
 import io.github.sirtypeofficial.nava.local.TelegramFolderKind
+import io.github.sirtypeofficial.nava.model.DisplayMetadataNormalizer
 import io.github.sirtypeofficial.nava.model.TextFold
+import io.github.sirtypeofficial.nava.model.UNKNOWN_CREDIT_BUCKET
 
 data class TelegramMusicGroup(
     val id: String,
@@ -84,8 +86,16 @@ internal fun StoredCopyRow.telegramGroupOf(
 ): TelegramPlacement? {
     if (sourceKind == "telegram" && !localCopyId.isNullOrBlank()) return null
     if (!isTelegramSource(sourceKind, displayPath, relativeFolder)) return null
-    val artist = artistDisplay.trim()
-    val album = albumDisplay?.trim().orEmpty()
+    val artist = if (artistDisplay == UNKNOWN_CREDIT_BUCKET) {
+        artistDisplay
+    } else {
+        DisplayMetadataNormalizer.clean(artistDisplay)
+    }
+    val album = if (albumDisplay == UNKNOWN_CREDIT_BUCKET) {
+        albumDisplay.orEmpty()
+    } else {
+        DisplayMetadataNormalizer.clean(albumDisplay.orEmpty())
+    }
     val groupId = "artist:${TextFold.fold(artist)}/album:${TextFold.fold(album)}"
     val chat = chatId ?: links[this.id]
     val chatLabel = chat?.let { titles[it]?.trim().orEmpty() }.orEmpty()

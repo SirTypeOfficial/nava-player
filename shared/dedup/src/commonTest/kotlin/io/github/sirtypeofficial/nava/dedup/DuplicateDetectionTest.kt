@@ -434,6 +434,31 @@ class DuplicateDetectionTest {
     }
 
     @Test
+    fun promoJunkUsesTheSameDuplicateKey() {
+        val result = detect(
+            input(
+                copy(
+                    "a",
+                    title = "Night :::Myteh-Song.biz::",
+                    artists = listOf("Ada |@musicstar2|"),
+                    album = "Hits [BargMusic18.Com - BargMusic.Com]",
+                    duration = 180_000,
+                    size = 8_000,
+                ),
+                copy(
+                    "b",
+                    title = "Night",
+                    artists = listOf("@AHNGE_SISTEMI تلگرام Ada"),
+                    album = "Hits",
+                    duration = 180_000,
+                    size = 9_000,
+                ),
+            ),
+        )
+        assertEquals(setOf("a", "b"), result.clusters.single().memberIds.toSet())
+    }
+
+    @Test
     fun blankTitleUsesFileNameStem() {
         val fromFile = copy("a", title = "", fileName = "Song.mp3")
         val titled = copy("b", title = "Song")

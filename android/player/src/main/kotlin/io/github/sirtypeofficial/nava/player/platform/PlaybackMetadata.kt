@@ -8,7 +8,8 @@ package io.github.sirtypeofficial.nava.player.platform
 import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
-import io.github.sirtypeofficial.nava.model.mediaCreditOrNull
+import io.github.sirtypeofficial.nava.model.DisplayMetadataNormalizer
+import io.github.sirtypeofficial.nava.model.UNKNOWN_CREDIT_BUCKET
 
 data class PlaybackMetadata(
     val title: String?,
@@ -25,10 +26,15 @@ data class PlaybackMetadata(
  */
 fun playbackTitle(title: String?, uri: String?, mediaId: String): String {
     val named = title?.trim().orEmpty()
-    if (named.isNotEmpty() && named != mediaId) return named
+    if (named.isNotEmpty() && named != mediaId) {
+        val cleaned = DisplayMetadataNormalizer.clean(named)
+        if (cleaned.isNotEmpty() && cleaned != mediaId) return cleaned
+    }
     val file = fileStemFromUri(uri)
-    if (file.isNotEmpty() && file != mediaId) return file
-    return ""
+    if (file.isEmpty() || file == mediaId) return ""
+    val parsed = DisplayMetadataNormalizer.fileCredit(file).title
+    if (parsed.isNotEmpty() && parsed != mediaId) return parsed
+    return file
 }
 
 fun fileStemFromUri(uri: String?): String {
@@ -45,8 +51,9 @@ fun ClientItem.toPlaybackItem(
     unknownAlbum: String = "Unknown album",
 ): MediaItem {
     val display = playbackTitle(title, uri, mediaId)
-    val artistName = mediaCreditOrNull(artist) ?: unknownArtist
-    val albumName = mediaCreditOrNull(albumTitle) ?: unknownAlbum
+    val shown = DisplayMetadataNormalizer.present(title, artist, albumTitle, fileStemFromUri(uri))
+    val artistName = shown.artist.takeIf { it.isNotBlank() && it != UNKNOWN_CREDIT_BUCKET } ?: unknownArtist
+    val albumName = shown.album.takeIf { it.isNotBlank() && it != UNKNOWN_CREDIT_BUCKET } ?: unknownAlbum
     val metadata = MediaMetadata.Builder()
         .setTitle(display)
         .setDisplayTitle(display)
@@ -54,7 +61,7 @@ fun ClientItem.toPlaybackItem(
         .setArtist(artistName)
         .setAlbumTitle(albumName)
         .apply {
-            mediaCreditOrNull(albumArtist)?.let { setAlbumArtist(it) }
+            DisplayMetadataNormalizer.clean(albumArtist).takeIf { it.isNotBlank() }?.let { setAlbumArtist(it) }
             if (durationMs != null && durationMs > 0L) setDurationMs(durationMs)
             artworkUri?.takeIf { it.isNotBlank() }?.let { setArtworkUri(Uri.parse(it)) }
         }

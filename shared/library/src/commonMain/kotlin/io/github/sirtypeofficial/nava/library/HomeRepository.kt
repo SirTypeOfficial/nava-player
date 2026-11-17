@@ -9,6 +9,8 @@ import io.github.sirtypeofficial.nava.database.PinnedFolderDao
 import io.github.sirtypeofficial.nava.database.PlayStatsEntity
 import io.github.sirtypeofficial.nava.database.PlaylistDao
 import io.github.sirtypeofficial.nava.database.StoredCopyRow
+import io.github.sirtypeofficial.nava.model.DisplayMetadataNormalizer
+import io.github.sirtypeofficial.nava.model.UNKNOWN_CREDIT_BUCKET
 import io.github.sirtypeofficial.nava.model.mediaCreditOrNull
 import kotlinx.coroutines.flow.first
 
@@ -43,8 +45,8 @@ class HomeRepositoryImpl(
             if (hidden.isNotEmpty() && row.id !in visibleAlbums) return@mapNotNull null
             HomeAlbum(
                 id = row.id,
-                title = row.title,
-                artistName = row.artistName,
+                title = displayCredit(row.title),
+                artistName = row.artistName?.let(::displayCredit)?.ifEmpty { null },
                 mediaStoreAlbumId = row.mediaStoreAlbumId,
             )
         }
@@ -88,6 +90,11 @@ class HomeRepositoryImpl(
     }
 }
 
+private fun displayCredit(raw: String): String {
+    if (raw == UNKNOWN_CREDIT_BUCKET) return raw
+    return DisplayMetadataNormalizer.clean(raw)
+}
+
 private fun StoredCopyRow.toHomeTrack(
     artistOf: Map<String, String>,
     stats: Map<String, PlayStatsEntity>,
@@ -96,14 +103,23 @@ private fun StoredCopyRow.toHomeTrack(
     val cluster = clusterId ?: id
     val stat = stats[cluster]
     val favorite = favorites[cluster]
+    val shown = DisplayMetadataNormalizer.present(title, artistDisplay, albumDisplay, displayPath)
     return HomeTrack(
         copyId = id,
         clusterKey = cluster,
-        title = title,
-        artistName = mediaCreditOrNull(artistDisplay).orEmpty(),
+        title = shown.title,
+        artistName = if (artistDisplay == UNKNOWN_CREDIT_BUCKET) {
+            UNKNOWN_CREDIT_BUCKET
+        } else {
+            mediaCreditOrNull(shown.artist).orEmpty()
+        },
         artistId = artistOf[id],
         albumId = albumId,
-        albumTitle = mediaCreditOrNull(albumDisplay),
+        albumTitle = if (albumDisplay == UNKNOWN_CREDIT_BUCKET) {
+            UNKNOWN_CREDIT_BUCKET
+        } else {
+            shown.album.ifBlank { null }
+        },
         genre = null,
         addedAtMs = addedAtMs,
         playCount = stat?.playCount ?: 0,

@@ -15,6 +15,8 @@ Artists, Albums, and Playlists open the matching library tab. Folders switches t
 
 Results stay grouped under bold Songs, Artists, and Albums headers. Song rows use the shared artwork loader: embedded picture from the media id, then the album-art content URI, then the note placeholder. Thumbnails are requested at 192 px and cached by media id and album id.
 
+Matching uses the same cleaned title, artist, and album as the lists. A domain, @handle, or Telegram ad in the tag is not part of the match. Arabic ي and ك match Persian ی and ک. The stored tag is not changed.
+
 ## Tests
 
 - `SearchBrowseTest` — genre tile, palette index, label color.

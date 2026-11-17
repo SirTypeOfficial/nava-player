@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Song titles, artists, and albums hide promo text such as site names, @handles, and Telegram ads in lists, Now Playing, the queue, and the notification. Search and duplicate matching use that cleaned text. The file and its stored tags stay as they are. English and Persian letter forms (ي/ی and ك/ک) share one spelling on screen.
 - A large library shows the first saved songs while the rest of the scan continues. Unchanged files are not read again, and a file that cannot be hashed does not make the next launch scan forever. The first launch still asks for music access before Home; if that stays off, Home and Library keep the Allow banner.
 
 ### Fixed

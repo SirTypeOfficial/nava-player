@@ -7,6 +7,7 @@ import androidx.paging.Pager
 import androidx.paging.PagingData
 import androidx.paging.map
 import io.github.sirtypeofficial.nava.database.PlaylistDao
+import io.github.sirtypeofficial.nava.model.DisplayMetadataNormalizer
 import io.github.sirtypeofficial.nava.database.PlaylistEntity
 import io.github.sirtypeofficial.nava.database.PlaylistEntryEntity
 import io.github.sirtypeofficial.nava.database.PlaylistEntryRow
@@ -202,7 +203,8 @@ class PlaylistRepositoryImpl(
             M3uCopy(
                 copyId = entry.copyId,
                 clusterKey = entry.clusterKey,
-                title = copy?.title ?: entry.locator,
+                title = DisplayMetadataNormalizer.present(copy?.title, null, null, copy?.path).title
+                    .ifBlank { entry.locator },
                 durationMs = copy?.durationMs ?: 0L,
                 location = entry.locator,
             )
