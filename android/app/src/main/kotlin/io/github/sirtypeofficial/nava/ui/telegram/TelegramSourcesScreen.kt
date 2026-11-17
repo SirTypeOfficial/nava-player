@@ -123,7 +123,7 @@ fun TelegramSourcesList(
         if (!state.loading && !state.error) shown.forEach { row ->
             val title = row.title.ifBlank { stringResource(R.string.telegram_chat_untitled) }
             val toggle = stringResource(R.string.telegram_source_toggle, title)
-            val toggleState = stringResource(if (row.selected) R.string.state_on else R.string.state_off)
+            val toggleState = stringResource(if (row.selected) R.string.a11y_state_on else R.string.a11y_state_off)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

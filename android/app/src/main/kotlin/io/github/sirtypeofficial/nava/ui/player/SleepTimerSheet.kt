@@ -191,7 +191,7 @@ internal fun SleepTimerSheet(
                     )
                 }
                 val fadeLabel = stringResource(R.string.sleep_fade)
-                val fadeState = stringResource(if (fadeOn) R.string.state_on else R.string.state_off)
+                val fadeState = stringResource(if (fadeOn) R.string.a11y_state_on else R.string.a11y_state_off)
                 Switch(
                     checked = fadeOn,
                     onCheckedChange = actions.setFade,

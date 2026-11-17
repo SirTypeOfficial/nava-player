@@ -317,8 +317,8 @@ internal fun QueuePills(
     onAutoplay: (Boolean) -> Unit,
     onStopAtEnd: (Boolean) -> Unit,
 ) {
-    val on = stringResource(R.string.state_on)
-    val off = stringResource(R.string.state_off)
+    val on = stringResource(R.string.a11y_state_on)
+    val off = stringResource(R.string.a11y_state_off)
     val repeatLabel = stringResource(repeatLabel(repeat))
     FlowRow(
         modifier = Modifier.fillMaxWidth().padding(horizontal = NavaSpacing.sm, vertical = NavaSpacing.xs),

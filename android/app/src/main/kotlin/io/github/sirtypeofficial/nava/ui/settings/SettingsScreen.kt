@@ -666,7 +666,7 @@ private fun appearanceSummary(state: SettingsUiState): String {
 
 @Composable
 private fun privacySummary(state: SettingsUiState): String = if (state.crashReportsAvailable) {
-    val value = stringResource(if (state.crashReportsEnabled) R.string.state_on else R.string.state_off)
+    val value = stringResource(if (state.crashReportsEnabled) R.string.a11y_state_on else R.string.a11y_state_off)
     stringResource(R.string.settings_crash_summary, value)
 } else {
     stringResource(R.string.settings_privacy_summary)

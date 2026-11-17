@@ -772,7 +772,7 @@ private fun TransportRow(
     val playLabel = stringResource(R.string.action_play)
     val pauseLabel = stringResource(R.string.action_pause)
     val repeatLabel = stringResource(repeatText(state.repeat))
-    val shuffleState = stringResource(if (state.shuffle) R.string.state_on else R.string.state_off)
+    val shuffleState = stringResource(if (state.shuffle) R.string.a11y_state_on else R.string.a11y_state_off)
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
