@@ -14,6 +14,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -22,17 +23,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.sirtypeofficial.nava.database.NavaDatabase
+import io.github.sirtypeofficial.nava.designsystem.NavaCornerScale
+import io.github.sirtypeofficial.nava.designsystem.NavaGlassIntensity
 import io.github.sirtypeofficial.nava.designsystem.NavaTheme
+import io.github.sirtypeofficial.nava.designsystem.ResolvedTheme
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSettings
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
+import io.github.sirtypeofficial.nava.designsystem.resolveTheme
 import androidx.lifecycle.lifecycleScope
 import io.github.sirtypeofficial.nava.library.PlaybackCatalog
 import io.github.sirtypeofficial.nava.library.parsePlaybackLink
 import io.github.sirtypeofficial.nava.library.resolvePlaybackLink
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
 import io.github.sirtypeofficial.nava.player.platform.EXTRA_OPEN_NOW_PLAYING
+import io.github.sirtypeofficial.nava.player.platform.requestNowPlayingWidgetRefresh
 import io.github.sirtypeofficial.nava.shortcuts.ShortcutLaunch
 import io.github.sirtypeofficial.nava.settings.ReduceMotionMode
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
@@ -68,23 +74,37 @@ class MainActivity : ComponentActivity() {
             val source by settingsRepository.themeSource.collectAsStateWithLifecycle(
                 ThemeSource.Preset(ThemePreset.Nava.id),
             )
+            val presetId by settingsRepository.themePresetId.collectAsStateWithLifecycle(ThemePreset.Nava.id)
+            val corner by settingsRepository.cornerScale.collectAsStateWithLifecycle(NavaCornerScale.DEFAULT)
+            val glass by settingsRepository.glassIntensity.collectAsStateWithLifecycle(NavaGlassIntensity.DEFAULT)
             val reduceMode by settingsRepository.reduceMotion.collectAsStateWithLifecycle(
                 ReduceMotionMode.FollowSystem,
             )
             val animatorScale = animatorDurationScale(LocalContext.current.contentResolver)
-            val dark = when (mode) {
-                ThemeMode.Dark -> true
-                ThemeMode.Light -> false
-                ThemeMode.System -> isSystemInDarkTheme()
+            val context = LocalContext.current
+            val dynamicAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            val theme = ThemeSettings(
+                mode = mode,
+                amoled = amoled,
+                source = source,
+                cornerScale = corner,
+                glassIntensity = glass,
+                reduceMotion = resolveReduceMotion(reduceMode, animatorScale),
+            )
+            val resolved = resolveTheme(
+                settings = theme,
+                dynamicColorAvailable = dynamicAvailable,
+                systemInDarkTheme = isSystemInDarkTheme(),
+                rememberedPresetId = presetId,
+            )
+            LaunchedEffect(resolved, corner, glass) {
+                context.requestNowPlayingWidgetRefresh()
             }
             NavaTheme(
-                settings = ThemeSettings(
-                    mode = mode,
-                    amoled = amoled,
-                    source = source,
-                    reduceMotion = resolveReduceMotion(reduceMode, animatorScale),
-                ),
-                dynamicScheme = dynamicSchemeOrNull(source, dark),
+                settings = theme,
+                dynamicScheme = dynamicSchemeFor(resolved, dynamicAvailable),
+                dynamicColorAvailable = dynamicAvailable,
+                rememberedPresetId = presetId,
             ) {
                 if (databaseReady) {
                     NavaApp(
@@ -127,9 +147,9 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun dynamicSchemeOrNull(source: ThemeSource, dark: Boolean) =
-    if (source is ThemeSource.Dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        platformDynamicScheme(LocalContext.current, dark)
+private fun dynamicSchemeFor(resolved: ResolvedTheme, available: Boolean) =
+    if (resolved.source is ThemeSource.Dynamic && available && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        platformDynamicScheme(LocalContext.current, resolved.dark)
     } else {
         null
     }

@@ -3,6 +3,8 @@
 
 package io.github.sirtypeofficial.nava.ui.settings
 
+import io.github.sirtypeofficial.nava.designsystem.NavaCornerScale
+import io.github.sirtypeofficial.nava.designsystem.NavaGlassIntensity
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
@@ -35,21 +37,30 @@ class SettingsViewModelTest {
         assertEquals(ThemeSource.Preset(ThemePreset.Nava.id), viewModel.state.value.themeSource)
         assertEquals(true, viewModel.state.value.artworkColors)
         assertEquals(0.6f, viewModel.state.value.artworkBlur, 0.001f)
+        assertEquals(NavaCornerScale.DEFAULT, viewModel.state.value.cornerScale)
+        assertEquals(NavaGlassIntensity.DEFAULT, viewModel.state.value.glassIntensity)
         assertEquals(ReduceMotionMode.FollowSystem, viewModel.state.value.reduceMotion)
 
-        viewModel.setThemeMode(ThemeMode.Dark)
         viewModel.setAmoled(true)
+        advanceUntilIdle()
+        assertEquals(true, viewModel.state.value.amoled)
+
+        viewModel.setDisplayedThemeMode(ThemeMode.Amoled)
         viewModel.setThemeSource(ThemeSource.Accent(0xFF6750A4.toInt()))
         viewModel.setArtworkColors(false)
         viewModel.setArtworkBlur(0.25f)
+        viewModel.setCornerScale(NavaCornerScale.COMPACT)
+        viewModel.setGlassIntensity(0.2f)
         viewModel.setReduceMotion(ReduceMotionMode.Off)
         advanceUntilIdle()
 
-        assertEquals(ThemeMode.Dark, viewModel.state.value.themeMode)
+        assertEquals(ThemeMode.Amoled, viewModel.state.value.themeMode)
         assertEquals(true, viewModel.state.value.amoled)
         assertEquals(ThemeSource.Accent(0xFF6750A4.toInt()), viewModel.state.value.themeSource)
         assertEquals(false, viewModel.state.value.artworkColors)
         assertEquals(0.25f, viewModel.state.value.artworkBlur, 0.001f)
+        assertEquals(NavaCornerScale.COMPACT, viewModel.state.value.cornerScale)
+        assertEquals(0.2f, viewModel.state.value.glassIntensity)
         assertEquals(ReduceMotionMode.Off, viewModel.state.value.reduceMotion)
         viewModel.setArtworkColors(true)
         advanceUntilIdle()

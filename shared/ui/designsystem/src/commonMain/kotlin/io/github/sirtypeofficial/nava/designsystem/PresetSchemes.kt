@@ -309,12 +309,14 @@ fun builtInSchemes(): List<Pair<String, ColorScheme>> {
             "${preset.id}-amoled" to buildColorScheme(source, dark = true, amoled = true),
         )
     }
-    val accent = ThemeSource.Accent(ThemeAccentSwatches.first())
-    val accents = listOf(
-        "accent-light" to buildColorScheme(accent, dark = false, amoled = false),
-        "accent-dark" to buildColorScheme(accent, dark = true, amoled = false),
-        "accent-amoled" to buildColorScheme(accent, dark = true, amoled = true),
-    )
+    val accents = ThemeAccents.flatMap { swatch ->
+        val source = ThemeSource.Accent(swatch.argb)
+        listOf(
+            "accent-${swatch.name}-light" to buildColorScheme(source, dark = false, amoled = false),
+            "accent-${swatch.name}-dark" to buildColorScheme(source, dark = true, amoled = false),
+            "accent-${swatch.name}-amoled" to buildColorScheme(source, dark = true, amoled = true),
+        )
+    }
     return presets + accents
 }
 

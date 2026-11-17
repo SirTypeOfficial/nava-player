@@ -41,14 +41,17 @@ val LocalNavaRadius = staticCompositionLocalOf { NavaRadius }
 fun NavaTheme(
     settings: ThemeSettings = ThemeSettings(),
     dynamicScheme: ColorScheme? = null,
+    dynamicColorAvailable: Boolean = dynamicScheme != null,
+    rememberedPresetId: String = ThemePreset.Nava.id,
     content: @Composable () -> Unit,
 ) {
-    val dark = when (settings.mode) {
-        ThemeMode.Dark -> true
-        ThemeMode.Light -> false
-        ThemeMode.System -> isSystemInDarkTheme()
-    }
-    val scheme = buildColorScheme(settings.source, dark, settings.amoled, dynamicScheme)
+    val resolved = resolveTheme(
+        settings = settings,
+        dynamicColorAvailable = dynamicColorAvailable,
+        systemInDarkTheme = isSystemInDarkTheme(),
+        rememberedPresetId = rememberedPresetId,
+    )
+    val scheme = buildColorScheme(resolved.source, resolved.dark, resolved.amoled, dynamicScheme)
     CompositionLocalProvider(
         LocalNavaSpacing provides NavaSpacing,
         LocalNavaRadius provides NavaRadius,
