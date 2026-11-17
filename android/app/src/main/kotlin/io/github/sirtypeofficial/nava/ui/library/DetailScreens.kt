@@ -45,7 +45,8 @@ import io.github.sirtypeofficial.nava.ui.components.DetailTopBar
 import io.github.sirtypeofficial.nava.ui.components.RoundPlayShuffle
 import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
-import io.github.sirtypeofficial.nava.ui.playlist.LibrarySongMenu
+import io.github.sirtypeofficial.nava.ui.components.TrackMenuButton
+import io.github.sirtypeofficial.nava.ui.playlist.rememberLibraryTrackOpen
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
 import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
@@ -169,6 +170,11 @@ private fun AlbumBody(
                     }
                 }
                 itemsIndexed(state.tracks, key = { _, row -> row.copy.id.value }, contentType = { _, _ -> "song" }) { index, row ->
+                    val openSong = rememberLibraryTrackOpen(
+                        row = row,
+                        onPlayNext = { onPlayNext(index) },
+                        onAddToQueue = { onAddToQueue(index) },
+                    )
                     TrackRow(
                         title = row.copy.title.ifBlank { stringResource(R.string.unknown_title) },
                         artist = creditLabel(
@@ -182,13 +188,8 @@ private fun AlbumBody(
                         mediaStoreId = row.mediaStoreId,
                         sourceLabel = trackSourceLabel(row.copy.source, row.documentUri),
                         onClick = { onPlayFrom(index) },
-                        trailing = {
-                            LibrarySongMenu(
-                                row = row,
-                                onPlayNext = { onPlayNext(index) },
-                                onAddToQueue = { onAddToQueue(index) },
-                            )
-                        },
+                        onLongClick = openSong,
+                        trailing = { TrackMenuButton(openSong) },
                     )
                 }
             }
@@ -333,6 +334,11 @@ private fun ArtistBody(
                     )
                 }
                 itemsIndexed(state.tracks, key = { _, row -> row.copy.id.value }, contentType = { _, _ -> "song" }) { index, row ->
+                    val openSong = rememberLibraryTrackOpen(
+                        row = row,
+                        onPlayNext = { onPlayNext(index) },
+                        onAddToQueue = { onAddToQueue(index) },
+                    )
                     TrackRow(
                         title = row.copy.title.ifBlank { stringResource(R.string.unknown_title) },
                         artist = creditLabel(
@@ -345,13 +351,8 @@ private fun ArtistBody(
                         mediaStoreId = row.mediaStoreId,
                         sourceLabel = trackSourceLabel(row.copy.source, row.documentUri),
                         onClick = { onPlayFrom(index) },
-                        trailing = {
-                            LibrarySongMenu(
-                                row = row,
-                                onPlayNext = { onPlayNext(index) },
-                                onAddToQueue = { onAddToQueue(index) },
-                            )
-                        },
+                        onLongClick = openSong,
+                        trailing = { TrackMenuButton(openSong) },
                     )
                 }
             }

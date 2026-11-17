@@ -11,6 +11,7 @@ import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.library.PlaylistRepository
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.LibraryRow
+import io.github.sirtypeofficial.nava.model.AudioCodec
 import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.model.userMessageKey
 import io.github.sirtypeofficial.nava.player.PlayerController
@@ -54,6 +55,17 @@ data class QueueItemUi(
     val artist: String,
     val current: Boolean,
     val userQueued: Boolean,
+    val sourceKind: SourceKind = SourceKind.MediaStore,
+    val mediaStoreAlbumId: Long? = null,
+    val mediaStoreId: Long? = null,
+    val documentUri: String? = null,
+    val albumLibraryId: String? = null,
+    val artistLibraryId: String? = null,
+    val folder: String = "",
+    val codec: AudioCodec = AudioCodec.Unknown,
+    val bitrateBps: Int? = null,
+    val sizeBytes: Long? = null,
+    val location: String = "",
 )
 
 data class NowPlayingUiState(
@@ -476,6 +488,17 @@ class NowPlayingViewModel(
                     artist = song?.copy?.artists?.joinToString().orEmpty(),
                     current = itemIndex == index,
                     userQueued = entry.origin == QueueOrigin.UserQueue,
+                    sourceKind = song?.copy?.source ?: SourceKind.MediaStore,
+                    mediaStoreAlbumId = song?.mediaStoreAlbumId,
+                    mediaStoreId = song?.mediaStoreId,
+                    documentUri = song?.documentUri,
+                    albumLibraryId = song?.albumLibraryId,
+                    artistLibraryId = song?.artistLibraryId,
+                    folder = song?.folder.orEmpty(),
+                    codec = song?.copy?.codec ?: AudioCodec.Unknown,
+                    bitrateBps = song?.copy?.bitrateBps,
+                    sizeBytes = song?.copy?.sizeBytes,
+                    location = song?.locatorSummary.orEmpty(),
                 )
             },
         )

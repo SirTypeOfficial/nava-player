@@ -8,7 +8,7 @@ Decide which track plays after the current one, let the user insert tracks witho
 
 ## Screens
 
-- Queue sheet (S15)
+- Queue sheet (S15). Each queue row opens the track context sheet. Remove, Move up, and Move down are on that sheet only when it was opened from the queue.
 - Now Playing overflow (S14) and the mini player
 - Playback settings (the full settings surface is 0.8; the next-up rule and sort are available from the queue sheet in 0.5)
 

@@ -64,7 +64,6 @@ class LibraryFoldersPagingTest {
                     onSort = {},
                     onFolderSort = {},
                     onTelegramOnly = {},
-                    onHideSong = {},
                     onHideFolder = { _, _ -> },
                     folders = folders,
                     onFolder = {},

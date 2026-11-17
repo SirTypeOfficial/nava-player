@@ -233,7 +233,8 @@ interface LibraryRepository {
     suspend fun retainExternalSources(prefix: String, keepSourceIds: Set<String>)
     fun observeHidden(): Flow<List<HiddenItem>>
     suspend fun hideFolder(path: String, label: String)
-    suspend fun hideSong(copyId: String, mediaStoreId: Long?, label: String)
+    /** @return the hidden-item key, or empty when nothing was stored. */
+    suspend fun hideSong(copyId: String, mediaStoreId: Long?, label: String): String
     suspend fun unhide(kind: String, key: String)
     suspend fun unhideAll()
     suspend fun hiddenCopyIds(): Set<String>
@@ -701,22 +702,24 @@ class LibraryRepositoryImpl(
         )
     }
 
-    override suspend fun hideSong(copyId: String, mediaStoreId: Long?, label: String) {
+    override suspend fun hideSong(copyId: String, mediaStoreId: Long?, label: String): String {
         val telegram = dao.telegramAudio(copyId)
         val local = dao.localAudio(copyId)
+        val key = songHiddenKey(
+            mediaStoreId ?: local?.mediaStoreId,
+            telegram?.remoteUniqueId,
+            local?.documentUri,
+            copyId,
+        )
         dao.insertHidden(
             HiddenItemEntity(
                 kind = HIDDEN_KIND_SONG,
-                key = songHiddenKey(
-                    mediaStoreId ?: local?.mediaStoreId,
-                    telegram?.remoteUniqueId,
-                    local?.documentUri,
-                    copyId,
-                ),
+                key = key,
                 label = label.ifBlank { copyId },
                 createdAtMs = System.currentTimeMillis(),
             ),
         )
+        return key
     }
 
     override suspend fun unhide(kind: String, key: String) {

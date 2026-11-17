@@ -90,6 +90,8 @@ sealed interface HomeItem {
         val subtitle: String,
         val mediaStoreAlbumId: Long?,
         val telegram: Boolean,
+        val albumLibraryId: String? = null,
+        val artistLibraryId: String? = null,
     ) : HomeItem
 
     data class Album(
@@ -414,6 +416,8 @@ private fun HomeTrack.toItem(): HomeItem.Track = HomeItem.Track(
     subtitle = artistName,
     mediaStoreAlbumId = mediaStoreAlbumId.artwork(),
     telegram = telegram,
+    albumLibraryId = albumId,
+    artistLibraryId = artistId,
 )
 
 private fun HomeItem.artworkId(): Long? = when (this) {

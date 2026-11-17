@@ -54,6 +54,8 @@ import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
+import io.github.sirtypeofficial.nava.model.SourceKind
+import io.github.sirtypeofficial.nava.library.FavoriteSource
 import io.github.sirtypeofficial.nava.ui.components.AdaptiveHeader
 import io.github.sirtypeofficial.nava.ui.components.DetailTopBar
 import io.github.sirtypeofficial.nava.ui.components.ReorderableLazyList
@@ -61,8 +63,14 @@ import io.github.sirtypeofficial.nava.ui.components.RoundPlayShuffle
 import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
 import io.github.sirtypeofficial.nava.ui.components.detailTitleVisible
+import io.github.sirtypeofficial.nava.ui.components.TrackContextExtra
+import io.github.sirtypeofficial.nava.ui.components.TrackFileFacts
+import io.github.sirtypeofficial.nava.ui.components.TrackMenuButton
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
+import io.github.sirtypeofficial.nava.ui.components.TrackRowKind
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
+import io.github.sirtypeofficial.nava.ui.components.rememberTrackOpen
+import io.github.sirtypeofficial.nava.ui.components.trackContextRequest
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -357,6 +365,35 @@ private fun PlaylistSongRow(
     onMoveDown: () -> Unit,
     onRemove: () -> Unit,
 ) {
+    val actions = LocalSongActions.current
+    val telegram = song.source == FavoriteSource.Telegram
+    val moveUp = stringResource(R.string.action_move_up)
+    val moveDown = stringResource(R.string.action_move_down)
+    val remove = stringResource(R.string.action_remove_from_playlist)
+    val extras = buildList {
+        if (dragHandle != null) {
+            add(TrackContextExtra(moveUp, enabled = index > 0, onClick = onMoveUp))
+            add(TrackContextExtra(moveDown, enabled = index < lastIndex, onClick = onMoveDown))
+        }
+        if (allowRemove) add(TrackContextExtra(remove, onClick = onRemove))
+    }
+    val openSong = rememberTrackOpen(
+        trackContextRequest(
+            title = song.title,
+            artist = "",
+            copyId = song.copyId,
+            kind = if (telegram) TrackRowKind.TelegramRemote else TrackRowKind.Local,
+            favorite = actions?.isFavorite(song.clusterKey) == true,
+            onPlayNext = onPlayNext,
+            onAddToQueue = onAddToQueue,
+            mediaStoreAlbumId = song.mediaStoreAlbumId,
+            mediaStoreId = song.mediaStoreId,
+            file = TrackFileFacts(source = if (telegram) SourceKind.Telegram else SourceKind.MediaStore),
+            onAddToPlaylist = actions?.let { controller -> { controller.open(CopyId(song.copyId)) } },
+            onFavorite = actions?.let { controller -> { controller.toggle(song.clusterKey, song.source) } },
+            extras = extras,
+        ),
+    )
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (dragHandle != null) {
             Icon(
@@ -371,47 +408,11 @@ private fun PlaylistSongRow(
             artist = "",
             durationMs = song.durationMs,
             onClick = onPlay,
+            onLongClick = openSong,
             modifier = Modifier.weight(1f),
             albumId = song.mediaStoreAlbumId,
             mediaStoreId = song.mediaStoreId,
-            trailing = {
-                LibrarySongMenu(
-                    clusterKey = song.clusterKey,
-                    copyId = CopyId(song.copyId),
-                    source = song.source,
-                    onPlayNext = onPlayNext,
-                    onAddToQueue = onAddToQueue,
-                    extra = { dismiss ->
-                        if (dragHandle != null) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_move_up)) },
-                                enabled = index > 0,
-                                onClick = {
-                                    dismiss()
-                                    onMoveUp()
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_move_down)) },
-                                enabled = index < lastIndex,
-                                onClick = {
-                                    dismiss()
-                                    onMoveDown()
-                                },
-                            )
-                        }
-                        if (allowRemove) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_remove_from_playlist)) },
-                                onClick = {
-                                    dismiss()
-                                    onRemove()
-                                },
-                            )
-                        }
-                    },
-                )
-            },
+            trailing = { TrackMenuButton(openSong) },
         )
     }
 }

@@ -10,6 +10,8 @@ import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import android.provider.Settings
+import androidx.core.content.FileProvider
+import java.io.File
 
 /**
  * Opens the system media output switcher. androidx.mediarouter is not on the classpath,
@@ -26,13 +28,27 @@ fun Context.openAudioOutput() {
 }
 
 fun Context.shareLocalTrack(mediaStoreId: Long?, documentUri: String?) {
-    val uri = localTrackUri(mediaStoreId, documentUri) ?: return
+    shareTrack(mediaStoreId, documentUri, filePath = null)
+}
+
+fun Context.shareTrack(mediaStoreId: Long?, documentUri: String?, filePath: String?) {
+    val uri = localTrackUri(mediaStoreId, documentUri) ?: fileProviderUri(this, filePath) ?: return
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "audio/*"
         putExtra(Intent.EXTRA_STREAM, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     runCatching { startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+private fun fileProviderUri(context: Context, filePath: String?): Uri? {
+    val path = filePath?.trim().orEmpty()
+    if (!path.startsWith("/")) return null
+    val file = File(path)
+    if (!file.isFile) return null
+    return runCatching {
+        FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+    }.getOrNull()
 }
 
 private fun localTrackUri(mediaStoreId: Long?, documentUri: String?): Uri? = when {

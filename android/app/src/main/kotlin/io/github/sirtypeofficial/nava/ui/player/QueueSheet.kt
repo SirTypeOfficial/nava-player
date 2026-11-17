@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,9 +56,15 @@ import io.github.sirtypeofficial.nava.player.RepeatMode
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.ui.components.ReorderableLazyList
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
+import io.github.sirtypeofficial.nava.ui.components.TrackFileFacts
+import io.github.sirtypeofficial.nava.ui.components.TrackMenuButton
+import io.github.sirtypeofficial.nava.ui.components.TrackRowKind
+import io.github.sirtypeofficial.nava.ui.components.rememberTrackOpen
+import io.github.sirtypeofficial.nava.ui.components.trackContextRequest
+import io.github.sirtypeofficial.nava.ui.components.trackRowKind
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import io.github.sirtypeofficial.nava.ui.library.creditLabel
-import io.github.sirtypeofficial.nava.ui.playlist.LibrarySongMenu
+import io.github.sirtypeofficial.nava.ui.playlist.LocalSongActions
 import java.util.concurrent.atomic.AtomicBoolean
 
 @Composable
@@ -228,38 +233,45 @@ private fun QueueRow(
                         )
                     }
                 }
-                LibrarySongMenu(
-                    clusterKey = item.clusterKey,
-                    copyId = CopyId(item.copyId),
-                    source = item.source,
-                    onPlayNext = { onPlayNext(item.index) },
-                    onAddToQueue = { onAddToQueue(item.index) },
-                    extra = { dismiss ->
-                        DropdownMenuItem(
-                            text = { Text(moveUp) },
-                            enabled = item.index > 0,
-                            onClick = {
-                                dismiss()
-                                onMove(item.index, item.index - 1)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(moveDown) },
-                            enabled = item.index < lastIndex,
-                            onClick = {
-                                dismiss()
-                                onMove(item.index, item.index + 1)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(remove) },
-                            onClick = {
-                                dismiss()
-                                onRemove(item.index)
-                            },
-                        )
-                    },
+                val actions = LocalSongActions.current
+                val kind = item.sourceKind.trackRowKind()
+                val openSong = rememberTrackOpen(
+                    trackContextRequest(
+                        title = item.title,
+                        artist = item.artist,
+                        copyId = item.copyId,
+                        kind = kind,
+                        favorite = actions?.isFavorite(item.clusterKey) == true,
+                        onPlayNext = { onPlayNext(item.index) },
+                        onAddToQueue = { onAddToQueue(item.index) },
+                        mediaStoreAlbumId = item.mediaStoreAlbumId,
+                        mediaStoreId = item.mediaStoreId,
+                        documentUri = item.documentUri,
+                        filePath = item.location.takeIf { kind != TrackRowKind.TelegramRemote && it.startsWith("/") },
+                        hasAlbum = !item.albumLibraryId.isNullOrBlank(),
+                        hasArtist = !item.artistLibraryId.isNullOrBlank(),
+                        fromQueue = true,
+                        canMoveUp = item.index > 0,
+                        canMoveDown = item.index < lastIndex,
+                        file = TrackFileFacts(
+                            codec = item.codec,
+                            bitrateBps = item.bitrateBps,
+                            sizeBytes = item.sizeBytes,
+                            location = item.location,
+                            locationIsChat = kind == TrackRowKind.TelegramRemote,
+                            source = item.sourceKind,
+                        ),
+                        albumLibraryId = item.albumLibraryId,
+                        artistLibraryId = item.artistLibraryId,
+                        folder = item.folder,
+                        onAddToPlaylist = actions?.let { controller -> { controller.open(CopyId(item.copyId)) } },
+                        onFavorite = actions?.let { controller -> { controller.toggle(item.clusterKey, item.source) } },
+                        onRemove = { onRemove(item.index) },
+                        onMoveUp = { onMove(item.index, item.index - 1) },
+                        onMoveDown = { onMove(item.index, item.index + 1) },
+                    ),
                 )
+                TrackMenuButton(openSong)
             }
         }
     }

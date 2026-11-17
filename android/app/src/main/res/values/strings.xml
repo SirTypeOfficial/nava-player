@@ -463,6 +463,23 @@
     <string name="settings_privacy_policy_web">Privacy policy on the web</string>
     <string name="settings_privacy_policy_body">Nava plays music that is already on this device and, if you sign in, audio from your Telegram account.\n\nThe library index, playlists, favorites, play history, and settings stay on this device. Nava does not upload them.\n\nTelegram uses the official TDLib library. You enter your own api_id and api_hash. Nava stores them encrypted on this device and does not bundle them. Traffic for Telegram goes only to Telegram.\n\nIf you choose Offline + online (LRCLIB) under Settings, Playback, and a song has no lyrics on the device, Nava sends the song title, artist, album, and duration to lrclib.net. The audio file is not sent. A result can be saved on this device. Offline only is the default and does not contact lrclib.net.\n\nThe Play store build can send crash reports through Firebase Crashlytics. That switch is off until you turn it on under Settings, Privacy. The build without Google libraries sends no crash reports. There are no ads, no analytics, and no account with Nava.\n\nQuestions go through the GitHub repository: https://github.com/SirTypeOfficial/nava-player</string>
     <string name="action_hide">Hide</string>
+    <!-- context: song context sheet, remove this song from the library -->
+    <string name="action_hide_from_library">Hide from library</string>
+    <!-- context: song context sheet, audio file details -->
+    <string name="action_file_info">File info</string>
+    <!-- context: song context sheet, open the folder that contains this song -->
+    <string name="action_go_to_folder">Go to folder</string>
+    <!-- context: snackbar action that restores a song just hidden -->
+    <string name="action_undo">Undo</string>
+    <string name="file_info_format">Format</string>
+    <string name="file_info_bitrate">Bitrate</string>
+    <string name="file_info_size">Size</string>
+    <string name="file_info_path">Path</string>
+    <string name="file_info_chat">Telegram chat</string>
+    <string name="file_info_source">Source</string>
+    <string name="file_info_unknown">Unknown</string>
+    <string name="file_info_kbps">%1$d kbps</string>
+    <string name="source_on_device">On this device</string>
     <string name="action_unhide">Unhide</string>
     <string name="action_unhide_all">Unhide all</string>
     <string name="snackbar_hidden">Hidden from the library</string>

@@ -82,7 +82,8 @@ import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
 import io.github.sirtypeofficial.nava.ui.library.creditLabel
 import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
-import io.github.sirtypeofficial.nava.ui.playlist.LibrarySongMenu
+import io.github.sirtypeofficial.nava.ui.components.TrackMenuButton
+import io.github.sirtypeofficial.nava.ui.playlist.rememberLibraryTrackOpen
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.components.songActionReporter
 import io.github.sirtypeofficial.nava.ui.shell.ApplyShellScroll
@@ -256,6 +257,11 @@ fun SearchScreen(
                         contentType = { _ -> "song" },
                     ) { index ->
                         val row = songs[index] ?: return@items
+                        val openSong = rememberLibraryTrackOpen(
+                            row = row,
+                            onPlayNext = { playNext(index) },
+                            onAddToQueue = { addToQueue(index) },
+                        )
                         TrackRow(
                             title = row.copy.title.ifBlank { stringResource(R.string.unknown_title) },
                             artist = creditLabel(
@@ -271,13 +277,8 @@ fun SearchScreen(
                                 onSubmit()
                                 onPlay(index)
                             },
-                            trailing = {
-                                LibrarySongMenu(
-                                    row = row,
-                                    onPlayNext = { playNext(index) },
-                                    onAddToQueue = { addToQueue(index) },
-                                )
-                            },
+                            onLongClick = openSong,
+                            trailing = { TrackMenuButton(openSong) },
                         )
                     }
                     if (songs.loadState.append is LoadState.Loading) {
