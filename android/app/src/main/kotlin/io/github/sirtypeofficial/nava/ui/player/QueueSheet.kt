@@ -38,6 +38,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.testTag
@@ -49,6 +50,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -195,9 +197,17 @@ private fun QueueRow(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = NavaSpacing.touch)
+                        .background(
+                            if (item.current) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+                            } else {
+                                Color.Transparent
+                            },
+                        )
                         .clickable { onJump(item.index) }
                         .semantics {
                             role = Role.Button
+                            if (item.current) selected = true
                             customActions = listOf(
                                 CustomAccessibilityAction(moveUp) {
                                     if (item.index <= 0) false else {

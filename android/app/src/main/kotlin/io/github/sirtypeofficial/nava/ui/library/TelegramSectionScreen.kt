@@ -67,9 +67,7 @@ import io.github.sirtypeofficial.nava.ui.components.AdaptiveHeader
 import io.github.sirtypeofficial.nava.ui.components.JumpToNowPlayingButton
 import io.github.sirtypeofficial.nava.ui.components.LocalPlayingArt
 import io.github.sirtypeofficial.nava.ui.components.ScrollToCopyEffect
-import io.github.sirtypeofficial.nava.ui.components.nowPlayingHighlight
 import io.github.sirtypeofficial.nava.ui.components.rememberCopyIndex
-import io.github.sirtypeofficial.nava.ui.components.rememberHeldHighlight
 import io.github.sirtypeofficial.nava.ui.components.reducedMotion
 import io.github.sirtypeofficial.nava.ui.components.DetailTopBar
 import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
@@ -202,10 +200,15 @@ fun TelegramGroupSongsRoute(
                     )
                 else -> {
                     val listState = rememberLazyListState()
-                    val held = rememberHeldHighlight(highlightCopyId)
+                    val playingId = LocalPlayingArt.current.copyId
                     val highlightIndex = rememberCopyIndex(highlightCopyId, viewModel::indexOfCopy)
-                    val playingIndex = rememberCopyIndex(LocalPlayingArt.current.copyId, viewModel::indexOfCopy)
-                    ScrollToCopyEffect(listState, highlightIndex, reducedMotion()) { songs.itemCount }
+                    val playingIndex = rememberCopyIndex(playingId, viewModel::indexOfCopy)
+                    ScrollToCopyEffect(
+                        listState,
+                        highlightIndex,
+                        reducedMotion(),
+                        highlightCopyId,
+                    ) { songs.itemCount }
                     val coverAlbum = songs.peek(0)?.mediaStoreAlbumId
                     AdaptiveHeader(albumId = coverAlbum) {
                         Text(
@@ -230,7 +233,7 @@ fun TelegramGroupSongsRoute(
                                 onAddToQueue = { viewModel.addToQueue(row.copy.id.value) },
                             )
                             TrackRow(
-                                modifier = Modifier.nowPlayingHighlight(held == row.copy.id.value),
+                                selected = row.copy.id.value == highlightCopyId || row.copy.id.value == playingId,
                                 title = row.copy.title.ifBlank { unknownTitle },
                                 artist = creditLabel(row.copy.artists.joinToString(), stringResource(R.string.credits_unknown), unknownArtist),
                                 durationMs = row.copy.durationMs,

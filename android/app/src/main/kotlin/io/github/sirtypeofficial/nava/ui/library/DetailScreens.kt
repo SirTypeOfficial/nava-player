@@ -131,7 +131,7 @@ private fun AlbumBody(
             else -> Box(Modifier.fillMaxSize()) {
                 val playingId = LocalPlayingArt.current.copyId
                 val contentIndex = state.tracks.indexOfFirst { it.copy.id.value == playingId }
-                val target = if (contentIndex < 0) null else contentIndex + 1
+                val target = if (contentIndex < 0) null else songIndexWithHeaders(contentIndex) { it == 0 }
                 LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                 item(key = "header", contentType = "header") {
                     AdaptiveHeader(albumId = state.mediaStoreAlbumId) {
@@ -185,6 +185,7 @@ private fun AlbumBody(
                         onAddToQueue = { onAddToQueue(index) },
                     )
                     TrackRow(
+                        selected = row.copy.id.value == playingId,
                         title = row.copy.title.ifBlank { stringResource(R.string.unknown_title) },
                         artist = creditLabel(
                             row.copy.artists.joinToString(),

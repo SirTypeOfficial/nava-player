@@ -602,6 +602,7 @@ private fun SongPagingList(
                     )
                 }
                 TrackRow(
+                    selected = row.copy.id.value == LocalPlayingArt.current.copyId,
                     title = row.copy.title.ifBlank { unknownTitle },
                     artist = creditLabel(row.copy.artists.joinToString(), unknownCredit, unknownArtist),
                     durationMs = row.copy.durationMs,

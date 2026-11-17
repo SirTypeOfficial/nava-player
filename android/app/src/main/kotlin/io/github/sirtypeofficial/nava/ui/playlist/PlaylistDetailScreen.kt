@@ -80,6 +80,7 @@ import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.components.rememberTrackOpen
 import io.github.sirtypeofficial.nava.ui.components.trackContextRequest
 import io.github.sirtypeofficial.nava.ui.format.isolate
+import io.github.sirtypeofficial.nava.ui.library.songIndexWithHeaders
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -318,7 +319,7 @@ private fun PlaylistDetailScreen(
             else -> {
                 val playingId = LocalPlayingArt.current.copyId
                 val contentIndex = rememberCopyIndex(playingId, copyIndex)
-                val target = contentIndex?.plus(1)
+                val target = contentIndex?.let { songIndexWithHeaders(it) { song -> song == 0 } }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                     item(key = "header", contentType = "header") {
@@ -451,6 +452,7 @@ private fun PlaylistSongRow(
             onClick = onPlay,
             onLongClick = openSong,
             modifier = Modifier.weight(1f),
+            selected = song.copyId == LocalPlayingArt.current.copyId,
             albumId = song.mediaStoreAlbumId,
             mediaStoreId = song.mediaStoreId,
             trailing = { TrackMenuButton(openSong) },

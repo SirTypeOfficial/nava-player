@@ -99,6 +99,26 @@ class FolderJumpTest {
     }
 
     @Test
+    fun jumpIndexUsesTheSortedFilteredListAndCountsHeaders() {
+        val sorted = listOf("10-theta", "2-eta", "alpha", "dawn")
+        assertEquals(1, jumpListIndex(sorted, "2-eta"))
+        assertEquals(2, jumpListIndex(sorted, "2-eta") { it == 0 })
+        assertEquals(5, jumpListIndex(sorted, "dawn") { it == 0 || it == 2 })
+        assertNull(jumpListIndex(listOf("alpha", "dawn"), "2-eta"))
+        assertEquals(0, songIndexWithHeaders(0))
+        assertEquals(4, songIndexWithHeaders(3) { it == 0 })
+    }
+
+    @Test
+    fun aClippedRowIsNotFullyInView() {
+        assertTrue(rowFullyInView(0, 120, 0, 800))
+        assertTrue(rowFullyInView(0, 800, 0, 800))
+        assertFalse(rowFullyInView(-40, 160, 0, 800))
+        assertFalse(rowFullyInView(760, 160, 0, 800))
+        assertFalse(rowFullyInView(0, 0, 0, 800))
+    }
+
+    @Test
     fun copyPositionFollowsFileNameFolderAndTitleOrder() = runTest {
         val early = fileRow("a", "Zebra", "Music/B", "track10.mp3")
         val late = fileRow("b", "Alpha", "Music/A", "track2.mp3")

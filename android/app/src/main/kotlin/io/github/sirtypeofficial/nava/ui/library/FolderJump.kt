@@ -12,9 +12,6 @@ import io.github.sirtypeofficial.nava.library.normalizeHiddenFolder
 import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
 import io.github.sirtypeofficial.nava.settings.normalizeFolder
 
-/** How long a Go to folder highlight stays up before it fades out. */
-const val HIGHLIGHT_HOLD_MS = 1_500L
-
 enum class FolderJumpKind { Local, Telegram }
 
 /**
@@ -114,9 +111,37 @@ fun showJumpToNowPlaying(targetIndex: Int?, firstVisible: Int, lastVisible: Int)
     return targetIndex < firstVisible || targetIndex > lastVisible
 }
 
+/** True when the whole row sits inside the viewport. A clipped title is not enough. */
+fun rowFullyInView(offset: Int, size: Int, viewportStart: Int, viewportEnd: Int): Boolean {
+    if (size <= 0 || viewportEnd <= viewportStart) return false
+    return offset >= viewportStart && offset + size <= viewportEnd
+}
+
 fun indexOfOrderedCopy(ids: List<String>, copyId: String): Int? {
     val index = ids.indexOf(copyId)
     return index.takeIf { it >= 0 }
+}
+
+/**
+ * Lazy-list index of [copyId] in an already sorted and filtered id list.
+ * [headerBefore] is true when that song index has a section header item inserted before it.
+ */
+fun jumpListIndex(
+    ids: List<String>,
+    copyId: String,
+    headerBefore: (Int) -> Boolean = { false },
+): Int? {
+    val song = indexOfOrderedCopy(ids, copyId) ?: return null
+    return songIndexWithHeaders(song, headerBefore)
+}
+
+/** Song index plus one for each header inserted at or before that song. */
+fun songIndexWithHeaders(songIndex: Int, headerBefore: (Int) -> Boolean = { false }): Int {
+    var extra = 0
+    for (index in 0..songIndex) {
+        if (headerBefore(index)) extra++
+    }
+    return songIndex + extra
 }
 
 /** Position of [copyId] after [ordered], or null when the query does not contain it. */
