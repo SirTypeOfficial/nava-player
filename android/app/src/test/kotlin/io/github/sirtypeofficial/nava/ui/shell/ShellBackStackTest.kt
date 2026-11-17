@@ -8,6 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.lifecycle.ViewModelStore
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.ComposeNavigator
@@ -110,6 +111,7 @@ class ShellBackStackTest {
             val controller = remember {
                 TestNavHostController(context).apply {
                     navigatorProvider.addNavigator(ComposeNavigator())
+                    setViewModelStore(ViewModelStore())
                 }
             }
             nav = controller

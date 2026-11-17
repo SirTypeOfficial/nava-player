@@ -411,3 +411,11 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: operator must re-run the gate. Keyboard show on Search still depends on the IME.
 - Operator: `.\gradlew.bat :android:app:testFossDebugUnitTest --tests "io.github.sirtypeofficial.nava.ui.shell.ShellBackStackTest" --tests "io.github.sirtypeofficial.nava.ui.search.SearchViewModelTest" --console=plain`
 
+### 2026-11-17 — p45 gate: back from Home removed Home
+- Root cause: `popUpTo(start) { saveState = true }` with nothing above Home stores a null stack for the start destination (`backStackMap[id] = savedState.firstOrNull()?.id`). The next `popBackStack()` removes Home and returns false, so `ShellBackStackTest` line 85 no longer sees `home`. Turning `saveState` off still called `popUpTo` on that empty stack. Switches now pop only screens above Home (`saveState = false`) and keep each tab's routes on Home's saved state.
+- Status: fixed in source. Gradle was blocked by the shell hook, so the test was not re-run here.
+- Files: `ShellNavigation.kt`, `ShellBackStackTest.kt` (ViewModelStore so the saved state exists), `docs/screens/navigation.md`, `CHANGELOG.md`
+- Tests: `ShellBackStackTest.backPopsInsideTheTabThenHomeThenStops`
+- Open: operator re-runs the gate.
+- Operator: `.\gradlew.bat :android:app:testFossDebugUnitTest --tests "io.github.sirtypeofficial.nava.ui.shell.ShellBackStackTest" --console=plain`
+
