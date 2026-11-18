@@ -20,6 +20,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -29,6 +31,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -108,8 +111,19 @@ class JumpToNowPlayingTest {
                 }
             }
         }
-        compose.onNodeWithText("2 Eta", substring = true).assertIsSelected()
-        compose.onNodeWithText("10 Theta", substring = true).assertIsNotSelected()
+        val highlighted = compose.onNodeWithText("2 Eta", substring = true)
+        highlighted.assertIsSelected()
+        // UiAutomator reads AccessibilityNodeInfo.isSelected, which Compose sets only for Role.Tab.
+        assertEquals(
+            Role.Tab,
+            highlighted.fetchSemanticsNode().config[SemanticsProperties.Role],
+        )
+        val neighbour = compose.onNodeWithText("10 Theta", substring = true)
+        neighbour.assertIsNotSelected()
+        assertEquals(
+            Role.Button,
+            neighbour.fetchSemanticsNode().config[SemanticsProperties.Role],
+        )
     }
 
     @Test

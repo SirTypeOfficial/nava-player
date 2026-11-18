@@ -39,7 +39,7 @@ A song you already put on a playlist stays in that playlist. It is left out of t
 
 Hidden items is its own screen (`settings/hidden`). The title is Hidden items. Each hidden folder or song has Unhide, and Unhide all asks for confirmation. An empty list says nothing is hidden.
 
-Settings, Music folders, opens that screen from a Hidden items row above the folder list. The subtitle is a count, such as "2 hidden", or "Nothing hidden". Library, Folders, opens the same screen from the top bar, next to sort. The Music folders list no longer repeats the hidden rows.
+Settings, Music folders, opens that screen from a Hidden items row above the folder list. The subtitle is a count of hidden folders and songs, such as "2 hidden", or "Nothing hidden". A song hidden from its menu is included in that count as soon as the row is saved. Library, Folders, opens the same screen from the top bar, next to sort. The Music folders list no longer repeats the hidden rows.
 
 ## Telegram
 

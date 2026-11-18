@@ -40,6 +40,10 @@ class HiddenLibraryTest {
             assertEquals("ms:3", repository.observeHidden().first().single().key)
             assertFalse(repository.songs(LibraryQuery(), null, 10).items.any { it.copy.title == "Other" })
             assertTrue(db.libraryDao().track("ms:external:3") != null)
+            repository.unhide(HIDDEN_KIND_SONG, "ms:3")
+            assertTrue(repository.observeHidden().first().isEmpty())
+            assertTrue(repository.songs(LibraryQuery(), null, 10).items.any { it.copy.title == "Other" })
+            repository.hideSong("ms:external:3", 3, "Other")
             repository.unhideAll()
             assertEquals(3, repository.songs(LibraryQuery(), null, 10).items.size)
         } finally {

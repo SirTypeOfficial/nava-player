@@ -57,7 +57,7 @@ Jump to now playing sits on the queue list when the current song is scrolled out
 
 The queue sheet header has four pills: Shuffle, Repeat (off, all, one), Autoplay, and Stop at end of queue. Autoplay is saved (default on). When it is on, finishing the queue reports that the next-up rule should add one track. Nothing is invented: gapless `setNext` stays empty until that id exists. When Autoplay is off, playback stops at the end of the context. Stop at end of queue is a one-shot for this session: playback stops after the last queued item, including when Repeat is All, and the switch turns off after it fires.
 
-The sheet sections are Now playing, Next in queue (only when that zone has rows), and Continuing from the context name. Save creates a playlist of the upcoming rows in that visible order, named with the context name. Clear removes the upcoming context rows and leaves the current track, and any user-queue rows, playing. Rows still drag to reorder, swipe to remove, and offer Play next, Add to playlist, Favorite, Remove, and Move up or down. English and Persian.
+The sheet sections are Now playing, Next in queue (only when that zone has rows), and Continuing from the context name. Continuing from, Save, and Clear sit in one row above the song list, so they are on screen when the sheet opens. Save creates a playlist of the upcoming rows in that visible order, named with the context name. Clear removes the upcoming context rows and leaves the current track, and any user-queue rows, playing. Rows still drag to reorder, swipe to remove, and offer Play next, Add to playlist, Favorite, Remove, and Move up or down. English and Persian.
 
 ## Tests
 

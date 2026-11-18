@@ -62,6 +62,7 @@ import io.github.sirtypeofficial.nava.telegram.TelegramAudio
 import io.github.sirtypeofficial.nava.telegram.TelegramChat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
@@ -251,6 +252,7 @@ interface LibraryRepository {
 class LibraryRepositoryImpl(
     private val dao: LibraryDao,
 ) : LibraryRepository {
+    private val hiddenRefresh = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     override fun observeSummary(): Flow<LibrarySummary> = dao.observeSummaryRows().map { rows ->
         val row = rows.firstOrNull()
         val copyCount = row?.copyCount?.toInt() ?: 0
@@ -721,7 +723,16 @@ class LibraryRepositoryImpl(
         drop.chunked(METADATA_BATCH).forEach { ids -> if (ids.isNotEmpty()) dao.deleteCopies(ids) }
     }
 
-    override fun observeHidden(): Flow<List<HiddenItem>> = dao.observeHidden().map { rows -> rows.map { it.toItem() } }
+    override fun observeHidden(): Flow<List<HiddenItem>> = flow {
+        emit(loadHidden())
+        hiddenRefresh.collect { emit(loadHidden()) }
+    }
+
+    private suspend fun loadHidden(): List<HiddenItem> = dao.hiddenItems().map { it.toItem() }
+
+    private fun notifyHidden() {
+        hiddenRefresh.tryEmit(Unit)
+    }
 
     override suspend fun hideFolder(path: String, label: String) {
         val key = normalizeHiddenFolder(path)
@@ -734,6 +745,7 @@ class LibraryRepositoryImpl(
                 createdAtMs = System.currentTimeMillis(),
             ),
         )
+        notifyHidden()
     }
 
     override suspend fun hideSong(copyId: String, mediaStoreId: Long?, label: String): String {
@@ -753,15 +765,18 @@ class LibraryRepositoryImpl(
                 createdAtMs = System.currentTimeMillis(),
             ),
         )
+        notifyHidden()
         return key
     }
 
     override suspend fun unhide(kind: String, key: String) {
         dao.deleteHidden(kind, key)
+        notifyHidden()
     }
 
     override suspend fun unhideAll() {
         dao.deleteAllHidden()
+        notifyHidden()
     }
 
     override suspend fun hiddenCopyIds(): Set<String> {
