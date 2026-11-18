@@ -50,6 +50,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SkipNext
@@ -498,9 +500,14 @@ private fun NowPlayingLayout(
     ) {
         val art = minOf(maxWidth - NavaSpacing.lg * 2, maxHeight * 0.42f).coerceAtLeast(0.dp)
         if (lyrics.phase == LyricsPhase.Closed) {
+        val density = LocalDensity.current
+        val pullToCollapse = remember(onBack, density) {
+            with(density) { PullDownToCollapse(96.dp.toPx(), 1200.dp.toPx(), onBack) }
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .nestedScroll(pullToCollapse)
                 .verticalScroll(rememberScrollState())
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(horizontal = NavaSpacing.lg),
