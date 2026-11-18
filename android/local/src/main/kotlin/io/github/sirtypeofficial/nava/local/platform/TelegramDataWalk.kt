@@ -6,6 +6,7 @@ package io.github.sirtypeofficial.nava.local.platform
 import io.github.sirtypeofficial.nava.local.AudioCandidateRecord
 import io.github.sirtypeofficial.nava.local.TELEGRAM_LIST_PARALLELISM
 import io.github.sirtypeofficial.nava.local.TelegramDirEntry
+import io.github.sirtypeofficial.nava.local.TelegramDownloadLocations
 import io.github.sirtypeofficial.nava.local.TelegramListDecision
 import io.github.sirtypeofficial.nava.local.filterTelegramCandidates
 import io.github.sirtypeofficial.nava.local.isAllowedTelegramDataPath
@@ -13,6 +14,8 @@ import io.github.sirtypeofficial.nava.local.listTelegramTree
 import io.github.sirtypeofficial.nava.local.telegramListDecision
 import java.io.File
 import java.util.concurrent.Executors
+import kotlin.collections.distinct
+import kotlin.runCatching
 
 /**
  * Walks only canonical paths that stay inside known Telegram download folders.
@@ -20,6 +23,9 @@ import java.util.concurrent.Executors
  * At most [TELEGRAM_LIST_PARALLELISM] roots are read at once.
  */
 object TelegramDataWalk {
+    /** Known Telegram subfolders of forks found on [volumes]; read in the shell process. */
+    fun forkRoots(volumes: List<String>): List<String> = forkRootsFrom(volumes) { path -> File(path).list()?.toList() }
+
     fun list(roots: List<String>, sinceMillis: Long, offset: Int, limit: Int): List<AudioCandidateRecord> =
         page(collect(roots, sinceMillis), offset, limit)
 
@@ -89,4 +95,44 @@ object TelegramDataWalk {
             if (read <= 0) ByteArray(0) else buffer.copyOf(read)
         }
     }.getOrDefault(ByteArray(0))
+}
+
+/** Known Telegram subfolders of forks found on [volumes]; read in the shell process. */
+internal fun forkRootsFrom(volumes: List<String>, list: (String) -> List<String>?): List<String> {
+    val subFolders = listOf("Telegram Audio", "Telegram Documents", "Telegram Music", "Telegram Files")
+    val knownPackages = TelegramDownloadLocations.clientPackages
+    val result = mutableListOf<String>()
+
+    for (volume in volumes) {
+        val v = volume.trimEnd('/')
+        // Android/data/<pkg>/files/Telegram/<sub>
+        val dataRoot = "$v/Android/data"
+        runCatching { list(dataRoot) }.getOrNull()?.forEach { pkg ->
+            if (pkg in knownPackages) return@forEach
+            val telegramDir = "$v/Android/data/$pkg/files/Telegram"
+            runCatching { list(telegramDir) }.getOrNull()?.let { subDirs ->
+                for (sub in subFolders) {
+                    if (subDirs.contains(sub)) {
+                        result.add("$telegramDir/$sub")
+                    }
+                }
+            }
+        }
+
+        // Android/media/<pkg>/Telegram/<sub>
+        val mediaRoot = "$v/Android/media"
+        runCatching { list(mediaRoot) }.getOrNull()?.forEach { pkg ->
+            if (pkg in knownPackages) return@forEach
+            val telegramDir = "$v/Android/media/$pkg/Telegram"
+            runCatching { list(telegramDir) }.getOrNull()?.let { subDirs ->
+                for (sub in subFolders) {
+                    if (subDirs.contains(sub)) {
+                        result.add("$telegramDir/$sub")
+                    }
+                }
+            }
+        }
+    }
+
+    return result.distinct()
 }

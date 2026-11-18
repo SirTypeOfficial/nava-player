@@ -36,11 +36,13 @@ public class TelegramDataUserService extends ITelegramDataService.Stub {
         String[] volumes = new File("/storage").list();
         List<String> names = volumes == null ? Collections.emptyList() : Arrays.asList(volumes);
         List<String> roots = TelegramAudioListingKt.mergeTelegramRoots(requested, names);
+        List<String> all = new ArrayList<>(roots);
+        all.addAll(TelegramDataWalk.INSTANCE.forkRoots(TelegramAudioListingKt.volumeRootsFromStorageNames(names)));
         List<AudioCandidateRecord> found;
         synchronized (cacheLock) {
-            int key = roots.hashCode();
+            int key = all.hashCode();
             if (offset == 0 || cachedKey != key || cachedSince != sinceMillis) {
-                cached = TelegramDataWalk.INSTANCE.collect(roots, sinceMillis);
+                cached = TelegramDataWalk.INSTANCE.collect(all, sinceMillis);
                 cachedKey = key;
                 cachedSince = sinceMillis;
             }
