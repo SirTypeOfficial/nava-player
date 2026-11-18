@@ -2,6 +2,7 @@
 
 Nava is a GPL-3.0-or-later Android music player: official TDLib plus on-device files, one library, a Kotlin Multiplatform core, Compose, and Media3.
 
+- Free-CLI agents (Cline, OpenCode, Kilo, Crush, Aider): read `docs/ai/AGENT_CORE.md` first.
 - Always-on rule: `.cursor/rules/00-nava-core.mdc` mirrors the standing rules below. Other rules apply by glob or description and link back here. Skills: `docs/SKILLS.md`.
 - Product and defaults: `docs/HANDBOOK.md`, `docs/PLAN.md`, `docs/adr/`. Module graph: `docs/architecture/overview.md`. That graph wins when a skill says `app-android` or `shared/source-telegram`. The map is in `docs/SKILLS.md`.
 - One ticket at a time from `docs/IMPLEMENTATION_GUIDE.md`. Log it in `docs/PROGRESS.md`. TDLib pin: `docs/TDLIB_VERSION.md`.
@@ -14,7 +15,7 @@ This section is the single source of truth. `.cursor/rules/00-nava-core.mdc` is 
 
 ### 1. Agent model policy
 
-Cursor agents for this repo run grok-4.7-high only (`agent --model grok-4.7-high --trust --force`). Never `-fast`, Auto, Claude, GPT, or other models. No Cursor cloud or background agents for code. No computerUse, browser, or explore subagents. Verify through code, Gradle, and unit tests. Stay cost-conscious: at most about three fix loops per error, and read only what the task needs.
+Since 0.8.2 (owner rule, 2026-11-18) Cursor is NOT used for this repo: no cursor-agent CLI, Cursor models, or cloud agents. Coding runs only in free CLIs on the maintainer PC (Cline, OpenCode, Kilo, Crush, Aider) with explicitly named free models through the local FreeLLMAPI proxy. Never Claude models and never `auto`, `fusion`, `free-router` or `kilo-auto` routers. Every CLI loads the shared rule file `docs/ai/AGENT_CORE.md` (project map, commands, conventions, weak-model protocol, forbidden actions) through its own config: `opencode.json`, `kilo.jsonc`, `.clinerules/`, `.crush.json`, `.aider.conf.yml`. Verify through code, Gradle, and unit tests. At most two fix rounds per PR.
 
 ### 2. Secrets
 
@@ -45,6 +46,8 @@ Android SDK, Gradle caches, and worktrees live on drive D (`D:\Dev\...`). Drive 
 One feature per branch and worktree. Conventional Commits with a body. One PR per milestone. The maintainer's agent merges its own PRs. Merge without `gh pr merge --delete-branch` (that flag removed local worktrees). Delete only the remote branch with `git push origin --delete <branch>`. Never force-push without owner confirmation. Push rebased work under a new `-final` branch name. No public GitHub Releases — annotated tags only. Keep `CHANGELOG.md` `[Unreleased]`, `docs/PROGRESS.md`, and `docs/ROADMAP.md` current in every PR.
 
 ### 9. Quality gate before merge
+
+Agent and pipeline gate per PR: `.\gradlew.bat check --console=plain` then `.\gradlew.bat :android:app:assembleGmsDebug --console=plain`. The full list below is the manual release gate.
 
 Unit tests for all modules, lint with 0 errors (app, player, telegram), assemble foss and gms debug, and `verifyFossGoogleFree`. From the repository root:
 

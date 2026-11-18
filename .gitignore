@@ -24,3 +24,11 @@ captures/
 .idea/
 *.iml
 .DS_Store
+
+# AI CLI local state (configs .aider.conf.yml/.crush.json stay tracked)
+.aider.chat.history.md
+.aider.input.history
+.aider.tags.cache.v*/
+.crush/
+.opencode/
+.kilo/

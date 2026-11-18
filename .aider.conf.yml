@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Project Aider config: loads the shared Nava rules read-only. Model/API settings stay in the user's home config.
+read:
+  - docs/ai/AGENT_CORE.md
+  - docs/ai/tools/aider.md
+gitignore: false
+auto-commits: false
