@@ -88,7 +88,7 @@ class ExternalLibraryIndexerTest {
             val repository = LibraryRepositoryImpl(db.libraryDao())
             val uri1 = "content://docs/song1"
             val entry1 = FileEntry(
-                sourceId = "saf:good",
+                sourceId = "saf:tree",
                 documentId = "song1",
                 documentUri = uri1,
                 displayName = "song1.mp3",
@@ -108,14 +108,38 @@ class ExternalLibraryIndexerTest {
                 lastModifiedMs = 10,
                 mimeType = "audio/mp3",
             )
+            repository.replaceExternalScan(
+                sourceId = "saf:tree",
+                presentDocumentUris = setOf(uri1),
+                changed = listOf(
+                    LocalCopyDraft(
+                        volumeName = "external",
+                        mediaStoreId = 0,
+                        title = "Song",
+                        artist = "Ada",
+                        album = "Hits",
+                        durationMs = 40_000,
+                        bitrateBps = null,
+                        codec = AudioCodec.Mp3,
+                        lossless = false,
+                        sizeBytes = 10,
+                        displayPath = "Music/song1.mp3",
+                        mtimeEpochMs = 5,
+                        relativeFolder = "Music",
+                        documentUri = uri1,
+                        sourceId = "saf:tree",
+                    ),
+                ),
+                nowEpochMs = 1,
+            )
             val report = ExternalLibraryIndexer(
                 repository = repository,
                 sources = { listOf(
                     object : ExternalAudioSource {
-                        override val sourceId = "saf:good"
+                        override val sourceId = "saf:tree"
                         override fun listFiles(sinceEpochMs: Long): Sequence<FileEntry> = sequenceOf(entry1)
                         override fun open(entry: FileEntry): ParcelFileDescriptor =
-                            ParcelFileDescriptor(entry.documentUri.split(":").last().toInt())
+                            ParcelFileDescriptor.open(java.io.File.createTempFile("test", ".mp3"), ParcelFileDescriptor.MODE_READ_ONLY)
                     },
                     object : ExternalAudioSource {
                         override val sourceId = "saf:bad"
@@ -128,9 +152,9 @@ class ExternalLibraryIndexerTest {
                 readTags = { EmbeddedTags(title = "Song", artist = "Ada", durationMs = 40_000) },
             ).sync()
             assertEquals(1, report.failed)
-            assertEquals(1, report.upserted)
+            assertEquals(0, report.upserted)
             assertEquals(0, report.removed)
-            assertEquals(0, report.kept)
+            assertEquals(1, report.kept)
             assertEquals(listOf("Song"), repository.songs(LibraryQuery(), null, 10).items.map { it.copy.title })
         } finally {
             db.close()
@@ -172,9 +196,9 @@ class ExternalLibraryIndexerTest {
                 readTags = { EmbeddedTags(title = "Song", artist = "Ada", durationMs = 40_000) },
             ).sync()
             assertEquals(1, report.failed)
-            assertEquals(0, report.upserted)
+            assertEquals(1, report.upserted)
             assertEquals(0, report.removed)
-            assertEquals(0, report.kept)
+            assertEquals(1, report.kept)
         } finally {
             db.close()
         }
