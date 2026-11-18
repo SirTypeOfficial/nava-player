@@ -77,6 +77,28 @@ fun skipGenerationMatch(storedCopies: Int, needsTags: Boolean): Boolean =
 /** Rows written to the database before tag and hash IO starts. */
 const val SCAN_COMMIT_PAGE: Int = 150
 
+/** Largest page once the first rows are on screen. */
+const val SCAN_COMMIT_PAGE_MAX: Int = 2000
+
+/**
+ * Page sizes for [total] rows: [first], then doubling, capped at [max]. The first page stays small so
+ * songs show fast; later pages are large so open screens re-query the library a few times, not dozens.
+ */
+fun commitPageSizes(total: Int, first: Int = SCAN_COMMIT_PAGE, max: Int = SCAN_COMMIT_PAGE_MAX): List<Int> {
+    if (total <= 0) return emptyList()
+    val sizes = mutableListOf<Int>()
+    var next = first.coerceAtLeast(1)
+    val cap = max.coerceAtLeast(next)
+    var left = total
+    while (left > 0) {
+        val take = minOf(next, left)
+        sizes += take
+        left -= take
+        next = minOf(next * 2, cap)
+    }
+    return sizes
+}
+
 /** Simultaneous file reads while tags and hashes catch up. */
 const val TAG_READ_PARALLELISM: Int = 4
 
@@ -124,6 +146,7 @@ fun tagReadsNeeded(known: Map<Long, TagCandidate>, incoming: List<TagCandidate>)
  * Writes [rows] in pages. Each page is committed before the next page is required,
  * so a collector can see the first page while later pages are still pending.
  * Cancelling the coroutine stops the following pages and keeps the pages already committed.
+ * Pages grow from [pageSize] up to [SCAN_COMMIT_PAGE_MAX].
  */
 suspend fun <T> commitPages(
     rows: List<T>,
@@ -131,11 +154,11 @@ suspend fun <T> commitPages(
     commit: suspend (page: List<T>, committed: Int, total: Int) -> Unit,
 ) {
     if (rows.isEmpty()) return
-    val size = pageSize.coerceAtLeast(1)
     var committed = 0
-    rows.chunked(size).forEach { page ->
+    commitPageSizes(rows.size, first = pageSize.coerceAtLeast(1)).forEach { size ->
         coroutineContext.ensureActive()
-        committed += page.size
+        val page = rows.subList(committed, committed + size)
+        committed += size
         commit(page, committed, rows.size)
     }
 }

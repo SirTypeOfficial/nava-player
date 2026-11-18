@@ -21,7 +21,7 @@ class ProgressiveScanTest {
             if (committed == 150) firstPageWhileRunning = !finished
         }
         finished = true
-        assertEquals(listOf(150, 300, 400), seen)
+        assertEquals(listOf(150, 400), seen)
         assertTrue(firstPageWhileRunning)
     }
 

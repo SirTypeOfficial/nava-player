@@ -92,4 +92,19 @@ class ScanPolicyTest {
         val rows = dedupeVolumeRows(listOf("a", "a", "b")) { it }
         assertEquals(listOf("a", "b"), rows)
     }
+
+    @Test
+    fun commitPageSizesGrowsAndCapsAtMax() {
+        assertEquals(listOf(150, 300, 600, 1200, 2000, 750), commitPageSizes(5000))
+        assertEquals(listOf(100), commitPageSizes(100))
+        assertEquals(emptyList<Int>(), commitPageSizes(0))
+        assertEquals(listOf(3, 4, 3), commitPageSizes(10, first = 3, max = 4))
+    }
+
+    @Test
+    fun commitPageSizesSumEqualsTotal() {
+        listOf(1, 149, 150, 151, 4999, 5000, 12345).forEach { n ->
+            assertEquals(n, commitPageSizes(n).sum())
+        }
+    }
 }
