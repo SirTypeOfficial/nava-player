@@ -10,12 +10,16 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
 import io.github.sirtypeofficial.nava.designsystem.NavaTheme
+import io.github.sirtypeofficial.nava.designsystem.ThemeMode
+import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import io.github.sirtypeofficial.nava.library.PinnedFolder
 import io.github.sirtypeofficial.nava.library.PinnedFolderKind
 import io.github.sirtypeofficial.nava.library.PinnedFolderRepository
 import io.github.sirtypeofficial.nava.model.Album
 import io.github.sirtypeofficial.nava.model.Artist
 import io.github.sirtypeofficial.nava.model.LibraryRow
+import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
+import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.After
@@ -49,6 +53,68 @@ class LibraryFoldersPagingTest {
                             override suspend fun unpin(key: String) = Unit
                             override suspend fun reorder(orderedKeys: List<String>) = Unit
                             override suspend fun isPinned(key: String) = false
+                        }
+                    }
+                    single<SettingsRepository> {
+                        object : SettingsRepository {
+                            override val libraryScan = flowOf(LibraryScanFilter())
+                            override suspend fun setLibraryScan(value: LibraryScanFilter) = Unit
+                            override val hideDuplicates = flowOf(true)
+                            override suspend fun setHideDuplicates(enabled: Boolean) = Unit
+                            override val themeMode = flowOf(ThemeMode.Dark)
+                            override suspend fun setThemeMode(mode: ThemeMode) = Unit
+                            override val amoled = flowOf(false)
+                            override suspend fun setAmoled(enabled: Boolean) = Unit
+                            override val themeSource = flowOf(ThemeSource.Preset("nava"))
+                            override val themePresetId = flowOf("nava")
+                            override suspend fun setThemeSource(source: ThemeSource) = Unit
+                            override val artworkColors = flowOf(true)
+                            override suspend fun setArtworkColors(enabled: Boolean) = Unit
+                            override val artworkBlur = flowOf(0.6f)
+                            override suspend fun setArtworkBlur(amount: Float) = Unit
+                            override val reduceMotion = flowOf(io.github.sirtypeofficial.nava.settings.ReduceMotionMode.FollowSystem)
+                            override suspend fun setReduceMotion(mode: io.github.sirtypeofficial.nava.settings.ReduceMotionMode) = Unit
+                            override val cornerScale = flowOf(1.0f)
+                            override suspend fun setCornerScale(scale: Float) = Unit
+                            override val glassIntensity = flowOf(0.6f)
+                            override suspend fun setGlassIntensity(amount: Float) = Unit
+                            override val crashReportsEnabled = flowOf(false)
+                            override suspend fun setCrashReportsEnabled(enabled: Boolean) = Unit
+                            override val nextUpRule = flowOf("same_context")
+                            override suspend fun setNextUpRule(value: String) = Unit
+                            override val autoplay = flowOf(true)
+                            override suspend fun setAutoplay(enabled: Boolean) = Unit
+                            override val songSort = flowOf(io.github.sirtypeofficial.nava.settings.SongSort())
+                            override suspend fun setSongSort(sort: io.github.sirtypeofficial.nava.settings.SongSort) = Unit
+                            override val folderSort = flowOf(io.github.sirtypeofficial.nava.settings.FolderSort.NameAsc)
+                            override suspend fun setFolderSort(sort: io.github.sirtypeofficial.nava.settings.FolderSort) = Unit
+                            override val telegramChatIds = flowOf(emptySet<Long>())
+                            override suspend fun setTelegramChatIds(ids: Set<Long>) = Unit
+                            override val telegramSyncCursors = flowOf(emptyMap<Long, Long>())
+                            override suspend fun setTelegramSyncCursor(chatId: Long, messageId: Long) = Unit
+                            override suspend fun clearTelegramSyncCursor(chatId: Long) = Unit
+                            override suspend fun clearTelegramLibraryState() = Unit
+                            override val telegramHadSession = flowOf(false)
+                            override suspend fun setTelegramHadSession(had: Boolean) = Unit
+                            override val showTelegramSourcesPrompt = flowOf(true)
+                            override suspend fun setShowTelegramSourcesPrompt(show: Boolean) = Unit
+                            override val audioSettings = flowOf(io.github.sirtypeofficial.nava.settings.AudioSettings())
+                            override suspend fun setAudioSettings(value: io.github.sirtypeofficial.nava.settings.AudioSettings) = Unit
+                            override val pauseOnBecomingNoisy = flowOf(true)
+                            override suspend fun setPauseOnBecomingNoisy(enabled: Boolean) = Unit
+                            override val lyricsSource = flowOf(io.github.sirtypeofficial.nava.settings.LyricsSource.OfflineOnly)
+                            override suspend fun setLyricsSource(source: io.github.sirtypeofficial.nava.settings.LyricsSource) = Unit
+                            override val rowSwipe = flowOf(io.github.sirtypeofficial.nava.settings.RowSwipeSettings())
+                            override suspend fun setRowSwipe(value: io.github.sirtypeofficial.nava.settings.RowSwipeSettings) = Unit
+                            override val equalizerCatalog = flowOf(io.github.sirtypeofficial.nava.settings.EqualizerCatalog())
+                            override suspend fun setEqualizerCatalog(value: io.github.sirtypeofficial.nava.settings.EqualizerCatalog) = Unit
+                            override val searchHistory = flowOf(emptyList<String>())
+                            override suspend fun rememberSearch(query: String) = Unit
+                            override suspend fun removeSearch(query: String) = Unit
+                            override suspend fun clearSearchHistory() = Unit
+                            override suspend fun migrateSearchHistory() = Unit
+                            override val sleepTimer = flowOf(io.github.sirtypeofficial.nava.settings.SleepTimerPreference())
+                            override suspend fun setSleepTimer(value: io.github.sirtypeofficial.nava.settings.SleepTimerPreference) = Unit
                         }
                     }
                 },

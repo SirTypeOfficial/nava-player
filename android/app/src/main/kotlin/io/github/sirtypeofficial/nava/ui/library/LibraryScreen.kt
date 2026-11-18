@@ -849,9 +849,9 @@ private fun FolderList(
     val pinShortcut = rememberPinShortcut(onMessage)
     val internal = stringResource(R.string.settings_internal_storage)
     val excludedMessage = stringResource(R.string.snackbar_folder_excluded)
-    val settings = remember { koin.get<SettingsRepository>() }
-    val repository = remember { koin.get<LibraryRepository>() }
-    val player = remember { koin.get<PlayerController>() }
+    val settings = remember { koin.getOrNull<SettingsRepository>() }
+    val repository = remember { koin.getOrNull<LibraryRepository>() }
+    val player = remember { koin.getOrNull<PlayerController>() }
     val listState = rememberLazyListState()
     ApplyShellScroll(listState)
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
@@ -885,18 +885,25 @@ private fun FolderList(
                 },
                 onPlay = {
                     scope.launch {
-                        playPinnedFolder(repository, player, settings, folder.path, PinnedFolderKind.Local, false)
+                        val repo = repository ?: return@launch
+                        val pl = player ?: return@launch
+                        val s = settings ?: return@launch
+                        playPinnedFolder(repo, pl, s, folder.path, PinnedFolderKind.Local, false)
                     }
                 },
                 onShuffle = {
                     scope.launch {
-                        playPinnedFolder(repository, player, settings, folder.path, PinnedFolderKind.Local, true)
+                        val repo = repository ?: return@launch
+                        val pl = player ?: return@launch
+                        val s = settings ?: return@launch
+                        playPinnedFolder(repo, pl, s, folder.path, PinnedFolderKind.Local, true)
                     }
                 },
                 onExclude = {
                     scope.launch {
-                        val current = settings.libraryScan.first()
-                        settings.setLibraryScan(applyFolderInclusion(current, folder.path, FolderInclusion.Excluded))
+                        val s = settings ?: return@launch
+                        val current = s.libraryScan.first()
+                        s.setLibraryScan(applyFolderInclusion(current, folder.path, FolderInclusion.Excluded))
                         onMessage(excludedMessage)
                         onRescan()
                     }
