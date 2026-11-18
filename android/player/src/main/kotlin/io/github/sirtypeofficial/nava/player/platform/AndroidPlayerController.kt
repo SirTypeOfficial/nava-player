@@ -293,6 +293,18 @@ class AndroidPlayerController(
             publish()
             return
         }
+
+        // Same queue already loaded: seek only. Building every item reads metadata for the whole queue.
+        val sameIds = snap.entries.size == loadedIds.size &&
+            snap.entries.indices.all { snap.entries[it].copyId.value == loadedIds[it] }
+        if (sameIds && index in loadedIds.indices) {
+            client.error = null
+            client.seekToItem(index, play)
+            if (startPositionMs > 0L) client.seekTo(startPositionMs)
+            applyGapless(index)
+            publish()
+            return
+        }
         val items = ArrayList<ClientItem>(snap.entries.size)
         for (item in snap.entries) {
             val uri = uriOf(item.copyId)
