@@ -263,6 +263,27 @@ class PlayerControllerTest {
         assertFalse(controller.state.value.isPlaying)
         assertTrue(controller.state.value.queue.isEmpty())
     }
+
+    @Test
+    fun nextOnAnUnchangedQueueDoesNotRereadTheWholeQueue() {
+        val fake = FakePlayerClient()
+        var metaCalls = 0
+        val controller = AndroidPlayerController(
+            DefaultQueueManager(),
+            fake,
+            metaOf = { metaCalls++; null },
+        )
+        val ids = (1L..50L).map { CopyIds.mediaStore("external", it) }
+        controller.play(PlayRequest(ids, 0, "Songs", false))
+        assertEquals(50, fake.items.size)
+        metaCalls = 0
+        controller.next()
+        controller.next()
+        controller.next()
+        assertEquals(ids[3].value, fake.mediaId)
+        assertEquals(50, fake.items.size)
+        assertTrue("metadata reads per skip should be tiny, was $metaCalls", metaCalls <= 3)
+    }
 }
 
 private class FakePlayerClient : PlayerClient {
