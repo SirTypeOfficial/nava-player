@@ -78,7 +78,62 @@ class ExternalLibraryIndexerTest {
             assertEquals(listOf("Song"), repository.songs(LibraryQuery(), null, 10).items.map { it.copy.title })
         } finally {
             db.close()
-}
+        }
+    }
+
+    @Test
+    fun sourceFailingDoesNotStopOtherSourcesFromUpserting() = runBlocking {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val repository = LibraryRepositoryImpl(db.libraryDao())
+            val uri1 = "content://docs/song1"
+            val entry1 = FileEntry(
+                sourceId = "saf:good",
+                documentId = "song1",
+                documentUri = uri1,
+                displayName = "song1.mp3",
+                relativePath = "Music/song1.mp3",
+                sizeBytes = 10,
+                lastModifiedMs = 5,
+                mimeType = "audio/mpeg",
+            )
+            val uri2 = "content://docs/song2"
+            val entry2 = FileEntry(
+                sourceId = "saf:bad",
+                documentId = "song2",
+                documentUri = uri2,
+                displayName = "song2.mp3",
+                relativePath = "Music/song2.mp3",
+                sizeBytes = 20,
+                lastModifiedMs = 10,
+                mimeType = "audio/mp3",
+            )
+            val report = ExternalLibraryIndexer(
+                repository = repository,
+                sources = { listOf(
+                    object : ExternalAudioSource {
+                        override val sourceId = "saf:good"
+                        override fun listFiles(sinceEpochMs: Long): Sequence<FileEntry> = sequenceOf(entry1)
+                        override fun open(entry: FileEntry): ParcelFileDescriptor =
+                            ParcelFileDescriptor(entry.documentUri.split(":").last().toInt())
+                    },
+                    object : ExternalAudioSource {
+                        override val sourceId = "saf:bad"
+                        override fun listFiles(sinceEpochMs: Long): Sequence<FileEntry> =
+                            throw IllegalStateException("listing failed")
+                        override fun open(entry: FileEntry): ParcelFileDescriptor =
+                            error("should not be called")
+                    }
+                ) },
+                readTags = { EmbeddedTags(title = "Song", artist = "Ada", durationMs = 40_000) },
+            ).sync()
+            assertEquals(1, report.failed)
+            assertEquals(1, report.upserted)
+            assertEquals(0, report.removed)
+            assertEquals(0, report.kept)
+            assertEquals(listOf("Song"), repository.songs(LibraryQuery(), null, 10).items.map { it.copy.title })
+        } finally {
+            db.close()
         }
     }
 
