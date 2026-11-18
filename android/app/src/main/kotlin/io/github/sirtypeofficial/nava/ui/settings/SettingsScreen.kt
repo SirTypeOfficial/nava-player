@@ -313,12 +313,13 @@ fun SettingsDestinationRoute(
         SettingsDestination.Library -> LibrarySettingsPage(state, onBack, onOpenFolders, onOpenScanReport, viewModel)
         SettingsDestination.Folders -> MusicFoldersRoute(state, onBack, onOpenHidden, viewModel)
         SettingsDestination.ScanReport -> ScanReportRoute(onBack)
-        SettingsDestination.Sources -> SourcesSettingsRoute(
-            state = state,
-            onBack = onBack,
-            onRescan = viewModel::rescan,
-            onGrantFolder = { folder -> viewModel.setFolderInclusion(folder, FolderInclusion.Included) },
-        )
+SettingsDestination.Sources -> SourcesSettingsRoute(
+                state = state,
+                onBack = onBack,
+                onRescan = viewModel::rescan,
+                // A SAF grant adds a source; it must not become an include rule.
+                onGrantFolder = { _ -> },
+            )
         SettingsDestination.Appearance -> ThemeSettingsPage(state, onBack, viewModel)
         SettingsDestination.Privacy -> PrivacySettingsPage(state, onBack, viewModel)
         SettingsDestination.About -> AboutSettingsPage(onBack)

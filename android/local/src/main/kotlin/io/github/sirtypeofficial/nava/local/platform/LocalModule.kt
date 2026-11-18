@@ -7,16 +7,22 @@ import android.content.Context
 import android.provider.DocumentsContract
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.local.MusicSource
+import io.github.sirtypeofficial.nava.local.TelegramDownloadLocations
 import io.github.sirtypeofficial.nava.local.telegramGrantKind
 import io.github.sirtypeofficial.nava.model.CrashReporter
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
 import io.github.sirtypeofficial.nava.model.NoopCrashReporter
+import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import org.koin.core.module.Module
 import org.koin.dsl.module
+
+internal fun LibraryScanFilter.withoutTelegramIncludeRules(): LibraryScanFilter = copy(
+    includeFolders = includeFolders.filterNot { TelegramDownloadLocations.classify(it) != null }.toSet()
+)
 
 fun localModule(context: Context): Module = module {
     single<MusicSource> {
@@ -28,7 +34,7 @@ fun localModule(context: Context): Module = module {
             repository = repository,
             scope = CoroutineScope(SupervisorJob() + dispatchers.io),
             io = dispatchers.io,
-            scanFilter = { settings.libraryScan.first() },
+            scanFilter = { settings.libraryScan.first().withoutTelegramIncludeRules() },
             crashReporter = getOrNull<CrashReporter>() ?: NoopCrashReporter,
             indexExternal = { onProgress ->
                 ExternalLibraryIndexer(
