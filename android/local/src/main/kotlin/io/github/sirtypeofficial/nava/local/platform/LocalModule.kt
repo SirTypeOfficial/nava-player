@@ -20,6 +20,10 @@ import kotlinx.coroutines.SupervisorJob
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
+internal fun LibraryScanFilter.withoutTelegramIncludeRules(): LibraryScanFilter = copy(
+    includeFolders = includeFolders.filterNot { TelegramDownloadLocations.classify(it) != null }.toSet()
+)
+
 fun localModule(context: Context): Module = module {
     single<MusicSource> {
         val dispatchers = get<NavaDispatchers>()
@@ -30,7 +34,7 @@ fun localModule(context: Context): Module = module {
             repository = repository,
             scope = CoroutineScope(SupervisorJob() + dispatchers.io),
             io = dispatchers.io,
-            scanFilter = { settings.libraryScan.first() },
+            scanFilter = { settings.libraryScan.first().withoutTelegramIncludeRules() },
             crashReporter = getOrNull<CrashReporter>() ?: NoopCrashReporter,
             indexExternal = { onProgress ->
                 ExternalLibraryIndexer(
