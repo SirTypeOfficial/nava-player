@@ -104,6 +104,11 @@ import io.github.sirtypeofficial.nava.library.FavoritesRepository
 import io.github.sirtypeofficial.nava.library.PinnedFolderKind
 import io.github.sirtypeofficial.nava.library.PinnedFolderRepository
 import io.github.sirtypeofficial.nava.library.PlayStatsRepository
+import io.github.sirtypeofficial.nava.player.PlayerController
+import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
+import io.github.sirtypeofficial.nava.settings.SettingsRepository
+import io.github.sirtypeofficial.nava.ui.settings.FolderInclusion
+import io.github.sirtypeofficial.nava.ui.settings.applyFolderInclusion
 import io.github.sirtypeofficial.nava.library.PlaylistRepository
 import io.github.sirtypeofficial.nava.library.folderShortcutUri
 import io.github.sirtypeofficial.nava.library.manualShortcutId
@@ -548,7 +553,7 @@ private fun LibraryColumn(
                     )
                 }
                 state.tab == LibraryTab.Albums -> AlbumGrid(albums, onAlbum)
-                state.tab == LibraryTab.Folders -> FolderList(folders, onFolder, onHideFolder, report)
+                state.tab == LibraryTab.Folders -> FolderList(folders, onFolder, onHideFolder, report, onRescan, onSettings)
                 state.tab == LibraryTab.Artists -> ArtistPagingList(artists, onArtist)
                 else -> Unit
             }
@@ -830,6 +835,8 @@ private fun FolderList(
     onFolder: (String) -> Unit,
     onHide: (String, String) -> Unit,
     onMessage: (String) -> Unit,
+    onRescan: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     val koin = remember { GlobalContext.get() }
     val pinsRepo = remember { koin.get<PinnedFolderRepository>() }
@@ -839,6 +846,10 @@ private fun FolderList(
     val scope = rememberCoroutineScope()
     val pinShortcut = rememberPinShortcut(onMessage)
     val internal = stringResource(R.string.settings_internal_storage)
+    val excludedMessage = stringResource(R.string.snackbar_folder_excluded)
+    val settings = remember { koin.get<SettingsRepository>() }
+    val repository = remember { koin.get<LibraryRepository>() }
+    val player = remember { koin.get<PlayerController>() }
     val listState = rememberLazyListState()
     ApplyShellScroll(listState)
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
@@ -870,6 +881,25 @@ private fun FolderList(
                         folder.covers.mapNotNull { it.albumId },
                     )
                 },
+                onPlay = {
+                    scope.launch {
+                        playPinnedFolder(repository, player, settings, folder.path, PinnedFolderKind.Local, false)
+                    }
+                },
+                onShuffle = {
+                    scope.launch {
+                        playPinnedFolder(repository, player, settings, folder.path, PinnedFolderKind.Local, true)
+                    }
+                },
+                onExclude = {
+                    scope.launch {
+                        val current = settings.libraryScan.first()
+                        settings.setLibraryScan(applyFolderInclusion(current, folder.path, FolderInclusion.Excluded))
+                        onMessage(excludedMessage)
+                        onRescan()
+                    }
+                },
+                onFolderSettings = onSettings,
             )
         }
         if (folders.itemCount == 0 && folders.loadState.refresh is LoadState.NotLoading) {
@@ -925,6 +955,10 @@ private fun FolderRow(
     onPin: () -> Unit,
     onUnpin: () -> Unit,
     onAddToHome: () -> Unit,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+    onExclude: () -> Unit,
+    onFolderSettings: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     Row(
@@ -963,6 +997,20 @@ private fun FolderRow(
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_song_menu))
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_play)) },
+                onClick = {
+                    menu = false
+                    onPlay()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_shuffle)) },
+                onClick = {
+                    menu = false
+                    onShuffle()
+                },
+            )
             PinMenuItems(
                 pinned = pinned,
                 onPin = onPin,
@@ -975,6 +1023,20 @@ private fun FolderRow(
                 onClick = {
                     menu = false
                     onHide()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_exclude_folder)) },
+                onClick = {
+                    menu = false
+                    onExclude()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_folder_settings)) },
+                onClick = {
+                    menu = false
+                    onFolderSettings()
                 },
             )
         }
