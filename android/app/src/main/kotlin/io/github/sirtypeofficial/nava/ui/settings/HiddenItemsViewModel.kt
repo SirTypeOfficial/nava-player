@@ -21,7 +21,7 @@ class HiddenItemsViewModel(
     private val library: LibraryRepository,
 ) : ViewModel() {
     val items: StateFlow<List<HiddenItem>> = library.observeHidden()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     fun unhide(item: HiddenItem) {
         viewModelScope.launch { library.unhide(item.kind, item.key) }

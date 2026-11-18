@@ -742,3 +742,13 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Open: not run on a device. Paging drops pages outside a 240-row window (`enablePlaceholders = false`); a jump whose song is not in that window still depends on scrolling pages in. Confirm on the 0.8.1 emulator that 2 Eta is `selected=true` and fully visible after Go to folder and Jump.
 - Operator: `.\gradlew.bat check :android:app:assembleGmsDebug --console=plain`
 
+### 2026-11-18 — q10 smoke fixes round 2
+- Status: done on `fix/smoke-081-round2`. `.\gradlew.bat check --console=plain` passed on 2026-11-18 (BUILD SUCCESSFUL in 3m 52s). versionName 0.8.1 and versionCode 10 are unchanged.
+- Root cause (Go to folder selected): the green wash was already on 2 Eta. The row set `semantics { selected = true }` with `Role.Button`. Compose 1.12 writes `AccessibilityNodeInfo.isSelected` only when the role is Tab; every other role is mapped to `isChecked`. UiAutomator therefore kept `selected="false"` on the row and its ancestors. The only `selected="true"` node in the dump was the Folders tab, which already uses `Role.Tab`. The highlighted song row now uses `Role.Tab` and `mergeDescendants`, and sets `selected` from the copy id on every recomposition.
+- Root cause (queue Save, Clear, Continuing from): the controls were real, not missing. They were drawn on the first context row inside the lazy list, or after a list capped at 480dp when every upcoming row was user-queued. On the smoke queue that put them below the sheet. They now sit in one row under the pills, above the list.
+- Root cause (Hidden items): hide wrote the song into `hidden_items` and the snackbar only appeared after that write. Music folders read a `stateIn(WhileSubscribed, emptyList())` that stayed empty until a collector started, and the Room flow was not re-read on that open. The screen now subscribes eagerly and re-reads the table on every hide and unhide. Unhide deletes that row, so the song is included in the library lists again.
+- Files: `Rows.kt`, `QueueSheet.kt`, `HiddenItemsViewModel.kt`, `LibraryRepository.kt`, tests, `CHANGELOG.md`, `docs/features/library.md`, `docs/features/queue-context.md`.
+- Tests: `JumpToNowPlayingTest.highlightedSongRowIsSelected` (role Tab), `QueueSheetHeaderTest`, `HiddenItemsViewModelTest.hiddenSongIsListedAsSoonAsTheScreenExistsThenUnhideRestoresIt`, `HiddenItemsScreenTest`, `HiddenLibraryTest` (unhide restores the song). Focused tests passed. Full `check` passed on 2026-11-18.
+- Open: not run on a device. Confirm the 0.8.1 emulator dump shows `selected="true"` on 2 Eta, and that Save, Clear, and Continuing from are on the queue sheet without scrolling.
+- Operator: `.\gradlew.bat check --console=plain`
+

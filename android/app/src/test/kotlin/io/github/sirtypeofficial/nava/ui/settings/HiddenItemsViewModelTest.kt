@@ -48,6 +48,25 @@ class HiddenItemsViewModelTest {
     }
 
     @Test
+    fun hiddenSongIsListedAsSoonAsTheScreenExistsThenUnhideRestoresIt() = runVmTest {
+        val library = FakeLibraryRepository()
+        library.hideSong("copy-theta", 10L, "10 Theta")
+        val viewModel = HiddenItemsViewModel(library)
+        advanceUntilIdle()
+        val listed = viewModel.items.value.single()
+        assertEquals("SONG", listed.kind)
+        assertEquals("10 Theta", listed.label)
+        assertEquals(
+            "1 hidden",
+            hiddenItemsCountText(viewModel.items.value.size, "Nothing hidden", "1 hidden"),
+        )
+        viewModel.unhide(listed)
+        advanceUntilIdle()
+        assertTrue(viewModel.items.value.isEmpty())
+        assertTrue(library.hiddenSnapshot().isEmpty())
+    }
+
+    @Test
     fun countTextIsNothingHiddenOrTheNumber() {
         assertEquals("Nothing hidden", hiddenItemsCountText(0, "Nothing hidden", "0 hidden"))
         assertEquals("2 hidden", hiddenItemsCountText(2, "Nothing hidden", "2 hidden"))

@@ -114,6 +114,18 @@ internal fun QueueSheet(
                 onAutoplay = onAutoplay,
                 onStopAtEnd = onStopAtEnd,
             )
+            if (state.queue.isNotEmpty()) {
+                val contextName = state.contextLabel?.takeIf { it.isNotBlank() }
+                    ?: stringResource(R.string.queue_saved_name)
+                val upcoming = state.queue.any { it.index > state.currentIndex }
+                ContinuingHeader(
+                    name = contextName,
+                    saveEnabled = upcoming,
+                    clearEnabled = upcoming,
+                    onSave = onSave,
+                    onClear = onClear,
+                )
+            }
             if (state.queue.isEmpty()) {
                 StatusMessage(
                     title = stringResource(R.string.queue_empty_title),
@@ -132,7 +144,7 @@ internal fun QueueSheet(
                     listState = listState,
                 ) { _, item, dragHandle ->
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        QueueSectionLead(state, item, onSave, onClear)
+                        QueueSectionLead(state, item)
                         QueueRow(item, state.queue.lastIndex, dragHandle, onJump, onMove, onRemove, onPlayNext, onAddToQueue)
                     }
                 }
@@ -143,18 +155,6 @@ internal fun QueueSheet(
                     modifier = Modifier.align(Alignment.BottomEnd),
                 )
                 }
-            }
-            val contextName = state.contextLabel?.takeIf { it.isNotBlank() }
-                ?: stringResource(R.string.queue_saved_name)
-            val hasContextRow = state.queue.any { it.index > state.currentIndex && !it.userQueued }
-            if (state.queue.isNotEmpty() && !hasContextRow) {
-                ContinuingHeader(
-                    name = contextName,
-                    saveEnabled = state.queue.any { it.index > state.currentIndex },
-                    clearEnabled = false,
-                    onSave = onSave,
-                    onClear = onClear,
-                )
             }
         }
     }
@@ -446,8 +446,6 @@ private fun QueuePill(
 private fun QueueSectionLead(
     state: NowPlayingUiState,
     item: QueueItemUi,
-    onSave: () -> Unit,
-    onClear: () -> Unit,
 ) {
     if (item.current) {
         SectionTitle(stringResource(R.string.queue_now))
@@ -455,17 +453,6 @@ private fun QueueSectionLead(
     val firstUser = state.queue.firstOrNull { it.index > state.currentIndex && it.userQueued }
     if (item.entryId == firstUser?.entryId) {
         SectionTitle(stringResource(R.string.queue_next_in_queue))
-    }
-    val firstContext = state.queue.firstOrNull { it.index > state.currentIndex && !it.userQueued }
-    if (item.entryId == firstContext?.entryId) {
-        val name = state.contextLabel?.takeIf { it.isNotBlank() } ?: stringResource(R.string.queue_saved_name)
-        ContinuingHeader(
-            name = name,
-            saveEnabled = state.queue.any { it.index > state.currentIndex },
-            clearEnabled = true,
-            onSave = onSave,
-            onClear = onClear,
-        )
     }
 }
 
@@ -477,23 +464,41 @@ private fun ContinuingHeader(
     onSave: () -> Unit,
     onClear: () -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = NavaSpacing.sm)) {
-        SectionTitle(stringResource(R.string.queue_continuing_from, name))
-        Row(horizontalArrangement = Arrangement.spacedBy(NavaSpacing.xs)) {
-            TextButton(
-                onClick = onSave,
-                enabled = saveEnabled,
-                modifier = Modifier.heightIn(min = NavaSpacing.touch),
-            ) {
-                Text(stringResource(R.string.queue_save))
-            }
-            TextButton(
-                onClick = onClear,
-                enabled = clearEnabled,
-                modifier = Modifier.heightIn(min = NavaSpacing.touch),
-            ) {
-                Text(stringResource(R.string.queue_clear))
-            }
+    val continuing = stringResource(R.string.queue_continuing_from, name)
+    val save = stringResource(R.string.queue_save)
+    val clear = stringResource(R.string.queue_clear)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = NavaSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(NavaSpacing.xs),
+    ) {
+        Text(
+            text = continuing,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        TextButton(
+            onClick = onSave,
+            enabled = saveEnabled,
+            modifier = Modifier
+                .heightIn(min = NavaSpacing.touch)
+                .semantics { contentDescription = save },
+        ) {
+            Text(save)
+        }
+        TextButton(
+            onClick = onClear,
+            enabled = clearEnabled,
+            modifier = Modifier
+                .heightIn(min = NavaSpacing.touch)
+                .semantics { contentDescription = clear },
+        ) {
+            Text(clear)
         }
     }
 }

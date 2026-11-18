@@ -35,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import io.github.sirtypeofficial.nava.settings.accessibilitySwipeActions
@@ -225,22 +226,22 @@ private fun TrackRowContent(
         Row(
             modifier = Modifier
                 .weight(1f)
+                .semantics(mergeDescendants = true) {
+                    // Compose maps SemanticsProperties.Selected to AccessibilityNodeInfo.isSelected
+                    // only when the role is Tab. Button maps it to checked, so UiAutomator stays false.
+                    role = if (selected) Role.Tab else Role.Button
+                    this.selected = selected
+                    if (extraActions.isNotEmpty()) customActions = extraActions
+                }
                 .then(
                     if (onLongClick == null) {
-                        Modifier.clickable(role = Role.Button, onClick = onClick)
+                        Modifier.clickable(onClick = onClick)
                     } else {
                         Modifier.combinedClickable(
-                            role = Role.Button,
                             onClick = onClick,
                             onLongClick = onLongClick,
                         )
-                    }.then(
-                        Modifier.semantics {
-                            if (extraActions.isNotEmpty()) customActions = extraActions
-                            // Absent means "not selectable". Neighbours must report false.
-                            this.selected = selected
-                        },
-                    ),
+                    },
                 )
                 .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
