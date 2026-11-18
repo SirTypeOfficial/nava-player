@@ -1,0 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Project rules for Kilo. Shared core: docs/ai/AGENT_CORE.md
+{
+  "$schema": "https://app.kilo.ai/config.json",
+  "instructions": ["docs/ai/AGENT_CORE.md", "docs/ai/tools/kilo.md"]
+}
