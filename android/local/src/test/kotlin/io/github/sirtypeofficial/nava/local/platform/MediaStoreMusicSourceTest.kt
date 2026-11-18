@@ -397,6 +397,58 @@ class MediaStoreMusicSourceTest {
             db.close()
         }
     }
+
+    @Test
+    fun rescanWithUnchangedFilesWritesNoMetadataRows() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        insert(context, "Song A", 60_000)
+        insert(context, "Song B", 60_000)
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val repository = LibraryRepositoryImpl(db.libraryDao())
+            val source = MediaStoreMusicSource(
+                context = context,
+                repository = repository,
+                scope = CoroutineScope(Dispatchers.IO),
+                now = { 42L },
+                generationOverride = { "stable" },
+            )
+            val first = source.sync(SyncReason.ColdStart)
+            val songsAfterFirst = repository.observeSongs().first()
+            assertEquals(2, songsAfterFirst.size)
+            assertEquals(2, first.upserted)
+            val second = source.sync(SyncReason.ColdStart)
+            assertEquals(0, second.upserted)
+            assertEquals(2, repository.observeSongs().first().size)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun userRefreshRewritesAllRows() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        insert(context, "Song A", 60_000)
+        insert(context, "Song B", 60_000)
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val repository = LibraryRepositoryImpl(db.libraryDao())
+            val source = MediaStoreMusicSource(
+                context = context,
+                repository = repository,
+                scope = CoroutineScope(Dispatchers.IO),
+                now = { 42L },
+                generationOverride = { "stable" },
+            )
+            val first = source.sync(SyncReason.ColdStart)
+            assertEquals(2, first.upserted)
+            val second = source.sync(SyncReason.UserRefresh)
+            assertEquals(2, second.upserted)
+            assertEquals(2, repository.observeSongs().first().size)
+        } finally {
+            db.close()
+        }
+    }
 }
 
 private fun sampleDraft() = LocalCopyDraft(

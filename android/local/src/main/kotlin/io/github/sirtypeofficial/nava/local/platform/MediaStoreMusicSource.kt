@@ -212,9 +212,14 @@ class MediaStoreMusicSource(
         val planned = raw.map { draft ->
             planLocalDraft(draft, knownById[draft.mediaStoreId], retryFailedHash = reason == SyncReason.UserRefresh)
         }
+        val toWrite = if (reason == SyncReason.UserRefresh) {
+            planned
+        } else {
+            planned.filter { needsMetadataWrite(it, knownById[it.mediaStoreId]) }
+        }
         var upserted = 0
         val metaMs = measureTimeMillis {
-            commitPages(planned, pageSize) { page, done, total ->
+            commitPages(toWrite, pageSize) { page, done, total ->
                 val pageReport = repository.writeMediaStoreMetadata(page, known, now(), prune = false)
                 upserted += pageReport.upserted
                 progressState.value = ScanProgress.Scanning(phase = 1, done = done, total = total)
@@ -222,7 +227,7 @@ class MediaStoreMusicSource(
                 onPageCommitted(done)
             }
         }
-        Log.d(TAG, "metadata ${metaMs}ms rows=${planned.size}")
+        Log.d(TAG, "metadata ${metaMs}ms rows=${toWrite.size} skipped=${planned.size - toWrite.size}")
         val present = planned.map { it.mediaStoreId }.toSet()
         val removed = known.filter { it.mediaStoreId !in present }.map { it.copyId }
         if (removed.isNotEmpty()) repository.removeCopies(removed)
@@ -565,6 +570,24 @@ private fun folderDuration(durationMs: Long, filter: LibraryScanFilter): Long {
 }
 
 private const val TAG = "NavaScan"
+
+/**
+ * True when [planned] must be written. An unchanged, fully tagged file is skipped so a rescan
+ * with no file changes does not rewrite the whole library.
+ */
+internal fun needsMetadataWrite(planned: LocalCopyDraft, previous: MediaStoreCopy?): Boolean {
+    if (previous == null) return true
+    if (!planned.replayGainSeen || !planned.reuseStoredHash) return true
+    if (planned.durationMs != previous.durationMs) return true
+    return !fingerprintUnchanged(
+        previous.displayPath,
+        previous.sizeBytes,
+        previous.mtimeEpochMs,
+        planned.displayPath,
+        planned.sizeBytes,
+        planned.mtimeEpochMs,
+    )
+}
 
 internal fun planLocalDraft(
     draft: LocalCopyDraft,
