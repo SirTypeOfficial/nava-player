@@ -162,11 +162,28 @@ class TelegramDownloadLocationsTest {
             "/storage/emulated/0/DCIM/a.mp3",
             "/storage/emulated/0/WhatsApp/Media/WhatsApp Audio/a.mp3",
             "/storage/emulated/0/Android/data/org.telegram.messenger/files/TelegramExtra/a.mp3",
-            "/storage/emulated/0/Android/media/com.example.player/Telegram/Telegram Audio/a.mp3",
         )
         for (path in rejected) {
             assertNull(TelegramDownloadLocations.classify(path), path)
         }
+    }
+
+    @Test
+    fun classifiesForksByFolderLayout() {
+        val documents = TelegramDownloadLocations.classify(
+            "/storage/emulated/0/Android/data/org.example.fork/files/Telegram/Telegram Documents/a.mp3",
+        )
+        assertEquals("org.example.fork", documents?.clientPackage)
+        assertEquals(TelegramFolderKind.Documents, documents?.folder)
+
+        val music = TelegramDownloadLocations.classify(
+            "/storage/emulated/0/Android/media/org.example.fork/Telegram/Telegram Music/a.mp3",
+        )
+        assertEquals("org.example.fork", music?.clientPackage)
+        assertEquals(TelegramFolderKind.Music, music?.folder)
+
+        assertNull(TelegramDownloadLocations.classify("/storage/emulated/0/Android/data/org.example.fork/cache/a.mp3"))
+        assertNull(TelegramDownloadLocations.classify("/storage/emulated/0/Android/data/org.example.fork/files/Telegram/a.mp3"))
     }
 
     @Test
