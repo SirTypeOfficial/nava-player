@@ -64,7 +64,7 @@ internal fun SourcesSettingsRoute(
         scanning = state.scanning,
         musicGranted = holdsDocument(grants, TelegramDownloadLocations.MUSIC_TREE_DOCUMENT_ID),
         downloadGranted = holdsDocument(grants, TelegramDownloadLocations.DOWNLOAD_TREE_DOCUMENT_ID),
-        mediaNeedsGrant = showsTelegramGrant(grants, TelegramGrantKind.OtherApps),
+        mediaNeedsGrant = showsTelegramGrant(grants, TelegramGrantKind.OtherApps) && state.shizuku != ShizukuAvailability.Connected,
         onBack = onBack,
         onRescan = onRescan,
         onGrantSaved = { saved.launch(treeDocumentUri(TelegramDownloadLocations.MUSIC_TREE_DOCUMENT_ID)) },

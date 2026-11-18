@@ -80,4 +80,127 @@ class ExternalLibraryIndexerTest {
             db.close()
         }
     }
+
+    @Test
+    fun sourceFailingDoesNotStopOtherSourcesFromUpserting() = runBlocking {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val repository = LibraryRepositoryImpl(db.libraryDao())
+            val uri1 = "content://docs/song1"
+            val entry1 = FileEntry(
+                sourceId = "saf:tree",
+                documentId = "song1",
+                documentUri = uri1,
+                displayName = "song1.mp3",
+                relativePath = "Music/song1.mp3",
+                sizeBytes = 10,
+                lastModifiedMs = 5,
+                mimeType = "audio/mpeg",
+            )
+            val uri2 = "content://docs/song2"
+            val entry2 = FileEntry(
+                sourceId = "saf:bad",
+                documentId = "song2",
+                documentUri = uri2,
+                displayName = "song2.mp3",
+                relativePath = "Music/song2.mp3",
+                sizeBytes = 20,
+                lastModifiedMs = 10,
+                mimeType = "audio/mp3",
+            )
+            repository.replaceExternalScan(
+                sourceId = "saf:tree",
+                presentDocumentUris = setOf(uri1),
+                changed = listOf(
+                    LocalCopyDraft(
+                        volumeName = "external",
+                        mediaStoreId = 0,
+                        title = "Song",
+                        artist = "Ada",
+                        album = "Hits",
+                        durationMs = 40_000,
+                        bitrateBps = null,
+                        codec = AudioCodec.Mp3,
+                        lossless = false,
+                        sizeBytes = 10,
+                        displayPath = "Music/song1.mp3",
+                        mtimeEpochMs = 5,
+                        relativeFolder = "Music",
+                        documentUri = uri1,
+                        sourceId = "saf:tree",
+                    ),
+                ),
+                nowEpochMs = 1,
+            )
+            val report = ExternalLibraryIndexer(
+                repository = repository,
+                sources = { listOf(
+                    object : ExternalAudioSource {
+                        override val sourceId = "saf:tree"
+                        override fun listFiles(sinceEpochMs: Long): Sequence<FileEntry> = sequenceOf(entry1)
+                        override fun open(entry: FileEntry): ParcelFileDescriptor =
+                            ParcelFileDescriptor.open(java.io.File.createTempFile("test", ".mp3"), ParcelFileDescriptor.MODE_READ_ONLY)
+                    },
+                    object : ExternalAudioSource {
+                        override val sourceId = "saf:bad"
+                        override fun listFiles(sinceEpochMs: Long): Sequence<FileEntry> =
+                            throw IllegalStateException("listing failed")
+                        override fun open(entry: FileEntry): ParcelFileDescriptor =
+                            error("should not be called")
+                    }
+                ) },
+                readTags = { EmbeddedTags(title = "Song", artist = "Ada", durationMs = 40_000) },
+            ).sync()
+            assertEquals(1, report.failed)
+            assertEquals(0, report.upserted)
+            assertEquals(0, report.removed)
+            assertEquals(1, report.kept)
+            assertEquals(listOf("Song"), repository.songs(LibraryQuery(), null, 10).items.map { it.copy.title })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun sourceThrowingExceptionIsCountedAsFailed() = runBlocking {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val repository = LibraryRepositoryImpl(db.libraryDao())
+            val goodSource = object : ExternalAudioSource {
+                override val sourceId: String = "saf:good"
+                override fun listFiles(sinceEpochMs: Long): Sequence<FileEntry> = sequenceOf(
+                    FileEntry(
+                        sourceId = "saf:good",
+                        documentId = "song",
+                        documentUri = "content://docs/song",
+                        displayName = "song.mp3",
+                        relativePath = "Music/song.mp3",
+                        sizeBytes = 10,
+                        lastModifiedMs = 5,
+                        mimeType = "audio/mpeg",
+                    )
+                )
+                override fun open(entry: FileEntry): ParcelFileDescriptor =
+                    error("should not be called in this test")
+            }
+            val badSource = object : ExternalAudioSource {
+                override val sourceId: String = "saf:bad"
+                override fun listFiles(sinceEpochMs: Long): Sequence<FileEntry> =
+                    throw IllegalStateException("listing failed")
+                override fun open(entry: FileEntry): ParcelFileDescriptor =
+                    error("should not be called")
+            }
+            val report = ExternalLibraryIndexer(
+                repository = repository,
+                sources = { listOf(goodSource, badSource) },
+                readTags = { EmbeddedTags(title = "Song", artist = "Ada", durationMs = 40_000) },
+            ).sync()
+            assertEquals(1, report.failed)
+            assertEquals(1, report.upserted)
+            assertEquals(0, report.removed)
+            assertEquals(1, report.kept)
+        } finally {
+            db.close()
+        }
+    }
 }
