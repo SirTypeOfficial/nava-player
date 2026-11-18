@@ -44,6 +44,7 @@ class ExternalLibraryIndexer(
         var upserted = 0
         var removed = 0
         var kept = 0
+        var failed = 0
         for (source in available) {
             coroutineContext.ensureActive()
             try {
@@ -84,11 +85,14 @@ class ExternalLibraryIndexer(
             kept += report.kept
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
-                // A revoked or unreadable tree stays out of this pass. The card asks for the grant again.
+            } catch (error: Exception) {
+                failed++
+                runCatching {
+                    android.util.Log.w("NavaScan", "source ${source.sourceId} skipped: ${error.javaClass.simpleName}: ${error.message}")
+                }
             }
         }
-        return SyncReport(upserted = upserted, removed = removed, failed = 0, kept = kept)
+        return SyncReport(upserted = upserted, removed = removed, failed = failed, kept = kept)
     }
 
     private companion object {

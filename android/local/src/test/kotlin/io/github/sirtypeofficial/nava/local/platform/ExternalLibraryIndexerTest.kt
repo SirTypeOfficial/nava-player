@@ -78,6 +78,50 @@ class ExternalLibraryIndexerTest {
             assertEquals(listOf("Song"), repository.songs(LibraryQuery(), null, 10).items.map { it.copy.title })
         } finally {
             db.close()
+}
+        }
+    }
+
+    @Test
+    fun sourceThrowingExceptionIsCountedAsFailed() = runBlocking {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val repository = LibraryRepositoryImpl(db.libraryDao())
+            val goodSource = object : ExternalAudioSource {
+                override val sourceId: String = "saf:good"
+                override fun listFiles(sinceEpochMs: Long): Sequence<FileEntry> = sequenceOf(
+                    FileEntry(
+                        sourceId = "saf:good",
+                        documentId = "song",
+                        documentUri = "content://docs/song",
+                        displayName = "song.mp3",
+                        relativePath = "Music/song.mp3",
+                        sizeBytes = 10,
+                        lastModifiedMs = 5,
+                        mimeType = "audio/mpeg",
+                    )
+                )
+                override fun open(entry: FileEntry): ParcelFileDescriptor =
+                    error("should not be called in this test")
+            }
+            val badSource = object : ExternalAudioSource {
+                override val sourceId: String = "saf:bad"
+                override fun listFiles(sinceEpochMs: Long): Sequence<FileEntry> =
+                    throw IllegalStateException("listing failed")
+                override fun open(entry: FileEntry): ParcelFileDescriptor =
+                    error("should not be called")
+            }
+            val report = ExternalLibraryIndexer(
+                repository = repository,
+                sources = { listOf(goodSource, badSource) },
+                readTags = { EmbeddedTags(title = "Song", artist = "Ada", durationMs = 40_000) },
+            ).sync()
+            assertEquals(1, report.failed)
+            assertEquals(0, report.upserted)
+            assertEquals(0, report.removed)
+            assertEquals(0, report.kept)
+        } finally {
+            db.close()
         }
     }
 }
