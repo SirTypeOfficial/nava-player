@@ -92,6 +92,7 @@ import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sirtypeofficial.nava.R
@@ -101,6 +102,7 @@ import io.github.sirtypeofficial.nava.settings.FolderSort
 import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.settings.SongSortField
 import io.github.sirtypeofficial.nava.library.FavoritesRepository
+import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.library.PinnedFolderKind
 import io.github.sirtypeofficial.nava.library.PinnedFolderRepository
 import io.github.sirtypeofficial.nava.library.PlayStatsRepository
