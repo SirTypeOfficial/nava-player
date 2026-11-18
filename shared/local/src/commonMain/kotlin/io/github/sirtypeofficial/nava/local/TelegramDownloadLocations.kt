@@ -72,8 +72,9 @@ object TelegramDownloadLocations {
             if (lower[index] != "android" || lower[index + 1] != "media") continue
             if (lower[index + 3] != "telegram") continue
             val pkg = lower[index + 2]
-            if (pkg !in clientPackages) continue
-            val kind = folderKind(lower.getOrNull(index + 4)) ?: TelegramFolderKind.Download
+            val sub = folderKind(lower.getOrNull(index + 4))
+            if (pkg !in clientPackages && sub == null) continue
+            val kind = sub ?: TelegramFolderKind.Download
             return TelegramDownloadSource(pkg, kind)
         }
         return null
@@ -82,17 +83,22 @@ object TelegramDownloadLocations {
     /**
      * Private trees: `files/Telegram` (and its audio subfolders) and `cache`.
      * The rest of `Android/data/<pkg>` (databases, `files/TelegramExtra`) is not music.
+     * unknown packages count only inside a known Telegram subfolder.
      */
     private fun dataPackage(lower: List<String>): TelegramDownloadSource? {
         for (index in 0 until lower.size - 3) {
             if (lower[index] != "android" || lower[index + 1] != "data") continue
             val pkg = lower[index + 2]
-            if (pkg !in clientPackages) continue
             when (lower[index + 3]) {
-                "cache" -> return TelegramDownloadSource(pkg, TelegramFolderKind.Files)
+                "cache" -> {
+                    if (pkg !in clientPackages) continue
+                    return TelegramDownloadSource(pkg, TelegramFolderKind.Files)
+                }
                 "files" -> {
                     if (lower.getOrNull(index + 4) != "telegram") continue
-                    val kind = folderKind(lower.getOrNull(index + 5)) ?: TelegramFolderKind.Download
+                    val sub = folderKind(lower.getOrNull(index + 5))
+                    if (pkg !in clientPackages && sub == null) continue
+                    val kind = sub ?: TelegramFolderKind.Download
                     return TelegramDownloadSource(pkg, kind)
                 }
             }
