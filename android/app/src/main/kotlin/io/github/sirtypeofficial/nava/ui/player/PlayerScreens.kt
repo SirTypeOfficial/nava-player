@@ -257,6 +257,7 @@ fun MiniPlayer(
             ) {
                 AlbumArt(
                     albumId = state.mediaStoreAlbumId,
+                    mediaStoreId = state.mediaStoreId,
                     modifier = Modifier
                         .size(NavaSpacing.touch)
                         .playerArtwork(sharedTransitionScope, animatedVisibilityScope, reduced),

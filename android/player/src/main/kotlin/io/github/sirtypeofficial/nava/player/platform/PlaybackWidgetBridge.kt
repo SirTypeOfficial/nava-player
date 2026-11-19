@@ -20,6 +20,7 @@ import io.github.sirtypeofficial.nava.database.LibraryDao
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.player.ResumeCodec
 import io.github.sirtypeofficial.nava.player.ResumeState
+import io.github.sirtypeofficial.nava.player.platform.trackArtworkUri
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -149,14 +150,14 @@ class PlaybackWidgetBridge(
         return try {
             val dao = GlobalContext.getOrNull()?.getOrNull<LibraryDao>()
             val track = if (dao != null && id.isNotEmpty()) dao.track(id) else null
-            val albumId = if (dao != null && id.isNotEmpty()) dao.localAudio(id)?.mediaStoreAlbumId else null
+            val local = if (dao != null && id.isNotEmpty()) dao.localAudio(id) else null
             WidgetPlayback(
                 title = widgetTitle(track?.title, item.mediaMetadata.title?.toString(), id),
                 artist = widgetArtist(track?.artistDisplay, item.mediaMetadata.artist?.toString())
                     .ifBlank { service.getString(R.string.player_unknown_artist) },
                 isPlaying = exo.isPlaying,
                 hasMedia = true,
-                artworkKey = albumArtKey(albumId),
+                artworkKey = trackArtworkUri(local?.mediaStoreId, local?.mediaStoreAlbumId),
             )
         } catch (e: CancellationException) {
             throw e
