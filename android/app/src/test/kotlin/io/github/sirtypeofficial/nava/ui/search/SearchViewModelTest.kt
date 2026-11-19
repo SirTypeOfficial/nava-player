@@ -11,6 +11,7 @@ import io.github.sirtypeofficial.nava.ui.FakePlayerController
 import io.github.sirtypeofficial.nava.ui.FakeSettings
 import io.github.sirtypeofficial.nava.ui.runVmTest
 import io.github.sirtypeofficial.nava.ui.sampleRow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -18,6 +19,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Planner-approved replacement for item s3 (query history -> picked songs). Agents must not edit. */
 class SearchViewModelTest {
     @Test
     fun `debounces the query then plays the tapped song`() = runVmTest {
@@ -52,27 +54,55 @@ class SearchViewModelTest {
     }
 
     @Test
-    fun `keystrokes are not recent searches until submit or a result`() = runVmTest {
-        val repository = FakeLibraryRepository()
-        repository.searchResult = LibrarySearch(songs = listOf(sampleRow("ms:1", "Alz")), albums = emptyList(), artists = emptyList())
+    fun `playing a result remembers the picked song and never the typed query`() = runVmTest {
+        val alz = sampleRow("ms:1", "Alz", artist = "Ana")
+        val beta = sampleRow("ms:2", "Beta", artist = "Bo")
+        val repository = FakeLibraryRepository(songsFlow = MutableStateFlow(listOf(alz, beta)))
+        repository.searchResult = LibrarySearch(songs = listOf(alz, beta), albums = emptyList(), artists = emptyList())
         val settings = FakeSettings(true)
-        val viewModel = SearchViewModel(repository, FakePlayerController(), settings)
+        val player = FakePlayerController()
+        val viewModel = SearchViewModel(repository, player, settings)
         advanceUntilIdle()
         viewModel.onQueryChange("A")
         advanceTimeBy(50)
-        viewModel.onQueryChange("AL")
-        advanceTimeBy(50)
         viewModel.onQueryChange("ALZ")
         advanceUntilIdle()
-        assertEquals(listOf("ALZ" to true), repository.searches)
-        assertTrue(settings.searchHistory.first().isEmpty())
-        viewModel.submitQuery()
-        advanceUntilIdle()
-        assertEquals(listOf("ALZ"), settings.searchHistory.first())
-        viewModel.onQueryChange("AL")
-        advanceUntilIdle()
+        assertTrue(settings.searchPicks.first().isEmpty())
         viewModel.playAt(0)
         advanceUntilIdle()
-        assertEquals(listOf("AL", "ALZ"), settings.searchHistory.first())
+        viewModel.playAt(1)
+        advanceUntilIdle()
+        assertEquals(listOf("ms:2", "ms:1"), settings.searchPicks.first())
+        assertTrue(settings.searchHistory.first().isEmpty())
+        assertEquals(
+            listOf(PickedSong("ms:2", "Beta", "Bo"), PickedSong("ms:1", "Alz", "Ana")),
+            viewModel.state.value.picks,
+        )
+    }
+
+    @Test
+    fun `picks play, drop deleted songs, remove one and clear all`() = runVmTest {
+        val alz = sampleRow("ms:1", "Alz")
+        val beta = sampleRow("ms:2", "Beta")
+        val repository = FakeLibraryRepository(songsFlow = MutableStateFlow(listOf(alz, beta)))
+        val settings = FakeSettings(true)
+        settings.rememberSearchPick("ms:1")
+        settings.rememberSearchPick("ms:gone")
+        settings.rememberSearchPick("ms:2")
+        val player = FakePlayerController()
+        val viewModel = SearchViewModel(repository, player, settings)
+        advanceUntilIdle()
+        assertEquals(listOf("Beta", "Alz"), viewModel.state.value.picks.map { it.title })
+        viewModel.playPick(1)
+        advanceUntilIdle()
+        val request = player.plays.single()
+        assertEquals(CopyId("ms:1"), request.copyIds[request.startIndex])
+        viewModel.removePick("ms:2")
+        advanceUntilIdle()
+        assertEquals(listOf("ms:1"), viewModel.state.value.picks.map { it.copyId })
+        viewModel.clearPicks()
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value.picks.isEmpty())
+        assertTrue(settings.searchPicks.first().isEmpty())
     }
 }
