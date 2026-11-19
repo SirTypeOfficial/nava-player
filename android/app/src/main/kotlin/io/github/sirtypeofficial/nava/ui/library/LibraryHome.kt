@@ -20,8 +20,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.LibraryAdd
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.QueueMusic
@@ -67,6 +70,7 @@ import io.github.sirtypeofficial.nava.ui.access.AudioAccessBanner
 import io.github.sirtypeofficial.nava.ui.playback.songClusterKey
 import io.github.sirtypeofficial.nava.ui.playback.songPlayStat
 import io.github.sirtypeofficial.nava.ui.shell.ApplyShellScroll
+import io.github.sirtypeofficial.nava.library.SMART_LIST_SCREEN_LIMIT
 import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 
@@ -79,6 +83,8 @@ data class LibraryHomeCounts(
     val folders: Int = 0,
     val telegram: Int = 0,
     val recentlyPlayed: Int = 0,
+    val recentlyAdded: Int = 0,
+    val mostPlayed: Int = 0,
 )
 
 internal fun libraryHomeCounts(
@@ -110,7 +116,9 @@ internal fun libraryHomeCounts(
         telegram = visible.count {
             it.copy.source == SourceKind.Telegram || it.copy.source == SourceKind.TelegramDownloaded
         },
-        recentlyPlayed = playedKeys.size,
+        recentlyPlayed = playedKeys.size.coerceAtMost(SMART_LIST_SCREEN_LIMIT),
+        recentlyAdded = visible.size.coerceAtMost(SMART_LIST_SCREEN_LIMIT),
+        mostPlayed = playedKeys.size.coerceAtMost(SMART_LIST_SCREEN_LIMIT),
     )
 }
 
@@ -124,6 +132,8 @@ fun LibraryHomeRoute(
     onFolders: () -> Unit,
     onTelegram: () -> Unit,
     onRecentlyPlayed: () -> Unit,
+    onRecentlyAdded: () -> Unit = {},
+    onMostPlayed: () -> Unit = {},
     onSettings: () -> Unit,
     onOpenPinned: (PinnedCard) -> Unit = {},
 ) {
@@ -150,6 +160,8 @@ fun LibraryHomeRoute(
         onFolders = onFolders,
         onTelegram = onTelegram,
         onRecentlyPlayed = onRecentlyPlayed,
+        onRecentlyAdded = onRecentlyAdded,
+        onMostPlayed = onMostPlayed,
         onSettings = onSettings,
         pinned = pins.map { it.toCard() },
         onOpenPinned = onOpenPinned,
@@ -183,6 +195,8 @@ fun LibraryHomeScreen(
     onFolders: () -> Unit,
     onTelegram: () -> Unit,
     onRecentlyPlayed: () -> Unit,
+    onRecentlyAdded: () -> Unit = {},
+    onMostPlayed: () -> Unit = {},
     onSettings: () -> Unit,
     pinned: List<PinnedCard> = emptyList(),
     onOpenPinned: (PinnedCard) -> Unit = {},
@@ -194,6 +208,9 @@ fun LibraryHomeScreen(
     val listState = rememberLazyListState()
     ApplyShellScroll(listState)
     val rows = listOf(
+        HomeRow("library_section_recently_played", R.string.playlist_recently_played, counts.recentlyPlayed, Icons.Filled.History, onRecentlyPlayed),
+        HomeRow("library_section_recently_added", R.string.playlist_recently_added, counts.recentlyAdded, Icons.Filled.LibraryAdd, onRecentlyAdded),
+        HomeRow("library_section_most_played", R.string.playlist_most_played, counts.mostPlayed, Icons.Filled.BarChart, onMostPlayed),
         HomeRow("library_section_playlists", R.string.library_tab_playlists, counts.playlists, Icons.Filled.QueueMusic, onPlaylists),
         HomeRow("library_section_artists", R.string.library_tab_artists, counts.artists, Icons.Filled.Person, onArtists),
         HomeRow("library_section_albums", R.string.library_tab_albums, counts.albums, Icons.Filled.Album, onAlbums),
