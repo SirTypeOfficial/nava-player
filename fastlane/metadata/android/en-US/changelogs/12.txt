@@ -1,0 +1,1 @@
+Library: new Recently played, Recently added and Most played rows; each opens up to 1000 songs. Smoother first open of Search, Library, Settings and Folders: one shared library cache and less work on the main thread.
