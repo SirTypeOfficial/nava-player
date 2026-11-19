@@ -38,11 +38,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -93,6 +96,7 @@ class SettingsViewModel(
     private val playStats: PlayStatsRepository? = null,
     equalizer: Flow<EqualizerUi> = flowOf(EqualizerUi()),
     shizukuAvailability: Flow<ShizukuAvailability> = flowOf(ShizukuAvailability.NotInstalled),
+    computeContext: CoroutineContext = EmptyCoroutineContext,
 ) : ViewModel() {
     private val audioGate = Mutex()
     private val swipeGate = Mutex()
@@ -148,35 +152,34 @@ class SettingsViewModel(
         )
     }
 
-    private val folders = repository.observeSongs().map { rows ->
+    private val scanningFlow: Flow<Boolean> =
+        scanner?.scanProgress?.map { it is ScanProgress.Scanning } ?: flowOf(false)
+
+    private data class SongStats(
+        val knownFolders: List<KnownFolder>,
+        val telegramSaved: Int,
+        val shizukuSongs: Int,
+    )
+
+    private val songStats = repository.observeSongs().map { rows ->
         val known = rows.groupingBy { parentFolder(it.locatorSummary) }
             .eachCount()
             .filterKeys { it.isNotEmpty() }
             .map { (path, count) -> KnownFolder(path, count) }
             .sortedBy { it.path }
         val saved = rows.count { it.copy.source == SourceKind.TelegramDownloaded }
-        known to saved
-    }
+        val shizuku = rows.count { isShizukuPlaybackUri(it.documentUri) }
+        SongStats(known, saved, shizuku)
+    }.flowOn(computeContext)
 
-    private val scanningFlow: Flow<Boolean> =
-        scanner?.scanProgress?.map { it is ScanProgress.Scanning } ?: flowOf(false)
-
-    private val shizukuSongs = repository.observeSongs().map { rows ->
-        rows.count { isShizukuPlaybackUri(it.documentUri) }
-    }
-
-    private val shizukuUi = combine(shizukuAvailability, shizukuSongs) { availability, songs ->
-        availability to songs
-    }
-
-    private val extras = combine(
+    private val extras = combine<Boolean, SongStats, EqualizerUi, Boolean, ShizukuAvailability, Extras>(
         settings.pauseOnBecomingNoisy,
-        folders,
+        songStats,
         equalizer,
         scanningFlow,
-        shizukuUi,
-    ) { noisy, folderState, eq, scanning, shizuku ->
-        Extras(noisy, folderState.first, folderState.second, eq, scanning, shizuku.first, shizuku.second)
+        shizukuAvailability,
+    ) { noisy, stats, eq, scanning, availability ->
+        Extras(noisy, stats.knownFolders, stats.telegramSaved, eq, scanning, availability, stats.shizukuSongs)
     }
 
     val state: StateFlow<SettingsUiState> = combine(
@@ -198,7 +201,7 @@ class SettingsViewModel(
             shizuku = extra.shizuku,
             shizukuSongs = extra.shizukuSongs,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsUiState())
 
     fun setHideDuplicates(enabled: Boolean) {
         viewModelScope.launch { settings.setHideDuplicates(enabled) }
