@@ -7,6 +7,9 @@ import io.github.sirtypeofficial.nava.database.ClusterCopyRow
 import io.github.sirtypeofficial.nava.database.PlaylistDao
 import io.github.sirtypeofficial.nava.model.DisplayMetadataNormalizer
 
+/** How many songs a Library smart row (Recently played / Recently added / Most played) opens. */
+const val SMART_LIST_SCREEN_LIMIT: Int = 1000
+
 data class SmartPlaylistRow(
     val clusterKey: String,
     val copyId: String,
