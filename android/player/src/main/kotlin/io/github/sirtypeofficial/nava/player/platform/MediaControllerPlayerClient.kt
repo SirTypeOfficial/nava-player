@@ -130,9 +130,13 @@ class MediaControllerPlayerClient(
         dispatch(Command.Stop, reset = false)
     }
 
-    override fun pollPosition(): Long {
+    override fun pollPosition(): Long = readOnMainThread(
+        onMain = Looper.myLooper() == Looper.getMainLooper(),
+        post = { task -> Handler(Looper.getMainLooper()).post(task) },
+        fallback = { positionMs },
+    ) {
         pullTimeline()
-        return positionMs
+        positionMs
     }
 
     private fun dispatch(command: Command, reset: Boolean) {
