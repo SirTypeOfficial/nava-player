@@ -277,7 +277,7 @@ private fun TrackCard(
             style = MaterialTheme.typography.titleMedium,
         )
         Text(
-            text = isolate(item.subtitle.ifBlank { stringResource(R.string.unknown_artist) }),
+            text = isolate(item.subtitle),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodySmall,
@@ -310,7 +310,7 @@ private fun ArtCard(
         )
         if (subtitle != null) {
             Text(
-                text = isolate(subtitle.ifBlank { stringResource(R.string.unknown_artist) }),
+                text = isolate(subtitle),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall,
