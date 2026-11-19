@@ -20,6 +20,8 @@ import io.github.sirtypeofficial.nava.player.QueueContext
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.ui.playback.playVisible
 import io.github.sirtypeofficial.nava.ui.playback.sortedSongs
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
@@ -31,6 +33,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -52,6 +55,7 @@ class SearchViewModel(
     private val repository: LibraryRepository,
     private val player: PlayerController,
     private val settings: SettingsRepository,
+    computeContext: CoroutineContext = EmptyCoroutineContext,
 ) : ViewModel() {
     private val queries = MutableStateFlow("")
     private val rankedSongs = MutableStateFlow<List<LibraryRow>>(emptyList())
@@ -80,7 +84,7 @@ class SearchViewModel(
         viewModelScope.launch {
             combine(repository.observeSongs(), settings.songSort) { songs, sort ->
                 sortedSongs(songs, sort)
-            }.collect { librarySongs = it }
+            }.flowOn(computeContext).collect { librarySongs = it }
         }
         viewModelScope.launch {
             combine(settings.searchPicks, repository.observeSongs()) { ids, rows ->

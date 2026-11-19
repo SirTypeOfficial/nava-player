@@ -45,7 +45,7 @@ object LibraryMetaKeys {
         HiddenItemEntity::class,
         PinnedFolderEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 @ConstructedBy(NavaDatabaseConstructor::class)
@@ -230,6 +230,21 @@ object Migration7To8 : Migration(7, 8) {
                 "`folder_key` TEXT NOT NULL, `kind` TEXT NOT NULL, `display_name` TEXT NOT NULL, " +
                 "`position` INTEGER NOT NULL, `pinned_at` INTEGER NOT NULL, PRIMARY KEY(`folder_key`))",
         )
+    }
+
+    private fun exec(connection: SQLiteConnection, sql: String) {
+        connection.prepare(sql).use { statement ->
+            while (statement.step()) Unit
+        }
+    }
+}
+
+/** Indexes for the Library smart rows. No data changes. */
+object Migration8To9 : Migration(8, 9) {
+    override fun migrate(connection: SQLiteConnection) {
+        exec(connection, "CREATE INDEX IF NOT EXISTS `index_play_stats_last_played_at_ms` ON `play_stats` (`last_played_at_ms`)")
+        exec(connection, "CREATE INDEX IF NOT EXISTS `index_play_stats_play_count_last_played_at_ms` ON `play_stats` (`play_count`, `last_played_at_ms`)")
+        exec(connection, "CREATE INDEX IF NOT EXISTS `index_track_copy_added_at_ms` ON `track_copy` (`added_at_ms`)")
     }
 
     private fun exec(connection: SQLiteConnection, sql: String) {

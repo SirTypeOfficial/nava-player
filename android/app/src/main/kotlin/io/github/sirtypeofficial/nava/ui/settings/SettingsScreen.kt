@@ -100,6 +100,8 @@ import io.github.sirtypeofficial.nava.settings.resolvedEqualizerCatalog
 import io.github.sirtypeofficial.nava.telegram.AuthState
 import io.github.sirtypeofficial.nava.telegram.TelegramClient
 import io.github.sirtypeofficial.nava.ui.access.MusicSourceScanner
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import org.koin.core.context.GlobalContext
 
@@ -173,6 +175,7 @@ fun settingsViewModel(owner: ViewModelStoreOwner): SettingsViewModel {
             playStats = koin.get<PlayStatsRepository>(),
             equalizer = equalizer,
             shizukuAvailability = ShizukuAudioGate.availability,
+            computeContext = Dispatchers.Default,
         )
     }
 }

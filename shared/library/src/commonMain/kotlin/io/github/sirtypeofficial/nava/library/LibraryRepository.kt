@@ -61,17 +61,23 @@ import io.github.sirtypeofficial.nava.model.TextFold
 import io.github.sirtypeofficial.nava.model.TrackCopy
 import io.github.sirtypeofficial.nava.telegram.TelegramAudio
 import io.github.sirtypeofficial.nava.telegram.TelegramChat
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -252,8 +258,17 @@ interface LibraryRepository {
 
 class LibraryRepositoryImpl(
     private val dao: LibraryDao,
+    private val sharingScope: CoroutineScope? = null,
 ) : LibraryRepository {
     private val hiddenRefresh = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val sharedVisible: Flow<List<StoredCopyRow>>? = sharingScope?.let { scope ->
+        visibleCopiesQuery().distinctUntilChanged().flowOn(Dispatchers.Default)
+            .shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 300_000), replay = 1)
+    }
+    private val sharedSongs: Flow<List<LibraryRow>>? = sharingScope?.let { scope ->
+        visibleCopies().map { rows -> rows.map { it.toLibraryRow() } }.distinctUntilChanged().flowOn(Dispatchers.Default)
+            .shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 300_000), replay = 1)
+    }
     override fun observeSummary(): Flow<LibrarySummary> = dao.observeSummaryRows().map { rows ->
         val row = rows.firstOrNull()
         val copyCount = row?.copyCount?.toInt() ?: 0
@@ -274,7 +289,7 @@ class LibraryRepositoryImpl(
         }
 
     override fun observeSongs(): Flow<List<LibraryRow>> =
-        visibleCopies().map { rows -> rows.map { it.toLibraryRow() } }
+        sharedSongs ?: visibleCopies().map { rows -> rows.map { it.toLibraryRow() } }
 
     override fun observeAlbums(): Flow<List<Album>> = combine(
         dao.observeAlbumRows(),
@@ -848,12 +863,14 @@ class LibraryRepositoryImpl(
         return true
     }
 
-    private fun visibleCopies(): Flow<List<StoredCopyRow>> =
+    private fun visibleCopiesQuery(): Flow<List<StoredCopyRow>> =
         combine(dao.observeCopies(), dao.observeHidden()) { rows, hidden ->
             if (hidden.isEmpty()) rows else rows.filterNot { it.excludedBy(hidden) }
         }
 
-    private suspend fun visibleSnapshot(): List<StoredCopyRow> = visibleCopies().first()
+    private fun visibleCopies(): Flow<List<StoredCopyRow>> = sharedVisible ?: visibleCopiesQuery()
+
+    private suspend fun visibleSnapshot(): List<StoredCopyRow> = visibleCopiesQuery().first()
 
     private suspend fun preferredRows(): List<StoredCopyRow> =
         visibleSnapshot().filter { row -> row.clusterId == null || row.id == row.preferredCopyId }

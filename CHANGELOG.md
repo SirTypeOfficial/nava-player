@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-11-19
+
+### Added
+- Library: new Recently played, Recently added and Most played rows; each opens up to 1000 songs.
+
+### Changed
+- Smoother first open of Search, Library, Settings and Folders: one shared library cache and less work on the main thread.
+
 ## [0.8.2] - 2026-11-19
 
 ### Added
@@ -15,7 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Telegram: Shizuku finds Telegram forks and their folders; the Android/media grant prompt hides while Shizuku is connected.
 - A Telegram folder grant adds a source and no longer stops the rest of the library from scanning.
 - Folders: long-press menu with Play, Shuffle, Pin, Hide, Exclude from scan and Folder settings.
-- Search: recently picked songs replace recent queries (tap to play, remove one, clear all).
 - Full player: swipe down anywhere to collapse.
 
 ### Fixed

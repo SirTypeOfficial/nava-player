@@ -40,6 +40,14 @@ class BaselineProfileGenerator {
         flingDown()
         click(SEARCH)
         device.waitForIdle()
+        click(SETTINGS)
+        device.waitForIdle()
+        flingDown()
+        click(LIBRARY)
+        click(FOLDERS)
+        device.waitForIdle()
+        flingDown()
+        click(HOME)
         val mini = device.findObject(By.res(MINI_PLAYER))
         if (mini != null) {
             runCatching { mini.click() }
@@ -55,12 +63,14 @@ class BaselineProfileGenerator {
         val LIBRARY: Pattern = Pattern.compile("Library|کتابخانه")
         val SONGS: Pattern = Pattern.compile("Songs|قطعه\u200cها")
         val SEARCH: Pattern = Pattern.compile("Search|جستجو")
+        val SETTINGS: Pattern = Pattern.compile("Settings|\u062A\u0646\u0638\u06CC\u0645\u0627\u062A")
+        val FOLDERS: Pattern = Pattern.compile("Folders|\u067E\u0648\u0634\u0647\u200C\u0647\u0627")
         val CLOSE_PLAYER: Pattern = Pattern.compile("Close player|بستن پخش\u200cکننده")
     }
 }
 
 private fun MacrobenchmarkScope.click(label: Pattern) {
-    val node = device.findObject(By.text(label)) ?: return
+    val node = device.findObject(By.text(label)) ?: device.findObject(By.desc(label)) ?: return
     runCatching { node.click() }
     device.waitForIdle()
 }
