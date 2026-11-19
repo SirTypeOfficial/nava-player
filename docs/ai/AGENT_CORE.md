@@ -29,7 +29,7 @@ Owner loves the current design: NEVER redesign UI. Change visuals only when the 
 
 Sources: `<module>/src/commonMain|androidMain/kotlin/...` (shared), `android/<m>/src/main/kotlin/...`.
 Tests: shared `src/commonTest`, android `src/test` (JUnit4 + Robolectric + Compose UI test). Strings: `android/app/src/main/res/values` and `values-fa`.
-Search with `rg -n "<Symbol>"` before reading. Read only what you need.
+Search with `git grep -n "<Symbol>"` before reading (ripgrep is NOT installed on the build PC). Read only what you need.
 
 ## 2. Build and test (Windows, PowerShell 5, repo root)
 - One Gradle build at a time. Use `;` not `&&`. Files are UTF-8 without BOM.
@@ -41,7 +41,7 @@ Search with `rg -n "<Symbol>"` before reading. Read only what you need.
 
 ## 3. Code conventions
 - SPDX header on every new source file: `// SPDX-License-Identifier: GPL-3.0-or-later` and `// Copyright (C) 2026 Nava contributors`. Never remove headers or the grammusic-ios / @Haskeptic credit.
-- Official Kotlin style, 4 spaces, explicit return types on public functions, `internal` by default in shared modules.
+- Official Kotlin style, 4 spaces, explicit return types on public functions. `internal` ONLY for code used inside the same module; anything used by another module or by another module's tests (for example `:android:app` tests using a `:shared:*` class) is public. (0.8.2: an `internal fun` in `:shared:settings` broke `:android:app` tests three rounds in a row.)
 - Coroutines: injected dispatchers (`NavaDispatchers`), structured concurrency; no `GlobalScope`, no `runBlocking` outside tests, no raw `Thread`.
 - NO DB/IO/tag/cover work on the main thread. Use `withContext(dispatchers.io)` / Flow `flowOn`.
 - ViewModels expose immutable `UiState` via `StateFlow`; one-off events as a sealed interface.
@@ -54,14 +54,38 @@ Search with `rg -n "<Symbol>"` before reading. Read only what you need.
 - No new third-party dependencies unless the task says so. Versions only via `gradle/libs.versions.toml`.
 - Every behaviour change ships with a test in the same change.
 
+## 3a. API changes that must not break other code
+- A new member of an existing interface gets a default body (`get() = flowOf(emptyList())`, `{}`), because fakes and
+  anonymous objects in tests implement the interface too. Find implementors first: `git grep -n ": <Interface>"` and `git grep -n "object : <Interface>"`.
+- A new parameter of an existing `@Composable` or public function gets a default value and goes LAST, so existing
+  callers and Compose tests keep compiling. Find callers: `git grep -n "<FunctionName>("`.
+- Never call `GlobalContext.get()`/`koin.get()` from a new composable; take the value as a parameter from the route.
+
+## 3b. Song metadata is hostile input
+- Title/artist/album/genre/file names can contain U+0000 (ID3 v2.4 multi-value separator), control and bidi characters,
+  invalid UTF-16, 10k-char strings, `<unknown>`, markup and ad spam. Covers can be corrupt or 6000x6000.
+- Ingestion: text goes through `MetadataSanitizer.text()` (`:shared:model`) before it is stored; year/track/duration through
+  `MetadataSanitizer.year/trackNumber/durationMs`. File locators (paths, URIs) are never altered.
+- Display: through `DisplayMetadataNormalizer.clean()` and, in Compose, `isolate()`. `UNKNOWN_CREDIT_BUCKET` is an internal
+  sentinel: never show it, never put it in UI models or semantics. Never build strings with U+0000.
+- A U+0000 in the accessibility tree crashes uiautomator ("Illegal character (U+0)"), which blinds every UI test.
+- Bitmaps from tags: decode with a sample size and a pixel budget; catch `OutOfMemoryError` and return no artwork.
+- Tests for metadata code use the hostile corpus (`kit-0.8.3/fixtures/hostile`, see its MANIFEST.tsv) or equivalent strings.
+
+## 3c. Tests are the specification
+- When a task lists pre-written tests, they are already committed. Make them pass by changing production code only.
+- NEVER edit, delete, rename, `@Ignore` or weaken an existing test unless the task lists that file under CHANGE.
+  The operator gate fails the change automatically (TEST GUARD). If a test seems wrong, report `TEST DISAGREEMENT`.
+
 ## 4. Weak-model protocol (MANDATORY, in this order)
 1. RESTATE: Task (1 sentence), Done when (2-4 checks), Out of scope.
-2. LOCATE: `rg` first, then write `READ: ...` and `CHANGE: ...`. CHANGE must be <= 3 files.
+2. LOCATE: `git grep -n` first, then write `READ: ...` and `CHANGE: ...`. CHANGE must be <= 3 files.
    More than 3 files or crossing UI+DB+player layers -> STOP and write a handoff brief instead.
 3. PLAN: max 5 bullets, each = file + function + exact change.
 4. EDIT: smallest diff. Keep names and formatting. Never rewrite a whole file to change a few lines.
-   Never delete code you do not understand. No TODO/placeholder implementations. Do not invent APIs: grep for them.
-5. VERIFY: run the narrow test, then the full gate (section 2). Paste the real last lines of output.
+   Never delete code you do not understand. No TODO/placeholder implementations. Do not invent APIs or Gradle plugins: grep for them.
+   Write each function once. If your output starts repeating the same lines, stop and report.
+5. VERIFY: run the task's VERIFY command (the same subset the operator gate runs), then the full gate (section 2) if asked. Paste the real last lines of output.
    On failure: read the FIRST error, fix, re-run. Max 3 attempts, then report honestly.
 6. REPORT:
    ```
