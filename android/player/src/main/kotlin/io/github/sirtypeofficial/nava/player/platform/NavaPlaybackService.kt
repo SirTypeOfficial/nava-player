@@ -312,6 +312,7 @@ class NavaPlaybackService : MediaLibraryService() {
                 scope = playScope,
             ),
         ).setBitmapLoader(CacheBitmapLoader(TrackArtworkBitmapLoader(this)))
+            .setSessionActivity(nowPlayingSessionActivity(this))
             .build()
         playScope.launch {
             sleepTimer.state.collect {
