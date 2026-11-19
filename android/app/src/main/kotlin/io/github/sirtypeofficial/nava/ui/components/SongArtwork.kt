@@ -72,9 +72,9 @@ internal class SongArtworkFetcher(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: OutOfMemoryError) {
-            null
+            return null
         } catch (_: Exception) {
-            null
+            return null
         } finally {
             runCatching { retriever.release() }
         }
@@ -89,7 +89,7 @@ internal class SongArtworkFetcher(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            null
+            return null
         }
     }
 
@@ -103,9 +103,9 @@ internal class SongArtworkFetcher(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: OutOfMemoryError) {
-            null
+            return null
         } catch (_: Exception) {
-            null
+            return null
         }
     }
 
@@ -128,9 +128,9 @@ internal fun decodeSampled(bytes: ByteArray, edge: Int): Bitmap? {
         val opts = BitmapFactory.Options().apply { inSampleSize = sample }
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
     } catch (_: OutOfMemoryError) {
-        null
+        return null
     } catch (_: IllegalArgumentException) {
-        null
+        return null
     }
 }
 
