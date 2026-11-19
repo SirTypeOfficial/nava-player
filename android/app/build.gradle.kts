@@ -13,8 +13,8 @@ android {
     namespace = "io.github.sirtypeofficial.nava"
     defaultConfig {
         applicationId = "io.github.sirtypeofficial.nava"
-        versionCode = 12
-        versionName = "0.8.3"
+        versionCode = 13
+        versionName = "0.8.4"
     }
 
     testOptions.unitTests.isIncludeAndroidResources = true
