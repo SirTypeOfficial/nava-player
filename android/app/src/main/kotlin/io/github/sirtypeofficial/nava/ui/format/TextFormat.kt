@@ -3,9 +3,14 @@
 
 package io.github.sirtypeofficial.nava.ui.format
 
+import io.github.sirtypeofficial.nava.model.MetadataSanitizer
+import io.github.sirtypeofficial.nava.model.UNKNOWN_CREDIT_BUCKET
 import java.util.Locale
 
-internal fun isolate(text: String): String = "\u2068$text\u2069"
+internal fun isolate(text: String): String {
+    val shown = if (text == UNKNOWN_CREDIT_BUCKET) "" else MetadataSanitizer.text(text, maxChars = 1024)
+    return "\u2068$shown\u2069"
+}
 
 internal fun formatClock(positionMs: Long): String {
     val totalSeconds = positionMs.coerceAtLeast(0) / 1000
