@@ -51,6 +51,7 @@ import io.github.sirtypeofficial.nava.settings.RowSwipeSettings
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.SleepTimerPreference
 import io.github.sirtypeofficial.nava.settings.SongSort
+import io.github.sirtypeofficial.nava.settings.SearchPicks
 import io.github.sirtypeofficial.nava.settings.normalized
 import io.github.sirtypeofficial.nava.settings.rememberSearchQuery
 import io.github.sirtypeofficial.nava.settings.removeSearchQuery
@@ -252,6 +253,20 @@ internal class FakeSettings(initial: Boolean = true) : SettingsRepository {
     }
 
     override suspend fun migrateSearchHistory() = Unit
+
+    private val picks = MutableStateFlow<List<String>>(emptyList())
+    override val searchPicks: Flow<List<String>> = picks
+    override suspend fun rememberSearchPick(copyId: String) {
+        picks.value = SearchPicks.remember(picks.value, copyId)
+    }
+
+    override suspend fun removeSearchPick(copyId: String) {
+        picks.value = SearchPicks.remove(picks.value, copyId)
+    }
+
+    override suspend fun clearSearchPicks() {
+        picks.value = emptyList()
+    }
 
     private val lyrics = MutableStateFlow(LyricsSource.OfflineOnly)
     override val lyricsSource: Flow<LyricsSource> = lyrics

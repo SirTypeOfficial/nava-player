@@ -19,6 +19,7 @@ import io.github.sirtypeofficial.nava.designsystem.ThemeMode
 import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 interface SettingsRepository {
@@ -107,6 +108,11 @@ interface SettingsRepository {
     suspend fun removeSearch(query: String)
     suspend fun clearSearchHistory()
     suspend fun migrateSearchHistory()
+
+    val searchPicks: Flow<List<String>> get() = flowOf(emptyList())
+    suspend fun rememberSearchPick(copyId: String) {}
+    suspend fun removeSearchPick(copyId: String) {}
+    suspend fun clearSearchPicks() {}
 
     val sleepTimer: Flow<SleepTimerPreference>
     suspend fun setSleepTimer(value: SleepTimerPreference)
@@ -455,6 +461,28 @@ class DataStoreSettingsRepository(
 
     override suspend fun migrateSearchHistory() {
         store.edit { prefs -> migrateSearchPrefixes(prefs) }
+    }
+
+    private val searchPicksKey = stringPreferencesKey("search_picked_songs")
+
+    override val searchPicks: Flow<List<String>> = store.data.map { decodeSearchHistory(it[searchPicksKey]) }
+
+    override suspend fun rememberSearchPick(copyId: String) {
+        store.edit { prefs ->
+            val next = SearchPicks.remember(decodeSearchHistory(prefs[searchPicksKey]), copyId)
+            prefs[searchPicksKey] = encodeSearchHistory(next)
+        }
+    }
+
+    override suspend fun removeSearchPick(copyId: String) {
+        store.edit { prefs ->
+            val next = SearchPicks.remove(decodeSearchHistory(prefs[searchPicksKey]), copyId)
+            if (next.isEmpty()) prefs.remove(searchPicksKey) else prefs[searchPicksKey] = encodeSearchHistory(next)
+        }
+    }
+
+    override suspend fun clearSearchPicks() {
+        store.edit { prefs -> prefs.remove(searchPicksKey) }
     }
 
     override val sleepTimer: Flow<SleepTimerPreference> = store.data.map { prefs -> prefs.toSleepTimer() }
