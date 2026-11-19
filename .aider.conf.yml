@@ -5,3 +5,7 @@ read:
   - docs/ai/tools/aider.md
 gitignore: false
 auto-commits: false
+edit-format: whole
+map-tokens: 1024
+max-chat-history-tokens: 4096
+auto-lint: false
