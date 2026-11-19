@@ -1,0 +1,1 @@
+Faster library scans and quicker next/previous. Telegram: Shizuku finds Telegram forks and their folders, and a folder grant adds a source without hiding the rest of your music. Folders get a long-press menu (Play, Shuffle, Pin, Hide, Exclude from scan, Folder settings). Search shows recently picked songs. Swipe down anywhere to collapse the full player.
