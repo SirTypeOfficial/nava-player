@@ -56,6 +56,7 @@ data class SafRootEntity(
         Index(value = ["title_folded"]),
         Index(value = ["artist_folded"]),
         Index(value = ["album_folded"]),
+        Index(value = ["added_at_ms"]),
     ],
 )
 data class TrackCopyEntity(
@@ -284,7 +285,13 @@ data class FavoriteEntity(
     @ColumnInfo(name = "favorited_at_ms") val favoritedAtMs: Long,
 )
 
-@Entity(tableName = "play_stats")
+@Entity(
+    tableName = "play_stats",
+    indices = [
+        Index(value = ["last_played_at_ms"]),
+        Index(value = ["play_count", "last_played_at_ms"]),
+    ],
+)
 data class PlayStatsEntity(
     @PrimaryKey @ColumnInfo(name = "cluster_key") val clusterKey: String,
     @ColumnInfo(name = "play_count") val playCount: Int,
