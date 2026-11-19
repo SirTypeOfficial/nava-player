@@ -38,6 +38,8 @@ import io.github.sirtypeofficial.nava.library.parsePlaybackLink
 import io.github.sirtypeofficial.nava.library.resolvePlaybackLink
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
 import io.github.sirtypeofficial.nava.player.platform.EXTRA_OPEN_NOW_PLAYING
+import io.github.sirtypeofficial.nava.player.platform.NOW_PLAYING_LINK
+import io.github.sirtypeofficial.nava.player.platform.isOpenNowPlayingIntent
 import io.github.sirtypeofficial.nava.player.platform.requestNowPlayingWidgetRefresh
 import io.github.sirtypeofficial.nava.shortcuts.ShortcutLaunch
 import io.github.sirtypeofficial.nava.settings.ReduceMotionMode
@@ -140,8 +142,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun noteOpenNowPlaying(intent: Intent) {
-        if (!intent.getBooleanExtra(EXTRA_OPEN_NOW_PLAYING, false)) return
+        if (!isOpenNowPlayingIntent(intent)) return
         intent.removeExtra(EXTRA_OPEN_NOW_PLAYING)
+        if (intent.dataString?.startsWith(NOW_PLAYING_LINK) == true) intent.data = null
         openNowPlayingRequest++
     }
 }
