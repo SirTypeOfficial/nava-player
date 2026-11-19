@@ -11,8 +11,9 @@ object DisplayMetadataNormalizer {
     fun clean(raw: String?): String {
         if (raw == null) return ""
         if (raw == UNKNOWN_CREDIT_BUCKET) return raw
+        val safe = MetadataSanitizer.text(raw)
         var text = buildString(raw.length) {
-            for (ch in raw.trim()) {
+            for (ch in safe) {
                 when (ch) {
                     'ي', 'ى' -> append('ی')
                     'ك' -> append('ک')
