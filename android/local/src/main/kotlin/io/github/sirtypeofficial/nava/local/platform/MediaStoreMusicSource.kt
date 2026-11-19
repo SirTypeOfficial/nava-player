@@ -41,6 +41,9 @@ import io.github.sirtypeofficial.nava.local.fingerprintUnchanged
 import io.github.sirtypeofficial.nava.local.skipGenerationMatch
 import io.github.sirtypeofficial.nava.local.tallyScan
 import io.github.sirtypeofficial.nava.local.volumesToQuery
+import io.github.sirtypeofficial.nava.local.audioGenerationKey
+import io.github.sirtypeofficial.nava.local.shouldRebuildDuplicates
+import androidx.annotation.RequiresApi
 import io.github.sirtypeofficial.nava.model.AudioCodec
 import io.github.sirtypeofficial.nava.model.CopyIds
 import io.github.sirtypeofficial.nava.model.CrashReporter
@@ -239,8 +242,22 @@ class MediaStoreMusicSource(
         crashReporter.breadcrumb(
             "scan: hashed=${pass.hashedOk} failedHashes=${pass.failedHashes} ms=${pass.hashMs}",
         )
-        val dedupMs = measureTimeMillis { repository.finishMediaStoreScan(generation, now()) }
-        Log.d(TAG, "dedup ${dedupMs}ms count=${pass.kept}")
+        val rebuild = shouldRebuildDuplicates(
+            forced = reason == SyncReason.UserRefresh,
+            upserted = upserted,
+            removed = removed.size,
+            enriched = pass.updated.size,
+            dropped = pass.dropped.size,
+        )
+        val dedupMs = measureTimeMillis {
+            if (rebuild) {
+                repository.finishMediaStoreScan(generation, now())
+            } else {
+                repository.writeMeta(LibraryMetaKeys.MEDIASTORE_GENERATION, generation)
+                repository.writeMeta(LibraryMetaKeys.LAST_LOCAL_SCAN_MS, now().toString())
+            }
+        }
+        Log.d(TAG, "dedup ${dedupMs}ms count=${pass.kept} rebuilt=$rebuild")
         val stageReport = stageReport(present, now(), pass.durationDrops)
         repository.writeMeta(LibraryMetaKeys.LAST_SCAN_REPORT, stageReport.encode())
         availabilityState.value = if (pass.kept == 0) SourceAvailability.Empty else SourceAvailability.Available
@@ -434,6 +451,7 @@ class MediaStoreMusicSource(
     private fun generation(): String {
         generationOverride?.let { return it() }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            audioGeneration()?.let { return it }
             try {
                 return MediaStore.getGeneration(context, MediaStore.VOLUME_EXTERNAL).toString()
             } catch (_: RuntimeException) {
@@ -441,6 +459,26 @@ class MediaStoreMusicSource(
             }
         }
         return "legacy:${now()}"
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun audioGeneration(): String? = try {
+        val uri = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+        context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.GENERATION_MODIFIED), null, null, null)
+            ?.use { cursor ->
+                val index = cursor.getColumnIndex(MediaStore.MediaColumns.GENERATION_MODIFIED)
+                if (index < 0) {
+                    null
+                } else {
+                    var newest = 0L
+                    while (cursor.moveToNext()) newest = maxOf(newest, cursor.getLong(index))
+                    audioGenerationKey(cursor.count, newest)
+                }
+            }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
     }
 
     private suspend fun enrich(

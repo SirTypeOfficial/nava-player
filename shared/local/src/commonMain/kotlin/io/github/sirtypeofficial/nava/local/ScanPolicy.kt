@@ -231,3 +231,11 @@ fun <T> dedupeVolumeRows(rows: List<T>, key: (T) -> String): List<T> {
     rows.forEach { row -> seen.putIfAbsent(key(row), row) }
     return seen.values.toList()
 }
+
+/** Duplicate clusters only need a rebuild when the scan changed something, or the user asked for it. */
+fun shouldRebuildDuplicates(forced: Boolean, upserted: Int, removed: Int, enriched: Int, dropped: Int): Boolean =
+    forced || upserted > 0 || removed > 0 || enriched > 0 || dropped > 0
+
+/** Change key for audio rows only, so a new screenshot or download does not force a full music rescan. */
+fun audioGenerationKey(count: Int, maxGenerationModified: Long): String =
+    "audio:${count.coerceAtLeast(0)}:${maxGenerationModified.coerceAtLeast(0L)}"
