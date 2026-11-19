@@ -34,6 +34,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+data class PickedSong(val copyId: String, val title: String, val artist: String)
+
 data class SearchUiState(
     val query: String = "",
     val loading: Boolean = false,
@@ -42,6 +44,7 @@ data class SearchUiState(
     val albums: List<Album> = emptyList(),
     val artists: List<Artist> = emptyList(),
     val recent: List<String> = emptyList(),
+    val picks: List<PickedSong> = emptyList(),
 )
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
@@ -62,6 +65,7 @@ class SearchViewModel(
     }.cachedIn(viewModelScope)
     private var nextUp = NextUpRule.SameContext
     private var librarySongs = emptyList<LibraryRow>()
+    private var pickRows = emptyList<LibraryRow>()
 
     init {
         viewModelScope.launch { settings.migrateSearchHistory() }
@@ -77,6 +81,17 @@ class SearchViewModel(
             combine(repository.observeSongs(), settings.songSort) { songs, sort ->
                 sortedSongs(songs, sort)
             }.collect { librarySongs = it }
+        }
+        viewModelScope.launch {
+            combine(settings.searchPicks, repository.observeSongs()) { ids, rows ->
+                val byId = rows.associateBy { it.copy.id.value }
+                ids.mapNotNull { byId[it] }
+            }.collect { rows ->
+                pickRows = rows
+                _state.update { state ->
+                    state.copy(picks = rows.map { PickedSong(it.copy.id.value, it.copy.title, it.copy.artists.joinToString(", ")) })
+                }
+            }
         }
         viewModelScope.launch {
             queries.debounce(200).collectLatest { text ->
@@ -142,7 +157,9 @@ class SearchViewModel(
     }
 
     fun playAt(index: Int) {
-        submitQuery()
+        rankedSongs.value.getOrNull(index)?.let { row ->
+            viewModelScope.launch { settings.rememberSearchPick(row.copy.id.value) }
+        }
         player.playVisible(
             visible = rankedSongs.value,
             index = index,
@@ -160,5 +177,20 @@ class SearchViewModel(
     fun addToQueueAt(index: Int) {
         val id = rankedSongs.value.getOrNull(index)?.copy?.id ?: return
         player.addToQueue(id)
+    }
+
+    fun playPick(index: Int) {
+        val rows = pickRows
+        if (index !in rows.indices) return
+        viewModelScope.launch { settings.rememberSearchPick(rows[index].copy.id.value) }
+        player.playVisible(visible = rows, index = index, rule = nextUp, context = QueueContext.SearchResults(""), library = librarySongs)
+    }
+
+    fun removePick(copyId: String) {
+        viewModelScope.launch { settings.removeSearchPick(copyId) }
+    }
+
+    fun clearPicks() {
+        viewModelScope.launch { settings.clearSearchPicks() }
     }
 }
