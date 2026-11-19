@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.4] - 2026-11-19
+
+### Added
+- Search: songs you play from results appear under Recently picked (tap to play, remove one, clear all) instead of typed queries.
+
+### Changed
+- Songs without an artist show an empty subtitle instead of "Unknown artist".
+- Faster start: an unchanged library is not re-processed, and new photos or downloads no longer trigger a full music rescan.
+- Smoother first open of each screen (generated baseline profile).
+
+### Fixed
+- The mini player, the notification, the lock screen and the widget now show the playing song's own cover, not the album cover.
+- Tapping the playback notification opens Nava straight on the full player.
+- Huge or damaged embedded covers never crash the app or run it out of memory.
+- The Telegram helper process no longer stays running after Nava is closed.
+
 ## [0.8.3] - 2026-11-19
 
 ### Added
