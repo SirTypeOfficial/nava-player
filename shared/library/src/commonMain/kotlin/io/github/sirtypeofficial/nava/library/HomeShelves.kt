@@ -3,6 +3,8 @@
 
 package io.github.sirtypeofficial.nava.library
 
+import io.github.sirtypeofficial.nava.model.UNKNOWN_CREDIT_BUCKET
+
 internal const val HOME_SHELF_LIMIT = 12
 internal const val HOME_MIX_LIMIT = 4
 internal const val HOME_MIX_TRACKS = 25
@@ -159,7 +161,8 @@ fun greetingFor(hour: Int): Greeting = when (hour) {
     else -> Greeting.Night
 }
 
-fun buildHome(input: HomeInput, hour: Int): HomeModel {
+fun buildHome(rawInput: HomeInput, hour: Int): HomeModel {
+    val input = rawInput.withoutUnknownBuckets()
     val now = input.nowMs
     val tracks = dedupeHomeShelf(
         rows = input.tracks.filter { it.addedAtMs <= now },
@@ -440,3 +443,18 @@ private fun HomeItem.artworkId(): Long? = when (this) {
 private fun Long?.artwork(): Long? = this?.takeIf { it != 0L }
 
 private fun String?.normalized(): String? = this?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+
+internal fun HomeInput.withoutUnknownBuckets(): HomeInput = copy(
+    tracks = tracks.map { track ->
+        track.copy(
+            artistName = if (track.artistName == UNKNOWN_CREDIT_BUCKET) "" else track.artistName,
+            albumTitle = track.albumTitle?.takeUnless { it == UNKNOWN_CREDIT_BUCKET },
+        )
+    },
+    albums = albums.map { album ->
+        album.copy(
+            title = if (album.title == UNKNOWN_CREDIT_BUCKET) "" else album.title,
+            artistName = album.artistName?.takeUnless { it == UNKNOWN_CREDIT_BUCKET },
+        )
+    },
+)
