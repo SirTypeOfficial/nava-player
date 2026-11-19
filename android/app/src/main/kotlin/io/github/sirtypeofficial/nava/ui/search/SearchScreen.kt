@@ -87,6 +87,7 @@ import io.github.sirtypeofficial.nava.ui.components.TrackMenuButton
 import io.github.sirtypeofficial.nava.ui.playlist.rememberLibraryTrackOpen
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.components.songActionReporter
+import io.github.sirtypeofficial.nava.ui.format.isolate
 import io.github.sirtypeofficial.nava.ui.shell.ApplyShellScroll
 import io.github.sirtypeofficial.nava.ui.shell.LocalSearchFocusRequest
 import kotlinx.coroutines.Dispatchers
@@ -131,6 +132,9 @@ fun SearchRoute(
         onOpenPlaylists = onOpenPlaylists,
         onOpenFolders = onOpenFolders,
         onOpenTelegram = onOpenTelegram,
+        onPlayPick = viewModel::playPick,
+        onRemovePick = viewModel::removePick,
+        onClearPicks = viewModel::clearPicks,
     )
 }
 
@@ -153,6 +157,9 @@ fun SearchScreen(
     onOpenPlaylists: () -> Unit,
     onOpenFolders: () -> Unit,
     onOpenTelegram: () -> Unit,
+    onPlayPick: (Int) -> Unit = {},
+    onRemovePick: (String) -> Unit = {},
+    onClearPicks: () -> Unit = {},
 ) {
     val focusRequest = LocalSearchFocusRequest.current
     val focusRequester = remember { FocusRequester() }
@@ -234,9 +241,13 @@ fun SearchScreen(
                 state.artists.isEmpty() -> SkeletonLines(modifier = Modifier.fillMaxSize())
             state.query.isBlank() -> SearchIdle(
                 recent = state.recent,
+                picks = state.picks,
                 onOpenRecent = onQuery,
                 onRemoveRecent = onRemoveRecent,
                 onClearRecent = onClearRecent,
+                onPlayPick = onPlayPick,
+                onRemovePick = onRemovePick,
+                onClearPicks = onClearPicks,
                 onOpenArtists = onOpenArtists,
                 onOpenAlbums = onOpenAlbums,
                 onOpenPlaylists = onOpenPlaylists,
@@ -355,9 +366,13 @@ private fun SectionLabel(label: Int) {
 @Composable
 private fun SearchIdle(
     recent: List<String>,
+    picks: List<PickedSong>,
     onOpenRecent: (String) -> Unit,
     onRemoveRecent: (String) -> Unit,
     onClearRecent: () -> Unit,
+    onPlayPick: (Int) -> Unit,
+    onRemovePick: (String) -> Unit,
+    onClearPicks: () -> Unit,
     onOpenArtists: () -> Unit,
     onOpenAlbums: () -> Unit,
     onOpenPlaylists: () -> Unit,
@@ -369,8 +384,65 @@ private fun SearchIdle(
     val listState = rememberLazyListState()
     ApplyShellScroll(listState)
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-        if (recent.isNotEmpty()) {
-            item(key = "recent-label", contentType = "label") {
+        // 0.8.3: typed-query history replaced by picked songs (owner request); kept for reference.
+        // if (recent.isNotEmpty()) {
+        //     item(key = "recent-label", contentType = "label") {
+        //         Row(
+        //             modifier = Modifier
+        //                 .fillMaxWidth()
+        //                 .padding(start = NavaSpacing.lg, end = NavaSpacing.sm),
+        //             verticalAlignment = Alignment.CenterVertically,
+        //         ) {
+        //             Text(
+        //                 text = stringResource(R.string.search_recent),
+        //                 modifier = Modifier.weight(1f),
+        //                 style = MaterialTheme.typography.titleLarge,
+        //                 fontWeight = FontWeight.Bold,
+        //             )
+        //             TextButton(onClick = onClearRecent) {
+        //                 Text(stringResource(R.string.search_clear_recent))
+        //             }
+        //         }
+        //     }
+        //     items(recent, key = { "recent-$it" }, contentType = { "recent" }) { query ->
+        //         Row(
+        //             modifier = Modifier
+        //                 .fillMaxWidth()
+        //                 .heightIn(min = NavaSpacing.touch),
+        //             verticalAlignment = Alignment.CenterVertically,
+        //         ) {
+        //             Row(
+        //                 modifier = Modifier
+        //                     .weight(1f)
+        //                     .clickable(role = Role.Button, onClick = { onOpenRecent(query) })
+        //                     .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
+        //                 verticalAlignment = Alignment.CenterVertically,
+        //                 horizontalArrangement = Arrangement.spacedBy(NavaSpacing.md),
+        //             ) {
+        //                 Icon(
+        //                     imageVector = Icons.Filled.History,
+        //                     contentDescription = null,
+        //                     tint = MaterialTheme.colorScheme.primary,
+        //                 )
+        //                 Text(
+        //                     text = query,
+        //                     style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
+        //                     maxLines = 1,
+        //                     overflow = TextOverflow.Ellipsis,
+        //                 )
+        //             }
+        //             IconButton(onClick = { onRemoveRecent(query) }) {
+        //                 Icon(
+        //                     imageVector = Icons.Filled.Close,
+        //                     contentDescription = stringResource(R.string.search_remove_recent, query),
+        //                     tint = MaterialTheme.colorScheme.primary,
+        //                 )
+        //             }
+        //         }
+        //     }
+        // }
+        if (picks.isNotEmpty()) {
+            item(key = "picks-label", contentType = "label") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -378,47 +450,48 @@ private fun SearchIdle(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = stringResource(R.string.search_recent),
+                        text = stringResource(R.string.search_recently_picked),
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
-                    TextButton(onClick = onClearRecent) {
+                    TextButton(onClick = onClearPicks, modifier = Modifier.semantics { testTag = "search-picks-clear" }) {
                         Text(stringResource(R.string.search_clear_recent))
                     }
                 }
             }
-            items(recent, key = { "recent-$it" }, contentType = { "recent" }) { query ->
+            itemsIndexed(picks, key = { _, p -> "pick-" + p.copyId }) { index, pick ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = NavaSpacing.touch),
+                        .clickable { onPlayPick(index) }
+                        .semantics { testTag = "search-pick-$index" }
+                        .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clickable(role = Role.Button, onClick = { onOpenRecent(query) })
-                            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(NavaSpacing.md),
+                            .padding(end = NavaSpacing.md),
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.History,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
                         Text(
-                            text = query,
+                            text = isolate(pick.title),
                             style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        Text(
+                            text = isolate(pick.artist),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                    IconButton(onClick = { onRemoveRecent(query) }) {
+                    IconButton(onClick = { onRemovePick(pick.copyId) }, modifier = Modifier.semantics { testTag = "search-pick-remove-$index" }) {
                         Icon(
                             imageVector = Icons.Filled.Close,
-                            contentDescription = stringResource(R.string.search_remove_recent, query),
+                            contentDescription = stringResource(R.string.search_remove_recent, isolate(pick.title)),
                             tint = MaterialTheme.colorScheme.primary,
                         )
                     }

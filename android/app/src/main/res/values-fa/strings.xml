@@ -107,6 +107,7 @@
     <string name="queue_saved_name">صف</string>
     <string name="search_hint">جستجوی عنوان و هنرمند</string>
     <string name="search_recent">جستجوهای اخیر</string>
+    <string name="search_recently_picked">اخیراً انتخاب&#x200c;شده</string>
     <string name="search_clear_recent">پاک کردن</string>
     <string name="search_remove_recent">حذف %1$s</string>
     <string name="search_browse">مرور</string>
