@@ -5,7 +5,9 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.8.2] - 2026-11-18
+## [Unreleased]
+
+## [0.8.2] - 2026-11-19
 
 ### Added
 - Faster library scans: the first scan writes songs in growing pages, and a rescan skips unchanged songs.
@@ -18,17 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Granting a Telegram folder no longer hides the rest of your music.
-
-## [0.8.2] - 2026-11-18
-
-### Added
-- Faster library scans: the first scan writes songs in growing pages, and a rescan skips unchanged songs.
-- Faster next/previous: skipping inside the current queue no longer rereads every song.
-- Telegram: Shizuku finds Telegram forks and their folders; the Android/media grant prompt hides while Shizuku is connected.
-- A Telegram folder grant adds a source and no longer stops the rest of the library from scanning.
-- Folders: long-press menu with Play, Shuffle, Pin, Hide, Exclude from scan and Folder settings.
-- Search: recently picked songs replace recent queries (tap to play, remove one, clear all).
-- Full player: swipe down anywhere to collapse.
 
 ## [0.8.1] - 2026-11-17
 
