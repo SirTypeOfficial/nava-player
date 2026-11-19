@@ -47,7 +47,7 @@ internal suspend fun playbackMetadata(dao: LibraryDao, copyId: String): Playback
         albumTitle = album,
         albumArtist = artist?.takeIf { album != null },
         durationMs = track.durationMs.takeIf { it > 0L },
-        artworkUri = albumArtKey(local?.mediaStoreAlbumId) ?: imageFileUri(telegram?.localPath),
+        artworkUri = trackArtworkUri(local?.mediaStoreId, local?.mediaStoreAlbumId) ?: imageFileUri(telegram?.localPath),
     )
 }
 
