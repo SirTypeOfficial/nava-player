@@ -89,6 +89,7 @@ import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.components.songActionReporter
 import io.github.sirtypeofficial.nava.ui.shell.ApplyShellScroll
 import io.github.sirtypeofficial.nava.ui.shell.LocalSearchFocusRequest
+import kotlinx.coroutines.Dispatchers
 import org.koin.core.context.GlobalContext
 
 @Composable
@@ -107,6 +108,7 @@ fun SearchRoute(
             repository = koin.get(),
             player = koin.get(),
             settings = koin.get(),
+            computeContext = Dispatchers.Default,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

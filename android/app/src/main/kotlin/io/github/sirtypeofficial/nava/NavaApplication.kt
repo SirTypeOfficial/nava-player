@@ -55,7 +55,10 @@ import io.github.sirtypeofficial.nava.telegram.platform.telegramModule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlin.runCatching
+import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 
 class NavaApplication : Application(), SingletonImageLoader.Factory {
@@ -170,6 +173,9 @@ class NavaApplication : Application(), SingletonImageLoader.Factory {
                 koin.get<SettingsRepository>().pauseOnBecomingNoisy.collect { enabled ->
                     PauseOnNoisy.enabled.set(enabled)
                 }
+            }
+            applicationScope.launch(dispatchers.io) {
+                runCatching { GlobalContext.get().get<LibraryRepository>().observeSongs().first() }
             }
             applicationScope.launch(dispatchers.io) {
                 runCatching {
