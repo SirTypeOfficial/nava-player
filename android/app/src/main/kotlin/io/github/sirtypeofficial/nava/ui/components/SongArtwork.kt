@@ -24,6 +24,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 internal const val ARTWORK_THUMB_PX = 192
+internal const val MAX_DECODE_PIXELS: Long = 4_000_000L
+internal const val MAX_EMBEDDED_ART_BYTES: Int = 16 * 1024 * 1024
 
 data class SongArtwork(
     val mediaStoreId: Long?,
@@ -69,8 +71,10 @@ internal class SongArtworkFetcher(
             retriever.embeddedPicture?.let { decodeSampled(it, ARTWORK_THUMB_PX) }
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (_: OutOfMemoryError) {
+            return null
         } catch (_: Exception) {
-            null
+            return null
         } finally {
             runCatching { retriever.release() }
         }
@@ -85,7 +89,7 @@ internal class SongArtworkFetcher(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            null
+            return null
         }
     }
 
@@ -98,8 +102,10 @@ internal class SongArtworkFetcher(
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (_: OutOfMemoryError) {
+            return null
         } catch (_: Exception) {
-            null
+            return null
         }
     }
 
@@ -114,18 +120,26 @@ internal class SongArtworkFetcher(
 }
 
 internal fun decodeSampled(bytes: ByteArray, edge: Int): Bitmap? {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-    val sample = artworkSampleSize(bounds.outWidth, bounds.outHeight, edge)
-    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+    if (!artworkBytesAllowed(bytes.size)) return null
+    try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val sample = artworkSampleSize(bounds.outWidth, bounds.outHeight, edge)
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+    } catch (_: OutOfMemoryError) {
+        return null
+    } catch (_: IllegalArgumentException) {
+        return null
+    }
 }
 
 internal fun artworkSampleSize(width: Int, height: Int, edge: Int): Int {
     if (width <= 0 || height <= 0 || edge <= 0) return 1
     var sample = 1
-    while (width / (sample * 2) >= edge && height / (sample * 2) >= edge) {
-        sample *= 2
-    }
+    while (sample < (1 shl 30) && width / (sample * 2) >= edge && height / (sample * 2) >= edge) sample *= 2
+    while (sample < (1 shl 30) && (width.toLong() / sample) * (height.toLong() / sample) > MAX_DECODE_PIXELS) sample *= 2
     return sample
 }
+
+internal fun artworkBytesAllowed(size: Int): Boolean = size in 1..MAX_EMBEDDED_ART_BYTES
