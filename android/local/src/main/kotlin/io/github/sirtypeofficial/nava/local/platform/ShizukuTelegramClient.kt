@@ -103,7 +103,7 @@ class ShizukuTelegramClient(private val context: Context) : TelegramAudioBridge 
     }
 
     private companion object {
-        const val SERVICE_VERSION: Int = 2
+        const val SERVICE_VERSION: Int = 3
         const val BIND_TIMEOUT_SECONDS: Long = 8
     }
 }
