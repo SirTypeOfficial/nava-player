@@ -3,6 +3,7 @@
 
 package io.github.sirtypeofficial.nava.ui.playlist
 
+import io.github.sirtypeofficial.nava.library.SMART_LIST_SCREEN_LIMIT
 import io.github.sirtypeofficial.nava.library.SmartPlaylistRow
 import io.github.sirtypeofficial.nava.library.SmartPlaylists
 
@@ -28,9 +29,9 @@ class RoomSmartPlaylistSource(
 ) : SmartPlaylistSource {
     override suspend fun rows(list: SmartList): List<SmartPlaylistRow> = when (list) {
         SmartList.Favorites -> smart.favorites()
-        SmartList.RecentlyPlayed -> smart.recentlyPlayed()
-        SmartList.MostPlayed -> smart.mostPlayed()
-        SmartList.RecentlyAdded -> smart.recentlyAdded()
+        SmartList.RecentlyPlayed -> smart.recentlyPlayed(SMART_LIST_SCREEN_LIMIT)
+        SmartList.MostPlayed -> smart.mostPlayed(SMART_LIST_SCREEN_LIMIT)
+        SmartList.RecentlyAdded -> smart.recentlyAdded(SMART_LIST_SCREEN_LIMIT)
         SmartList.NeverPlayed -> smart.neverPlayed()
     }
 }
