@@ -18,6 +18,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
@@ -310,7 +311,8 @@ class NavaPlaybackService : MediaLibraryService() {
                 sleep = sleepTimer,
                 scope = playScope,
             ),
-        ).build()
+        ).setBitmapLoader(CacheBitmapLoader(TrackArtworkBitmapLoader(this)))
+            .build()
         playScope.launch {
             sleepTimer.state.collect {
                 publishSleepExtras()
