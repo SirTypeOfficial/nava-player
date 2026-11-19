@@ -10,6 +10,7 @@ import io.github.sirtypeofficial.nava.library.ExternalKnown
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.library.LocalCopyDraft
 import io.github.sirtypeofficial.nava.local.EmbeddedTags
+import io.github.sirtypeofficial.nava.model.MetadataSanitizer
 import io.github.sirtypeofficial.nava.local.ExternalFingerprint
 import io.github.sirtypeofficial.nava.local.FileEntry
 import io.github.sirtypeofficial.nava.local.SyncReport
@@ -193,9 +194,7 @@ private fun tagsFrom(retriever: MediaMetadataRetriever): EmbeddedTags = Embedded
     artist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST),
     albumArtist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST),
     album = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM),
-    trackNumber = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)
-        ?.substringBefore('/')
-        ?.toIntOrNull(),
-    year = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_YEAR)?.toIntOrNull(),
-    durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L,
+    trackNumber = MetadataSanitizer.trackNumber(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)),
+    year = MetadataSanitizer.year(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_YEAR)),
+    durationMs = MetadataSanitizer.durationMs(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()),
 )
