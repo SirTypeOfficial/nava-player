@@ -7,11 +7,29 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import io.github.sirtypeofficial.nava.player.platform.TRACK_ART_SCHEME
 import io.github.sirtypeofficial.nava.player.platform.WIDGET_ART_PX
+import io.github.sirtypeofficial.nava.player.platform.loadTrackArtBitmap
 import io.github.sirtypeofficial.nava.player.platform.widgetSampleSize
 
 internal fun decodeWidgetArtwork(context: Context, uri: String?, targetPx: Int = WIDGET_ART_PX): Bitmap? {
     if (uri.isNullOrBlank()) return null
+    if (uri.startsWith("$TRACK_ART_SCHEME://")) {
+        return try {
+            val art = loadTrackArtBitmap(context, uri, targetPx) ?: return null
+            val edge = maxOf(art.width, art.height)
+            if (edge <= targetPx || edge == 0) {
+                art
+            } else {
+                val scale = targetPx.toFloat() / edge
+                val width = (art.width * scale).toInt().coerceAtLeast(1)
+                val height = (art.height * scale).toInt().coerceAtLeast(1)
+                Bitmap.createScaledBitmap(art, width, height, true).also { scaled -> if (scaled != art) art.recycle() }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
     val parsed = runCatching { Uri.parse(uri) }.getOrNull() ?: return null
     return try {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
