@@ -44,6 +44,7 @@ import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.CopyIds
 import io.github.sirtypeofficial.nava.model.DisplayMetadataNormalizer
 import io.github.sirtypeofficial.nava.model.LibraryRow
+import io.github.sirtypeofficial.nava.model.MetadataSanitizer
 import io.github.sirtypeofficial.nava.model.mediaCreditOrNull
 import io.github.sirtypeofficial.nava.model.Page
 import io.github.sirtypeofficial.nava.model.PageCursor
@@ -576,10 +577,10 @@ class LibraryRepositoryImpl(
             val copyId = CopyIds.telegram(AccountIds.device, message.chatId, message.messageId)
             val existing = dao.track(copyId.value)
             val previous = dao.telegramAudio(copyId.value)
-            val titleText = message.title.ifBlank {
-                message.fileName.substringBeforeLast('.').ifBlank { message.fileName }
-            }.ifBlank { "Audio" }
-            val artistText = mediaCreditOrNull(message.performer).orEmpty()
+            val titleText = MetadataSanitizer.text(
+                message.title.ifBlank { message.fileName.substringBeforeLast('.').ifBlank { message.fileName } },
+            ).ifBlank { "Audio" }
+            val artistText = MetadataSanitizer.text(mediaCreditOrNull(message.performer).orEmpty())
             val codec = codecOfMime(message.mimeType)
             val shown = DisplayMetadataNormalizer.present(titleText, artistText, null, message.fileName)
             val foldedArtist = TextFold.fold(shown.artist)
@@ -966,9 +967,10 @@ private fun LocalCopyDraft.toCopy(
     existing: MediaStoreCopy?,
     organised: OrganisedTrack? = null,
 ): TrackCopyEntity {
-    val titleText = organised?.title ?: title.ifBlank { displayPath.substringAfterLast('/') }
-    val artistText = organised?.artistDisplay ?: mediaCreditOrNull(artist).orEmpty()
-    val albumText = organised?.album ?: mediaCreditOrNull(album)
+    val titleText = MetadataSanitizer.text(organised?.title ?: title.ifBlank { displayPath.substringAfterLast('/') })
+        .ifBlank { MetadataSanitizer.text(displayPath.substringAfterLast('/')) }
+    val artistText = MetadataSanitizer.text(organised?.artistDisplay ?: mediaCreditOrNull(artist).orEmpty())
+    val albumText = (organised?.album ?: mediaCreditOrNull(album))?.let { MetadataSanitizer.text(it) }?.ifEmpty { null }
     val hash = fastHash ?: if (reuseStoredHash) existing?.fastHash else null
     val shown = DisplayMetadataNormalizer.present(titleText, artistText, albumText, displayPath)
     return TrackCopyEntity(
