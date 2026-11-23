@@ -5,6 +5,8 @@ This is the ONE shared rule file for every coding CLI. Each tool's own config lo
 OpenCode `opencode.json`, Kilo `kilo.jsonc`, Cline `.clinerules/`, Crush `.crush.json`, Aider `.aider.conf.yml`.
 Tool-specific notes live in `docs/ai/tools/<tool>.md`. Standing project rules: `AGENTS.md` (wins on conflict).
 
+Also read `docs/PROJECT_MEMORY.md` first (vision, requirements, decision log, known issues, how work is dispatched). Append new dated decisions to its log. OpenCode, Kilo, Crush, and Aider auto-load that file through their project config. OpenClaw and Hermes pointers: `docs/ai/tools/openclaw.md` and `docs/ai/tools/hermes.md`.
+
 ## 0. What Nava is
 GPL-3.0-or-later Android music player (Kotlin, Compose Material 3, Room KMP, Media3, Koin, Coil 3, DataStore).
 Plays on-device music plus Telegram music ALREADY on the phone (read-only, never download, no streaming).

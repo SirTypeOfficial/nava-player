@@ -2,5 +2,5 @@
 // Project rules for Kilo. Shared core: docs/ai/AGENT_CORE.md
 {
   "$schema": "https://app.kilo.ai/config.json",
-  "instructions": ["docs/ai/AGENT_CORE.md", "docs/ai/tools/kilo.md"]
+  "instructions": ["docs/PROJECT_MEMORY.md", "docs/ai/AGENT_CORE.md", "docs/ai/tools/kilo.md"]
 }

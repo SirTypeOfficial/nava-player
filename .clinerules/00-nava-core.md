@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # Nava rules for Cline (always on)
 
-FIRST ACTION of every task: read `docs/ai/AGENT_CORE.md` with read_file and follow it. It is the shared rule file
+FIRST ACTION of every task: read `docs/PROJECT_MEMORY.md` then `docs/ai/AGENT_CORE.md` with read_file and follow them. It is the shared rule file
 (project map, Windows build/test commands, Kotlin/Compose/Room/Media3/Koin conventions, weak-model protocol, forbidden actions).
 
 Non-negotiable summary (full text in AGENT_CORE.md):
