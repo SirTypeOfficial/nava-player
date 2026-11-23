@@ -2,7 +2,11 @@
 
 Nava is a GPL-3.0-or-later Android music player: official TDLib plus on-device files, one library, a Kotlin Multiplatform core, Compose, and Media3.
 
-- Free-CLI agents (Cline, OpenCode, Kilo, Crush, Aider): read `docs/ai/AGENT_CORE.md` first.
+**Read [`docs/PROJECT_MEMORY.md`](docs/PROJECT_MEMORY.md) first** in every session (vision, requirements, decision log, known issues, current workflow). Append new dated decisions to its log. Do not duplicate that document here.
+
+**Only MohammadReza's stated requests.** No agent or worker may start unrequested or unusual work, invent features, or go beyond a dispatch note and `docs/PROJECT_MEMORY.md`.
+
+- Free-CLI agents (Cline, OpenCode, Kilo, Crush, Aider): read `docs/PROJECT_MEMORY.md` and `docs/ai/AGENT_CORE.md` first. OpenCode, Kilo, Crush, and Aider also auto-load the memory file through their project config (`instructions`, `context_paths`, or `read:`).
 - Always-on rule: `.cursor/rules/00-nava-core.mdc` mirrors the standing rules below. Other rules apply by glob or description and link back here. Skills: `docs/SKILLS.md`.
 - Product and defaults: `docs/HANDBOOK.md`, `docs/PLAN.md`, `docs/adr/`. Module graph: `docs/architecture/overview.md`. That graph wins when a skill says `app-android` or `shared/source-telegram`. The map is in `docs/SKILLS.md`.
 - One ticket at a time from `docs/IMPLEMENTATION_GUIDE.md`. Log it in `docs/PROGRESS.md`. TDLib pin: `docs/TDLIB_VERSION.md`.
@@ -15,7 +19,7 @@ This section is the single source of truth. `.cursor/rules/00-nava-core.mdc` is 
 
 ### 1. Agent model policy
 
-Since 0.8.2 (owner rule, 2026-11-18) Cursor is NOT used for this repo: no cursor-agent CLI, Cursor models, or cloud agents. Coding runs only in free CLIs on the maintainer PC (Cline, OpenCode, Kilo, Crush, Aider) with explicitly named free models through the local FreeLLMAPI proxy. Never Claude models and never `auto`, `fusion`, `free-router` or `kilo-auto` routers. Every CLI loads the shared rule file `docs/ai/AGENT_CORE.md` (project map, commands, conventions, weak-model protocol, forbidden actions) through its own config: `opencode.json`, `kilo.jsonc`, `.clinerules/`, `.crush.json`, `.aider.conf.yml`. Verify through code, Gradle, and unit tests. At most two fix rounds per PR.
+The GramMusic Android Grok Bot agent reviews and merges to `master`, shows builds to the owner, takes bug reports, and is the single owner of this repository, dispatching tasks to free workers (OpenClaw, Hermes, and the CLIs on FreeLLMAPI) on separate branches — stated by owner to Primary Nov 23 (all Nava work tracked through GramMusic Android chat; no nightly workers). Ordinary coding runs only in those free CLIs with explicitly named free models through `http://127.0.0.1:31415/v1` (default `nemotron-3-ultra-550b`; Aider `codestral-2508`; long reading `gemini-3.1-flash-lite`; `qwen3.8-27b` only for a single hard question; fallbacks `north-mini-code`, `dots3-note-preview`, `glm-4.7-flash`). Never Claude models and never `auto`, `fusion`, `free-router` or `kilo-auto` routers. **Nava: no Cursor models/cloud agents; free models via FreeLLMAPI only (confirmed by owner Nov 23, 2026).** Do not use Cursor, the cursor-agent CLI, Cursor models, or cloud agents for Nava, including for heavy or architecture work. Details: `docs/PROJECT_MEMORY.md` §11. Every CLI loads `docs/PROJECT_MEMORY.md` and `docs/ai/AGENT_CORE.md` through its own config: `opencode.json`, `kilo.jsonc`, `.clinerules/`, `.crush.json`, `.aider.conf.yml`. Verify through code, Gradle, and unit tests. At most two fix rounds per PR.
 
 ### 2. Secrets
 
@@ -39,11 +43,11 @@ Music already downloaded by the official Telegram apps (and forks: Telegram Web 
 
 ### 7. Dev environment (Windows maintainer PC)
 
-Android SDK, Gradle caches, and worktrees live on drive D (`D:\Dev\...`). Drive C has little space. PowerShell 5 uses `;`, not `&&`. Files are UTF-8 without BOM. Never delete pre-existing files, SDKs, Docker or WSL data, other projects, or old worktrees.
+Android SDK, Gradle caches, AVD data, and worktrees live on drive D (`D:\Dev\...`). Drive C has little space. PowerShell 5 uses `;`, not `&&`. Files are UTF-8 without BOM. Never delete pre-existing files, SDKs, Docker or WSL data, other projects, or old worktrees. No dangerous or unsafe commands: no changes to system, security, Defender, firewall, registry, execution policy, or PATH; no admin elevation; no internet-piped scripts. Ask before any Windows feature change.
 
 ### 8. Git workflow
 
-One feature per branch and worktree. Conventional Commits with a body. One PR per milestone. The maintainer's agent merges its own PRs. Merge without `gh pr merge --delete-branch` (that flag removed local worktrees). Delete only the remote branch with `git push origin --delete <branch>`. Never force-push without owner confirmation. Push rebased work under a new `-final` branch name. No public GitHub Releases — annotated tags only. Keep `CHANGELOG.md` `[Unreleased]`, `docs/PROGRESS.md`, and `docs/ROADMAP.md` current in every PR.
+One feature per branch and worktree. Conventional Commits with a body. One PR per milestone. The maintainer's agent merges its own PRs with `gh pr merge --merge`. Do not pass `--delete-branch` (that flag removed local worktrees). Then delete only the remote branch with `git push origin --delete <branch>`. Never force-push without owner confirmation. Push rebased work under a new `-final` branch name. Do not make the repository public without the owner's approval. Signed APKs are published on GitHub Releases of this private repo when the owner should test a version (see `docs/PROJECT_MEMORY.md`). Workers must not publish a release themselves. Keep `CHANGELOG.md` `[Unreleased]`, `docs/PROGRESS.md`, and `docs/ROADMAP.md` current in every PR.
 
 ### 9. Quality gate before merge
 

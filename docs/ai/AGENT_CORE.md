@@ -5,6 +5,10 @@ This is the ONE shared rule file for every coding CLI. Each tool's own config lo
 OpenCode `opencode.json`, Kilo `kilo.jsonc`, Cline `.clinerules/`, Crush `.crush.json`, Aider `.aider.conf.yml`.
 Tool-specific notes live in `docs/ai/tools/<tool>.md`. Standing project rules: `AGENTS.md` (wins on conflict).
 
+Also read `docs/PROJECT_MEMORY.md` first (vision, requirements, decision log, known issues, how work is dispatched). Append new dated decisions to its log. OpenCode, Kilo, Crush, and Aider auto-load that file through their project config. OpenClaw and Hermes pointers: `docs/ai/tools/openclaw.md` and `docs/ai/tools/hermes.md`.
+
+Future work follows only the owner's stated requests. Do not start unrequested or unusual work.
+
 ## 0. What Nava is
 GPL-3.0-or-later Android music player (Kotlin, Compose Material 3, Room KMP, Media3, Koin, Coil 3, DataStore).
 Plays on-device music plus Telegram music ALREADY on the phone (read-only, never download, no streaming).
@@ -15,7 +19,7 @@ Owner loves the current design: NEVER redesign UI. Change visuals only when the 
 | Module | Role | Key classes |
 |---|---|---|
 | `:shared:model` | pure models, dispatchers, text normalizing | `Models`, `NavaDispatchers`, `DisplayMetadataNormalizer`, `TextFold` |
-| `:shared:database` | Room KMP DB (version 8, schemas in `shared/database/schemas`) | `NavaDatabase`, `Entities`, `LibraryDao`, `PinnedFolderDao`, `PlaylistDao` |
+| `:shared:database` | Room KMP DB (schema version 9, schemas in `shared/database/schemas`) | `NavaDatabase`, `Entities`, `LibraryDao`, `PinnedFolderDao`, `PlaylistDao` |
 | `:shared:settings` | DataStore settings, lyrics, ReplayGain, crossfade, swipe | `SettingsRepository`, `LibraryAudioSettings`, `Crossfade`, `RowSwipe`, `LyricsSource` |
 | `:shared:library` | repositories, Home shelves, paging, Telegram matching | `LibraryRepository`, `HomeRepository`, `HomeShelves`, `PinnedFolders`, `LibraryCursorPagingSource`, `TelegramLocalMatcher`, `HiddenIndex` |
 | `:shared:player:api` | queue, resume, next-up logic | `Queue`, `QueueAdvance`, `QueueBuilder`, `QueueContext`, `Resume` |
@@ -105,4 +109,4 @@ NEVER say "done", "fixed" or "should work" without the command output that prove
 - No system changes: no registry, PATH, execution policy, Defender/firewall, admin elevation, or `curl ... | sh` style scripts.
 - Do not kill processes you did not start (Gradle daemons, emulator, other agents).
 - Telegram: official TDLib only; Telegram files are read-only; never download or re-download music. Sign-in stays commented out/hidden.
-- Never use Claude models or `auto`/`fusion`/`free-router`/`kilo-auto` routers. Cursor is not used for this repo.
+- Never use Claude models or `auto`/`fusion`/`free-router`/`kilo-auto` routers. **Nava: no Cursor models/cloud agents; free models via FreeLLMAPI only (confirmed by owner Nov 23, 2026).** Do not use Cursor, cursor-agent, Cursor models, or cloud agents for this repo, including for heavy or architecture work. See `docs/PROJECT_MEMORY.md` §11.

@@ -1,6 +1,6 @@
 {
   "$schema": "https://charm.land/crush.json",
   "options": {
-    "context_paths": ["AGENTS.md", "docs/ai/AGENT_CORE.md", "docs/ai/tools/crush.md"]
+    "context_paths": ["AGENTS.md", "docs/PROJECT_MEMORY.md", "docs/ai/AGENT_CORE.md", "docs/ai/tools/crush.md"]
   }
 }

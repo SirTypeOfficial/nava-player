@@ -2,7 +2,7 @@
 
 Nava is a professional Android music player. It plays audio from the user's own Telegram account, through official TDLib and the user's own `api_id` and `api_hash`, and audio that is already on the phone. Both show up in one library, with source badges, duplicate hiding, and several themes.
 
-The application id is `io.github.sirtypeofficial.nava`. The name is temporary. A coding session follows the standing rules in [AGENTS.md](AGENTS.md) and the docs under `docs/`.
+The application id is `io.github.sirtypeofficial.nava`. The name is temporary. A coding session starts with [docs/PROJECT_MEMORY.md](docs/PROJECT_MEMORY.md), then the standing rules in [AGENTS.md](AGENTS.md) and the docs under `docs/`.
 
 Nava is a separate program. It is not affiliated with Telegram.
 
@@ -23,6 +23,7 @@ Product specification (Persian): [docs/PRODUCT_SPEC.fa.md](docs/PRODUCT_SPEC.fa.
 
 | Document | What it is |
 |---|---|
+| [docs/PROJECT_MEMORY.md](docs/PROJECT_MEMORY.md) | Durable project memory: vision, requirements, decision log, releases, known issues, and how agents work together. Read this first; append new decisions to its log. |
 | [docs/HANDBOOK.md](docs/HANDBOOK.md) | Vision, principles, glossary, MVP versus 1.0, license. Persian summary at the top. |
 | [docs/PLAN.md](docs/PLAN.md) | Full engineering plan (Persian), including the feature catalog and phases. |
 | [docs/IMPLEMENTATION_GUIDE.md](docs/IMPLEMENTATION_GUIDE.md) | Phase 0 and Phase 1 tickets, and the Windows 11 D: drive setup. |
