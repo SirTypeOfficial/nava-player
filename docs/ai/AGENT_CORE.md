@@ -109,4 +109,4 @@ NEVER say "done", "fixed" or "should work" without the command output that prove
 - No system changes: no registry, PATH, execution policy, Defender/firewall, admin elevation, or `curl ... | sh` style scripts.
 - Do not kill processes you did not start (Gradle daemons, emulator, other agents).
 - Telegram: official TDLib only; Telegram files are read-only; never download or re-download music. Sign-in stays commented out/hidden.
-- Never use Claude models or `auto`/`fusion`/`free-router`/`kilo-auto` routers. Cursor is not used for this repo (standing 18 November 2026 rule). A Primary report that grok-4.7 may be used for heavy work is not yet confirmed by the owner directly to GramMusic Android; see `docs/PROJECT_MEMORY.md` §11.
+- Never use Claude models or `auto`/`fusion`/`free-router`/`kilo-auto` routers. **Nava: no Cursor models/cloud agents; free models via FreeLLMAPI only (confirmed by owner Nov 23, 2026).** Do not use Cursor, cursor-agent, Cursor models, or cloud agents for this repo, including for heavy or architecture work. See `docs/PROJECT_MEMORY.md` §11.

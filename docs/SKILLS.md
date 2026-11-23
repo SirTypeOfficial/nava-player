@@ -76,10 +76,10 @@ If the Nava file does not exist yet, the check is "not implemented", not a failu
 Official skills can also be installed/updated on the PC with Android CLI: `android skills add <id> --project=.` / `android skills update --all` (check first whether Android CLI is already installed).
 
 ## Process skills (owner rule, 2026-11-17)
-For every bug: follow `.cursor/skills/vendor/superpowers/systematic-debugging/SKILL.md` (root cause first) and `test-driven-development` (failing regression test first). For features touching more than a few files: `writing-plans` first. Before saying done: `verification-before-completion`. UI critique: Impeccable (not vendored; only on request). Model stays grok-4.7-high.
+For every bug: follow `.cursor/skills/vendor/superpowers/systematic-debugging/SKILL.md` (root cause first) and `test-driven-development` (failing regression test first). For features touching more than a few files: `writing-plans` first. Before saying done: `verification-before-completion`. UI critique: Impeccable (not vendored; only on request). **Nava: no Cursor models/cloud agents; free models via FreeLLMAPI only (confirmed by owner Nov 23, 2026).**
 
 ## Rules & config files
-- `.cursor/rules/00-nava-core.mdc` (always on): short copy of `AGENTS.md` standing rules. Model is grok-4.7-high only (`agent --model grok-4.7-high --trust --force`). No `-fast`, Auto, Claude, GPT, cloud or background agents, or computerUse/browser/explore subagents.
+- `.cursor/rules/00-nava-core.mdc` (always on): short copy of `AGENTS.md` standing rules. **Nava: no Cursor models/cloud agents; free models via FreeLLMAPI only (confirmed by owner Nov 23, 2026).** Never `-fast`, Auto, Claude, GPT, Cursor models, or cloud/background agents.
 - `10-dev-environment-windows.mdc` (on demand): D: drive layout, check-before-install, disk checks.
 - `20-kotlin-android.mdc` (`**/*.kt`, `**/*.kts`): code conventions.
 - `30-telegram-tdlib.mdc` (Telegram paths): TDLib rules.
@@ -93,14 +93,14 @@ For every bug: follow `.cursor/skills/vendor/superpowers/systematic-debugging/SK
 4. Locate-then-read line ranges; never re-read; ignore build/generated files (bm629 token-optimization, ai-cost-cutter context-diet).
 5. Terse output: caveman measured 8.5% fewer output tokens with no quality change in a JetBrains A/B (86 tasks); its bigger win is shrinking tool output (logs/test output) - we apply this via `--quiet` + grep/tail rules.
 6. Verify-then-stop and surgical patches (caveman `verify-and-stop`, `surgical-patch`, `lean-build`) prevent costly scope creep.
-7. Model routing to cheaper models is a common tactic (caveman Auto, ai-cost-cutter route-cheap-escalate-hard) but is NOT used here: the owner fixed the model to grok-4.7-high.
+7. Model routing inside Cursor is not used. Nava coding uses only the named free models in `docs/PROJECT_MEMORY.md` §11, through FreeLLMAPI, never Cursor models.
 
 ## Researched but not included
 
 | Candidate | License | Reason not included |
 |---|---|---|
 | JuliusBrussee/caveman (full plugin, 115k★) | Apache-2.0 | Needs Node installer/hooks and an account for "Auto"; ideas distilled into `token-cost-saver` instead |
-| neeeophytee/ai-cost-cutter-skills (route-cheap, model-bakeoff, free-model-triage) | MIT | Mostly about switching/ benchmarking models - conflicts with grok-4.7-only rule |
+| neeeophytee/ai-cost-cutter-skills (route-cheap, model-bakeoff, free-model-triage) | MIT | Mostly about switching/benchmarking models; Nava already has a fixed FreeLLMAPI routing list in `docs/PROJECT_MEMORY.md` §11 |
 | bm629/agent-skills token-optimization | MIT | Aimed at API/SDK prompt caching; agent-relevant parts folded into `token-cost-saver` |
 | chrisbanes/skills (compose-*, kotlin-concurrency-and-flow) | Apache-2.0 | High quality; overlaps our Compose/testing skills - add `compose-state-and-effects` later if needed |
 | skydoves/compose-performance-skills, android-testing-skills | Apache-2.0 | Many tiny skills (26 / 40+) would bloat the always-loaded skill list; summarized into ours |

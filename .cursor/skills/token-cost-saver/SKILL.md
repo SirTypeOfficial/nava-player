@@ -12,7 +12,7 @@ metadata:
 Target metric: tokens per COMPLETED task, not per message. A correct one-shot beats a cheap loop of 30 turns.
 
 ## 0. Model (owner's standing rule)
-Cursor agents for this repo run grok-4.7-high only: `agent --model grok-4.7-high --trust --force`. Never `-fast`, Auto, Claude, GPT, or any other model. No Cursor cloud or background agents for code. No computerUse, browser, or explore subagents. Never switch models to save money; save by doing less, reading less, and writing less. The same error gets at most about three fix loops, then change approach. Full text: `AGENTS.md` standing rules.
+**Nava: no Cursor models/cloud agents; free models via FreeLLMAPI only (confirmed by owner Nov 23, 2026).** Do not use Cursor, cursor-agent, Cursor models, or cloud agents. Never `-fast`, Auto, Claude, GPT, or auto routers. Never switch to a Cursor model to save money; save by doing less, reading less, and writing less. The same error gets at most about three fix loops, then change approach. Full text: `AGENTS.md` standing rules and `docs/PROJECT_MEMORY.md` §11.
 
 ## 1. Slice before you start
 - Take exactly ONE task from `docs/IMPLEMENTATION_GUIDE.md` (or the owner's message). If it touches > ~5 files or > ~400 changed lines, split it and do the first slice only.

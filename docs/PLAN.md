@@ -607,7 +607,7 @@ java -version ; adb version ; echo $env:ANDROID_HOME $env:GRADLE_USER_HOME
 
 ## ۱۰. نقشه‌ی راه فازبندی‌شده
 
-**فرض اجرا:** پیاده‌سازی با **Cursor** و فقط مدل **grok-4.7**، **بدون** computerUse، تست مرورگری یا subagentهای explore. یعنی:
+**فرض اجرا (تاریخچه، منسوخ شده):** این پلن در شروع کار Cursor و مدل grok-4.7 را فرض کرده بود. **قانون فعلی (تأیید مالک، ۲۳ نوامبر ۲۰۲۶):** Nava: no Cursor models/cloud agents; free models via FreeLLMAPI only (confirmed by owner Nov 23, 2026). صحت‌سنجی همچنان با کد و تست است، نه با computerUse یا مرورگر یا subagentهای explore. یعنی:
 - همه‌ی صحت‌سنجی‌ها با **کد و تست** انجام می‌شود: kotlin.test/JUnit، Robolectric، Compose UI test روی Robolectric، **Roborazzi screenshot test** (تصاویر PNG در PR برای بازبینی تو، برای هر تم و هر جهت RTL/LTR)، و `./gradlew lint detekt allTests assembleDebug` در CI (GitHub Actions؛ job جدا روی macOS برای کامپایل هدف iOS).
 - تست روی دستگاه واقعی (POCO) و login واقعی تلگرام را **خودت** انجام می‌دهی. هر فاز یک checklist دستی دارد.
 - هر تسک = یک PR کوچک با تست. تست‌های iOS به‌عنوان spec ترجمه می‌شوند.
@@ -649,7 +649,7 @@ java -version ; adb version ; echo $env:ANDROID_HOME $env:GRADLE_USER_HOME
 - شاخه‌ها: `main` (محافظت‌شده) و PRهای `feat/*`، `fix/*`. Conventional Commits. CI اجباری برای merge.
 - فایل‌ها: `LICENSE` (GPL-3.0-or-later)، `NOTICE` (اعتبار GramMusic iOS)، `README` (با ذکر «derived from GramMusic for iOS by TheMalenia, GPL-2.0-or-later»)، `CONTRIBUTING` (DCO sign-off)، `SECURITY.md`، `local.properties.example`، `docs/PORTING.md` (نگاشت فایل‌به‌فایل iOS → Kotlin).
 - GitHub Actions: `lint`، `allTests`، `roborazzi verify`، `assembleDebug` (Linux)، **کامپایل هدف iOS** (runner macOS)؛ و workflowهای جداگانه‌ی `native-build` برای TDLib/TagLib/Chromaprint (دستی/پین‌شده).
-- **Cursor Cloud Agents:** فقط مدل `grok-4.7`. هر agent یک تسک مشخص از roadmap می‌گیرد (همراه با لینک فایل iOS مرجع و تست‌های مربوط)، PR باز می‌کند، و تو بازبینی و merge می‌کنی. agent حق push به `main` و دسترسی به سکرت‌ها را ندارد.
+- **Agents / coding tools:** **Nava: no Cursor models/cloud agents; free models via FreeLLMAPI only (confirmed by owner Nov 23, 2026).** Workers on the maintainer PC use free CLIs (OpenCode, Kilo, Cline, Crush, Aider) on separate branches. They must not push to `master` or access secrets. The GramMusic Android agent reviews and merges.
 - اسکریپت تبدیل `Localizable.xcstrings` به `values-*/strings.xml` برای همگام‌ماندن ترجمه‌ها با upstream.
 - پیگیری upstream: commitهای جدید `grammusic-ios` به‌صورت دوره‌ای بررسی و در `docs/PORTING.md` علامت زده می‌شوند.
 

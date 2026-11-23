@@ -155,7 +155,7 @@ Unless the owner later asks otherwise:
 - Do not make the GitHub repository public without the owner's approval. Never change visibility.
 - Do not start unrequested or unusual work. Do not invent requirements.
 - Do not run autonomous nightly workers against Nava. **Reported via Primary, 23 November 2026:** he rejected a nightly-worker plan. Workers run only when the GramMusic Android agent dispatches a task.
-- Never Claude models, and never `auto`, `fusion`, `free-router`, or `kilo-auto` routers. Never Cursor "fast" / Auto.
+- Never Claude models, and never `auto`, `fusion`, `free-router`, or `kilo-auto` routers. Never Cursor "fast" / Auto. **Nava: no Cursor models/cloud agents; free models via FreeLLMAPI only (confirmed by owner Nov 23, 2026).**
 - Do not print or commit secrets (keystores, `local.properties`, `google-services.json`, `telegram.properties`, api_id/api_hash, TDLib `.so`, generated `TdApi.java`).
 - Do not edit, delete, rename, `@Ignore`, or weaken pre-written tests unless a task explicitly lists that file under CHANGE (TEST GUARD).
 - Do not touch branch `feat/m4-telegram`.
@@ -203,14 +203,15 @@ Append new entries at the bottom. Date is the owner's timezone (Asia/Tehran) unl
 | 2026-11-17 | Hide Telegram sign-in (comment the code out, do not delete it) in 0.8.1+. Priority: on-device Telegram music, correctness, and speed; UI polish last. | t72u, t75u. Login was failing; downloaded Telegram music and performance mattered more. |
 | 2026-11-17 | Publish signed arm64 + universal APKs on **GitHub Releases** of this private repo, with SHA-256 sums and GPL-3.0-or-later credit, so the owner can sideload and update in place. | t55u. This qualifies the older "annotated tags only, no public GitHub Releases" line. Releases stay on the **private** repo. |
 | 2026-11-17 | Search saves **picked songs**, not each typed letter. Typed-query history may remain in code but commented out. Search button opens the keyboard immediately. Re-tapping Library returns to its root. Resume playback from the last position after process death. | t60u, t84u, t59u, t80u. |
-| 2026-11-17–18 | When Cursor *was* still used, he required grok-4.7 only, not fast, 256k or 500k context (t5u, t16u, t52u), and no Claude/OpenAI inside Cursor. | Historical. Superseded for day-to-day coding on 18 November 2026. |
-| 2026-11-18 | **Standing coding rule:** do not use Cursor, the cursor-agent CLI, Cursor models, or cloud agents for Nava. Coding runs only with free CLIs on the maintainer PC (OpenCode, Kilo, Cline, Crush, Aider) and explicitly named free models through the local FreeLLMAPI proxy `http://127.0.0.1:31415/v1`. Give each tool its rules so even weak models can work (t90u). | t82u, t89u. This remains the standing rule in this chat. |
+| 2026-11-17–18 | When Cursor *was* still used, he required grok-4.7 only, not fast, 256k or 500k context (t5u, t16u, t52u), and no Claude/OpenAI inside Cursor. | Historical only. Superseded on 18 November 2026, and confirmed withdrawn on 23 November 2026: no Cursor models at all. |
+| 2026-11-18 | **Standing coding rule:** do not use Cursor, the cursor-agent CLI, Cursor models, or cloud agents for Nava. Coding runs only with free CLIs on the maintainer PC (OpenCode, Kilo, Cline, Crush, Aider) and explicitly named free models through the local FreeLLMAPI proxy `http://127.0.0.1:31415/v1`. Give each tool its rules so even weak models can work (t90u). | t82u, t89u. Confirmed again by the owner on 23 November 2026. |
 | 2026-11-18 | Model routing for those CLIs: default **nemotron-3-ultra-550b**; **codestral-2508** for Aider; **gemini-3.1-flash-lite** for long reading; **qwen3.8-27b** only for a single hard question; fallbacks in order **north-mini-code**, **dots3-note-preview**, **glm-4.7-flash**. Never Claude, and never `auto` / `fusion` / `free-router` / `kilo-auto` routers. | Standing operator rule recorded with the free-CLI workflow. |
 | 2026-11-18 | Stop UI redesign; he likes the current design and OS/notification integration. Focus on performance (indexing, skip-next delay, first-tap jank) and correctness. Swipe down anywhere on Now Playing to collapse. Folder long-press actions. Granting Telegram access must not abort the rest of the scan. | t87u, t88u, t85u, t83u. |
 | 2026-11-19 | Library indexed rows for Recently played, Recently added, and Most played (up to about 1,000). No song name or metadata may crash the app. All tests must actually pass. | t94u, t93u, t95u. |
 | 2026-11-19 | 0.8.4 shipped as Latest after 0.8.3 left gaps. Cover and notification-open bugs were gated on tests. Do not wait on him with unnecessary questions: fix everything that is needed, publish only when tests truly pass, then report (t97u). He called earlier questions «بی جا». | t97u, t98u. |
 | 2026-11-21 | Collect 0.8.5 items until the owner says «تموم شد»; do not start the build before that. | t101u: «همه مواردو میگم جمع آوری کن تو نسخه بعدی حل یا اضافه کن هر موقع تموم شد میگم تموم شد». |
-| 2026-11-23 | **Reported via Primary, not yet said by him in the GramMusic Android chat:** the GramMusic Android agent is the single owner of Nava (review/merge to `master`, show him release APKs, take bug reports, dispatch on-demand tasks to free workers on his PC on separate branches). No autonomous night schedules. **Separately, also reported via Primary and not yet confirmed by him directly to GramMusic Android:** heavy or architecture work may use Cursor grok-4.7. Until he confirms that last point in this chat, the 18 November 2026 **no-Cursor** rule remains the standing coding rule. | Primary messages t115u / t116u. Do not treat the grok-4.7 exception as a confirmed owner rule. |
+| 2026-11-23 | Single-owner workflow: the GramMusic Android agent reviews and merges to `master`, shows him release APKs, takes bug reports, and dispatches on-demand tasks to free workers on his PC (OpenClaw, Hermes, and the CLIs on FreeLLMAPI) on separate branches. No autonomous night schedules. All Nava work is tracked through the GramMusic Android chat. | stated by owner to Primary Nov 23 (all Nava work tracked through GramMusic Android chat; no nightly workers). He skipped confirming this question in the GramMusic Android chat the same day; keep the workflow with this label. |
+| 2026-11-23 | **Nava: no Cursor models/cloud agents; free models via FreeLLMAPI only (confirmed by owner Nov 23, 2026).** There is no grok-4.7 (or any Cursor-model) exception for heavy or architecture work. | Owner answered directly in the GramMusic Android chat, 23 November 2026, 08:06 Asia/Tehran. |
 | 2026-11-23 | Future work follows only his stated requests; no agent or worker starts unrequested or unusual work. Name stays the working name "Nava" until he confirms a final name. Do not contact the GramMusic author for now. Nava Wrapped stays wanted, later, lower priority. Telegram sign-in UI stays hidden until later, after other priorities. Shizuku / on-device Telegram in 0.8.4 is **not** working correctly and is a known issue. | Relayed answers to §13 plus the explicit process rule, 23 November 2026. |
 
 ---
@@ -312,9 +313,9 @@ Full release gate:
 
 ## 11. How work flows now (23 November 2026)
 
-**The GramMusic Android Grok Bot agent** (chat/agent id `a54541b8-3c79-460b-8d43-90cd39655d19`) takes feature requests and bug reports from the owner, keeps this memory accurate, and — **reported via Primary, 23 November 2026** — is the single owner of Nava: it reviews and merges to `master`, shows him release APKs, and dispatches tasks on demand only to free workers on the maintainer PC (OpenClaw, Hermes Agent, and the CLIs OpenCode, Kilo, Cline, Crush, Aider) on **separate branches**. Workers must never merge, publish a release, force-push, or change repository visibility.
+**The GramMusic Android Grok Bot agent** (chat/agent id `a54541b8-3c79-460b-8d43-90cd39655d19`) takes feature requests and bug reports from the owner, keeps this memory accurate, and is the single owner of Nava: it reviews and merges to `master`, shows him release APKs, and dispatches tasks on demand only to free workers on the maintainer PC (OpenClaw, Hermes Agent, and the CLIs OpenCode, Kilo, Cline, Crush, Aider) on **separate branches**. Workers must never merge, publish a release, force-push, or change repository visibility. This workflow was **stated by owner to Primary Nov 23 (all Nava work tracked through GramMusic Android chat; no nightly workers)**.
 
-**Standing coding rule (18 November 2026, t82u, t89u, still in force in this chat):** do **not** use Cursor, cursor-agent, Cursor models, or cloud agents for Nava. Ordinary coding uses the free CLIs above with explicitly named models through FreeLLMAPI at `http://127.0.0.1:31415/v1`:
+**Nava: no Cursor models/cloud agents; free models via FreeLLMAPI only (confirmed by owner Nov 23, 2026).** Do **not** use Cursor, cursor-agent, Cursor models, or cloud agents for Nava, including for heavy or architecture work. Ordinary coding uses the free CLIs above with explicitly named models through FreeLLMAPI at `http://127.0.0.1:31415/v1`:
 
 - Default: `nemotron-3-ultra-550b`
 - Aider: `codestral-2508`
@@ -323,11 +324,9 @@ Full release gate:
 - Fallback order: `north-mini-code`, then `dots3-note-preview`, then `glm-4.7-flash`
 - Never Claude, and never `auto` / `fusion` / `free-router` / `kilo-auto` routers
 
-**Reported via Primary, 23 November 2026; not yet confirmed by him directly to GramMusic Android:** heavy or architecture work may use Cursor grok-4.7 (not fast). Until he confirms that in this chat, do not treat it as a standing exception to the no-Cursor rule.
-
 Workers must read this file first, then `docs/ai/AGENT_CORE.md`. They must not invent requirements that are not here or in a dispatch note, and they must not start unrequested or unusual work.
 
-There is **no** standing nightly job (**reported via Primary**, 23 November 2026). If a build or Gradle job is already running, or the machine is short on RAM, a worker should skip or wait rather than fight other agents. The 0.8.5 backlog stays gated on «تموم شد».
+There is **no** standing nightly job (stated by owner to Primary Nov 23 (all Nava work tracked through GramMusic Android chat; no nightly workers)). If a build or Gradle job is already running, or the machine is short on RAM, a worker should skip or wait rather than fight other agents. The 0.8.5 backlog stays gated on «تموم شد».
 
 ---
 
@@ -337,7 +336,7 @@ There is **no** standing nightly job (**reported via Primary**, 23 November 2026
 |---|---|
 | Nava | This Android app (`io.github.sirtypeofficial.nava`). Working name until the owner confirms a final public name. |
 | GramMusic / grammusic-ios | The upstream iOS app by @Haskeptic. Inspiration and algorithm source only; not the product name. |
-| GramMusic Android agent | The Grok Bot agent that owns this repo in the Primary-reported 23 November workflow (see §11). |
+| GramMusic Android agent | The Grok Bot agent that owns this repo (stated by owner to Primary Nov 23 (all Nava work tracked through GramMusic Android chat; no nightly workers); see §11). |
 | TDLib | Official Telegram database library. The only allowed Telegram integration. |
 | Shizuku | Optional companion app that grants elevated file access without root, used to read Telegram's protected downloads. Not working correctly for the owner in 0.8.4. |
 | foss / gms | Product flavors: foss is Google-free; gms may include opt-in Crashlytics. |
@@ -369,6 +368,6 @@ There is **no** standing nightly job (**reported via Primary**, 23 November 2026
 
 - Whether the `universal` APK now installs cleanly on his phone.
 - Whether favorite-animation and leftover metadata-display bugs from 0.8.0 are fully gone on the 0.8.4 device build.
-- **Reported via Primary; not yet confirmed by him directly to GramMusic Android:** allowing Cursor grok-4.7 for heavy or architecture work. Until confirmed, do not use Cursor for Nava.
-
 When any of these is decided, append it to §6 and, if needed, update the stale sentence in the other doc in the same PR.
+
+**Settled the same day in this chat (23 November 2026, 08:06 Asia/Tehran):** Nava: no Cursor models/cloud agents; free models via FreeLLMAPI only (confirmed by owner Nov 23, 2026). There is no exception for heavy or architecture work.
