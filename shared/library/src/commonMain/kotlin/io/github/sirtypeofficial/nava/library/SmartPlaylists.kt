@@ -77,6 +77,20 @@ class SmartPlaylists(
             .take(limit)
     }
 
+    /** Songs picked in Search, newest first as stored. Missing songs are skipped; one row per cluster. */
+    suspend fun recentlyPicked(copyIds: List<String>): List<SmartPlaylistRow> {
+        if (copyIds.isEmpty()) return emptyList()
+        val byCluster = clusters(clock()).associateBy { it.clusterKey }
+        val seen = HashSet<String>()
+        val out = ArrayList<SmartPlaylistRow>(copyIds.size)
+        for (id in copyIds) {
+            val key = dao.clusterKeyOfCopy(id) ?: id
+            if (!seen.add(key)) continue
+            byCluster[key]?.let { out += it }
+        }
+        return out
+    }
+
     private suspend fun clusters(now: Long): List<SmartPlaylistRow> {
         val stats = dao.allStats().associateBy { it.clusterKey }
         val favorites = dao.allFavorites().associateBy { it.clusterKey }
