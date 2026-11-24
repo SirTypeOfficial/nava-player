@@ -53,6 +53,7 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.library.manualShortcutId
+import io.github.sirtypeofficial.nava.library.PlayStatsRepository
 import io.github.sirtypeofficial.nava.library.playlistShortcutUri
 import io.github.sirtypeofficial.nava.shortcuts.rememberPinShortcut
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
@@ -103,6 +104,7 @@ fun PlaylistDetailRoute(
             player = koin.get(),
             ioDispatcher = koin.get<NavaDispatchers>().io,
             hiddenCopyIds = { koin.get<LibraryRepository>().hiddenCopyIds() },
+            statsChanges = koin.get<PlayStatsRepository>().observeStats(),
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

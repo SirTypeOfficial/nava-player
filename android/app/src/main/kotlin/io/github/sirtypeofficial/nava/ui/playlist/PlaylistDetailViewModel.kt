@@ -29,6 +29,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -71,6 +73,7 @@ class PlaylistDetailViewModel(
     private val player: PlayerController,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val hiddenCopyIds: suspend () -> Set<String> = { emptySet() },
+    private val statsChanges: Flow<Any?> = emptyFlow(),
 ) : ViewModel() {
     private val mutable = MutableStateFlow(PlaylistDetailUiState(smart = smart))
     val state: StateFlow<PlaylistDetailUiState> = mutable.asStateFlow()
@@ -103,7 +106,11 @@ class PlaylistDetailViewModel(
     init {
         val raw = playlistId
         when {
-            smart != null -> Unit
+            smart != null -> {
+                viewModelScope.launch {
+                    statsChanges.drop(1).collect { smartRefresh.update { it + 1 } }
+                }
+            }
             !raw.isNullOrBlank() -> {
                 val id = raw
                 viewModelScope.launch {
