@@ -204,6 +204,18 @@ abstract class PlaylistDao {
     @Query("SELECT * FROM play_stats WHERE cluster_key = :clusterKey")
     abstract suspend fun stat(clusterKey: String): PlayStatsEntity?
 
+    /** Recently played: moves last_played_at forward, keeps play_count (0 for a new row), writes no history. */
+    @Transaction
+    open suspend fun touchPlayed(clusterKey: String, playedAtMs: Long) {
+        val current = stat(clusterKey)
+        val next = if (current == null) {
+            PlayStatsEntity(clusterKey, 0, playedAtMs)
+        } else {
+            current.copy(lastPlayedAtMs = maxOf(current.lastPlayedAtMs, playedAtMs))
+        }
+        insertStat(next)
+    }
+
     @Insert
     abstract suspend fun insertHistory(row: PlayHistoryEntity)
 

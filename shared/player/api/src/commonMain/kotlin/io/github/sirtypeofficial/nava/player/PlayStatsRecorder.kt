@@ -9,4 +9,6 @@ package io.github.sirtypeofficial.nava.player
  */
 interface PlayStatsRecorder {
     suspend fun recordPlay(clusterKey: String, playedAtMs: Long)
+
+    suspend fun recordStart(clusterKey: String, startedAtMs: Long) = Unit
 }

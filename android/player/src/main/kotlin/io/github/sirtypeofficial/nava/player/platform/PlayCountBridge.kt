@@ -14,6 +14,7 @@ import io.github.sirtypeofficial.nava.player.PlayStatsRecorder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlin.runCatching
 
 @OptIn(UnstableApi::class)
 class PlayCountBridge(
@@ -44,8 +45,26 @@ class PlayCountBridge(
         sample()
     }
 
+    override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
+        tracker.newVisit()
+        sample()
+    }
+
     private fun sample() {
         val visitId = player.currentMediaItem?.mediaId ?: return
+        val startedAt = tracker.onStarted(
+            visitId,
+            player.currentPosition.coerceAtLeast(0L),
+            player.isPlaying
+        )
+        if (startedAt != null) {
+            val sink = recorder()
+            if (sink != null) {
+                scope.launch(Dispatchers.IO) {
+                    runCatching { sink.recordStart(visitId, startedAt) }
+                }
+            }
+        }
         val at = tracker.onPosition(
             visitId,
             player.currentPosition.coerceAtLeast(0L),
@@ -53,7 +72,7 @@ class PlayCountBridge(
         ) ?: return
         val sink = recorder() ?: return
         scope.launch(Dispatchers.IO) {
-            sink.recordPlay(visitId, at)
+            runCatching { sink.recordPlay(visitId, at) }
         }
     }
 
