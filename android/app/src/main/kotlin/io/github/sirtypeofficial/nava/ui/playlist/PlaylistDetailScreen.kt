@@ -85,6 +85,8 @@ import io.github.sirtypeofficial.nava.ui.library.songIndexWithHeaders
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.github.sirtypeofficial.nava.settings.SettingsRepository
+import kotlinx.coroutines.flow.first
 import org.koin.core.context.GlobalContext
 
 @Composable
@@ -100,7 +102,7 @@ fun PlaylistDetailRoute(
             playlistId = playlistId,
             smart = smart,
             playlists = koin.get(),
-            queries = RoomSmartPlaylistSource(koin.get()),
+            queries = RoomSmartPlaylistSource(koin.get(), picks = { koin.get<SettingsRepository>().searchPicks.first() }),
             player = koin.get(),
             ioDispatcher = koin.get<NavaDispatchers>().io,
             hiddenCopyIds = { koin.get<LibraryRepository>().hiddenCopyIds() },

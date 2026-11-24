@@ -319,6 +319,8 @@
     <string name="empty_added_body">آهنگ&#x200c;های تازه کتابخانه اینجا هستند.</string>
     <string name="empty_never_title">همه آهنگ&#x200c;ها پخش شده&#x200c;اند</string>
     <string name="empty_never_body">آهنگ&#x200c;هایی که هنوز پخش نکرده&#x200c;اید اینجا هستند.</string>
+    <string name="empty_picked_title">هنوز چیزی انتخاب نشده</string>
+    <string name="empty_picked_body">آهنگ&#x200c;هایی که از جستجو پخش می&#x200c;کنید اینجا دیده می&#x200c;شوند.</string>
     <string name="empty_playlist_title">این فهرست خالی است</string>
     <string name="empty_playlist_body">از منوی آهنگ، قطعه اضافه کنید.</string>
     <string name="action_new_playlist">فهرست جدید</string>

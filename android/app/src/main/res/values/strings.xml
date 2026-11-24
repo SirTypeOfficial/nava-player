@@ -336,6 +336,8 @@
     <string name="empty_added_body">Songs added to the library show up here.</string>
     <string name="empty_never_title">Nothing waiting</string>
     <string name="empty_never_body">Songs you have not played show up here.</string>
+    <string name="empty_picked_title">Nothing picked yet</string>
+    <string name="empty_picked_body">Songs you play from Search show up here.</string>
     <string name="empty_playlist_title">This playlist is empty</string>
     <string name="empty_playlist_body">Add songs from the song menu.</string>
     <string name="action_new_playlist">New playlist</string>

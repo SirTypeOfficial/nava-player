@@ -38,6 +38,7 @@ internal fun SmartList.titleRes(): Int = when (this) {
     SmartList.Favorites -> R.string.playlist_favorites
     SmartList.RecentlyPlayed -> R.string.playlist_recently_played
     SmartList.MostPlayed -> R.string.playlist_most_played
+    SmartList.RecentlyPicked -> R.string.search_recently_picked
     SmartList.RecentlyAdded -> R.string.playlist_recently_added
     SmartList.NeverPlayed -> R.string.playlist_never_played
 }
@@ -46,6 +47,7 @@ internal fun SmartList.emptyTitleRes(): Int = when (this) {
     SmartList.Favorites -> R.string.empty_favorites_title
     SmartList.RecentlyPlayed -> R.string.empty_recent_title
     SmartList.MostPlayed -> R.string.empty_most_title
+    SmartList.RecentlyPicked -> R.string.empty_picked_title
     SmartList.RecentlyAdded -> R.string.empty_added_title
     SmartList.NeverPlayed -> R.string.empty_never_title
 }
@@ -54,6 +56,7 @@ internal fun SmartList.emptyBodyRes(): Int = when (this) {
     SmartList.Favorites -> R.string.empty_favorites_body
     SmartList.RecentlyPlayed -> R.string.empty_recent_body
     SmartList.MostPlayed -> R.string.empty_most_body
+    SmartList.RecentlyPicked -> R.string.empty_picked_body
     SmartList.RecentlyAdded -> R.string.empty_added_body
     SmartList.NeverPlayed -> R.string.empty_never_body
 }
