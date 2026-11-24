@@ -77,8 +77,10 @@ import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import io.github.sirtypeofficial.nava.ui.playback.playVisible
+import io.github.sirtypeofficial.nava.ui.playback.sortedSongs
 import io.github.sirtypeofficial.nava.ui.components.TrackMenuButton
 import io.github.sirtypeofficial.nava.ui.playlist.rememberLibraryTrackOpen
+import io.github.sirtypeofficial.nava.settings.SongSort
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -356,23 +358,26 @@ private class TelegramGroupSongsViewModel(
     val songs = settings.hideDuplicates.flatMapLatest { hide ->
         repository.pagedSongs(LibraryQuery(telegramGroup = groupId, hideDuplicates = hide))
     }.cachedIn(viewModelScope)
-    private var nextUp = NextUpRule.SameContext
-
-    init {
-        viewModelScope.launch {
-            settings.nextUpRule.collect { nextUp = NextUpRule.fromKey(it) }
-        }
-    }
 
     suspend fun indexOfCopy(copyId: String): Int? =
         indexOfOrderedCopy(rows().map { it.copy.id.value }, copyId)
 
     fun play(copyId: String) {
         viewModelScope.launch {
+            val rule = NextUpRule.fromKey(settings.nextUpRule.first())
+            val hide = settings.hideDuplicates.first()
+            val all = repository.observeSongs().first().let { songs -> if (hide) songs.filter { it.isPreferred } else songs }
+            val library = sortedSongs(all, settings.songSort.first())
             val rows = rows()
             val index = rows.indexOfFirst { it.copy.id.value == copyId }
             if (index < 0) return@launch
-            player.playVisible(rows, index, nextUp, QueueContext.Folder(groupId), rows)
+            player.playVisible(
+                visible = rows,
+                index = index,
+                rule = rule,
+                context = QueueContext.Folder(groupId),
+                library = library,
+            )
         }
     }
 

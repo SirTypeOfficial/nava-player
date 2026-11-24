@@ -87,13 +87,16 @@ import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import io.github.sirtypeofficial.nava.ui.playback.playVisible
+import io.github.sirtypeofficial.nava.ui.playback.sortedSongs
 import io.github.sirtypeofficial.nava.ui.components.TrackMenuButton
 import io.github.sirtypeofficial.nava.ui.playlist.rememberLibraryTrackOpen
 import io.github.sirtypeofficial.nava.ui.shell.ApplyShellScroll
+import io.github.sirtypeofficial.nava.settings.SongSort
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flatMapLatest
@@ -375,13 +378,9 @@ private class FolderSongsViewModel(
             ordered = { rows -> rows.sortedWith { left, right -> compareFileName(left, right) } },
         )
     }.cachedIn(viewModelScope)
-    private var nextUp = NextUpRule.SameContext
     private var hideDuplicates = true
 
     init {
-        viewModelScope.launch {
-            settings.nextUpRule.collect { nextUp = NextUpRule.fromKey(it) }
-        }
         viewModelScope.launch {
             settings.hideDuplicates.collect { hideDuplicates = it }
         }
@@ -389,15 +388,19 @@ private class FolderSongsViewModel(
 
     fun play(copyId: String) {
         viewModelScope.launch {
+            val rule = NextUpRule.fromKey(settings.nextUpRule.first())
+            val hide = settings.hideDuplicates.first()
+            val all = repository.observeSongs().first().let { songs -> if (hide) songs.filter { it.isPreferred } else songs }
+            val library = sortedSongs(all, settings.songSort.first())
             val rows = orderedRows()
             val index = rows.indexOfFirst { it.copy.id.value == copyId }
             if (index < 0) return@launch
             player.playVisible(
                 visible = rows,
                 index = index,
-                rule = nextUp,
+                rule = rule,
                 context = QueueContext.Folder(folder),
-                library = rows,
+                library = library,
             )
         }
     }
