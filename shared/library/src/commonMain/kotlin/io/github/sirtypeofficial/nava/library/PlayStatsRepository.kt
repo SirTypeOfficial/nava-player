@@ -19,6 +19,7 @@ interface PlayStatsRepository {
      * [clusterKey] may be a cluster id or a copy id. A copy id is stored on its cluster.
      */
     suspend fun recordPlay(clusterKey: String, at: Long)
+    suspend fun recordStart(clusterKey: String, at: Long) = Unit
     suspend fun clearHistory()
 
     /** Keyed by the cluster id stored in `play_stats`. */
@@ -31,6 +32,11 @@ class PlayStatsRepositoryImpl(
     override suspend fun recordPlay(clusterKey: String, at: Long) {
         val resolved = dao.clusterKeyOfCopy(clusterKey) ?: clusterKey
         dao.writePlay(resolved, at)
+    }
+
+    override suspend fun recordStart(clusterKey: String, at: Long) {
+        val resolved = dao.clusterKeyOfCopy(clusterKey) ?: clusterKey
+        dao.touchPlayed(resolved, at)
     }
 
     override suspend fun clearHistory() {

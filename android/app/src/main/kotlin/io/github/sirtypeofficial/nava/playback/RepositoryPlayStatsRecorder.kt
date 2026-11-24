@@ -14,6 +14,10 @@ class RepositoryPlayStatsRecorder(
     override suspend fun recordPlay(clusterKey: String, playedAtMs: Long) {
         stats.recordPlay(clusterKey, playedAtMs)
     }
+
+    override suspend fun recordStart(clusterKey: String, startedAtMs: Long) {
+        stats.recordStart(clusterKey, startedAtMs)
+    }
 }
 
 fun playStatsModule(): Module = module {

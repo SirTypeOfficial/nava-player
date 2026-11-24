@@ -33,7 +33,7 @@ class SmartPlaylists(
         return clusters(now)
             .filter { row ->
                 val played = row.lastPlayedAtMs
-                row.playCount >= 1 && played != null && played <= now
+                played != null && played <= now
             }
             .sortedWith(compareByDescending<SmartPlaylistRow> { it.lastPlayedAtMs ?: 0L }.thenBy { it.clusterKey })
             .take(limit)
