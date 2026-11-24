@@ -569,4 +569,7 @@
     <string name="scan_report_duplicate">حذف‌شده به‌خاطر تکراری بودن</string>
     <string name="scan_report_unreadable">حذف‌شده چون خوانده نشد</string>
     <string name="scan_report_kept">قطعه‌های نگه‌داشته‌شده</string>
+    <string name="folder_summary_line">%1$s · %2$s</string>
+    <string name="folder_total_hours">%1$d ساعت %2$d دقیقه</string>
+    <string name="folder_total_minutes">%1$d دقیقه</string>
 </resources>

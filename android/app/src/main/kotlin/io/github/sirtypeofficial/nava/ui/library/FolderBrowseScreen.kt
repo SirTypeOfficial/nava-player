@@ -97,6 +97,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flatMapLatest
@@ -240,6 +243,7 @@ fun FolderSongsRoute(
                         highlightCopyId,
                     ) { songs.itemCount }
                     val coverAlbum = songs.peek(0)?.mediaStoreAlbumId
+                    val summary by viewModel.summary.collectAsStateWithLifecycle()
                     AdaptiveHeader(albumId = coverAlbum) {
                         Text(
                             text = title,
@@ -247,6 +251,17 @@ fun FolderSongsRoute(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        summary?.takeIf { it.songCount > 0 }?.let { s ->
+                            val count = pluralStringResource(R.plurals.song_count, s.songCount, s.songCount)
+                            val time = if (s.hours > 0) stringResource(R.string.folder_total_hours, s.hours, s.minutes)
+                                       else stringResource(R.string.folder_total_minutes, s.minutes)
+                            Text(
+                                text = stringResource(R.string.folder_summary_line, count, time),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testTag("folder_summary"),
+                            )
+                        }
                         if (songs.itemCount > 0) SongPlayActions(viewModel::playAll)
                     }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -378,11 +393,14 @@ private class FolderSongsViewModel(
             ordered = { rows -> rows.sortedWith { left, right -> compareFileName(left, right) } },
         )
     }.cachedIn(viewModelScope)
+    private val _summary = MutableStateFlow<FolderSummary?>(null)
+    val summary: StateFlow<FolderSummary?> = _summary.asStateFlow()
     private var hideDuplicates = true
 
     init {
         viewModelScope.launch {
             settings.hideDuplicates.collect { hideDuplicates = it }
+            _summary.value = folderSummary(orderedRows().map { it.copy.durationMs })
         }
     }
 
