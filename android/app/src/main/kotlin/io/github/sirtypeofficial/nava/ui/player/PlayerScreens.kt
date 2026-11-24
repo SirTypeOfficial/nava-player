@@ -84,9 +84,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,6 +98,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
@@ -186,11 +189,11 @@ fun MiniPlayer(
     val toggle = hapticClick(onToggle)
     val offset = remember { Animatable(0f) }
     val rtl = direction == LayoutDirection.Rtl
+    val scope = rememberCoroutineScope()
+    var rowWidth by remember { mutableIntStateOf(0) }
     GlassSurface(
         color = fill,
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer { translationX = offset.value },
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
             modifier = Modifier
@@ -225,15 +228,28 @@ fun MiniPlayer(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = NavaSpacing.touch)
+                    .onSizeChanged { rowWidth = it.width }
+                    .graphicsLayer { translationX = offset.value }
                     .pointerInput(direction, reduced) {
                         playerGestures(
                             threshold = 64.dp.toPx(),
-                            limit = 96.dp.toPx(),
+                            limit = size.width.toFloat(),
                             rtl = direction == LayoutDirection.Rtl,
                             onDrag = { offset.snapTo(it) },
                             onOpen = onOpen,
                             onSkip = { skip ->
-                                if (skip == MiniSkip.Next) onNext() else onPrevious()
+                                scope.launch {
+                                    val width = rowWidth.toFloat().coerceAtLeast(1f)
+                                    if (reduced) {
+                                        if (skip == MiniSkip.Next) onNext() else onPrevious()
+                                        offset.snapTo(0f)
+                                        return@launch
+                                    }
+                                    offset.animateTo(miniSlideOut(skip, width, rtl), tween(140))
+                                    if (skip == MiniSkip.Next) onNext() else onPrevious()
+                                    offset.snapTo(miniSlideIn(skip, width, rtl))
+                                    offset.animateTo(0f, tween(220))
+                                }
                             },
                             onTick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
                             onSettle = {
@@ -957,11 +973,13 @@ private suspend fun PointerInputScope.playerGestures(
             if (!change.pressed) {
                 if (change.previousPressed) {
                     val skip = if (pastSlop) miniPlayerSkip(totalX, totalY, threshold, rtl) else MiniSkip.None
+                    val shouldSkip = skip != MiniSkip.None
                     when {
                         !pastSlop -> onOpen()
                         abs(totalY) > abs(totalX) && totalY <= -threshold -> onOpen()
-                        skip != MiniSkip.None -> onSkip(skip)
+                        shouldSkip -> onSkip(skip)
                     }
+                    if (shouldSkip) return@awaitEachGesture
                 }
                 gestureScope.launch { onSettle() }
                 break
