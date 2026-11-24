@@ -105,6 +105,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import org.koin.core.context.GlobalContext
+import io.github.sirtypeofficial.nava.ui.components.AlphabetIndex
+import io.github.sirtypeofficial.nava.ui.components.AlphabetScroller
 
 @Composable
 fun FolderListRoute(
@@ -396,11 +398,14 @@ private class FolderSongsViewModel(
     private val _summary = MutableStateFlow<FolderSummary?>(null)
     val summary: StateFlow<FolderSummary?> = _summary.asStateFlow()
     private var hideDuplicates = true
+    private val _labels = MutableStateFlow<List<String>>(emptyList())
+    val labels: StateFlow<List<String>> = _labels.asStateFlow()
 
     init {
         viewModelScope.launch {
             settings.hideDuplicates.collect { hideDuplicates = it }
             _summary.value = folderSummary(orderedRows().map { it.copy.durationMs })
+            _labels.value = orderedRows().map { it.copy.title.ifBlank { songFileName(it) } }
         }
     }
 
