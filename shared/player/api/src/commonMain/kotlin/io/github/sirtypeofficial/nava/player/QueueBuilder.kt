@@ -22,11 +22,12 @@ object QueueBuilder {
         rule: NextUpRule,
         library: List<QueueCandidate> = emptyList(),
     ): BuiltQueue {
+        val pool = library.ifEmpty { visible }
         val ordered = when (rule) {
             NextUpRule.SameContext -> visible.ifEmpty { listOf(tapped) }
-            NextUpRule.SameFolder -> sameKey(visible, tapped) { it.folderKey }
-            NextUpRule.SameAlbum -> sameKey(visible, tapped) { it.albumKey }
-            NextUpRule.FileNameOrder -> fileNameOrder(visible, tapped)
+            NextUpRule.SameFolder -> sameKey(pool, tapped) { it.folderKey }
+            NextUpRule.SameAlbum -> sameKey(pool, tapped) { it.albumKey }
+            NextUpRule.FileNameOrder -> fileNameOrder(pool, tapped)
             NextUpRule.WholeLibrary -> library.ifEmpty { visible }.ifEmpty { listOf(tapped) }
         }
         val withTapped = if (ordered.any { it.id == tapped.id }) ordered else ordered + tapped
