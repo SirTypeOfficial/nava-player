@@ -105,8 +105,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import org.koin.core.context.GlobalContext
-import io.github.sirtypeofficial.nava.ui.components.AlphabetIndex
+import io.github.sirtypeofficial.nava.ui.components.AlphabetEntry
 import io.github.sirtypeofficial.nava.ui.components.AlphabetScroller
+import io.github.sirtypeofficial.nava.ui.components.alphabetIndex
 
 @Composable
 fun FolderListRoute(
@@ -140,6 +141,8 @@ fun FolderListRoute(
         } else {
             val listState = rememberLazyListState()
             ApplyShellScroll(listState)
+            val entries = remember(folders) { alphabetIndex(folders.map { it.name }) }
+            Box(Modifier.fillMaxSize()) {
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                 items(folders, key = { it.path }, contentType = { "folder" }) { folder ->
                     FolderTreeRow(
@@ -158,6 +161,9 @@ fun FolderListRoute(
                         },
                     )
                 }
+            }
+            AlphabetScroller(entries, onJump = { index -> scope.launch { listState.scrollToItem(index) } },
+                modifier = Modifier.align(Alignment.CenterEnd))
             }
         }
     }
@@ -246,6 +252,8 @@ fun FolderSongsRoute(
                     ) { songs.itemCount }
                     val coverAlbum = songs.peek(0)?.mediaStoreAlbumId
                     val summary by viewModel.summary.collectAsStateWithLifecycle()
+                    val labels by viewModel.labels.collectAsStateWithLifecycle()
+                    val entries = remember(labels) { alphabetIndex(labels) }
                     AdaptiveHeader(albumId = coverAlbum) {
                         Text(
                             text = title,
@@ -300,6 +308,8 @@ fun FolderSongsRoute(
                             )
                         }
                     }
+                    AlphabetScroller(entries, onJump = { index -> scope.launch { listState.scrollToItem(index) } },
+                        modifier = Modifier.align(Alignment.CenterEnd))
                     JumpToNowPlayingButton(
                         listState = listState,
                         targetIndex = playingIndex,

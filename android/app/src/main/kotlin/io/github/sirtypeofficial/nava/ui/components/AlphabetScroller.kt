@@ -1,31 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Nava contributors
 
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package io.github.sirtypeofficial.nava.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.verticalArrangement
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.dp
 
 @Composable
 fun AlphabetScroller(
@@ -44,33 +44,35 @@ fun AlphabetScroller(
             .width(28.dp)
             .testTag("alphabet_scroller")
             .pointerInput(entries) {
-                detectVerticalDragGestures(
-                    onDragStart = { change ->
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    var lastIndex: Int? = null
+                    val y = down.position.y
+                    val letterHeight = if (columnHeight.value > 0f) columnHeight.value / entries.size else return@awaitEachGesture
+                    var index = ((y) / letterHeight).toInt().coerceIn(0, entries.lastIndex)
+                    lastIndex = index
+                    selectedIndex.value = index
+                    onJump(entries[index].firstIndex)
+                    while (true) {
+                        val event = awaitPointerEvent(pass = PointerEventPass.Initial)
+                        val change = event.changes.firstOrNull { it.id == down.id }
+                        if (change == null || !change.pressed) {
+                            selectedIndex.value = null
+                            break
+                        }
                         val y = change.position.y
-                        val letterHeight = if (columnHeight.value > 0f) columnHeight.value / entries.size else return@detectVerticalDragGestures
-                        val index = ((y) / letterHeight).toInt().coerceIn(0, entries.lastIndex)
-                        selectedIndex.value = index
-                        onJump(entries[index].firstIndex)
-                    },
-                    onDrag = { change, offset ->
-                        val y = change.position.y
-                        val letterHeight = if (columnHeight.value > 0f) columnHeight.value / entries.size else return@detectVerticalDragGestures
-                        val index = ((y) / letterHeight).toInt().coerceIn(0, entries.lastIndex)
-                        if (index != selectedIndex.value) {
+                        val letterHeight = if (columnHeight.value > 0f) columnHeight.value / entries.size else break
+                        index = ((y) / letterHeight).toInt().coerceIn(0, entries.lastIndex)
+                        if (index != lastIndex) {
+                            lastIndex = index
                             selectedIndex.value = index
                             onJump(entries[index].firstIndex)
                         }
-                    },
-                    onDragEnd = {
-                        selectedIndex.value = null
-                    },
-                    onDragCancel = {
-                        selectedIndex.value = null
-                    },
-                )
+                    }
+                }
             }
-            .onSizeChanged { size -> columnHeight.value = size.height.toFloat() }
-            .verticalArrangement(Arrangement.Center),
+            .onSizeChanged { size -> columnHeight.value = size.height.toFloat() },
+        verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         entries.forEachIndexed { index, entry ->
