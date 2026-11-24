@@ -25,9 +25,10 @@ data class SmartPlaylistRow(
 
 class SmartPlaylists(
     private val dao: PlaylistDao,
-    private val clock: () -> Long,
     private val indexedCopyIds: (suspend () -> Set<String>)? = null,
+    private val clock: () -> Long,
 ) {
+    constructor(dao: PlaylistDao, clock: () -> Long) : this(dao, null, clock)
     suspend fun recentlyPlayed(limit: Int = 100): List<SmartPlaylistRow> {
         val now = clock()
         return clusters(now)
