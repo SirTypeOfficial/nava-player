@@ -192,7 +192,7 @@ class LibraryViewModel(
             ) { songs, albums, artists, hide, scan ->
                 HomeLibrarySlice(songs, albums.size, artists.size, hide, scan)
             }
-            combine(library, favoriteKeys, playlistCounts, clusterStats) { slice, favorites, playlists, stats ->
+            combine(library, favoriteKeys, playlistCounts, clusterStats, settings.searchPicks) { slice, favorites, playlists, stats, picks ->
                 libraryHomeCounts(
                     songs = slice.songs,
                     albumCount = slice.albumCount,
@@ -202,6 +202,7 @@ class LibraryViewModel(
                     favoriteKeys = favorites,
                     playlistCount = playlists,
                     stats = stats,
+                    picks = picks,
                 )
             }.collect { counts ->
                 _state.update { it.copy(home = counts) }
