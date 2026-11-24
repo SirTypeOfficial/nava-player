@@ -519,7 +519,7 @@ private fun NowPlayingLayout(
         if (lyrics.phase == LyricsPhase.Closed) {
         val density = LocalDensity.current
         val pullToCollapse = remember(onBack, density) {
-            with(density) { PullDownToCollapse(96.dp.toPx(), 1200.dp.toPx(), onBack) }
+            with(density) { PullDownToCollapse(96.dp.toPx(), 1200.dp.toPx(), onBack, onOpenQueue = { queueOpen = true }) }
         }
         Column(
             modifier = Modifier
