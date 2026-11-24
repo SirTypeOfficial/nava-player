@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -85,6 +86,7 @@ data class LibraryHomeCounts(
     val recentlyPlayed: Int = 0,
     val recentlyAdded: Int = 0,
     val mostPlayed: Int = 0,
+    val recentlyPicked: Int = 0,
 )
 
 internal fun libraryHomeCounts(
@@ -96,6 +98,7 @@ internal fun libraryHomeCounts(
     favoriteKeys: Set<String>,
     playlistCount: Int,
     stats: Map<String, ClusterPlayStat>,
+    picks: List<String> = emptyList(),
 ): LibraryHomeCounts {
     val visible = if (hideDuplicates) songs.filter { it.isPreferred } else songs
     val likedKeys = visible.mapNotNull { row ->
@@ -106,6 +109,7 @@ internal fun libraryHomeCounts(
     val playedKeys = visible.mapNotNull { row ->
         if (songPlayStat(row, stats) != null) songClusterKey(row) else null
     }.distinct()
+    val visibleIds = visible.map { it.copy.id.value }.toHashSet()
     return LibraryHomeCounts(
         liked = likedKeys.size,
         playlists = playlistCount,
@@ -119,6 +123,7 @@ internal fun libraryHomeCounts(
         recentlyPlayed = playedKeys.size.coerceAtMost(SMART_LIST_SCREEN_LIMIT),
         recentlyAdded = visible.size.coerceAtMost(SMART_LIST_SCREEN_LIMIT),
         mostPlayed = playedKeys.size.coerceAtMost(SMART_LIST_SCREEN_LIMIT),
+        recentlyPicked = picks.distinct().count { it in visibleIds },
     )
 }
 
@@ -134,6 +139,7 @@ fun LibraryHomeRoute(
     onRecentlyPlayed: () -> Unit,
     onRecentlyAdded: () -> Unit = {},
     onMostPlayed: () -> Unit = {},
+    onRecentlyPicked: () -> Unit = {},
     onSettings: () -> Unit,
     onOpenPinned: (PinnedCard) -> Unit = {},
 ) {
@@ -162,6 +168,7 @@ fun LibraryHomeRoute(
         onRecentlyPlayed = onRecentlyPlayed,
         onRecentlyAdded = onRecentlyAdded,
         onMostPlayed = onMostPlayed,
+        onRecentlyPicked = onRecentlyPicked,
         onSettings = onSettings,
         pinned = pins.map { it.toCard() },
         onOpenPinned = onOpenPinned,
@@ -197,6 +204,7 @@ fun LibraryHomeScreen(
     onRecentlyPlayed: () -> Unit,
     onRecentlyAdded: () -> Unit = {},
     onMostPlayed: () -> Unit = {},
+    onRecentlyPicked: () -> Unit = {},
     onSettings: () -> Unit,
     pinned: List<PinnedCard> = emptyList(),
     onOpenPinned: (PinnedCard) -> Unit = {},
@@ -211,6 +219,7 @@ fun LibraryHomeScreen(
         HomeRow("library_section_recently_played", R.string.playlist_recently_played, counts.recentlyPlayed, Icons.Filled.History, onRecentlyPlayed),
         HomeRow("library_section_recently_added", R.string.playlist_recently_added, counts.recentlyAdded, Icons.Filled.LibraryAdd, onRecentlyAdded),
         HomeRow("library_section_most_played", R.string.playlist_most_played, counts.mostPlayed, Icons.Filled.BarChart, onMostPlayed),
+        HomeRow("library_section_recently_picked", R.string.search_recently_picked, counts.recentlyPicked, Icons.Filled.TouchApp, onRecentlyPicked),
         HomeRow("library_section_playlists", R.string.library_tab_playlists, counts.playlists, Icons.Filled.QueueMusic, onPlaylists),
         HomeRow("library_section_artists", R.string.library_tab_artists, counts.artists, Icons.Filled.Person, onArtists),
         HomeRow("library_section_albums", R.string.library_tab_albums, counts.albums, Icons.Filled.Album, onAlbums),

@@ -420,6 +420,9 @@ fun NavaApp(
                     onMostPlayed = {
                         nav.navigate(smartPlaylistRoute(SmartList.MostPlayed)) { launchSingleTop = true }
                     },
+                    onRecentlyPicked = {
+                        nav.navigate(smartPlaylistRoute(SmartList.RecentlyPicked)) { launchSingleTop = true }
+                    },
                     onSettings = { nav.openSettings() },
                     onOpenPinned = { card ->
                         when (card.kind) {
