@@ -594,4 +594,7 @@
     <string name="scan_report_duplicate">Dropped as duplicates</string>
     <string name="scan_report_unreadable">Dropped as unreadable</string>
     <string name="scan_report_kept">Songs kept</string>
+    <string name="folder_summary_line">%1$s · %2$s</string>
+    <string name="folder_total_hours">%1$d h %2$d min</string>
+    <string name="folder_total_minutes">%1$d min</string>
 </resources>
