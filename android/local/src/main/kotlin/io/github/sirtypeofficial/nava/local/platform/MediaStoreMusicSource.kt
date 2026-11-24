@@ -234,11 +234,7 @@ class MediaStoreMusicSource(
         val present = planned.map { it.mediaStoreId }.toSet()
         val removed = known.filter { it.mediaStoreId !in present }.map { it.copyId }
         if (removed.isNotEmpty()) repository.removeCopies(removed)
-        val pass = enrich(planned, resolver, filter)
-        if (pass.updated.isNotEmpty()) {
-            repository.writeMediaStoreMetadata(pass.updated, known, now(), prune = false)
-        }
-        if (pass.dropped.isNotEmpty()) repository.removeCopies(pass.dropped)
+        val pass = enrich(planned, resolver, filter, known)
         crashReporter.breadcrumb(
             "scan: hashed=${pass.hashedOk} failedHashes=${pass.failedHashes} ms=${pass.hashMs}",
         )
@@ -485,42 +481,55 @@ class MediaStoreMusicSource(
         planned: List<LocalCopyDraft>,
         resolver: ContentResolver,
         filter: LibraryScanFilter,
+        known: List<MediaStoreCopy>,
     ): TagPass {
         val needs = planned.filter { draft -> !draft.replayGainSeen || !draft.reuseStoredHash }
         if (needs.isEmpty()) return TagPass(emptyList(), emptyList(), planned.size, 0, 0, 0)
         val started = System.nanoTime()
-        val outcomes = coroutineScope {
-            val gate = Semaphore(tagParallelism.coerceAtLeast(1))
-            needs.map { draft ->
-                async {
-                    gate.withPermit {
-                        ensureActive()
-                        enrichOne(draft, resolver, filter)
-                    }
-                }
-            }.awaitAll()
-        }
-        val hashMs = ((System.nanoTime() - started) / 1_000_000L).toInt()
         val updated = mutableListOf<LocalCopyDraft>()
         val dropped = mutableListOf<String>()
         var durationDrops = 0
         var hashedOk = 0
         var failedHashes = 0
         val plannedById = planned.associateBy { it.mediaStoreId }
-        outcomes.forEach { outcome ->
-            when (outcome) {
-                is TagOutcome.Keep -> {
-                    if (outcome.draft != plannedById[outcome.draft.mediaStoreId]) updated += outcome.draft
-                    if (outcome.hashed) hashedOk += 1
-                    if (outcome.hashFailed) failedHashes += 1
-                }
-                is TagOutcome.Drop -> {
-                    dropped += outcome.copyId
-                    if (outcome.shortDuration) durationDrops += 1
+        var done = 0
+        val pageSize = this.pageSize.coerceAtLeast(1)
+        needs.chunked(pageSize).forEach { chunk ->
+            val chunkOutcomes = coroutineScope {
+                val gate = Semaphore(tagParallelism.coerceAtLeast(1))
+                chunk.map { draft ->
+                    async {
+                        gate.withPermit {
+                            ensureActive()
+                            enrichOne(draft, resolver, filter)
+                        }
+                    }
+                }.awaitAll()
+            }
+            val chunkUpdated = mutableListOf<LocalCopyDraft>()
+            val chunkDropped = mutableListOf<String>()
+            chunkOutcomes.forEach { outcome ->
+                when (outcome) {
+                    is TagOutcome.Keep -> {
+                        if (outcome.draft != plannedById[outcome.draft.mediaStoreId]) chunkUpdated += outcome.draft
+                        if (outcome.hashed) hashedOk += 1
+                        if (outcome.hashFailed) failedHashes += 1
+                    }
+                    is TagOutcome.Drop -> {
+                        chunkDropped += outcome.copyId
+                        if (outcome.shortDuration) durationDrops += 1
+                    }
                 }
             }
+            done += chunk.size
+            if (chunkUpdated.isNotEmpty()) repository.writeMediaStoreMetadata(chunkUpdated, known, now(), prune = false)
+            if (chunkDropped.isNotEmpty()) repository.removeCopies(chunkDropped)
+            updated.addAll(chunkUpdated)
+            dropped.addAll(chunkDropped)
+            progressState.value = ScanProgress.Scanning(phase = 2, done = done, total = needs.size)
+            changeEvents.tryEmit(Unit)
         }
-        progressState.value = ScanProgress.Scanning(phase = 2, done = needs.size, total = needs.size)
+        val hashMs = ((System.nanoTime() - started) / 1_000_000L).toInt()
         Log.d(TAG, "tags ${hashMs}ms files=${needs.size} hashFailed=$failedHashes")
         val kept = planned.size - dropped.size
         return TagPass(updated, dropped, kept, durationDrops, hashedOk, failedHashes, hashMs)
