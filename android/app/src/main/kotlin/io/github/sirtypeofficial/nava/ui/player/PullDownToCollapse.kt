@@ -13,10 +13,17 @@ internal class PullDownToCollapse(
     private val thresholdPx: Float,
     private val flingVelocityPx: Float,
     private val onCollapse: () -> Unit,
+    private val onOpenQueue: () -> Unit = {},
 ) : NestedScrollConnection {
     private var pulled = 0f
+    private var pulledUp = 0f
 
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (pulledUp > 0f && available.y > 0f) {
+            val used = minOf(available.y, pulledUp)
+            pulledUp -= used
+            return Offset(0f, used)
+        }
         if (pulled > 0f && available.y < 0f) {
             val used = if (available.y > -pulled) available.y else -pulled
             pulled += used
@@ -34,14 +41,24 @@ internal class PullDownToCollapse(
             pulled += available.y
             return Offset(0f, available.y)
         }
+        if (isUserInput && available.y < 0f && pulled == 0f) {
+            pulledUp += -available.y
+            return Offset(0f, available.y)
+        }
         return Offset.Zero
     }
 
     override suspend fun onPreFling(available: Velocity): Velocity {
         val collapse = pulled >= thresholdPx || (pulled > 0f && available.y >= flingVelocityPx)
+        val open = pulledUp >= thresholdPx || (pulledUp > 0f && available.y <= -flingVelocityPx)
         pulled = 0f
+        pulledUp = 0f
         if (collapse) {
             onCollapse()
+            return available
+        }
+        if (open) {
+            onOpenQueue()
             return available
         }
         return Velocity.Zero
