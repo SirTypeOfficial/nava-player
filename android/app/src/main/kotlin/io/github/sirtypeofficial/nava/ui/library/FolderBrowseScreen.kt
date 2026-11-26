@@ -88,6 +88,7 @@ import io.github.sirtypeofficial.nava.ui.components.reducedMotion
 import io.github.sirtypeofficial.nava.ui.components.DetailTopBar
 import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
+import io.github.sirtypeofficial.nava.ui.components.navaItemPlacement
 import io.github.sirtypeofficial.nava.ui.components.toSongSwipe
 import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
@@ -309,6 +310,7 @@ fun FolderSongsRoute(
                                 },
                             )
                             TrackRow(
+                                modifier = navaItemPlacement(),
                                 selected = row.copy.id.value == highlightCopyId || row.copy.id.value == playingId,
                                 title = row.copy.title.ifBlank { unknownTitle },
                                 artist = creditLabel(row.copy.artists.joinToString(), stringResource(R.string.credits_unknown), unknownArtist),

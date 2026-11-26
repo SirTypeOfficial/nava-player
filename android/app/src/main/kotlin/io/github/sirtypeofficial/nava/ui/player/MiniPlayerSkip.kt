@@ -38,6 +38,15 @@ fun miniSlideIn(skip: MiniSkip, width: Float, rtl: Boolean): Float = when (skip)
  */
 const val MINI_EDGE_PEEK: Float = 0.12f
 
+/** A drag past this fraction of the row width commits the skip. */
+const val MINI_COMMIT_FRACTION: Float = 0.30f
+
+/** Commit distance in px. A zero width falls back to 64px so a gesture still has a threshold. */
+fun miniCommitPx(widthPx: Float): Float {
+    if (widthPx <= 1f) return 64f
+    return widthPx * MINI_COMMIT_FRACTION
+}
+
 fun miniShownDrag(totalX: Float, limit: Float, allowed: Boolean): Float {
     val cap = if (allowed) limit else limit * MINI_EDGE_PEEK
     return totalX.coerceIn(-cap, cap)

@@ -52,6 +52,7 @@ import io.github.sirtypeofficial.nava.ui.components.StatusMessage
 import io.github.sirtypeofficial.nava.ui.components.TrackMenuButton
 import io.github.sirtypeofficial.nava.ui.playlist.rememberLibraryTrackOpen
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
+import io.github.sirtypeofficial.nava.ui.components.navaItemPlacement
 import io.github.sirtypeofficial.nava.ui.components.toSongSwipe
 import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
@@ -185,6 +186,7 @@ private fun AlbumBody(
                         onAddToQueue = { onAddToQueue(index) },
                     )
                     TrackRow(
+                        modifier = navaItemPlacement(),
                         selected = row.copy.id.value == playingId,
                         title = row.copy.title.ifBlank { stringResource(R.string.unknown_title) },
                         artist = creditLabel(
@@ -358,6 +360,7 @@ private fun ArtistBody(
                         onAddToQueue = { onAddToQueue(index) },
                     )
                     TrackRow(
+                        modifier = navaItemPlacement(),
                         title = row.copy.title.ifBlank { stringResource(R.string.unknown_title) },
                         artist = creditLabel(
                             row.copy.artists.joinToString(),

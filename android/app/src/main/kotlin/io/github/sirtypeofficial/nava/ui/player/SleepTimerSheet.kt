@@ -37,6 +37,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -192,9 +194,13 @@ internal fun SleepTimerSheet(
                 }
                 val fadeLabel = stringResource(R.string.sleep_fade)
                 val fadeState = stringResource(if (fadeOn) R.string.a11y_state_on else R.string.a11y_state_off)
+                val haptic = LocalHapticFeedback.current
                 Switch(
                     checked = fadeOn,
-                    onCheckedChange = actions.setFade,
+                    onCheckedChange = { next ->
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        actions.setFade(next)
+                    },
                     colors = SwitchDefaults.colors(
                         checkedTrackColor = MaterialTheme.colorScheme.primary,
                         checkedThumbColor = MaterialTheme.colorScheme.onPrimary,

@@ -77,6 +77,7 @@ import io.github.sirtypeofficial.nava.ui.components.TrackMenuButton
 import io.github.sirtypeofficial.nava.ui.components.SongSwipeTarget
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
 import io.github.sirtypeofficial.nava.ui.components.TrackRowKind
+import io.github.sirtypeofficial.nava.ui.components.navaItemPlacement
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.components.rememberTrackOpen
 import io.github.sirtypeofficial.nava.ui.components.trackContextRequest
@@ -352,6 +353,7 @@ private fun PlaylistDetailScreen(
                             song = song,
                             index = index,
                             lastIndex = tracks.itemCount - 1,
+                            placement = navaItemPlacement(),
                             dragHandle = null,
                             allowRemove = state.editable,
                             onPlay = { onPlay(song.copyId) },
@@ -404,6 +406,7 @@ private fun PlaylistSongRow(
     lastIndex: Int,
     dragHandle: Modifier?,
     allowRemove: Boolean,
+    placement: Modifier = Modifier,
     onPlay: () -> Unit,
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
@@ -440,7 +443,7 @@ private fun PlaylistSongRow(
             extras = extras,
         ),
     )
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = placement.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (dragHandle != null) {
             Icon(
                 imageVector = Icons.Filled.DragIndicator,

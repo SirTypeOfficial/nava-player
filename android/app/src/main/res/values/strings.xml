@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Nava</string>
+    <!-- context: word under the mark on the About screen -->
+    <string name="brand_wordmark">Nava</string>
     <!-- context: bottom navigation destination, the music collection -->
     <string name="nav_home">Home</string>
     <string name="nav_library">Library</string>

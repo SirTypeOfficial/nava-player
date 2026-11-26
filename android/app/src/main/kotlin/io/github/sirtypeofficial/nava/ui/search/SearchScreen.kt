@@ -80,6 +80,7 @@ import io.github.sirtypeofficial.nava.designsystem.ThemeAccentSwatches
 import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
+import io.github.sirtypeofficial.nava.ui.components.navaItemPlacement
 import io.github.sirtypeofficial.nava.ui.components.toSongSwipe
 import io.github.sirtypeofficial.nava.ui.library.creditLabel
 import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
@@ -277,6 +278,7 @@ fun SearchScreen(
                             onAddToQueue = { addToQueue(index) },
                         )
                         TrackRow(
+                            modifier = navaItemPlacement(),
                             title = row.copy.title.ifBlank { stringResource(R.string.unknown_title) },
                             artist = creditLabel(
                                 row.copy.artists.joinToString(),
@@ -306,6 +308,7 @@ fun SearchScreen(
                     item(key = "albums-label", contentType = "label") { SectionLabel(R.string.library_tab_albums) }
                     itemsIndexed(state.albums, key = { _, album -> "al-${album.id.value}" }, contentType = { _, _ -> "album" }) { _, album ->
                         TrackRow(
+                            modifier = navaItemPlacement(),
                             title = creditLabel(
                                 album.title,
                                 stringResource(R.string.credits_unknown),
@@ -329,6 +332,7 @@ fun SearchScreen(
                     item(key = "artists-label", contentType = "label") { SectionLabel(R.string.library_tab_artists) }
                     itemsIndexed(state.artists, key = { _, artist -> "ar-${artist.id.value}" }, contentType = { _, _ -> "artist" }) { _, artist ->
                         TrackRow(
+                            modifier = navaItemPlacement(),
                             title = creditLabel(
                                 artist.name,
                                 stringResource(R.string.credits_unknown),

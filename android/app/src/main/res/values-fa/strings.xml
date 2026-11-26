@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Nava</string>
+    <string name="brand_wordmark">نوا</string>
     <string name="nav_home">خانه</string>
     <string name="nav_library">کتابخانه</string>
     <string name="nav_search">جستجو</string>

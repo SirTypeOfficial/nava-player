@@ -51,6 +51,7 @@ import io.github.sirtypeofficial.nava.library.UserPlaylist
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
+import io.github.sirtypeofficial.nava.ui.components.navaItemPlacement
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import io.github.sirtypeofficial.nava.ui.shell.ApplyShellScroll
 import kotlinx.coroutines.Dispatchers
@@ -214,6 +215,7 @@ private fun PlaylistListBody(
         items(SmartList.entries, key = { it.route }, contentType = { "smart" }) { list ->
             val count = state.counts[list] ?: 0
             TrackRow(
+                modifier = navaItemPlacement(),
                 title = smartTitle(list),
                 artist = pluralStringResource(R.plurals.song_count, count, count),
                 durationMs = null,
@@ -243,6 +245,7 @@ private fun PlaylistListBody(
         }
         items(state.playlists, key = { it.id.value }, contentType = { "playlist" }) { playlist ->
             TrackRow(
+                modifier = navaItemPlacement(),
                 title = isolate(playlist.name),
                 artist = pluralStringResource(R.plurals.song_count, playlist.entryCount, playlist.entryCount),
                 durationMs = null,

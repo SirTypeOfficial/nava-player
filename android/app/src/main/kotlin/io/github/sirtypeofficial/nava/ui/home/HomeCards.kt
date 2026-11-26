@@ -5,13 +5,9 @@
 
 package io.github.sirtypeofficial.nava.ui.home
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,7 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
+import io.github.sirtypeofficial.nava.ui.components.navaPress
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -46,7 +42,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.sirtypeofficial.nava.R
-import io.github.sirtypeofficial.nava.designsystem.LocalNavaMotion
 import io.github.sirtypeofficial.nava.designsystem.NavaRadius
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.ui.library.PinnedFolderStrip
@@ -471,21 +466,9 @@ private fun Modifier.pressScale(
     onLongClick: (() -> Unit)? = null,
     clipShape: Shape = shape,
 ): Modifier {
-    val motion = LocalNavaMotion.current
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val pressMs = motion.durationMs(motion.pressMs)
-    val scale = animateFloatAsState(
-        targetValue = if (reduced || !pressed) 1f else motion.pressScale,
-        animationSpec = if (reduced || pressMs == 0) snap() else tween(durationMillis = pressMs),
-        label = "home-press",
-    )
-    return this
-        .graphicsLayer {
-            scaleX = scale.value
-            scaleY = scale.value
-            alpha = if (!reduced && pressed) motion.pressOpacity else 1f
-        }
+    val pressed = if (reduced) this else this.navaPress(interaction)
+    return pressed
         .clip(clipShape)
         .semantics(mergeDescendants = true) {
             role = Role.Button

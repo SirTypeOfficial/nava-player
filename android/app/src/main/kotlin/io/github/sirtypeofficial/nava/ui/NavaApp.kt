@@ -16,11 +16,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,6 +56,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaSpacing
+import io.github.sirtypeofficial.nava.designsystem.NavaShell
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.designsystem.NavaTokens
 import io.github.sirtypeofficial.nava.ui.shell.LocalSearchFocusRequest
@@ -135,7 +133,10 @@ import io.github.sirtypeofficial.nava.ui.components.TrackContextController
 import io.github.sirtypeofficial.nava.ui.components.TrackContextHost
 import io.github.sirtypeofficial.nava.ui.components.TrackDestinations
 import io.github.sirtypeofficial.nava.ui.components.TrackHideViewModel
-import io.github.sirtypeofficial.nava.ui.components.reducedMotion
+import io.github.sirtypeofficial.nava.ui.components.expandEnter
+import io.github.sirtypeofficial.nava.ui.components.expandExit
+import io.github.sirtypeofficial.nava.ui.components.routeEnter
+import io.github.sirtypeofficial.nava.ui.components.routeExit
 import io.github.sirtypeofficial.nava.ui.player.MiniPlayer
 import io.github.sirtypeofficial.nava.ui.player.openAudioOutput
 import io.github.sirtypeofficial.nava.ui.player.shareLocalTrack
@@ -276,8 +277,11 @@ fun NavaApp(
     val lyricsState by nowPlaying.lyrics.collectAsStateWithLifecycle()
     val savedQueueName = stringResource(R.string.queue_saved_name)
     val routes = nav.shellRoutes()
-    val reduced = reducedMotion()
-    val fade = tween<Float>(if (reduced) 0 else 200)
+    val routeIn = routeEnter()
+    val routeOut = routeExit()
+    val sheetIn = expandEnter()
+    val sheetOut = expandExit()
+    val spacing = LocalNavaSpacing.current
     val rowSwipe by remember { koin.get<SettingsRepository>() }
         .rowSwipe
         .collectAsStateWithLifecycle(initialValue = RowSwipeSettings())
@@ -340,7 +344,7 @@ fun NavaApp(
     val density = LocalDensity.current
     val showMini = !sheetOpen && playerState.hasTrack
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val fallbackChrome = navInset + NavaTokens.Space.s12 + 64.dp + if (showMini) 72.dp + NavaTokens.Space.s8 else 0.dp
+    val fallbackChrome = navInset + spacing.xs + NavaShell.navBar + if (showMini) NavaShell.miniPlayer else 0.dp
     var measuredChrome by remember { mutableStateOf(0.dp) }
     val chromePad = maxOf(fallbackChrome, measuredChrome)
     Box(
@@ -380,6 +384,10 @@ fun NavaApp(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(bottom = chromePad),
+            enterTransition = { routeIn },
+            exitTransition = { routeOut },
+            popEnterTransition = { routeIn },
+            popExitTransition = { routeOut },
         ) {
             composable(ShellTab.Home.route) {
                 CompositionLocalProvider(LocalTabScrollToTop provides homeScroll) {
@@ -622,14 +630,13 @@ fun NavaApp(
                         measuredChrome = with(density) { size.height.toDp() }
                     }
                     .navigationBarsPadding()
-                    .padding(horizontal = NavaTokens.Space.s16)
-                    .padding(bottom = NavaTokens.Space.s12),
-                verticalArrangement = Arrangement.spacedBy(NavaTokens.Space.s8),
+                    .padding(horizontal = spacing.sm)
+                    .padding(bottom = spacing.xs),
             ) {
                 AnimatedVisibility(
                     visible = showMini,
-                    enter = fadeIn(fade),
-                    exit = fadeOut(fade),
+                    enter = routeIn,
+                    exit = routeOut,
                 ) {
                     MiniPlayer(
                         state = playerState,
@@ -664,8 +671,8 @@ fun NavaApp(
         AnimatedVisibility(
             visible = sheetOpen,
             modifier = Modifier.fillMaxSize(),
-            enter = fadeIn(fade),
-            exit = fadeOut(fade),
+            enter = sheetIn,
+            exit = sheetOut,
         ) {
             NowPlayingScreen(
                 state = playerState,

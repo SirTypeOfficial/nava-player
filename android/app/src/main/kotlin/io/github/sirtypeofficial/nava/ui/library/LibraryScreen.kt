@@ -136,6 +136,7 @@ import io.github.sirtypeofficial.nava.ui.components.StatusMessage
 import io.github.sirtypeofficial.nava.ui.components.JumpToNowPlayingButton
 import io.github.sirtypeofficial.nava.ui.components.LocalPlayingArt
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
+import io.github.sirtypeofficial.nava.ui.components.navaItemPlacement
 import io.github.sirtypeofficial.nava.ui.components.rememberCopyIndex
 import io.github.sirtypeofficial.nava.ui.components.toSongSwipe
 import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
@@ -609,6 +610,7 @@ private fun SongPagingList(
                     )
                 }
                 TrackRow(
+                    modifier = navaItemPlacement(),
                     selected = row.copy.id.value == LocalPlayingArt.current.copyId,
                     title = row.copy.title.ifBlank { unknownTitle },
                     artist = creditLabel(row.copy.artists.joinToString(), unknownCredit, unknownArtist),
@@ -667,6 +669,7 @@ private fun ArtistPagingList(artists: LazyPagingItems<Artist>, onArtist: (String
         ) { index ->
             val artist = artists[index] ?: return@items
             TrackRow(
+                modifier = navaItemPlacement(),
                 title = creditLabel(artist.name, stringResource(R.string.credits_unknown), stringResource(R.string.unknown_artist)),
                 artist = pluralStringResource(R.plurals.song_count, artist.trackCount, artist.trackCount),
                 durationMs = null,

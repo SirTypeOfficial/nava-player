@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Nava contributors
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package io.github.sirtypeofficial.nava.designsystem
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
@@ -71,14 +76,26 @@ fun NavaTheme(
         LocalNavaMotion provides tokens.motion,
     ) {
         MaterialTheme(colorScheme = scheme, typography = navaTypography(tokens.type)) {
-            Surface(modifier = Modifier.fillMaxSize(), color = scheme.background) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    content()
+            CompositionLocalProvider(LocalRippleConfiguration provides navaRipple(scheme.primary)) {
+                Surface(modifier = Modifier.fillMaxSize(), color = scheme.background) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        content()
+                    }
                 }
             }
         }
     }
 }
+
+fun navaRipple(color: androidx.compose.ui.graphics.Color): RippleConfiguration = RippleConfiguration(
+    color = color,
+    rippleAlpha = RippleAlpha(
+        pressedAlpha = NavaRipple.pressed,
+        focusedAlpha = NavaRipple.focused,
+        draggedAlpha = NavaRipple.dragged,
+        hoveredAlpha = NavaRipple.hovered,
+    ),
+)
 
 fun navaTypography(type: NavaTypeTokens = NavaTypeTokens(
     display = NavaTypeScale.display,

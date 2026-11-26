@@ -83,7 +83,7 @@ class HomeScreenShortcuts(private val context: Context) {
             .setRank(rank)
             .setIntent(explicitShortcutIntent(uri))
         val icon = runCatching { iconFor(albumIds) }.getOrNull()
-        builder.setIcon(icon ?: IconCompat.createWithResource(context, R.drawable.ic_launcher))
+        builder.setIcon(icon ?: IconCompat.createWithResource(context, R.mipmap.ic_launcher))
         return builder.build()
     }
 
