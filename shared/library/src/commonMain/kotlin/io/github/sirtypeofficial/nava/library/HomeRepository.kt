@@ -63,7 +63,7 @@ class HomeRepositoryImpl(
             )
         }
         val tracks = attributeClusterPlayCount(
-            copies.map { row -> row.toHomeTrack(artistOf, stats, favorites) },
+            fillClusterFaces(copies.map { row -> row.toHomeTrack(artistOf, stats, favorites) }),
         )
         val plays = playlists.history().map { HomePlay(it.clusterKey, it.playedAtMs) }
         return HomeInput(
@@ -108,10 +108,13 @@ private fun StoredCopyRow.toHomeTrack(
     val stat = stats[cluster]
     val favorite = favorites[cluster]
     val shown = DisplayMetadataNormalizer.present(title, artistDisplay, albumDisplay, displayPath)
+    val displayTitle = songDisplayTitle(title, displayPath, id).ifBlank {
+        shown.title.takeUnless { it == id || isRawMediaLabel(it) }.orEmpty()
+    }
     return HomeTrack(
         copyId = id,
         clusterKey = cluster,
-        title = shown.title,
+        title = displayTitle,
         artistName = if (artistDisplay == UNKNOWN_CREDIT_BUCKET) {
             UNKNOWN_CREDIT_BUCKET
         } else {
@@ -130,11 +133,41 @@ private fun StoredCopyRow.toHomeTrack(
         lastPlayedAtMs = stat?.lastPlayedAtMs,
         favoritedAtMs = favorite?.favoritedAtMs,
         mediaStoreAlbumId = mediaStoreAlbumId,
+        mediaStoreId = mediaStoreId,
         telegram = sourceKind == "telegram" || sourceKind == "telegram_downloaded" ||
             isTelegramSource(sourceKind, displayPath, relativeFolder),
         folder = relativeFolder?.trim().orEmpty(),
         preferred = clusterId == null || preferredCopyId == null || preferredCopyId == id,
     )
+}
+
+/** A raw media id on one copy uses a sibling's display title and cover ids. */
+private fun fillClusterFaces(tracks: List<HomeTrack>): List<HomeTrack> {
+    if (tracks.size < 2) return tracks
+    data class Face(val title: String, val albumId: Long?, val mediaId: Long?)
+    val faces = HashMap<String, Face>()
+    for (track in tracks) {
+        val current = faces[track.clusterKey]
+        val title = when {
+            current != null && current.title.isNotEmpty() && !isRawMediaLabel(current.title) -> current.title
+            track.title.isNotEmpty() && !isRawMediaLabel(track.title) -> track.title
+            current?.title?.isNotEmpty() == true -> current.title
+            else -> track.title
+        }
+        faces[track.clusterKey] = Face(
+            title = title,
+            albumId = current?.albumId ?: track.mediaStoreAlbumId,
+            mediaId = current?.mediaId ?: track.mediaStoreId,
+        )
+    }
+    return tracks.map { track ->
+        val face = faces[track.clusterKey] ?: return@map track
+        track.copy(
+            title = face.title.ifBlank { track.title },
+            mediaStoreAlbumId = track.mediaStoreAlbumId ?: face.albumId,
+            mediaStoreId = track.mediaStoreId ?: face.mediaId,
+        )
+    }
 }
 
 /**

@@ -45,6 +45,7 @@ data class HomeTrack(
     val telegram: Boolean,
     val folder: String = "",
     val preferred: Boolean = true,
+    val mediaStoreId: Long? = null,
 )
 
 data class HomeAlbum(
@@ -88,6 +89,7 @@ sealed interface HomeItem {
         val telegram: Boolean,
         val albumLibraryId: String? = null,
         val artistLibraryId: String? = null,
+        val mediaStoreId: Long? = null,
     ) : HomeItem
 
     data class Album(
@@ -410,6 +412,7 @@ private fun HomeTrack.toItem(): HomeItem.Track = HomeItem.Track(
     telegram = telegram,
     albumLibraryId = albumId,
     artistLibraryId = artistId,
+    mediaStoreId = mediaStoreId,
 )
 
 private fun pinnedShelf(pins: List<PinnedFolder>, tracks: List<HomeTrack>): HomeShelf? {

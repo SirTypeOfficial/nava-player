@@ -235,13 +235,14 @@ private fun TrackCard(
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
 ) {
-    val description = stringResource(R.string.home_play_cd, item.title)
+    val title = item.title.ifBlank { stringResource(R.string.unknown_title) }
+    val description = stringResource(R.string.home_play_cd, title)
     val actions = LocalSongActions.current
     val telegram = item.telegram
     val favoriteSource = if (telegram) FavoriteSource.Telegram else FavoriteSource.Local
     val openSong = rememberTrackOpen(
         trackContextRequest(
-            title = item.title,
+            title = title,
             artist = item.subtitle,
             copyId = item.copyId,
             kind = if (telegram) TrackRowKind.TelegramRemote else TrackRowKind.Local,
@@ -268,9 +269,10 @@ private fun TrackCard(
                 .size(cardWidth)
                 .pressScale(reduced, description, onClick = onClick, onLongClick = openSong),
             corner = NavaRadius.small,
+            mediaStoreId = item.mediaStoreId,
         )
         Text(
-            text = isolate(item.title),
+            text = isolate(title),
             modifier = Modifier.padding(top = NavaSpacing.xs),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
