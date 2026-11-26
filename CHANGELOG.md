@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Artist names that are the same person are one artist. A leading track number (`01.Sepehr Khalse`, `01 -`, `1)`) and a site tag such as `- نیک موزیک`, `(www.x.com)`, or `@site` are left off the credit. `feat.`, `ft.`, `&`, a comma, a spaced `x`, and Persian `و` split extra artists. `AC/DC` stays one artist. `Simon & Garfunkel` stays one artist. The saved file is unchanged.
+
 ## [0.8.5] - 2026-11-26
 
 ### Added

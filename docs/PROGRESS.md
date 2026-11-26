@@ -758,3 +758,10 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - ABI: `-Pnava.abiSplits=true` builds arm64-v8a, armeabi-v7a, x86_64, x86, and a universal APK for each flavor. Every split keeps versionCode 14. `libtdjni.so` exists only under `jniLibs/arm64-v8a`. Telegram features need the arm64-v8a or universal build. Other ABI APKs still play local music.
 - Tests: `TdlibNativeLoadTest` (5 tests, 0 failures). `.\gradlew.bat check --no-daemon --console=plain` passed on 2026-11-26 (BUILD SUCCESSFUL in 3m 50s; today's test-results XML is 1108 tests, 0 failures, 0 skipped). `assembleGmsDebug` passed in 1m 13s (`app-gms-debug.apk`, versionCode 14). `assembleFossDebug -Pnava.abiSplits=true` passed in 1m 11s and wrote `nava-foss-{arm64-v8a,armeabi-v7a,x86_64,x86,universal}-debug.apk`, each versionCode 14. `libtdjni.so` is only in the arm64-v8a slice and in the universal APK under `lib/arm64-v8a`.
 
+### 2026-11-26 — 0.9.0 T3 artist name parsing
+- Status: done on `rel/0.9.0`. Credits are parsed when artists, artist detail, and song credits are read. No Room migration.
+- Files: `ArtistNameParser.kt`, `ArtistDirectory.kt`, `LibraryRepository.kt`, `HomeRepository.kt`, `ArtistNameParserTest.kt`, `ArtistGroupingTest.kt`, `CHANGELOG.md`, `docs/ROADMAP.md`, `docs/PROJECT_MEMORY.md`.
+- Behavior: leading track numbers and site tags drop; `feat.` / `ft.` / `&` / comma / spaced `x` / Persian `و` split; the same folded name is one artist id. `AC/DC` is not split. `Simon & Garfunkel` stays one artist.
+- Tests: `ArtistNameParserTest`, `ArtistGroupingTest`. Existing library and gms unit tests were not weakened.
+- Open: already-split external rows that were stored as two people before this change stay two people until those files are scanned again.
+

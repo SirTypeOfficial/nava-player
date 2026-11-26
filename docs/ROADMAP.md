@@ -181,6 +181,7 @@ Prepared 2026-11-26 (versionCode 14). The operator signs and publishes.
 
 ## 0.9.0 — Hardening / RC — Next
 
+- Artist credits drop a leading track number and common site tags, split collaborations, and group the same artist under one id (`ArtistNameParser`). `AC/DC` is not split. `Simon & Garfunkel` stays one artist.
 - Telegram sign-in (phone, QR, custom API keys, chat selection) is hidden for 0.8.1+. The code stays behind `ENABLE_TELEGRAM_SIGN_IN` (off). Local files from Telegram apps do not need a session.
 - Settings, Sources, Back does not crash when Settings is not on the stack. Segmented setting labels stay on one line and the row scrolls.
 - Accessibility: TalkBack labels were reviewed in code (`docs/accessibility.md`). A device TalkBack pass and font scale are still open. Contrast for built-in themes is `ContrastTest`.
