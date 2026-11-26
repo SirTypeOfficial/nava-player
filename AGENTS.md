@@ -19,7 +19,7 @@ This section is the single source of truth. `.cursor/rules/00-nava-core.mdc` is 
 
 ### 1. Agent model policy
 
-The GramMusic Android Grok Bot agent reviews and merges to `master`, shows builds to the owner, takes bug reports, and is the single owner of this repository, dispatching tasks to free workers (OpenClaw, Hermes, and the CLIs on FreeLLMAPI) on separate branches — stated by owner to Primary Nov 23 (all Nava work tracked through GramMusic Android chat; no nightly workers). Ordinary coding runs only in those free CLIs with explicitly named free models through `http://127.0.0.1:31415/v1` (default `nemotron-3-ultra-550b`; Aider `codestral-2508`; long reading `gemini-3.1-flash-lite`; `qwen3.8-27b` only for a single hard question; fallbacks `north-mini-code`, `dots3-note-preview`, `glm-4.7-flash`). Never Claude models and never `auto`, `fusion`, `free-router` or `kilo-auto` routers. **Nava: no Cursor models/cloud agents; free models via FreeLLMAPI only (confirmed by owner Nov 23, 2026).** Do not use Cursor, the cursor-agent CLI, Cursor models, or cloud agents for Nava, including for heavy or architecture work. Details: `docs/PROJECT_MEMORY.md` §11. Every CLI loads `docs/PROJECT_MEMORY.md` and `docs/ai/AGENT_CORE.md` through its own config: `opencode.json`, `kilo.jsonc`, `.clinerules/`, `.crush.json`, `.aider.conf.yml`. Verify through code, Gradle, and unit tests. At most two fix rounds per PR.
+The GramMusic Android Grok Bot agent reviews and merges to `master`, shows builds to the owner, takes bug reports, and is the single owner of this repository, dispatching tasks to free workers (OpenClaw, Hermes, and the CLIs on FreeLLMAPI) on separate branches — stated by owner to Primary Nov 23 (all Nava work tracked through GramMusic Android chat; no nightly workers). Ordinary coding runs only in those free CLIs with explicitly named free models through `http://127.0.0.1:31415/v1` (default `nemotron-3-ultra-550b`; Aider `codestral-2508`; long reading `gemini-3.1-flash-lite`; `qwen3.8-27b` only for a single hard question; fallbacks `north-mini-code`, `dots3-note-preview`, `glm-4.7-flash`). Never Claude models and never `auto`, `fusion`, `free-router` or `kilo-auto` routers. **Nava: no Cursor models/cloud agents; free models via FreeLLMAPI only (confirmed by owner Nov 23, 2026).** *(Superseded for 0.9.0 only: the owner approved Cursor with grok-4.7-xhigh for that release. See the section "0.9.0 design system". This sentence still applies to every other release.)* Do not use Cursor, the cursor-agent CLI, Cursor models, or cloud agents for Nava, including for heavy or architecture work. Details: `docs/PROJECT_MEMORY.md` §11. Every CLI loads `docs/PROJECT_MEMORY.md` and `docs/ai/AGENT_CORE.md` through its own config: `opencode.json`, `kilo.jsonc`, `.clinerules/`, `.crush.json`, `.aider.conf.yml`. Verify through code, Gradle, and unit tests. At most two fix rounds per PR.
 
 ### 2. Secrets
 
@@ -65,4 +65,17 @@ Keep logic in `shared/` `commonMain`. Platform code stays behind interfaces. No 
 
 ### 11. Design
 
-Dark-first bold design system (ROADMAP 0.7.0) with a theme engine. RTL and Persian are first-class. English and Persian string parity.
+Dark-first bold design system (ROADMAP 0.7.0) with a theme engine. RTL and Persian are first-class. English and Persian string parity. For the 0.9.0 release, the next section overrides the earlier no-redesign posture.
+
+## 0.9.0 design system
+
+The owner approved both of the following for the 0.9.0 release only. The older sentences in section 1 and section 11 stay in place for every other release.
+
+- Cursor with grok-4.7-xhigh. This is the exception marked on the "no Cursor" sentence in section 1.
+- A major UI/UX overhaul, including deleting dead or duplicate UI that the new screens replace. This overrides the 2026-11-18 decision to stop visual redesign, for 0.9.0 only.
+
+Visual source of truth: [`docs/design/DESIGN_SYSTEM.md`](docs/design/DESIGN_SYSTEM.md). Scoped rule: `.cursor/rules/40-design-system.mdc` (attaches for `android/app/**/ui/**` and `shared/ui/**`).
+
+Still required: tokens only (no hardcoded dp, sp, color, shape, or duration); one motion spec scaled by animation intensity and forced off when the system remove-animations setting is on; touch targets at least 48dp; text contrast at least 4.5:1 (3:1 for large text); RTL and Persian first-class; English and Persian string parity; hostile metadata shown only through `isolate()` / `DisplayMetadataNormalizer`; no GramMusic name, logo, or brand. Telegram is out of scope for the redesign: do not break it, keep sign-in commented out, and do not touch `feat/m4-telegram`.
+
+[`docs/ui/design-system.md`](docs/ui/design-system.md) still describes the theme shipped through 0.8.x. Implementation tasks move the code onto `docs/design/DESIGN_SYSTEM.md`. They do not keep two default palettes.
