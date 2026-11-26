@@ -69,6 +69,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 internal fun sampleRow(id: String, title: String, artist: String = "Artist", folder: String = ""): LibraryRow = LibraryRow(
     copy = TrackCopy(
@@ -190,6 +191,18 @@ internal class FakeSettings(initial: Boolean = true) : SettingsRepository {
     override val songSort: Flow<SongSort> = sort
     override suspend fun setSongSort(value: SongSort) {
         sort.value = value
+    }
+
+    private val listSorts = MutableStateFlow<Map<String, SongSort>>(emptyMap())
+    override fun listSort(key: String): Flow<SongSort?> =
+        if (key == "songs") sort.map { it } else listSorts.map { stored -> stored[key] }
+
+    override suspend fun setListSort(key: String, value: SongSort) {
+        if (key == "songs") {
+            setSongSort(value)
+        } else {
+            listSorts.value = listSorts.value + (key to value)
+        }
     }
 
     private val folders = MutableStateFlow(FolderSort.NameAsc)

@@ -32,6 +32,7 @@
     <string name="snackbar_play_next">بعدی پخش می&#x200c;شود</string>
     <string name="snackbar_added_to_queue">به صف اضافه شد</string>
     <string name="action_sort">مرتب&#x200c;سازی</string>
+    <string name="action_close">بستن</string>
     <string name="sort_title">عنوان</string>
     <string name="sort_artist">هنرمند</string>
     <string name="sort_album">آلبوم</string>

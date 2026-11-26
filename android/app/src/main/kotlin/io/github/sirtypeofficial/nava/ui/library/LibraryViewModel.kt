@@ -9,7 +9,9 @@ import androidx.paging.Pager
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import io.github.sirtypeofficial.nava.library.ClusterPlayStat
+import io.github.sirtypeofficial.nava.library.ListSortKeys
 import io.github.sirtypeofficial.nava.library.LibraryPaging
+import io.github.sirtypeofficial.nava.library.sortingCollator
 import io.github.sirtypeofficial.nava.library.LibraryQuery
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.library.libraryListPagingSource
@@ -122,12 +124,40 @@ class LibraryViewModel(
         )
     }.cachedIn(viewModelScope)
 
-    val albums: Flow<PagingData<Album>> = settings.hideDuplicates.flatMapLatest { hide ->
-        repository.pagedAlbums(LibraryQuery(hideDuplicates = hide))
+    val albums: Flow<PagingData<Album>> = combine(
+        settings.hideDuplicates,
+        settings.listSort(ListSortKeys.ALBUMS),
+    ) { hide, sort -> hide to sort }.flatMapLatest { (hide, sort) ->
+        val query = LibraryQuery(hideDuplicates = hide)
+        if (sort == null) {
+            repository.pagedAlbums(query)
+        } else {
+            repository.observeAlbums().flatMapLatest {
+                flow {
+                    emit(sortAlbums(repository.albums(query, null, Int.MAX_VALUE).items, sort.toListSort(), sortingCollator()))
+                }
+            }.flatMapLatest { rows ->
+                Pager(config = LibraryPaging.config, pagingSourceFactory = { libraryListPagingSource(rows) }).flow
+            }
+        }
     }.cachedIn(viewModelScope)
 
-    val artists: Flow<PagingData<Artist>> = settings.hideDuplicates.flatMapLatest { hide ->
-        repository.pagedArtists(LibraryQuery(hideDuplicates = hide))
+    val artists: Flow<PagingData<Artist>> = combine(
+        settings.hideDuplicates,
+        settings.listSort(ListSortKeys.ARTISTS),
+    ) { hide, sort -> hide to sort }.flatMapLatest { (hide, sort) ->
+        val query = LibraryQuery(hideDuplicates = hide)
+        if (sort == null) {
+            repository.pagedArtists(query)
+        } else {
+            repository.observeArtists().flatMapLatest {
+                flow {
+                    emit(sortArtists(repository.artists(query, null, Int.MAX_VALUE).items, sort.toListSort(), sortingCollator()))
+                }
+            }.flatMapLatest { rows ->
+                Pager(config = LibraryPaging.config, pagingSourceFactory = { libraryListPagingSource(rows) }).flow
+            }
+        }
     }.cachedIn(viewModelScope)
 
     val folders: Flow<PagingData<LibraryFolder>> = combine(
@@ -135,9 +165,15 @@ class LibraryViewModel(
         settings.libraryScan,
         settings.folderSort,
         settings.hideDuplicates,
-    ) { rows, filter, sort, hide ->
+        settings.listSort(ListSortKeys.FOLDERS),
+    ) { rows, filter, sort, hide, listSort ->
         val visible = if (hide) rows.filter { it.isPreferred } else rows
-        sortFolders(aggregateFolders(visible, filter), sort, folderCollator())
+        val aggregated = aggregateFolders(visible, filter)
+        if (listSort == null) {
+            sortFolders(aggregated, sort, folderCollator())
+        } else {
+            sortLibraryFolders(aggregated, listSort.toListSort(), sortingCollator())
+        }
     }.flowOn(folderContext).flatMapLatest { rows ->
         Pager(
             config = LibraryPaging.config,
@@ -251,6 +287,12 @@ class LibraryViewModel(
 
     fun setSongSort(sort: SongSort) {
         viewModelScope.launch { settings.setSongSort(sort) }
+    }
+
+    fun observeListSort(key: String): Flow<SongSort?> = settings.listSort(key)
+
+    fun setListSort(key: String, sort: SongSort) {
+        viewModelScope.launch { settings.setListSort(key, sort) }
     }
 
     fun setFolderSort(sort: FolderSort) {

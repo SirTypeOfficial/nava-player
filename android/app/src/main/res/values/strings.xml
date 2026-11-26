@@ -38,6 +38,7 @@
     <string name="snackbar_play_next">Playing next</string>
     <string name="snackbar_added_to_queue">Added to queue</string>
     <string name="action_sort">Sort</string>
+    <string name="action_close">Close</string>
     <string name="sort_title">Title</string>
     <string name="sort_artist">Artist</string>
     <string name="sort_album">Album</string>

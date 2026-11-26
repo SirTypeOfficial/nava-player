@@ -221,6 +221,35 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun listSortIsStoredPerKeyAndSongsShareTheSongSort() = runTest {
+        val repository = DataStoreSettingsRepository(InMemoryPreferencesStore())
+        assertEquals(SongSort(), repository.listSort("songs").first())
+        assertEquals(null, repository.listSort("album:1").first())
+        assertEquals(null, repository.listSort("smart:recently_played").first())
+        repository.setListSort("album:1", SongSort(SongSortField.Artist, descending = true))
+        repository.setListSort("playlist:9", SongSort(SongSortField.Duration, descending = false))
+        repository.setListSort("smart:recently_played", SongSort(SongSortField.PlayCount, descending = true))
+        repository.setListSort("folder:Music/Rock", SongSort(SongSortField.FileName, descending = false))
+        repository.setListSort("album:a=b", SongSort(SongSortField.Folder, descending = true))
+        assertEquals(SongSort(SongSortField.Artist, descending = true), repository.listSort("album:1").first())
+        assertEquals(SongSort(SongSortField.Duration, descending = false), repository.listSort("playlist:9").first())
+        assertEquals(
+            SongSort(SongSortField.PlayCount, descending = true),
+            repository.listSort("smart:recently_played").first(),
+        )
+        assertEquals(SongSort(SongSortField.FileName, descending = false), repository.listSort("folder:Music/Rock").first())
+        assertEquals(SongSort(SongSortField.Folder, descending = true), repository.listSort("album:a=b").first())
+        assertEquals(SongSort(), repository.songSort.first())
+        repository.setListSort("songs", SongSort(SongSortField.Album, descending = true))
+        assertEquals(SongSort(SongSortField.Album, descending = true), repository.songSort.first())
+        assertEquals(SongSort(SongSortField.Album, descending = true), repository.listSort("songs").first())
+        assertEquals(SongSort(SongSortField.Artist, descending = true), repository.listSort("album:1").first())
+        repository.setSongSort(SongSort(SongSortField.Title, descending = false))
+        assertEquals(SongSort(), repository.listSort("songs").first())
+        assertEquals(SongSort(SongSortField.Duration, descending = false), repository.listSort("playlist:9").first())
+    }
+
+    @Test
     fun telegramChatsAndCursorsRoundTrip() = runTest {
         val repository = DataStoreSettingsRepository(InMemoryPreferencesStore())
         assertEquals(emptySet(), repository.telegramChatIds.first())

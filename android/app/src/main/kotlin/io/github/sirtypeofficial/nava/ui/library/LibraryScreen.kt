@@ -120,9 +120,8 @@ import io.github.sirtypeofficial.nava.ui.access.MusicSourceScanner
 import io.github.sirtypeofficial.nava.ui.access.audioPermission
 import io.github.sirtypeofficial.nava.ui.access.findActivity
 import io.github.sirtypeofficial.nava.ui.components.AlbumArt
-import io.github.sirtypeofficial.nava.ui.components.GlassSortChoice
-import io.github.sirtypeofficial.nava.ui.components.GlassSortMenu
 import io.github.sirtypeofficial.nava.ui.components.ArtworkPlaceholder
+import io.github.sirtypeofficial.nava.ui.components.SortSheetButton
 import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
 import io.github.sirtypeofficial.nava.ui.components.JumpToNowPlayingButton
@@ -228,6 +227,8 @@ fun LibraryListRoute(
     val songs = viewModel.songs.collectAsLazyPagingItems()
     val albums = viewModel.albums.collectAsLazyPagingItems()
     val artists = viewModel.artists.collectAsLazyPagingItems()
+    val sortKey = section.sortKey()
+    val listSort by viewModel.observeListSort(sortKey).collectAsStateWithLifecycle(null)
     LibrarySectionScreen(
         state = state,
         songs = songs,
@@ -240,6 +241,8 @@ fun LibraryListRoute(
         resolveSongIndex = viewModel::indexOfCopy,
         onSort = viewModel::setSongSort,
         onFolderSort = viewModel::setFolderSort,
+        listSort = listSort,
+        onListSort = { sort -> viewModel.setListSort(sortKey, sort) },
         onTelegramOnly = viewModel::setTelegramOnly,
         onUnknownOnly = viewModel::setUnknownOnly,
         onHideFolder = viewModel::hideFolder,
@@ -305,6 +308,8 @@ fun LibrarySectionScreen(
     foundSongs: Flow<Int>,
     onSettings: () -> Unit,
     resolveSongIndex: suspend (String) -> Int? = { null },
+    listSort: SongSort? = null,
+    onListSort: (SongSort) -> Unit = {},
 ) {
     val playNextMessage = stringResource(R.string.snackbar_play_next)
     val queuedMessage = stringResource(R.string.snackbar_added_to_queue)
@@ -337,6 +342,8 @@ fun LibrarySectionScreen(
             resolveSongIndex = resolveSongIndex,
             onSort = onSort,
             onFolderSort = onFolderSort,
+            listSort = listSort,
+            onListSort = onListSort,
             onTelegramOnly = onTelegramOnly,
             onUnknownOnly = onUnknownOnly,
             onHideFolder = { path, label ->
@@ -394,6 +401,8 @@ private fun LibraryColumn(
         actions: @Composable RowScope.() -> Unit,
     ) -> Unit,
     resolveSongIndex: suspend (String) -> Int? = { null },
+    listSort: SongSort? = null,
+    onListSort: (SongSort) -> Unit = {},
 ) {
     val title = stringResource(section.titleRes)
     val playLabel = stringResource(R.string.action_play_all)
@@ -473,12 +482,13 @@ private fun LibraryColumn(
             }
         }
     }
+    val shownSort = (listSort ?: if (section == LibrarySection.Songs) state.songSort else SongSort()).toListSort()
     val barActions: @Composable RowScope.() -> Unit = {
-        if (section == LibrarySection.Songs && ready) {
-            SongSortMenu(state.songSort, onSort)
-        }
-        if (section == LibrarySection.Folders && ready) {
-            FolderSortMenu(state.folderSort, onFolderSort)
+        if (ready) {
+            SortSheetButton(
+                sort = shownSort,
+                onSort = { onListSort(it.toSongSort()) },
+            )
         }
         if (ready) {
             LibraryMenu(
@@ -822,48 +832,6 @@ private fun PagingAppend(append: LoadState, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun SongSortMenu(sort: SongSort, onSort: (SongSort) -> Unit) {
-    GlassSortMenu(
-        options = SongSortField.entries.map { field ->
-            GlassSortChoice(field.name, stringResource(field.label()))
-        },
-        selectedId = sort.field.name,
-        descending = sort.descending,
-        onSelect = { id ->
-            val field = SongSortField.valueOf(id)
-            if (field != sort.field) onSort(sort.copy(field = field))
-        },
-        onToggleDirection = { onSort(sort.copy(descending = !sort.descending)) },
-    )
-}
-
-private fun SongSortField.label(): Int = when (this) {
-    SongSortField.Title -> R.string.sort_title
-    SongSortField.Artist -> R.string.sort_artist
-    SongSortField.Album -> R.string.sort_album
-    SongSortField.DateAdded -> R.string.sort_date_added
-    SongSortField.PlayCount -> R.string.sort_play_count
-    SongSortField.Duration -> R.string.sort_duration
-    SongSortField.LastPlayed -> R.string.sort_last_played
-    SongSortField.FileName -> R.string.sort_file_name
-    SongSortField.Folder -> R.string.sort_folder
-}
-
-@Composable
-private fun FolderSortMenu(sort: FolderSort, onSort: (FolderSort) -> Unit) {
-    GlassSortMenu(
-        options = FolderSort.entries.map { field ->
-            GlassSortChoice(field.name, stringResource(field.label()))
-        },
-        selectedId = sort.name,
-        descending = false,
-        showDirection = false,
-        onSelect = { id -> onSort(FolderSort.valueOf(id)) },
-        onToggleDirection = {},
-    )
-}
-
-@Composable
 private fun LibraryMenu(showHidden: Boolean, onHidden: () -> Unit, onRescan: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -889,13 +857,6 @@ private fun LibraryMenu(showHidden: Boolean, onHidden: () -> Unit, onRescan: () 
             }
         }
     }
-}
-
-private fun FolderSort.label(): Int = when (this) {
-    FolderSort.NameAsc -> R.string.sort_name_az
-    FolderSort.NameDesc -> R.string.sort_name_za
-    FolderSort.SongCount -> R.string.sort_song_count
-    FolderSort.RecentlyAdded -> R.string.playlist_recently_added
 }
 
 @Composable

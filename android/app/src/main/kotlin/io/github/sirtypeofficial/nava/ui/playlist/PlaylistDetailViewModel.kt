@@ -14,14 +14,20 @@ import io.github.sirtypeofficial.nava.library.LibraryPaging
 import io.github.sirtypeofficial.nava.library.PlaylistRepository
 import io.github.sirtypeofficial.nava.library.PlaylistTrack
 import io.github.sirtypeofficial.nava.library.SmartPlaylistRow
+import io.github.sirtypeofficial.nava.library.SortableTrack
 import io.github.sirtypeofficial.nava.library.libraryListPagingSource
+import io.github.sirtypeofficial.nava.library.sortingCollator
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.PlaylistId
 import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueContext
 import io.github.sirtypeofficial.nava.ui.components.reorderTarget
+import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.ui.library.indexOfOrderedCopy
+import io.github.sirtypeofficial.nava.ui.library.orderByTracks
+import io.github.sirtypeofficial.nava.ui.library.toListSort
+import io.github.sirtypeofficial.nava.ui.library.toSortable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +37,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -74,6 +82,8 @@ class PlaylistDetailViewModel(
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val hiddenCopyIds: suspend () -> Set<String> = { emptySet() },
     private val statsChanges: Flow<Any?> = emptyFlow(),
+    private val trackSort: Flow<SongSort?> = flowOf(null),
+    private val songFacts: Flow<Map<String, SortableTrack>> = flowOf(emptyMap()),
 ) : ViewModel() {
     private val mutable = MutableStateFlow(PlaylistDetailUiState(smart = smart))
     val state: StateFlow<PlaylistDetailUiState> = mutable.asStateFlow()
@@ -85,19 +95,39 @@ class PlaylistDetailViewModel(
         val list = smart
         val id = playlistId
         when {
-            list != null -> smartRefresh.flatMapLatest {
+            list != null -> combine(smartRefresh, trackSort, songFacts) { _, sort, facts ->
+                sort to facts
+            }.flatMapLatest { (sort, facts) ->
                 flow {
                     val rows = withContext(ioDispatcher) { queries.rows(list) }
                     mutable.update { it.copy(loading = false, editable = false, missing = false) }
-                    emit(rows)
+                    val ordered = if (sort == null) {
+                        rows.mapIndexed { index, row -> row.toUi(index) }
+                    } else {
+                        orderByTracks(rows, sort.toListSort(), sortingCollator()) { row ->
+                            row.toSortable(facts[row.copyId])
+                        }.mapIndexed { index, row -> row.toUi(index) }
+                    }
+                    emit(ordered)
+                }.flatMapLatest { rows ->
+                    Pager(LibraryPaging.config) { libraryListPagingSource(rows) }.flow
                 }
-            }.flatMapLatest { rows ->
-                Pager(LibraryPaging.config) {
-                    libraryListPagingSource(rows.mapIndexed { index, row -> row.toUi(index) })
-                }.flow
             }
-            !id.isNullOrBlank() -> playlists.pagedTracks(PlaylistId(id)).map { page ->
-                page.map { track: PlaylistTrack -> track.toUi() }
+            !id.isNullOrBlank() -> trackSort.flatMapLatest { sort ->
+                if (sort == null) {
+                    playlists.pagedTracks(PlaylistId(id)).map { page ->
+                        page.map { track: PlaylistTrack -> track.toUi() }
+                    }
+                } else {
+                    combine(playlists.observe(PlaylistId(id)), songFacts) { detail, facts ->
+                        val entries = detail?.entries.orEmpty()
+                        orderByTracks(entries, sort.toListSort(), sortingCollator()) { track ->
+                            track.toSortable(facts[track.copyId.value])
+                        }.map { it.toUi() }
+                    }.flatMapLatest { rows ->
+                        Pager(LibraryPaging.config) { libraryListPagingSource(rows) }.flow
+                    }
+                }
             }
             else -> flowOf(PagingData.empty())
         }
@@ -315,11 +345,25 @@ class PlaylistDetailViewModel(
     }
 
     private suspend fun listedIds(): List<CopyId> = withContext(ioDispatcher) {
+        val sort = trackSort.first()
+        val facts = songFacts.first()
         val list = smart
         if (list != null) {
-            queries.rows(list).map { CopyId(it.copyId) }
-        } else {
+            val rows = queries.rows(list)
+            if (sort == null) {
+                rows.map { CopyId(it.copyId) }
+            } else {
+                orderByTracks(rows, sort.toListSort(), sortingCollator()) { row ->
+                    row.toSortable(facts[row.copyId])
+                }.map { CopyId(it.copyId) }
+            }
+        } else if (sort == null) {
             playlistId?.let { playlists.trackIds(PlaylistId(it)) }.orEmpty()
+        } else {
+            val tracks = playlistId?.let { playlists.tracks(PlaylistId(it)) }.orEmpty()
+            orderByTracks(tracks, sort.toListSort(), sortingCollator()) { track ->
+                track.toSortable(facts[track.copyId.value])
+            }.map { it.copyId }
         }
     }
 

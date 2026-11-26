@@ -46,8 +46,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
+import io.github.sirtypeofficial.nava.library.ListSortKeys
 import io.github.sirtypeofficial.nava.library.UserPlaylist
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
+import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.ui.components.ListPage
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
@@ -74,6 +76,7 @@ fun PlaylistsPane(
             playlists = koin.get(),
             queries = RoomSmartPlaylistSource(koin.get()),
             ioDispatcher = koin.get<NavaDispatchers>().io,
+            playlistSort = koin.get<SettingsRepository>().listSort(ListSortKeys.PLAYLISTS),
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

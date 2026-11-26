@@ -1,6 +1,6 @@
 # Library
 
-Milestone: 0.7.0. The Folders tab and folder sort landed in p29. Song, album, and artist browsing already shipped. The Library tab home (Liked Songs tile and icon list) and the glass song-sort menu landed in p35.
+Milestone: 0.7.0. The Folders tab and folder sort landed in p29. Song, album, and artist browsing already shipped. The Library tab home (Liked Songs tile and icon list) landed in p35. The 0.9.0 sort sheet replaces the glass menu.
 
 ## Library home
 
@@ -21,13 +21,13 @@ Each row shows:
 - A shortened parent path on the second line.
 - The song count.
 
-The sort menu is Name A–Z (the default), Name Z–A, Song count (most songs first), and Recently added (newest song in the folder first). Comparison is locale-aware and case-insensitive. The choice is stored in settings.
+Until the user picks a sort, folders stay in the saved folder order: name A–Z, name Z–A, song count, or recently added. After that, the sort sheet order is stored for the folders list. Comparison of names is locale-aware. Arabic yeh and kaf fold to Persian before that comparison.
 
 Tapping a folder opens its songs, sorted by file name so that 2 comes before 10. Play and Shuffle start that list. The header takes a gradient from the first cover, with that cover blurred behind it, unless Colors from artwork is off or the folder has no art. Each row has the usual song actions. A Telegram group uses the same header.
 
 ## Song sort
 
-The Songs tab sort menu is a glass popover. It lists Title, Artist, Album, Date added, Play count, Duration, Last played, File name, and Folder. The selected row has an accent check. A separate control switches ascending and descending. Play count and last played come from `play_stats` on the cluster. A song with no stat stays last in both directions. Equal values are ordered by title. Folder still orders by folder path, then by file name, and a header with the folder name starts each group. The choice is stored with the other song sorts. Changing it returns the list to the top. Albums and artists have no sort menu. The Folders tab uses the same glass popover for its existing name, count, and recently added choices.
+Every library list and every playlist (user and automatic) opens the same opaque sort sheet. The fields are Title, Artist, Album, Date added, Play count, Duration, Last played, File name, and Folder. Ascending and Descending are labelled. Play count and last played come from `play_stats` on the cluster. A song with no stat stays last in both directions. Equal play counts and last-played times are ordered by title, and that title tie is not reversed. File names use natural digit order (`track2` before `track10`). Folder orders by folder path, then by file name. Songs keep one stored sort (`song_sort`). Every other list stores its own key, such as `album:<id>`, `artist:<id>`, `playlist:<id>`, `folder:<path>`, `smart:recently_played`, `albums`, `artists`, `folders`, and `playlists`. Until a list has been sorted, it keeps the order it already had. Changing the song sort returns that list to the top. On songs, a folder sort still starts each group with the folder name.
 
 ## Hidden items
 
@@ -66,7 +66,9 @@ Titles, artists, and albums are cleaned only when shown, searched, or compared a
 - `LibraryViewModelTest` — the Folders tab, excluded folders, saved folder and song sorts, icon-list counts, and play-count order.
 - `LibrarySongSortTest` — play count and last played, ties by title, missing stats last.
 - `LibraryHomeTest` — the Liked Songs tile, the pinned-folders slot (empty until a folder is pinned), and each icon-list destination.
-- `LibrarySortMenuTest` — glass sort options are selectable and expose a state description.
+- `LibrarySortMenuTest` — the sort sheet lists every field, marks the selected row, and switches direction with the words Ascending and Descending.
+- `SortListRoutesTest` — each list route has its own sort key.
+- `ListSortTest` — each field sorts ascending and descending, including Persian collation.
 - `SettingsRepositoryTest.nextUpAndSongSortRoundTrip` — folder sort, the Folder song sort, play count, and last played survive a restart.
 - `HiddenLibraryTest` — hide, unhide, a folder covering subfolders, search, Home, smart playlists, and a playlist row that stays stored.
 - `DisplayMetadataNormalizerTest` — promo domains, handles, and Telegram ads drop out; Persian text stays; a junk tag falls back to Artist - Title.

@@ -77,6 +77,14 @@ interface SettingsRepository {
     val songSort: Flow<SongSort>
     suspend fun setSongSort(sort: SongSort)
 
+    /**
+     * Sort for one list. [key] `songs` is [songSort]. Any other key is absent until saved.
+     * Examples: `album:<id>`, `playlist:<id>`, `smart:recently_played`, `folder:<path>`.
+     */
+    fun listSort(key: String): Flow<SongSort?> = flowOf(null)
+
+    suspend fun setListSort(key: String, sort: SongSort) {}
+
     val folderSort: Flow<FolderSort>
     suspend fun setFolderSort(sort: FolderSort)
 
@@ -335,6 +343,26 @@ class DataStoreSettingsRepository(
         }
     }
 
+    override fun listSort(key: String): Flow<SongSort?> = store.data.map { prefs ->
+        if (key == SONGS_LIST_KEY) {
+            SongSort(songSortFieldOf(prefs[SONG_SORT]), prefs[SONG_SORT_DESC] ?: false)
+        } else {
+            decodeListSorts(prefs[LIST_SORTS])[key]
+        }
+    }
+
+    override suspend fun setListSort(key: String, sort: SongSort) {
+        if (key == SONGS_LIST_KEY) {
+            setSongSort(sort)
+            return
+        }
+        store.edit { prefs ->
+            val saved = decodeListSorts(prefs[LIST_SORTS]).toMutableMap()
+            saved[key] = sort
+            prefs[LIST_SORTS] = encodeListSorts(saved)
+        }
+    }
+
     override val folderSort: Flow<FolderSort> = store.data.map { prefs -> folderSortOf(prefs[FOLDER_SORT]) }
 
     override suspend fun setFolderSort(sort: FolderSort) {
@@ -562,6 +590,62 @@ private val NEXT_UP = stringPreferencesKey("next_up_rule")
 private val AUTOPLAY = booleanPreferencesKey("autoplay")
 private val SONG_SORT = stringPreferencesKey("song_sort")
 private val SONG_SORT_DESC = booleanPreferencesKey("song_sort_desc")
+private val LIST_SORTS = stringPreferencesKey("list_sorts")
+
+/** Same string as [io.github.sirtypeofficial.nava.library.ListSortKeys.SONGS]. Settings does not depend on library. */
+private const val SONGS_LIST_KEY = "songs"
+
+internal fun encodeListSorts(sorts: Map<String, SongSort>): String = buildString {
+    for ((key, sort) in sorts.entries.sortedBy { it.key }) {
+        val token = sort.token()
+        append(key.length).append(':').append(key)
+        append(token.length).append(':').append(token)
+        append(';')
+    }
+}
+
+internal fun decodeListSorts(raw: String?): Map<String, SongSort> {
+    if (raw.isNullOrEmpty()) return emptyMap()
+    val out = linkedMapOf<String, SongSort>()
+    var index = 0
+    while (index < raw.length) {
+        val key = readListSortField(raw, index) ?: return out
+        index = key.second
+        val token = readListSortField(raw, index) ?: return out
+        index = token.second
+        if (index < raw.length && raw[index] == ';') index++
+        val sort = songSortOfToken(token.first) ?: continue
+        out[key.first] = sort
+    }
+    return out
+}
+
+private fun readListSortField(raw: String, start: Int): Pair<String, Int>? {
+    val colon = raw.indexOf(':', start)
+    if (colon < 0) return null
+    val length = raw.substring(start, colon).toIntOrNull() ?: return null
+    if (length < 0) return null
+    val from = colon + 1
+    val to = from + length
+    if (to > raw.length) return null
+    return raw.substring(from, to) to to
+}
+
+private fun songSortOfToken(token: String): SongSort? {
+    val split = token.lastIndexOf(':')
+    if (split <= 0) return null
+    val fieldKey = token.substring(0, split)
+    val direction = token.substring(split + 1)
+    if (direction != "asc" && direction != "desc") return null
+    val known = when (fieldKey) {
+        "title", "artist", "album", "date_added", "play_count",
+        "duration", "last_played", "file_name", "folder",
+        -> true
+        else -> false
+    }
+    if (!known) return null
+    return SongSort(songSortFieldOf(fieldKey), direction == "desc")
+}
 private val FOLDER_SORT = stringPreferencesKey("folder_sort")
 private val TELEGRAM_CHATS = stringSetPreferencesKey("telegram_music_chats")
 private val TELEGRAM_CURSORS = stringPreferencesKey("telegram_sync_cursors")

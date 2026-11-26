@@ -23,9 +23,12 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sirtypeofficial.nava.R
+import io.github.sirtypeofficial.nava.library.PlayStatsRepository
 import io.github.sirtypeofficial.nava.model.AlbumId
 import io.github.sirtypeofficial.nava.model.ArtistId
+import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.ui.components.JumpToNowPlayingButton
+import io.github.sirtypeofficial.nava.ui.components.SortSheetButton
 import io.github.sirtypeofficial.nava.ui.components.LIST_PAGE_HEADER_ITEMS
 import io.github.sirtypeofficial.nava.ui.components.ListPage
 import io.github.sirtypeofficial.nava.ui.components.LocalPlayingArt
@@ -51,7 +54,13 @@ fun AlbumRoute(
 ) {
     val koin = remember { GlobalContext.get() }
     val viewModel = viewModel(key = "album-$albumId") {
-        AlbumDetailViewModel(AlbumId(albumId), koin.get(), koin.get(), koin.get())
+        AlbumDetailViewModel(
+            AlbumId(albumId),
+            koin.get(),
+            koin.get(),
+            koin.get(),
+            koin.get<PlayStatsRepository>().observeStats(),
+        )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     AlbumScreen(
@@ -62,6 +71,7 @@ fun AlbumRoute(
         { viewModel.playAll(true) },
         viewModel::playNextAt,
         viewModel::addToQueueAt,
+        onSort = viewModel::setSort,
     )
 }
 
@@ -74,10 +84,11 @@ fun AlbumScreen(
     onShuffle: () -> Unit,
     onPlayNext: (Int) -> Unit,
     onAddToQueue: (Int) -> Unit,
+    onSort: (SongSort) -> Unit = {},
 ) {
     WithSnackbar(Modifier.fillMaxSize()) { report ->
         val (playNext, addToQueue) = songActionReporter(report, onPlayNext, onAddToQueue)
-        AlbumBody(state, onBack, onArtist, onPlayFrom, onShuffle, playNext, addToQueue)
+        AlbumBody(state, onBack, onArtist, onPlayFrom, onShuffle, playNext, addToQueue, onSort)
     }
 }
 
@@ -90,6 +101,7 @@ private fun AlbumBody(
     onShuffle: () -> Unit,
     onPlayNext: (Int) -> Unit,
     onAddToQueue: (Int) -> Unit,
+    onSort: (SongSort) -> Unit,
 ) {
     val playLabel = stringResource(R.string.album_play_cd, state.title)
     val title = creditLabel(state.title, stringResource(R.string.credits_unknown), stringResource(R.string.unknown_album))
@@ -116,6 +128,12 @@ private fun AlbumBody(
         onShuffle = if (ready) onShuffle else null,
         labels = state.tracks.map { it.copy.title },
         listState = listState,
+        actions = {
+            SortSheetButton(
+                sort = (state.sort ?: SongSort()).toListSort(),
+                onSort = { onSort(it.toSongSort()) },
+            )
+        },
         headerExtras = {
             if (ready && !artist.isNullOrBlank()) {
                 val artistId = state.artistId
@@ -199,7 +217,13 @@ fun ArtistRoute(
 ) {
     val koin = remember { GlobalContext.get() }
     val viewModel = viewModel(key = "artist-$artistId") {
-        ArtistDetailViewModel(ArtistId(artistId), koin.get(), koin.get(), koin.get())
+        ArtistDetailViewModel(
+            ArtistId(artistId),
+            koin.get(),
+            koin.get(),
+            koin.get(),
+            koin.get<PlayStatsRepository>().observeStats(),
+        )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     ArtistScreen(
@@ -210,6 +234,7 @@ fun ArtistRoute(
         { viewModel.playAll(true) },
         viewModel::playNextAt,
         viewModel::addToQueueAt,
+        onSort = viewModel::setSort,
     )
 }
 
@@ -222,10 +247,11 @@ fun ArtistScreen(
     onShuffle: () -> Unit,
     onPlayNext: (Int) -> Unit,
     onAddToQueue: (Int) -> Unit,
+    onSort: (SongSort) -> Unit = {},
 ) {
     WithSnackbar(Modifier.fillMaxSize()) { report ->
         val (playNext, addToQueue) = songActionReporter(report, onPlayNext, onAddToQueue)
-        ArtistBody(state, onBack, onAlbum, onPlayFrom, onShuffle, playNext, addToQueue)
+        ArtistBody(state, onBack, onAlbum, onPlayFrom, onShuffle, playNext, addToQueue, onSort)
     }
 }
 
@@ -238,6 +264,7 @@ private fun ArtistBody(
     onShuffle: () -> Unit,
     onPlayNext: (Int) -> Unit,
     onAddToQueue: (Int) -> Unit,
+    onSort: (SongSort) -> Unit,
 ) {
     val playLabel = stringResource(R.string.artist_play_all_cd, state.name)
     val title = creditLabel(state.name, stringResource(R.string.credits_unknown), stringResource(R.string.unknown_artist))
@@ -266,6 +293,12 @@ private fun ArtistBody(
         onShuffle = if (ready) onShuffle else null,
         labels = if (ready) labels else emptyList(),
         listState = listState,
+        actions = {
+            SortSheetButton(
+                sort = (state.sort ?: SongSort()).toListSort(),
+                onSort = { onSort(it.toSongSort()) },
+            )
+        },
         overlay = {
             if (ready) {
                 JumpToNowPlayingButton(

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Every library list and every playlist sorts from one opaque sheet: Title, Artist, Album, Date added, Play count, Duration, Last played, File name, and Folder, with Ascending and Descending written out. Each list remembers its own choice. Arabic yeh and kaf sort with Persian yeh and kaf.
 - Artist names that are the same person are one artist. A leading track number (`01.Sepehr Khalse`, `01 -`, `1)`) and a site tag such as `- نیک موزیک`, `(www.x.com)`, or `@site` are left off the credit. `feat.`, `ft.`, `&`, a comma, a spaced `x`, and Persian `و` split extra artists. `AC/DC` stays one artist. `Simon & Garfunkel` stays one artist. The saved file is unchanged.
 
 ## [0.8.5] - 2026-11-26

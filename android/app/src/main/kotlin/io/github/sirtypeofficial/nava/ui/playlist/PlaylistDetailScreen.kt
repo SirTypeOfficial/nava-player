@@ -50,6 +50,8 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.library.ListSort
+import io.github.sirtypeofficial.nava.library.ListSortKeys
 import io.github.sirtypeofficial.nava.library.manualShortcutId
 import io.github.sirtypeofficial.nava.library.PlayStatsRepository
 import io.github.sirtypeofficial.nava.library.playlistShortcutUri
@@ -60,6 +62,7 @@ import io.github.sirtypeofficial.nava.model.NavaDispatchers
 import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.library.FavoriteSource
 import io.github.sirtypeofficial.nava.ui.components.JumpToNowPlayingButton
+import io.github.sirtypeofficial.nava.ui.components.SortSheetButton
 import io.github.sirtypeofficial.nava.ui.components.LIST_PAGE_HEADER_ITEMS
 import io.github.sirtypeofficial.nava.ui.components.ListPage
 import io.github.sirtypeofficial.nava.ui.components.LocalPlayingArt
@@ -86,6 +89,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
+import io.github.sirtypeofficial.nava.settings.SongSort
+import io.github.sirtypeofficial.nava.ui.library.toListSort
+import io.github.sirtypeofficial.nava.ui.library.toSongSort
+import io.github.sirtypeofficial.nava.ui.library.toSortable
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import org.koin.core.context.GlobalContext
 
@@ -97,16 +105,32 @@ fun PlaylistDetailRoute(
     autoPlay: Boolean = false,
 ) {
     val koin = remember { GlobalContext.get() }
+    val settings = koin.get<SettingsRepository>()
+    val repository = koin.get<LibraryRepository>()
+    val playStats = koin.get<PlayStatsRepository>()
+    val sortKey = when {
+        smart != null -> ListSortKeys.smart(smart.route)
+        !playlistId.isNullOrBlank() -> ListSortKeys.playlist(playlistId)
+        else -> "playlist:"
+    }
+    val songFacts = remember(repository, playStats) {
+        combine(repository.observeSongs(), playStats.observeStats()) { rows, stats ->
+            rows.associate { it.copy.id.value to it.toSortable(stats) }
+        }
+    }
+    val sort by settings.listSort(sortKey).collectAsStateWithLifecycle(null)
     val viewModel = viewModel(key = playlistId ?: smart?.route ?: "missing") {
         PlaylistDetailViewModel(
             playlistId = playlistId,
             smart = smart,
             playlists = koin.get(),
-            queries = RoomSmartPlaylistSource(koin.get(), picks = { koin.get<SettingsRepository>().searchPicks.first() }),
+            queries = RoomSmartPlaylistSource(koin.get(), picks = { settings.searchPicks.first() }),
             player = koin.get(),
             ioDispatcher = koin.get<NavaDispatchers>().io,
-            hiddenCopyIds = { koin.get<LibraryRepository>().hiddenCopyIds() },
-            statsChanges = koin.get<PlayStatsRepository>().observeStats(),
+            hiddenCopyIds = { repository.hiddenCopyIds() },
+            statsChanges = playStats.observeStats(),
+            trackSort = settings.listSort(sortKey),
+            songFacts = songFacts,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -182,6 +206,10 @@ fun PlaylistDetailRoute(
             nameError = state.nameError,
             nameSaved = state.nameSaved,
             onNameSaved = viewModel::consumeNameSaved,
+            sort = sort,
+            onSort = { chosen ->
+                scope.launch { settings.setListSort(sortKey, chosen.toSongSort()) }
+            },
         )
     }
 }
@@ -211,6 +239,8 @@ private fun PlaylistDetailScreen(
     nameSaved: Boolean,
     onNameSaved: () -> Unit,
     copyIndex: suspend (String) -> Int? = { null },
+    sort: SongSort? = null,
+    onSort: (ListSort) -> Unit = {},
 ) {
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -243,6 +273,12 @@ private fun PlaylistDetailScreen(
     val emptyBody = state.smart?.let { stringResource(it.emptyBodyRes()) } ?: stringResource(R.string.empty_playlist_body)
     val labels = pagingTitles(tracks) { it.title }
     val pageActions: @Composable RowScope.() -> Unit = {
+        if (!state.editing) {
+            SortSheetButton(
+                sort = (sort ?: SongSort()).toListSort(),
+                onSort = onSort,
+            )
+        }
         if (state.editing) {
             TextButton(onClick = onEndEdit) { Text(stringResource(R.string.action_done)) }
         } else if (state.editable) {

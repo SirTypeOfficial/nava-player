@@ -59,12 +59,17 @@ import androidx.paging.cachedIn
 import androidx.paging.compose.collectAsLazyPagingItems
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
+import io.github.sirtypeofficial.nava.library.ClusterPlayStat
 import io.github.sirtypeofficial.nava.library.LibraryQuery
 import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.library.PlayStatsRepository
+import io.github.sirtypeofficial.nava.library.ListSortKeys
+import io.github.sirtypeofficial.nava.library.sortingCollator
 import io.github.sirtypeofficial.nava.library.PinnedFolderKind
 import io.github.sirtypeofficial.nava.library.normalizePinKey
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
+import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.library.PinnedFolderRepository
 import io.github.sirtypeofficial.nava.library.folderShortcutUri
 import io.github.sirtypeofficial.nava.library.manualShortcutId
@@ -75,6 +80,7 @@ import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueContext
 import io.github.sirtypeofficial.nava.ui.components.JumpToNowPlayingButton
+import io.github.sirtypeofficial.nava.ui.components.SortSheetButton
 import io.github.sirtypeofficial.nava.ui.components.LIST_PAGE_HEADER_ITEMS
 import io.github.sirtypeofficial.nava.ui.components.ListPage
 import io.github.sirtypeofficial.nava.ui.components.listContentIndex
@@ -91,8 +97,10 @@ import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import io.github.sirtypeofficial.nava.ui.playback.playVisible
 import io.github.sirtypeofficial.nava.ui.playback.readPlaybackLibrary
+import io.github.sirtypeofficial.nava.ui.playback.sortedSongs
 import io.github.sirtypeofficial.nava.ui.components.TrackMenuButton
 import io.github.sirtypeofficial.nava.ui.playlist.rememberLibraryTrackOpen
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
@@ -103,6 +111,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import org.koin.core.context.GlobalContext
@@ -120,11 +129,18 @@ fun FolderListRoute(
     val scope = rememberCoroutineScope()
     val internal = stringResource(R.string.settings_internal_storage)
     val cover = folders.firstOrNull()?.covers?.firstOrNull()
+    val sort by viewModel.sort.collectAsStateWithLifecycle()
     ListPage(
         title = stringResource(R.string.nav_folders),
         albumId = cover?.albumId,
         mediaStoreId = cover?.mediaStoreId,
         labels = folders.map { it.name },
+        actions = {
+            SortSheetButton(
+                sort = (sort ?: SongSort()).toListSort(),
+                onSort = { viewModel.setSort(it.toSongSort()) },
+            )
+        },
     ) {
         if (folders.isEmpty()) {
             item(key = "empty", contentType = "empty") {
@@ -179,6 +195,7 @@ fun FolderSongsRoute(
             repository = koin.get(),
             player = koin.get(),
             settings = koin.get(),
+            playStats = koin.get<PlayStatsRepository>().observeStats(),
         )
     }
     val songs = viewModel.songs.collectAsLazyPagingItems()
@@ -211,6 +228,7 @@ fun FolderSongsRoute(
     ) { songs.itemCount + LIST_PAGE_HEADER_ITEMS }
     val summary by viewModel.summary.collectAsStateWithLifecycle()
     val labels by viewModel.labels.collectAsStateWithLifecycle()
+    val sort by viewModel.sort.collectAsStateWithLifecycle()
     WithSnackbar(Modifier.fillMaxSize()) { report ->
         val scope = rememberCoroutineScope()
         val pinShortcut = rememberPinShortcut(report)
@@ -226,6 +244,10 @@ fun FolderSongsRoute(
             labels = labels,
             listState = listState,
             actions = {
+                SortSheetButton(
+                    sort = (sort ?: SongSort()).toListSort(),
+                    onSort = { viewModel.setSort(it.toSongSort()) },
+                )
                 FolderOverflow(
                     description = stringResource(R.string.cd_pinned_options, title),
                     pinned = pinned,
@@ -416,24 +438,39 @@ internal fun FolderTreeRow(
 
 private class FolderListViewModel(
     repository: LibraryRepository,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
     io: CoroutineContext,
     pins: PinnedFolderRepository,
 ) : ViewModel() {
     val pinnedKeys: StateFlow<List<String>> = pins.observe().map { list -> list.map { it.key } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val folders: StateFlow<List<LibraryFolder>> = combine(
-        repository.observeSongs(),
-        settings.libraryScan,
-        settings.folderSort,
-        settings.hideDuplicates,
-        pins.observe(),
-    ) { rows, filter, sort, hide, pinRows ->
-        val visible = if (hide) rows.filter { it.isPreferred } else rows
-        val keys = pinRows.map { it.key }
-        pinnedFoldersFirst(sortFolders(aggregateFolders(visible, filter), sort, folderCollator()), keys)
+    val sort: StateFlow<SongSort?> = settings.listSort(ListSortKeys.FOLDERS)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val folders: StateFlow<List<LibraryFolder>> = settings.listSort(ListSortKeys.FOLDERS).flatMapLatest { listSort ->
+        combine(
+            repository.observeSongs(),
+            settings.libraryScan,
+            settings.folderSort,
+            settings.hideDuplicates,
+            pins.observe(),
+        ) { rows, filter, sort, hide, pinRows ->
+            val visible = if (hide) rows.filter { it.isPreferred } else rows
+            val keys = pinRows.map { it.key }
+            val aggregated = aggregateFolders(visible, filter)
+            val ordered = if (listSort == null) {
+                sortFolders(aggregated, sort, folderCollator())
+            } else {
+                sortLibraryFolders(aggregated, listSort.toListSort(), sortingCollator())
+            }
+            pinnedFoldersFirst(ordered, keys)
+        }
     }.flowOn(io).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun setSort(sort: SongSort) {
+        viewModelScope.launch { settings.setListSort(ListSortKeys.FOLDERS, sort) }
+    }
 }
 
 internal class FolderSongsViewModel(
@@ -441,11 +478,19 @@ internal class FolderSongsViewModel(
     private val repository: LibraryRepository,
     private val player: PlayerController,
     private val settings: SettingsRepository,
+    private val playStats: Flow<Map<String, ClusterPlayStat>> = flowOf(emptyMap()),
 ) : ViewModel() {
-    val songs = settings.hideDuplicates.flatMapLatest { hide ->
+    private val sortKey = ListSortKeys.folder(folder)
+    val sort: StateFlow<SongSort?> = settings.listSort(sortKey)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    private var activeSort: SongSort? = null
+    private var activeStats: Map<String, ClusterPlayStat> = emptyMap()
+    val songs = combine(settings.hideDuplicates, settings.listSort(sortKey), playStats) { hide, sort, stats ->
+        Triple(hide, sort, stats)
+    }.flatMapLatest { (hide, sort, stats) ->
         repository.pagedSongs(
             LibraryQuery(folderPrefix = folder, hideDuplicates = hide),
-            ordered = { rows -> rows.sortedWith { left, right -> compareFileName(left, right) } },
+            ordered = { rows -> orderFolderSongs(rows, sort, stats) },
         )
     }.cachedIn(viewModelScope)
     private val _summary = MutableStateFlow<FolderSummary?>(null)
@@ -456,14 +501,27 @@ internal class FolderSongsViewModel(
 
     init {
         viewModelScope.launch {
-            combine(settings.hideDuplicates, repository.observeSongs()) { hide, _ -> hide }
-                .collect { hide ->
+            combine(
+                settings.hideDuplicates,
+                settings.listSort(sortKey),
+                repository.observeSongs(),
+                playStats,
+            ) { hide, sort, _, stats ->
+                hide to sort to stats
+            }.collect { (hideSort, stats) ->
+                    val (hide, sort) = hideSort
                     hideDuplicates = hide
+                    activeSort = sort
+                    activeStats = stats
                     val rows = orderedRows()
                     _summary.value = folderSummary(rows.map { it.copy.durationMs })
                     _labels.value = rows.map { it.copy.title.ifBlank { songFileName(it) } }
                 }
         }
+    }
+
+    fun setSort(sort: SongSort) {
+        viewModelScope.launch { settings.setListSort(sortKey, sort) }
     }
 
     fun play(copyId: String) {
@@ -521,9 +579,22 @@ internal class FolderSongsViewModel(
         indexOfOrderedCopy(orderedRows().map { it.copy.id.value }, copyId)
 
     private suspend fun orderedRows() =
-        repository.songs(LibraryQuery(folderPrefix = folder, hideDuplicates = hideDuplicates), null, Int.MAX_VALUE)
-            .items
-            .sortedWith { left, right -> compareFileName(left, right) }
+        orderFolderSongs(
+            repository.songs(LibraryQuery(folderPrefix = folder, hideDuplicates = hideDuplicates), null, Int.MAX_VALUE).items,
+            activeSort,
+            activeStats,
+        )
+
+    private fun orderFolderSongs(
+        rows: List<LibraryRow>,
+        sort: SongSort?,
+        stats: Map<String, ClusterPlayStat>,
+    ): List<LibraryRow> =
+        if (sort == null) {
+            rows.sortedWith { left, right -> compareFileName(left, right) }
+        } else {
+            sortedSongs(rows, sort, stats = stats)
+        }
 }
 
 @Composable
