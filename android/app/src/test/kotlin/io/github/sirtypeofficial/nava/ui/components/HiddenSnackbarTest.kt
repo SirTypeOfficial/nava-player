@@ -9,6 +9,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -21,7 +22,13 @@ import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import io.github.sirtypeofficial.nava.designsystem.NavaDesignStyle
 import io.github.sirtypeofficial.nava.designsystem.NavaMotion
+import io.github.sirtypeofficial.nava.designsystem.NavaTheme
+import io.github.sirtypeofficial.nava.designsystem.ThemeMode
+import io.github.sirtypeofficial.nava.designsystem.ThemeSettings
+import io.github.sirtypeofficial.nava.designsystem.contrastRatio
+import io.github.sirtypeofficial.nava.designsystem.resolveNavaTokens
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -42,6 +49,49 @@ import org.robolectric.annotation.Config
 class HiddenSnackbarTest {
     @get:Rule
     val compose = createComposeRule()
+
+    @Test
+    fun snackbarColorsFollowEveryStyleAndClearContrast() {
+        NavaDesignStyle.entries.forEach { style ->
+            listOf(ThemeMode.Dark, ThemeMode.Light, ThemeMode.Amoled).forEach { mode ->
+                val colors = resolveNavaTokens(
+                    ThemeSettings(mode = mode, style = style),
+                    dark = mode != ThemeMode.Light,
+                ).colors
+                val painted = navaSnackbarColors(colors)
+                assertEquals(colors.elevated, painted.container)
+                assertEquals(colors.textPrimary, painted.content)
+                assertTrue(contrastRatio(painted.content, painted.container) + 0.001 >= 4.5)
+                assertTrue(contrastRatio(painted.action, painted.container) + 0.001 >= 4.5)
+            }
+        }
+    }
+
+    @Test
+    fun sharedHostPaintsTheTokenSnackbar() {
+        val host = SnackbarHostState()
+        lateinit var scope: CoroutineScope
+        compose.setContent {
+            NavaTheme {
+                scope = rememberCoroutineScope()
+                CompositionLocalProvider(LocalAccessibilityManager provides null) {
+                    NavaSnackbarHost(host)
+                }
+            }
+        }
+        compose.runOnIdle {
+            scope.launch {
+                host.showSnackbar(
+                    message = "Hidden from the library",
+                    actionLabel = "Undo",
+                    duration = navaSnackbarDuration(),
+                )
+            }
+        }
+        compose.onNodeWithTag("nava-snackbar").assertIsDisplayed()
+        compose.onNodeWithText("Hidden from the library").assertIsDisplayed()
+        compose.onNodeWithText("Undo").assertIsDisplayed()
+    }
 
     @Test
     fun undoSnackbarUsesTheFourSecondToken() {

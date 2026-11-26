@@ -4,8 +4,14 @@
 package io.github.sirtypeofficial.nava.ui.shell
 
 import android.app.Application
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
@@ -21,6 +27,7 @@ import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.designsystem.NavaTheme
 import io.github.sirtypeofficial.nava.designsystem.navaMotion
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -79,6 +86,36 @@ class ShellChromeTest {
         compose.onNodeWithContentDescription("Library").assertIsDisplayed()
         compose.onNodeWithContentDescription("Folders").assertIsDisplayed()
         compose.onNodeWithContentDescription("Search").assertIsDisplayed()
+    }
+
+    @Test
+    fun navAndSearchSitAboveAGestureInset() {
+        compose.setContent {
+            NavaTheme {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .testTag("shell-screen"),
+                ) {
+                    ShellDock(
+                        navigationBarInset = 48.dp,
+                        selected = ShellTab.Home,
+                        searchSelected = false,
+                        onSelect = {},
+                        onSearch = {},
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
+            }
+        }
+        val screen = compose.onNodeWithTag("shell-screen").fetchSemanticsNode().boundsInRoot
+        val limit = screen.bottom - with(compose.density) { 48.dp.toPx() } + 0.5f
+        val nav = compose.onNodeWithTag("shell-nav-pill").fetchSemanticsNode().boundsInRoot
+        val search = compose.onNodeWithTag("shell-search").fetchSemanticsNode().boundsInRoot
+        val home = compose.onNodeWithText("Home").fetchSemanticsNode().boundsInRoot
+        assertTrue(nav.bottom <= limit)
+        assertTrue(search.bottom <= limit)
+        assertTrue(home.bottom <= limit)
     }
 
     @Test

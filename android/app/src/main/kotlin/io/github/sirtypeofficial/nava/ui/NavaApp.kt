@@ -17,17 +17,13 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.CompositionLocalProvider
@@ -68,7 +64,8 @@ import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.designsystem.NavaTokens
 import io.github.sirtypeofficial.nava.ui.shell.LocalTabScrollToTop
 import io.github.sirtypeofficial.nava.ui.shell.SHELL_SEARCH_ROUTE
-import io.github.sirtypeofficial.nava.ui.shell.ShellChrome
+import io.github.sirtypeofficial.nava.ui.shell.ShellDock
+import io.github.sirtypeofficial.nava.ui.shell.shellGestureInset
 import io.github.sirtypeofficial.nava.ui.shell.ShellSelect
 import io.github.sirtypeofficial.nava.ui.shell.ShellTab
 import io.github.sirtypeofficial.nava.ui.shell.activeShellTab
@@ -115,6 +112,7 @@ import io.github.sirtypeofficial.nava.ui.library.goToFolderRoute
 import io.github.sirtypeofficial.nava.ui.library.goToFolderTarget
 import io.github.sirtypeofficial.nava.ui.library.FolderSongsRoute
 import io.github.sirtypeofficial.nava.ui.components.DismissSnackbarOnNavigation
+import io.github.sirtypeofficial.nava.ui.components.NavaSnackbarHost
 import io.github.sirtypeofficial.nava.ui.library.LibraryHomeRoute
 import io.github.sirtypeofficial.nava.ui.library.LibraryListRoute
 import io.github.sirtypeofficial.nava.ui.library.LibrarySection
@@ -364,7 +362,7 @@ fun NavaApp(
     val sharedScope = this
     val density = LocalDensity.current
     val showMini = !sheetOpen && playerState.hasTrack
-    val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val navInset = shellGestureInset()
     val fallbackChrome = navInset + spacing.xs + NavaShell.navBar + if (showMini) NavaShell.miniPlayer else 0.dp
     var measuredChrome by remember { mutableStateOf(0.dp) }
     val chromePad = maxOf(fallbackChrome, measuredChrome)
@@ -667,54 +665,50 @@ fun NavaApp(
                 onDismiss = { searchOpen = false },
             )
         }
-        Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .onSizeChanged { size ->
-                        measuredChrome = with(density) { size.height.toDp() }
+        ShellDock(
+            navigationBarInset = navInset,
+            selected = activeShellTab(routes),
+            searchSelected = searchOpen,
+            onSelect = { tab ->
+                val searching = searchOpen
+                searchOpen = false
+                if (nav.selectShellDestination(tab.route) == ShellSelect.AtRoot && !searching) {
+                    when (tab) {
+                        ShellTab.Home -> homeScroll++
+                        ShellTab.Library -> libraryScroll++
+                        ShellTab.Folders -> foldersScroll++
                     }
-                    .navigationBarsPadding()
-                    .padding(horizontal = spacing.sm)
-                    .padding(bottom = spacing.xs),
-            ) {
-                AnimatedVisibility(
-                    visible = showMini,
-                    enter = routeIn,
-                    exit = routeOut,
-                ) {
-                    MiniPlayer(
-                        state = playerState,
-                        onOpen = {
-                            searchOpen = false
-                            sheetOpen = true
-                        },
-                        onToggle = nowPlaying::toggle,
-                        onPrevious = nowPlaying::previous,
-                        onNext = nowPlaying::next,
-                        sharedTransitionScope = sharedScope,
-                        animatedVisibilityScope = this,
-                    )
                 }
-                ShellChrome(
-                    selected = activeShellTab(routes),
-                    searchSelected = searchOpen,
-                    onSelect = { tab ->
-                        val searching = searchOpen
+            },
+            onSearch = {
+                searchOpen = true
+                searchFocus++
+            },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .onSizeChanged { size ->
+                    measuredChrome = with(density) { size.height.toDp() }
+                },
+        ) {
+            AnimatedVisibility(
+                visible = showMini,
+                enter = routeIn,
+                exit = routeOut,
+            ) {
+                MiniPlayer(
+                    state = playerState,
+                    onOpen = {
                         searchOpen = false
-                        if (nav.selectShellDestination(tab.route) == ShellSelect.AtRoot && !searching) {
-                            when (tab) {
-                                ShellTab.Home -> homeScroll++
-                                ShellTab.Library -> libraryScroll++
-                                ShellTab.Folders -> foldersScroll++
-                            }
-                        }
+                        sheetOpen = true
                     },
-                    onSearch = {
-                        searchOpen = true
-                        searchFocus++
-                    },
+                    onToggle = nowPlaying::toggle,
+                    onPrevious = nowPlaying::previous,
+                    onNext = nowPlaying::next,
+                    sharedTransitionScope = sharedScope,
+                    animatedVisibilityScope = this,
                 )
             }
+        }
         }
         AnimatedVisibility(
             visible = sheetOpen,
@@ -784,7 +778,7 @@ fun NavaApp(
         }
         SongActionsHost(songActions, playlistSnackbar)
         TrackContextHost(trackContext, trackHide, playlistSnackbar)
-        SnackbarHost(
+        NavaSnackbarHost(
             hostState = playlistSnackbar,
             modifier = Modifier
                 .align(Alignment.BottomCenter)

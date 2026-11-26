@@ -331,12 +331,12 @@ fun LibrarySectionScreen(
             artists = artists,
             onPlay = onPlay,
             onPlayNext = { id ->
-                onPlayNext(id)
                 report(playNextMessage)
+                onPlayNext(id)
             },
             onAddToQueue = { id ->
-                onAddToQueue(id)
                 report(queuedMessage)
+                onAddToQueue(id)
             },
             onPlayAll = onPlayAll,
             resolveSongIndex = resolveSongIndex,

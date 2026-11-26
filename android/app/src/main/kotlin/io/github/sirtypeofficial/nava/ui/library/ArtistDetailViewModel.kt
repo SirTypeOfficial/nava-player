@@ -18,6 +18,7 @@ import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.ui.playback.playVisible
 import io.github.sirtypeofficial.nava.ui.playback.sortedSongs
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -105,11 +106,11 @@ class ArtistDetailViewModel(
 
     fun playNextAt(index: Int) {
         val id = _state.value.tracks.getOrNull(index)?.copy?.id ?: return
-        player.playNext(id)
+        viewModelScope.launch(Dispatchers.Main) { player.playNext(id) }
     }
 
     fun addToQueueAt(index: Int) {
         val id = _state.value.tracks.getOrNull(index)?.copy?.id ?: return
-        player.addToQueue(id)
+        viewModelScope.launch(Dispatchers.Main) { player.addToQueue(id) }
     }
 }

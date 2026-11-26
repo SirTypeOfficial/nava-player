@@ -346,12 +346,12 @@ fun HomeScreen(
                                     onPlayTrack = onPlayTrack,
                                     onPlayMix = onPlayMix,
                                     onPlayNext = { id ->
-                                        onPlayNext(id)
                                         report(played)
+                                        onPlayNext(id)
                                     },
                                     onAddToQueue = { id ->
-                                        onAddToQueue(id)
                                         report(queued)
+                                        onAddToQueue(id)
                                     },
                                     onOpenFolder = onOpenPinned,
                                     onPlayFolder = onPlayPinned,

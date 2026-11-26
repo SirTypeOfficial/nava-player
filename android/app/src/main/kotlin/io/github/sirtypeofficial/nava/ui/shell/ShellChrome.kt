@@ -15,13 +15,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -67,6 +72,50 @@ import io.github.sirtypeofficial.nava.ui.components.navaPress
 
 /** Indicator travel. Intensity scales it; reduce-motion and intensity 0 are instant. */
 fun shellIndicatorDurationMs(motion: NavaMotion): Int = motion.durationMs(motion.shortMs)
+
+/**
+ * Bottom inset the dock must clear.
+ * Reads the window values directly. [androidx.compose.foundation.layout.navigationBarsPadding]
+ * is zero after the shell consumes that inset, which left the bar under the gesture handle.
+ */
+@Composable
+fun shellGestureInset(): Dp {
+    val density = LocalDensity.current
+    val bars = WindowInsets.navigationBars.getBottom(density)
+    val drawing = WindowInsets.safeDrawing.exclude(WindowInsets.ime).getBottom(density)
+    return with(density) { maxOf(bars, drawing).toDp() }
+}
+
+/**
+ * Mini player and navigation, fully above [navigationBarInset].
+ * Pass [shellGestureInset] from outside any `consumeWindowInsets` padding modifier.
+ */
+@Composable
+fun ShellDock(
+    navigationBarInset: Dp,
+    selected: ShellTab?,
+    searchSelected: Boolean,
+    onSelect: (ShellTab) -> Unit,
+    onSearch: () -> Unit,
+    modifier: Modifier = Modifier,
+    topContent: @Composable () -> Unit = {},
+) {
+    val spacing = LocalNavaSpacing.current
+    Column(
+        modifier
+            .padding(bottom = navigationBarInset)
+            .padding(horizontal = spacing.sm)
+            .padding(bottom = spacing.xs),
+    ) {
+        topContent()
+        ShellChrome(
+            selected = selected,
+            searchSelected = searchSelected,
+            onSelect = onSelect,
+            onSearch = onSearch,
+        )
+    }
+}
 
 @Composable
 fun ShellChrome(

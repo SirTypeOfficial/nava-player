@@ -225,14 +225,14 @@ class PlaylistDetailViewModel(
     }
 
     fun playNext(copyId: String) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Main) {
             if (copyId in hiddenNow()) return@launch
             player.playNext(CopyId(copyId))
         }
     }
 
     fun addToQueue(copyId: String) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Main) {
             if (copyId in hiddenNow()) return@launch
             player.addToQueue(CopyId(copyId))
         }

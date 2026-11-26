@@ -93,6 +93,7 @@ class NowPlayingViewModelTest {
         viewModel.playNextAt(1)
         viewModel.addToQueueAt(1)
         viewModel.playNextAt(9)
+        advanceUntilIdle()
         assertEquals(1, player.previousCalls)
         assertEquals(true, player.shuffle)
         assertEquals(1, player.jumped)

@@ -22,9 +22,10 @@ import io.github.sirtypeofficial.nava.ui.access.DevicePermissions
 import io.github.sirtypeofficial.nava.ui.access.LibraryScanner
 import io.github.sirtypeofficial.nava.ui.access.scanAfterResume
 import java.util.TimeZone
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -202,11 +203,11 @@ class HomeViewModel(
     }
 
     fun playNext(copyId: String) {
-        player.playNext(CopyId(copyId))
+        viewModelScope.launch(Dispatchers.Main) { player.playNext(CopyId(copyId)) }
     }
 
     fun addToQueue(copyId: String) {
-        player.addToQueue(CopyId(copyId))
+        viewModelScope.launch(Dispatchers.Main) { player.addToQueue(CopyId(copyId)) }
     }
 
     private fun play(ids: List<String>, index: Int) {

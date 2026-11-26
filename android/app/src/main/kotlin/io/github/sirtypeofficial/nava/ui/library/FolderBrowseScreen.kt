@@ -103,6 +103,7 @@ import io.github.sirtypeofficial.nava.ui.playlist.rememberLibraryTrackOpen
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
@@ -311,12 +312,12 @@ fun FolderSongsRoute(
                     val openSong = rememberLibraryTrackOpen(
                         row = row,
                         onPlayNext = {
-                            viewModel.playNext(row.copy.id.value)
                             report(playNextMessage)
+                            viewModel.playNext(row.copy.id.value)
                         },
                         onAddToQueue = {
-                            viewModel.addToQueue(row.copy.id.value)
                             report(queuedMessage)
+                            viewModel.addToQueue(row.copy.id.value)
                         },
                     )
                     TrackRow(
@@ -562,14 +563,14 @@ internal class FolderSongsViewModel(
     }
 
     fun playNext(copyId: String) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Main) {
             if (orderedRows().none { it.copy.id.value == copyId }) return@launch
             player.playNext(CopyId(copyId))
         }
     }
 
     fun addToQueue(copyId: String) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Main) {
             if (orderedRows().none { it.copy.id.value == copyId }) return@launch
             player.addToQueue(CopyId(copyId))
         }

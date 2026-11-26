@@ -24,6 +24,7 @@ import io.github.sirtypeofficial.nava.ui.playback.readPlaybackLibrary
 import io.github.sirtypeofficial.nava.ui.playback.sortedSongs
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
@@ -198,12 +199,12 @@ class SearchViewModel(
 
     fun playNextAt(index: Int) {
         val id = rankedSongs.value.getOrNull(index)?.copy?.id ?: return
-        player.playNext(id)
+        viewModelScope.launch(Dispatchers.Main) { player.playNext(id) }
     }
 
     fun addToQueueAt(index: Int) {
         val id = rankedSongs.value.getOrNull(index)?.copy?.id ?: return
-        player.addToQueue(id)
+        viewModelScope.launch(Dispatchers.Main) { player.addToQueue(id) }
     }
 
     fun playPick(index: Int) {

@@ -503,7 +503,10 @@ internal class FakeLibraryRepository(
     override suspend fun hideFolder(path: String, label: String) {
         hidden.value = hidden.value + io.github.sirtypeofficial.nava.library.HiddenItem(0, "FOLDER", path, label, 0)
     }
+    var beforeHideSong: (suspend () -> Unit)? = null
+
     override suspend fun hideSong(copyId: String, mediaStoreId: Long?, label: String): String {
+        beforeHideSong?.invoke()
         val key = mediaStoreId?.let { "ms:$it" } ?: "copy:$copyId"
         hidden.value = hidden.value + io.github.sirtypeofficial.nava.library.HiddenItem(0, "SONG", key, label, 0)
         return key

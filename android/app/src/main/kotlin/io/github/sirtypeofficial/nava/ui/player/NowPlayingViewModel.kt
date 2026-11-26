@@ -259,12 +259,12 @@ class NowPlayingViewModel(
 
     fun playNextAt(index: Int) {
         val id = _state.value.queue.getOrNull(index)?.copyId ?: return
-        player.playNext(CopyId(id))
+        viewModelScope.launch(Dispatchers.Main) { player.playNext(CopyId(id)) }
     }
 
     fun addToQueueAt(index: Int) {
         val id = _state.value.queue.getOrNull(index)?.copyId ?: return
-        player.addToQueue(CopyId(id))
+        viewModelScope.launch(Dispatchers.Main) { player.addToQueue(CopyId(id)) }
     }
 
     fun retry() {

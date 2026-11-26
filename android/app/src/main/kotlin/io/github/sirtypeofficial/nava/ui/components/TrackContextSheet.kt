@@ -4,6 +4,8 @@
 package io.github.sirtypeofficial.nava.ui.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,12 +38,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,6 +73,7 @@ import io.github.sirtypeofficial.nava.ui.library.FolderJumpArgument
 import io.github.sirtypeofficial.nava.ui.library.goToFolderTarget
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.model.SourceKind
+import kotlinx.coroutines.launch
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import io.github.sirtypeofficial.nava.ui.player.shareTrack
@@ -124,6 +130,7 @@ fun TrackContextHost(
     val undoLabel = stringResource(R.string.action_undo)
     val context = LocalContext.current
     val destinations = LocalTrackDestinations.current
+    val scope = rememberCoroutineScope()
     val folderTarget = request?.let {
         goToFolderTarget(
             copyId = it.copyId,
@@ -147,23 +154,29 @@ fun TrackContextHost(
             goToFolder = folder,
             onDismiss = controller::dismiss,
             onAction = { action ->
-                when (action) {
-                    TrackContextAction.PlayNext -> request.onPlayNext()
-                    TrackContextAction.AddToQueue -> request.onAddToQueue()
-                    TrackContextAction.AddToPlaylist -> request.onAddToPlaylist?.invoke()
-                    TrackContextAction.Favorite, TrackContextAction.Unfavorite -> request.onFavorite?.invoke()
-                    TrackContextAction.GoToAlbum -> request.albumLibraryId?.let { destinations?.openAlbum?.invoke(it) }
-                    TrackContextAction.GoToArtist -> request.artistLibraryId?.let { destinations?.openArtist?.invoke(it) }
-                    TrackContextAction.GoToFolder -> {
-                        val open = destinations?.openFolder
-                        if (open != null && folderTarget != null) open(folderTarget)
+                val open = request
+                val target = folderTarget
+                // Let the dismiss frame draw before repository or player work.
+                scope.launch {
+                    withFrameNanos { }
+                    when (action) {
+                        TrackContextAction.PlayNext -> open.onPlayNext()
+                        TrackContextAction.AddToQueue -> open.onAddToQueue()
+                        TrackContextAction.AddToPlaylist -> open.onAddToPlaylist?.invoke()
+                        TrackContextAction.Favorite, TrackContextAction.Unfavorite -> open.onFavorite?.invoke()
+                        TrackContextAction.GoToAlbum -> open.albumLibraryId?.let { destinations?.openAlbum?.invoke(it) }
+                        TrackContextAction.GoToArtist -> open.artistLibraryId?.let { destinations?.openArtist?.invoke(it) }
+                        TrackContextAction.GoToFolder -> {
+                            val folder = destinations?.openFolder
+                            if (folder != null && target != null) folder(target)
+                        }
+                        TrackContextAction.HideFromLibrary -> hide.hide(open.copyId, open.mediaStoreId, open.title)
+                        TrackContextAction.Share -> context.shareTrack(open.mediaStoreId, open.documentUri, open.filePath)
+                        TrackContextAction.FileInfo -> Unit
+                        TrackContextAction.Remove -> open.onRemove?.invoke()
+                        TrackContextAction.MoveUp -> open.onMoveUp?.invoke()
+                        TrackContextAction.MoveDown -> open.onMoveDown?.invoke()
                     }
-                    TrackContextAction.HideFromLibrary -> hide.hide(request.copyId, request.mediaStoreId, request.title)
-                    TrackContextAction.Share -> context.shareTrack(request.mediaStoreId, request.documentUri, request.filePath)
-                    TrackContextAction.FileInfo -> Unit
-                    TrackContextAction.Remove -> request.onRemove?.invoke()
-                    TrackContextAction.MoveUp -> request.onMoveUp?.invoke()
-                    TrackContextAction.MoveDown -> request.onMoveDown?.invoke()
                 }
             },
         )
@@ -197,7 +210,10 @@ fun TrackContextSheet(
             }
         }
     } else {
-        ModalBottomSheet(onDismissRequest = onDismiss) { body() }
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        ) { body() }
     }
 }
 
@@ -216,6 +232,7 @@ private fun TrackContextBody(
     Column(
         Modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .semantics { paneTitle = title },
     ) {
         Box(Modifier.fillMaxWidth().heightIn(min = 96.dp)) {
@@ -265,8 +282,8 @@ private fun TrackContextBody(
                     if (action == TrackContextAction.FileInfo) {
                         info = true
                     } else {
-                        onAction(action)
                         onDismiss()
+                        onAction(action)
                     }
                 },
             )
@@ -277,8 +294,8 @@ private fun TrackContextBody(
                 icon = Icons.Filled.MoreVert,
                 enabled = extra.enabled,
                 onClick = {
-                    extra.onClick()
                     onDismiss()
+                    extra.onClick()
                 },
             )
         }

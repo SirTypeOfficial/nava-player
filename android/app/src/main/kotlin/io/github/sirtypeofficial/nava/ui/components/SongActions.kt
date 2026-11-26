@@ -4,7 +4,6 @@
 package io.github.sirtypeofficial.nava.ui.components
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -24,7 +23,7 @@ fun WithSnackbar(
     val scope = rememberCoroutineScope()
     Box(modifier) {
         content { message -> scope.launch { host.showSnackbar(message) } }
-        SnackbarHost(hostState = host, modifier = Modifier.align(Alignment.BottomCenter))
+        NavaSnackbarHost(hostState = host, modifier = Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -37,10 +36,10 @@ fun songActionReporter(
     val next = stringResource(R.string.snackbar_play_next)
     val added = stringResource(R.string.snackbar_added_to_queue)
     return { index: Int ->
-        onPlayNext(index)
         report(next)
+        onPlayNext(index)
     } to { index: Int ->
-        onAddToQueue(index)
         report(added)
+        onAddToQueue(index)
     }
 }

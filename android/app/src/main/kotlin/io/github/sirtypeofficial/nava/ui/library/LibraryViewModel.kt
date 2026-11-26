@@ -41,6 +41,7 @@ import io.github.sirtypeofficial.nava.ui.access.DevicePermissions
 import io.github.sirtypeofficial.nava.ui.access.LibraryScanner
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
@@ -332,14 +333,14 @@ class LibraryViewModel(
     }
 
     fun playNext(copyId: String) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Main) {
             if (orderedRows().none { it.copy.id.value == copyId }) return@launch
             player.playNext(CopyId(copyId))
         }
     }
 
     fun addToQueue(copyId: String) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.Main) {
             if (orderedRows().none { it.copy.id.value == copyId }) return@launch
             player.addToQueue(CopyId(copyId))
         }

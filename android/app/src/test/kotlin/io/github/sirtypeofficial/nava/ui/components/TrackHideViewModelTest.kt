@@ -24,6 +24,9 @@ class TrackHideViewModelTest {
         val viewModel = TrackHideViewModel(library, StandardTestDispatcher(testScheduler))
         try {
             viewModel.hide(copyId = "copy", mediaStoreId = 5L, label = "One")
+            assertEquals(HIDDEN_KIND_SONG, viewModel.pending.value?.kind)
+            assertEquals("ms:5", viewModel.pending.value?.key)
+            assertTrue(library.hiddenSnapshot().isEmpty())
             advanceUntilIdle()
             assertEquals(listOf("ms:5"), library.hiddenSnapshot().map { it.key })
             assertEquals(HIDDEN_KIND_SONG, viewModel.pending.value?.kind)
