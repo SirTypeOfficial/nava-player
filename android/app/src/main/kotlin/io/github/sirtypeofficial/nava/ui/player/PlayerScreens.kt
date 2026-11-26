@@ -15,7 +15,6 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -139,7 +138,6 @@ import io.github.sirtypeofficial.nava.designsystem.headerContrast
 import io.github.sirtypeofficial.nava.player.RepeatMode
 import io.github.sirtypeofficial.nava.ui.components.AlbumArt
 import io.github.sirtypeofficial.nava.ui.components.ArtworkBackdrop
-import io.github.sirtypeofficial.nava.ui.components.MotionEmphasizedMs
 import io.github.sirtypeofficial.nava.ui.components.reducedMotion
 import io.github.sirtypeofficial.nava.ui.format.formatClock
 import io.github.sirtypeofficial.nava.ui.settings.LabeledSlider
@@ -461,8 +459,9 @@ fun NowPlayingScreen(
         val accent = LocalArtworkAccent.current
         val background = MaterialTheme.colorScheme.background
         val contrast = headerContrast(accent, background, MaterialTheme.colorScheme.onSurface)
+        val motion = LocalNavaMotion.current
         val spec: AnimationSpec<Color> =
-            if (reduced) snap() else tween(MotionEmphasizedMs, easing = FastOutSlowInEasing)
+            if (reduced) snap() else tween(motion.durationMs(motion.mediumMs), easing = motion.emphasizedEasing)
         val top by animateColorAsState(targetValue = contrast.top, animationSpec = spec, label = "np-accent")
         val onTop by animateColorAsState(targetValue = contrast.onTop, animationSpec = spec, label = "np-on")
         val wash = if (accent == null) top else top.copy(alpha = 0.88f)

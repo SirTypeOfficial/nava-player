@@ -11,36 +11,51 @@ import kotlin.test.assertFalse
 
 class NavaStyleTest {
     @Test
-    fun defaultsMatchTheShippedShell() {
+    fun defaultsMatchImmersiveAudio() {
         val settings = ThemeSettings()
         assertEquals(NavaCornerScale.DEFAULT, settings.cornerScale)
         assertEquals(NavaGlassIntensity.DEFAULT, settings.glassIntensity)
+        assertEquals(0f, settings.glassIntensity)
         assertFalse(settings.reduceMotion)
+        assertEquals(NavaDesignStyle.ImmersiveAudio, settings.style)
 
-        val shapes = navaShapes(settings.cornerScale)
+        val shapes = navaShapes(settings.cornerScale, settings.style)
         assertEquals(1f, shapes.scale)
+        assertEquals(4.dp, shapes.xs)
         assertEquals(8.dp, shapes.small)
         assertEquals(12.dp, shapes.medium)
         assertEquals(16.dp, shapes.large)
+        assertEquals(24.dp, shapes.xl)
         assertEquals(NavaTokens.Radius.pill, shapes.pill)
+        assertEquals(shapes.pill, shapes.full)
 
-        val glass = navaGlass(settings.glassIntensity)
-        assertEquals(0.6f, glass.intensity)
-        assertEquals(NavaTokens.Glass.blur, glass.blur)
-        assertEquals(NavaTokens.Glass.surfaceAlpha, glass.scrimAlpha)
-        assertEquals(NavaTokens.Glass.borderAlpha, glass.borderAlpha)
-        assertEquals(NavaTokens.Glass.gradientTopAlpha, glass.gradientTopAlpha)
-        assertEquals(NavaTokens.Glass.gradientBottomAlpha, glass.gradientBottomAlpha)
+        val glass = navaGlass(settings.glassIntensity, settings.style)
+        assertEquals(0f, glass.intensity)
+        assertEquals(0.dp, glass.blur)
+        assertEquals(1f, glass.scrimAlpha)
 
-        val motion = NavaMotion()
-        assertEquals(200, motion.pressMs)
+        val recipe = navaGlass(NavaGlassIntensity.RECIPE)
+        assertEquals(0.6f, recipe.intensity)
+        assertEquals(NavaTokens.Glass.blur, recipe.blur)
+        assertEquals(NavaTokens.Glass.surfaceAlpha, recipe.scrimAlpha)
+        assertEquals(NavaTokens.Glass.borderAlpha, recipe.borderAlpha)
+        assertEquals(NavaTokens.Glass.gradientTopAlpha, recipe.gradientTopAlpha)
+        assertEquals(NavaTokens.Glass.gradientBottomAlpha, recipe.gradientBottomAlpha)
+
+        val motion = navaMotion()
+        assertEquals(150, motion.pressMs)
+        assertEquals(200, motion.shortMs)
+        assertEquals(180, motion.exitMs)
         assertEquals(280, motion.emphasizedMs)
-        assertEquals(300, motion.mediumMs)
-        assertEquals(500, motion.longMs)
+        assertEquals(280, motion.mediumMs)
+        assertEquals(400, motion.longMs)
+        assertEquals(30, motion.staggerMs)
+        assertEquals(1400, motion.skeletonMs)
+        assertEquals(4000, motion.snackbarMs)
         assertEquals(FastOutSlowInEasing, motion.emphasizedEasing)
         assertFalse(motion.reduceMotion)
         assertEquals(280, motion.durationMs(280))
-        assertEquals(0, NavaMotion(reduceMotion = true).durationMs(280))
+        assertEquals(0, navaMotion(reduceMotion = true).durationMs(280))
     }
 
     @Test
@@ -71,14 +86,15 @@ class NavaStyleTest {
     }
 
     @Test
-    fun glassUsesScrimBelowApi31AndBlurFromApi31() {
-        val below = glassLayers(30)
+    fun glassUsesTranslucentScrimBelowApi31AndBlurFromApi31() {
+        val recipe = navaGlass(NavaGlassIntensity.RECIPE)
+        val below = glassLayers(30, recipe)
         assertEquals(GlassRender.Scrim, below.render)
         assertEquals(0.dp, below.blur)
         assertEquals(NavaTokens.Glass.surfaceAlpha, below.scrimAlpha)
         assertEquals(NavaTokens.Glass.borderAlpha, below.borderAlpha)
 
-        val at31 = glassLayers(31)
+        val at31 = glassLayers(31, recipe)
         assertEquals(GlassRender.Blur, at31.render)
         assertEquals(NavaTokens.Glass.blur, at31.blur)
         assertEquals(below.scrimAlpha, at31.scrimAlpha)

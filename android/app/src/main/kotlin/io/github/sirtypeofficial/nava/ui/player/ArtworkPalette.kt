@@ -10,7 +10,8 @@ import java.util.LinkedHashMap
  * Cached per album id or artwork key, least-recently used.
  */
 internal object ArtworkPalette {
-    fun pick(vibrant: Int?, dominant: Int?, muted: Int?): Int? = vibrant ?: dominant ?: muted
+    fun pick(vibrant: Int?, dominant: Int?, muted: Int?): Int? =
+        io.github.sirtypeofficial.nava.designsystem.pickAlbumArtAccent(vibrant, dominant, muted)
 
     fun key(albumId: Long? = null, artworkKey: String? = null): String? {
         val album = albumId?.takeIf { it != 0L }

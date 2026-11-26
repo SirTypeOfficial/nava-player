@@ -10,22 +10,22 @@ import kotlin.math.roundToInt
 data class ResolvedTheme(
     val dark: Boolean,
     val amoled: Boolean,
-    val source: ThemeSource,
+    val style: NavaDesignStyle,
+    val accent: Int?,
+    val useDynamic: Boolean,
 )
 
 /**
  * One resolution for the whole app.
  * System follows [systemInDarkTheme]. Light and Dark ignore it.
- * AMOLED is dark plus black. A stored black-background flag still forces black when the
+ * AMOLED is dark plus black. A stored pure-black flag still forces black when the
  * resolved appearance is dark.
- * Device colors apply only when [dynamicColorAvailable] is true. Otherwise the remembered
- * preset is used. An unknown preset id is Nava.
+ * Wallpaper colors apply only for Material 3 when [dynamicColorAvailable] is true.
  */
 fun resolveTheme(
     settings: ThemeSettings,
     dynamicColorAvailable: Boolean,
     systemInDarkTheme: Boolean,
-    rememberedPresetId: String = ThemePreset.Nava.id,
 ): ResolvedTheme {
     val dark = when (settings.mode) {
         ThemeMode.Light -> false
@@ -33,16 +33,14 @@ fun resolveTheme(
         ThemeMode.System -> systemInDarkTheme
     }
     val black = settings.mode == ThemeMode.Amoled || (settings.amoled && dark)
-    val source = when (val selected = settings.source) {
-        is ThemeSource.Dynamic -> if (dynamicColorAvailable) {
-            ThemeSource.Dynamic
-        } else {
-            ThemeSource.Preset(ThemePreset.fromId(rememberedPresetId).id)
-        }
-        is ThemeSource.Preset -> ThemeSource.Preset(ThemePreset.fromId(selected.id).id)
-        is ThemeSource.Accent -> selected
-    }
-    return ResolvedTheme(dark = dark, amoled = black, source = source)
+    val dynamic = settings.style == NavaDesignStyle.Material3 && dynamicColorAvailable
+    return ResolvedTheme(
+        dark = dark,
+        amoled = black,
+        style = settings.style,
+        accent = settings.accent,
+        useDynamic = dynamic,
+    )
 }
 
 /**
@@ -64,14 +62,18 @@ data class WidgetPalette(
 )
 
 /** Colors and corner Glance can paint. Glass blur is not part of the widget. */
-fun widgetPalette(scheme: ColorScheme, cornerScale: Float): WidgetPalette {
-    val scale = NavaCornerScale.clamp(cornerScale)
+fun widgetPalette(
+    scheme: ColorScheme,
+    cornerScale: Float,
+    style: NavaDesignStyle = NavaDesignStyle.ImmersiveAudio,
+): WidgetPalette {
+    val shapes = navaShapes(cornerScale, style)
     return WidgetPalette(
         surface = colorToArgb(scheme.surface),
         onSurface = colorToArgb(scheme.onSurface),
         primary = colorToArgb(scheme.primary),
         secondary = colorToArgb(scheme.secondary),
-        cornerDp = 16f * scale,
+        cornerDp = shapes.large.value,
     )
 }
 

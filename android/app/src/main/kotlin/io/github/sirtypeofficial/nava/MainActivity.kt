@@ -23,14 +23,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.sirtypeofficial.nava.database.NavaDatabase
+import io.github.sirtypeofficial.nava.designsystem.NavaAnimationIntensity
 import io.github.sirtypeofficial.nava.designsystem.NavaCornerScale
+import io.github.sirtypeofficial.nava.designsystem.NavaDensity
+import io.github.sirtypeofficial.nava.designsystem.NavaDesignStyle
 import io.github.sirtypeofficial.nava.designsystem.NavaGlassIntensity
 import io.github.sirtypeofficial.nava.designsystem.NavaTheme
 import io.github.sirtypeofficial.nava.designsystem.ResolvedTheme
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
-import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSettings
-import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import io.github.sirtypeofficial.nava.designsystem.resolveTheme
 import androidx.lifecycle.lifecycleScope
 import io.github.sirtypeofficial.nava.library.PlaybackCatalog
@@ -73,11 +74,13 @@ class MainActivity : ComponentActivity() {
             }
             val mode by settingsRepository.themeMode.collectAsStateWithLifecycle(ThemeMode.Dark)
             val amoled by settingsRepository.amoled.collectAsStateWithLifecycle(false)
-            val source by settingsRepository.themeSource.collectAsStateWithLifecycle(
-                ThemeSource.Preset(ThemePreset.Nava.id),
-            )
-            val presetId by settingsRepository.themePresetId.collectAsStateWithLifecycle(ThemePreset.Nava.id)
+            val style by settingsRepository.designStyle.collectAsStateWithLifecycle(NavaDesignStyle.ImmersiveAudio)
+            val accent by settingsRepository.accentOverride.collectAsStateWithLifecycle(null)
             val corner by settingsRepository.cornerScale.collectAsStateWithLifecycle(NavaCornerScale.DEFAULT)
+            val density by settingsRepository.density.collectAsStateWithLifecycle(NavaDensity.Comfortable)
+            val intensity by settingsRepository.animationIntensity.collectAsStateWithLifecycle(
+                NavaAnimationIntensity.DEFAULT,
+            )
             val glass by settingsRepository.glassIntensity.collectAsStateWithLifecycle(NavaGlassIntensity.DEFAULT)
             val reduceMode by settingsRepository.reduceMotion.collectAsStateWithLifecycle(
                 ReduceMotionMode.FollowSystem,
@@ -88,8 +91,11 @@ class MainActivity : ComponentActivity() {
             val theme = ThemeSettings(
                 mode = mode,
                 amoled = amoled,
-                source = source,
+                style = style,
+                accent = accent,
                 cornerScale = corner,
+                density = density,
+                animationIntensity = intensity,
                 glassIntensity = glass,
                 reduceMotion = resolveReduceMotion(reduceMode, animatorScale),
             )
@@ -97,16 +103,14 @@ class MainActivity : ComponentActivity() {
                 settings = theme,
                 dynamicColorAvailable = dynamicAvailable,
                 systemInDarkTheme = isSystemInDarkTheme(),
-                rememberedPresetId = presetId,
             )
-            LaunchedEffect(resolved, corner, glass) {
+            LaunchedEffect(resolved, corner, density, intensity, glass, accent) {
                 context.requestNowPlayingWidgetRefresh()
             }
             NavaTheme(
                 settings = theme,
                 dynamicScheme = dynamicSchemeFor(resolved, dynamicAvailable),
-                dynamicColorAvailable = dynamicAvailable,
-                rememberedPresetId = presetId,
+                dynamicColorAvailable = resolved.useDynamic,
             ) {
                 if (databaseReady) {
                     NavaApp(
@@ -151,7 +155,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun dynamicSchemeFor(resolved: ResolvedTheme, available: Boolean) =
-    if (resolved.source is ThemeSource.Dynamic && available && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    if (resolved.useDynamic && available && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         platformDynamicScheme(LocalContext.current, resolved.dark)
     } else {
         null

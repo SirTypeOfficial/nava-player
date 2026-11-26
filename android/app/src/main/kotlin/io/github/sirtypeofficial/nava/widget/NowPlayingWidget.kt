@@ -58,9 +58,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import io.github.sirtypeofficial.nava.MainActivity
 import io.github.sirtypeofficial.nava.R
-import io.github.sirtypeofficial.nava.designsystem.ThemePreset
 import io.github.sirtypeofficial.nava.designsystem.ThemeSettings
-import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import io.github.sirtypeofficial.nava.designsystem.buildColorScheme
 import io.github.sirtypeofficial.nava.designsystem.resolveTheme
 import io.github.sirtypeofficial.nava.designsystem.widgetPalette
@@ -346,30 +344,32 @@ private suspend fun readWidgetTheme(context: Context): WidgetTheme {
         ThemeSettings(
             mode = repo.themeMode.first(),
             amoled = repo.amoled.first(),
-            source = repo.themeSource.first(),
+            style = repo.designStyle.first(),
+            accent = repo.accentOverride.first(),
             cornerScale = repo.cornerScale.first(),
+            density = repo.density.first(),
+            animationIntensity = repo.animationIntensity.first(),
             glassIntensity = repo.glassIntensity.first(),
         )
     }
-    val preset = repo?.themePresetId?.first() ?: ThemePreset.Nava.id
     val available = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val light = resolveTheme(settings, available, systemInDarkTheme = false, rememberedPresetId = preset)
-    val dark = resolveTheme(settings, available, systemInDarkTheme = true, rememberedPresetId = preset)
-    val lightDynamic = if (light.source is ThemeSource.Dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    val light = resolveTheme(settings, available, systemInDarkTheme = false)
+    val dark = resolveTheme(settings, available, systemInDarkTheme = true)
+    val lightDynamic = if (light.useDynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         dynamicLightColorScheme(context)
     } else {
         null
     }
-    val darkDynamic = if (dark.source is ThemeSource.Dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    val darkDynamic = if (dark.useDynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         dynamicDarkColorScheme(context)
     } else {
         null
     }
-    val lightScheme = buildColorScheme(light.source, light.dark, light.amoled, lightDynamic)
-    val darkScheme = buildColorScheme(dark.source, dark.dark, dark.amoled, darkDynamic)
+    val lightScheme = buildColorScheme(light.style, light.dark, light.amoled, light.accent, lightDynamic)
+    val darkScheme = buildColorScheme(dark.style, dark.dark, dark.amoled, dark.accent, darkDynamic)
     return WidgetTheme(
         light = lightScheme,
         dark = darkScheme,
-        corner = widgetPalette(darkScheme, settings.cornerScale).cornerDp.dp,
+        corner = widgetPalette(darkScheme, settings.cornerScale, dark.style).cornerDp.dp,
     )
 }

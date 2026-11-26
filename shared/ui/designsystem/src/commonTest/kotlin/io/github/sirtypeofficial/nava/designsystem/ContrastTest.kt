@@ -13,7 +13,7 @@ class ContrastTest {
     @Test
     fun builtInThemesMeetWcagAa() {
         val schemes = builtInSchemes()
-        assertEquals(ThemePreset.entries.size * 3 + ThemeAccentSwatches.size * 3, schemes.size)
+        assertEquals(NavaDesignStyle.entries.size * 3, schemes.size)
         val failures = schemes.flatMap { (name, scheme) ->
             textAndIconPairs(scheme).mapNotNull { pair ->
                 val ratio = contrastRatio(pair.foreground, pair.background)
@@ -28,16 +28,16 @@ class ContrastTest {
     }
 
     @Test
-    fun navaDarkMeetsWcagAa() {
-        val scheme = buildColorScheme(ThemeSource.Preset(ThemePreset.Nava.id), dark = true, amoled = false)
+    fun immersiveDarkAndLightMeetWcagAa() {
+        val scheme = buildColorScheme(NavaDesignStyle.ImmersiveAudio, dark = true, amoled = false)
         val failures = textAndIconPairs(scheme).mapNotNull { pair ->
             val ratio = contrastRatio(pair.foreground, pair.background)
             if (ratio + 0.001 < pair.minimum) "${pair.label} $ratio" else null
         }
-        assertEquals(Color(0xFF121212), scheme.background)
-        assertEquals(Color(0xFF1DB954), scheme.primary)
+        assertEquals(NavaPalette.background, scheme.background)
+        assertEquals(NavaPalette.primary, scheme.primary)
         assertTrue(failures.isEmpty(), failures.joinToString("\n"))
-        val light = buildColorScheme(ThemeSource.Preset(ThemePreset.Nava.id), dark = false, amoled = false)
+        val light = buildColorScheme(NavaDesignStyle.ImmersiveAudio, dark = false, amoled = false)
         val lightFailures = textAndIconPairs(light).mapNotNull { pair ->
             val ratio = contrastRatio(pair.foreground, pair.background)
             if (ratio + 0.001 < pair.minimum) "light ${pair.label} $ratio" else null
@@ -50,7 +50,7 @@ class ContrastTest {
         val samples = listOf(
             Color(0xFFFFEB3B),
             Color(0xFFE53935),
-            Color(0xFF1DB954),
+            NavaPalette.primary,
             Color(0xFFFFFFFF),
             Color(0xFF000000),
             Color(0xFF808080),
@@ -58,8 +58,8 @@ class ContrastTest {
             Color(0xFF4A148C),
         )
         val themes = listOf(
-            Color(0xFF121212) to Color(0xFFF2F2F2),
-            Color(0xFFF6F6F6) to Color(0xFF121212),
+            NavaPalette.surface to NavaPalette.textPrimary,
+            NavaPalette.lightSurface to NavaPalette.lightText,
         )
         val failures = samples.flatMap { accent ->
             themes.mapNotNull { (surface, onSurface) ->
@@ -74,10 +74,10 @@ class ContrastTest {
             }
         }
         assertTrue(failures.isEmpty(), failures.joinToString("\n"))
-        val plain = headerContrast(null, Color(0xFF121212), Color(0xFFF2F2F2))
-        assertEquals(Color(0xFF121212), plain.top)
+        val plain = headerContrast(null, NavaPalette.elevated, NavaPalette.textPrimary)
+        assertEquals(NavaPalette.elevated, plain.top)
         assertTrue(contrastRatio(plain.onTop, plain.top) + 0.001 >= 4.5)
-        val kept = headerContrast(Color(0xFFFFEB3B), Color(0xFFF6F6F6), Color(0xFF121212))
+        val kept = headerContrast(Color(0xFFFFEB3B), NavaPalette.lightSurface, NavaPalette.lightText)
         assertTrue(kept.top.red > 0.9f && kept.top.green > 0.8f)
     }
 }
@@ -92,12 +92,13 @@ private data class ContrastPair(
 private fun textAndIconPairs(scheme: ColorScheme): List<ContrastPair> = listOf(
     ContrastPair("onBackground/background", scheme.onBackground, scheme.background, 4.5),
     ContrastPair("onSurface/surface", scheme.onSurface, scheme.surface, 4.5),
+    ContrastPair("onSurface/elevated", scheme.onSurface, scheme.surfaceContainerHigh, 4.5),
     ContrastPair("onSurfaceVariant/surface", scheme.onSurfaceVariant, scheme.surface, 4.5),
+    ContrastPair("onSurfaceVariant/elevated", scheme.onSurfaceVariant, scheme.surfaceContainerHigh, 4.5),
     ContrastPair("onPrimary/primary", scheme.onPrimary, scheme.primary, 4.5),
-    ContrastPair("primary/surface", scheme.primary, scheme.surface, 3.0),
-    ContrastPair("onSecondaryContainer/secondaryContainer", scheme.onSecondaryContainer, scheme.secondaryContainer, 4.5),
+    ContrastPair("onSecondary/secondary", scheme.onSecondary, scheme.secondary, 4.5),
+    ContrastPair("onTertiary/tertiary", scheme.onTertiary, scheme.tertiary, 4.5),
     ContrastPair("onError/error", scheme.onError, scheme.error, 4.5),
-    ContrastPair("error/surface", scheme.error, scheme.surface, 3.0),
     ContrastPair("onErrorContainer/errorContainer", scheme.onErrorContainer, scheme.errorContainer, 4.5),
+    ContrastPair("onPrimaryContainer/primaryContainer", scheme.onPrimaryContainer, scheme.primaryContainer, 4.5),
 )
-

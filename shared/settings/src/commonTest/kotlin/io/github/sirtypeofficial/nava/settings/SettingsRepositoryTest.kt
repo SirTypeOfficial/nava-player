@@ -7,10 +7,12 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import io.github.sirtypeofficial.nava.designsystem.NavaAnimationIntensity
+import io.github.sirtypeofficial.nava.designsystem.NavaDensity
+import io.github.sirtypeofficial.nava.designsystem.NavaDesignStyle
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
-import io.github.sirtypeofficial.nava.designsystem.ThemePreset
-import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -82,28 +84,32 @@ class SettingsRepositoryTest {
         assertEquals(ThemeMode.System, repository.themeMode.first())
         repository.setThemeMode(ThemeMode.Dark)
         assertEquals(false, repository.amoled.first())
-        assertEquals(ThemeSource.Preset(ThemePreset.Nava.id), repository.themeSource.first())
-        assertEquals(ThemePreset.Nava.id, repository.themePresetId.first())
+        assertEquals(NavaDesignStyle.ImmersiveAudio, repository.designStyle.first())
+        assertEquals(null, repository.accentOverride.first())
+        assertEquals(NavaDensity.Comfortable, repository.density.first())
+        assertEquals(NavaAnimationIntensity.DEFAULT, repository.animationIntensity.first())
         assertEquals(true, repository.artworkColors.first())
 
         repository.setThemeMode(ThemeMode.Dark)
         repository.setAmoled(true)
-        repository.setThemeSource(ThemeSource.Preset(ThemePreset.Ocean.id))
+        repository.setDesignStyle(NavaDesignStyle.Fluent2)
+        repository.setDensity(NavaDensity.Spacious)
+        repository.setAnimationIntensity(NavaAnimationIntensity.EXPRESSIVE)
         repository.setArtworkColors(true)
         assertEquals(ThemeMode.Dark, repository.themeMode.first())
         assertEquals(true, repository.amoled.first())
-        assertEquals(ThemeSource.Preset(ThemePreset.Ocean.id), repository.themeSource.first())
-        assertEquals(ThemePreset.Ocean.id, repository.themePresetId.first())
+        assertEquals(NavaDesignStyle.Fluent2, repository.designStyle.first())
+        assertEquals(NavaDesignStyle.Fluent2.defaultGlass, repository.glassIntensity.first())
+        assertEquals(NavaDensity.Spacious, repository.density.first())
+        assertEquals(NavaAnimationIntensity.EXPRESSIVE, repository.animationIntensity.first())
         assertEquals(true, repository.artworkColors.first())
 
-        repository.setThemeSource(ThemeSource.Dynamic)
-        assertEquals(ThemeSource.Dynamic, repository.themeSource.first())
-        assertEquals(ThemePreset.Ocean.id, repository.themePresetId.first())
-
         val accent = 0xFF6750A4.toInt()
-        repository.setThemeSource(ThemeSource.Accent(accent))
-        assertEquals(ThemeSource.Accent(accent), repository.themeSource.first())
-        assertEquals(ThemePreset.Ocean.id, repository.themePresetId.first())
+        repository.setAccentOverride(accent)
+        assertEquals(accent, repository.accentOverride.first())
+        assertEquals(NavaDesignStyle.Fluent2, repository.designStyle.first())
+        repository.setAccentOverride(null)
+        assertEquals(null, repository.accentOverride.first())
 
         repository.setThemeMode(ThemeMode.Light)
         repository.setAmoled(false)
@@ -117,7 +123,7 @@ class SettingsRepositoryTest {
     fun themeCornerGlassAndAmoledRoundTrip() = runTest {
         val repository = DataStoreSettingsRepository(InMemoryPreferencesStore())
         assertEquals(1f, repository.cornerScale.first())
-        assertEquals(0.6f, repository.glassIntensity.first())
+        assertEquals(0f, repository.glassIntensity.first())
         repository.setCornerScale(1.5f)
         repository.setGlassIntensity(0f)
         repository.setThemeMode(ThemeMode.Amoled)
@@ -138,6 +144,23 @@ class SettingsRepositoryTest {
             }
         }
         assertEquals(ThemeMode.Amoled, DataStoreSettingsRepository(stored).themeMode.first())
+
+        val legacy = InMemoryPreferencesStore()
+        legacy.updateData { prefs ->
+            prefs.toMutablePreferences().apply {
+                this[stringPreferencesKey("theme_source")] = "dynamic"
+            }
+        }
+        assertEquals(NavaDesignStyle.Material3, DataStoreSettingsRepository(legacy).designStyle.first())
+        val legacyAccent = InMemoryPreferencesStore()
+        legacyAccent.updateData { prefs ->
+            prefs.toMutablePreferences().apply {
+                this[stringPreferencesKey("theme_source")] = "accent"
+                this[intPreferencesKey("theme_accent")] = 0xFF20C978.toInt()
+            }
+        }
+        assertEquals(0xFF20C978.toInt(), DataStoreSettingsRepository(legacyAccent).accentOverride.first())
+        assertEquals(NavaDesignStyle.ImmersiveAudio, DataStoreSettingsRepository(legacyAccent).designStyle.first())
     }
 
     @Test

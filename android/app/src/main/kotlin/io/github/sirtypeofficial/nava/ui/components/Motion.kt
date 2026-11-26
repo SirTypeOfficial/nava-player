@@ -8,7 +8,7 @@ import android.provider.Settings
 import androidx.compose.runtime.Composable
 import io.github.sirtypeofficial.nava.designsystem.LocalNavaMotion
 
-const val MotionPressMs = 200
+const val MotionPressMs = 150
 const val MotionEmphasizedMs = 280
 
 /**

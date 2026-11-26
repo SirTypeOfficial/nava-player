@@ -46,9 +46,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.sirtypeofficial.nava.R
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaMotion
 import io.github.sirtypeofficial.nava.designsystem.NavaRadius
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
-import io.github.sirtypeofficial.nava.ui.components.MotionPressMs
 import io.github.sirtypeofficial.nava.ui.library.PinnedFolderStrip
 import io.github.sirtypeofficial.nava.ui.library.creditLabel
 import io.github.sirtypeofficial.nava.ui.library.toCard
@@ -471,17 +471,20 @@ private fun Modifier.pressScale(
     onLongClick: (() -> Unit)? = null,
     clipShape: Shape = shape,
 ): Modifier {
+    val motion = LocalNavaMotion.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val pressMs = motion.durationMs(motion.pressMs)
     val scale = animateFloatAsState(
-        targetValue = if (reduced || !pressed) 1f else 0.96f,
-        animationSpec = if (reduced) snap() else tween(durationMillis = MotionPressMs),
+        targetValue = if (reduced || !pressed) 1f else motion.pressScale,
+        animationSpec = if (reduced || pressMs == 0) snap() else tween(durationMillis = pressMs),
         label = "home-press",
     )
     return this
         .graphicsLayer {
             scaleX = scale.value
             scaleY = scale.value
+            alpha = if (!reduced && pressed) motion.pressOpacity else 1f
         }
         .clip(clipShape)
         .semantics(mergeDescendants = true) {

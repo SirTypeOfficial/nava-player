@@ -41,8 +41,10 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.sirtypeofficial.nava.R
+import io.github.sirtypeofficial.nava.designsystem.HeaderVariant
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaTokens
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
-import io.github.sirtypeofficial.nava.designsystem.headerContrast
+import io.github.sirtypeofficial.nava.designsystem.albumArtPalette
 
 @Composable
 fun detailTitleVisible(listState: LazyListState, listShowing: Boolean): Boolean {
@@ -93,10 +95,20 @@ fun AccentHeader(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val tokens = LocalNavaTokens.current
     val background = MaterialTheme.colorScheme.background
-    val pair = headerContrast(accent, background, MaterialTheme.colorScheme.onSurface)
-    val top = if (accent == null) pair.top else pair.top.copy(alpha = 0.88f)
-    CompositionLocalProvider(LocalContentColor provides pair.onTop) {
+    val flat = tokens.variants.header == HeaderVariant.Flat
+    val palette = albumArtPalette(
+        sampled = accent,
+        enabled = accent != null && !flat,
+        surface = background,
+        elevated = tokens.colors.elevated,
+        onSurface = tokens.colors.textPrimary,
+        blurFraction = 0f,
+        sdkInt = 1,
+    )
+    val top = if (palette.accent == null) palette.headerTop else palette.headerTop.copy(alpha = 0.88f)
+    CompositionLocalProvider(LocalContentColor provides palette.headerOn) {
         Column(
             modifier = modifier
                 .fillMaxWidth()

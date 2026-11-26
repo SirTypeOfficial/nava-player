@@ -6,10 +6,12 @@ package io.github.sirtypeofficial.nava.ui.settings
 import android.app.Application
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
+import io.github.sirtypeofficial.nava.designsystem.NavaDesignStyle
 import io.github.sirtypeofficial.nava.designsystem.NavaTheme
 import org.junit.Rule
 import org.junit.Test
@@ -30,33 +32,36 @@ class ThemeSwatchTest {
                 ThemeAccentSwatchesRow(selected = null, onSelect = {})
             }
         }
+        compose.onNodeWithText("Style color").assertIsDisplayed()
         compose.onNodeWithContentDescription("Accent 1, Ink").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Accent 10, Slate").performScrollTo().assertIsDisplayed()
     }
 
     @Test
-    fun paletteSwatchesAnnounceNameAndNumber() {
+    fun styleChipsAnnounceNameAndNumber() {
         compose.setContent {
             NavaTheme {
-                ThemePaletteRow(selectedId = null, onSelect = {})
+                ThemeStyleRow(selected = NavaDesignStyle.ImmersiveAudio, onSelect = {})
             }
         }
-        compose.onNodeWithContentDescription("Nava, 1", substring = true).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithContentDescription("Lavender, 7", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Immersive Audio, 1", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Retro, 9", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test
-    fun themeSectionShowsPreviewAndHidesDeviceColorsBelowAndroid12() {
+    fun themeSectionShowsPreviewAndPersonalization() {
         compose.setContent {
             NavaTheme {
                 ThemeSettingsBody(
                     state = SettingsUiState(),
-                    dynamicColorAvailable = false,
                     onMode = {},
-                    onSource = {},
+                    onStyle = {},
+                    onAccent = {},
                     onArtwork = {},
                     onBlur = {},
                     onCorner = {},
+                    onDensity = {},
+                    onIntensity = {},
                     onGlass = {},
                     onMotion = {},
                 )
@@ -64,9 +69,12 @@ class ThemeSwatchTest {
         }
         compose.onNodeWithTag("theme-preview").assertIsDisplayed()
         compose.onNodeWithText("Preview").assertIsDisplayed()
-        compose.onNodeWithText("Compact").assertIsDisplayed()
+        compose.onAllNodesWithText("Compact")[0].assertIsDisplayed()
         compose.onNodeWithText("Glass intensity").assertIsDisplayed()
         compose.onNodeWithText("Black").assertIsDisplayed()
+        compose.onNodeWithText("Immersive Audio").assertIsDisplayed()
+        compose.onNodeWithText("Density").assertIsDisplayed()
+        compose.onNodeWithText("Animation").assertIsDisplayed()
         compose.onNodeWithText("Device colors").assertDoesNotExist()
     }
 }

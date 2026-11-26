@@ -12,12 +12,12 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import io.github.sirtypeofficial.nava.designsystem.NavaAnimationIntensity
 import io.github.sirtypeofficial.nava.designsystem.NavaCornerScale
+import io.github.sirtypeofficial.nava.designsystem.NavaDensity
+import io.github.sirtypeofficial.nava.designsystem.NavaDesignStyle
 import io.github.sirtypeofficial.nava.designsystem.NavaGlassIntensity
-import io.github.sirtypeofficial.nava.designsystem.ThemeAccentSwatches
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
-import io.github.sirtypeofficial.nava.designsystem.ThemePreset
-import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -32,9 +32,19 @@ interface SettingsRepository {
     val amoled: Flow<Boolean>
     suspend fun setAmoled(enabled: Boolean)
 
-    val themeSource: Flow<ThemeSource>
-    val themePresetId: Flow<String>
-    suspend fun setThemeSource(source: ThemeSource)
+    val designStyle: Flow<NavaDesignStyle>
+    suspend fun setDesignStyle(style: NavaDesignStyle)
+
+    /** Null keeps the style primary. */
+    val accentOverride: Flow<Int?>
+    suspend fun setAccentOverride(argb: Int?)
+
+    val density: Flow<NavaDensity>
+    suspend fun setDensity(density: NavaDensity)
+
+    /** One of 0, 0.6, 1, or 1.25. */
+    val animationIntensity: Flow<Float>
+    suspend fun setAnimationIntensity(intensity: Float)
 
     val artworkColors: Flow<Boolean>
     suspend fun setArtworkColors(enabled: Boolean)
@@ -50,7 +60,7 @@ interface SettingsRepository {
     val cornerScale: Flow<Float>
     suspend fun setCornerScale(scale: Float)
 
-    /** 0..1. Default 0.6. */
+    /** 0..1. Default 0, which is no glass. */
     val glassIntensity: Flow<Float>
     suspend fun setGlassIntensity(amount: Float)
 
@@ -226,24 +236,40 @@ class DataStoreSettingsRepository(
         store.edit { prefs -> prefs[AMOLED] = enabled }
     }
 
-    override val themeSource: Flow<ThemeSource> = store.data.map { prefs -> prefs.toThemeSource() }
+    override val designStyle: Flow<NavaDesignStyle> = store.data.map { prefs -> prefs.designStyle() }
 
-    override val themePresetId: Flow<String> = store.data.map { prefs -> prefs[THEME_PRESET] ?: ThemePreset.Nava.id }
-
-    override suspend fun setThemeSource(source: ThemeSource) {
+    override suspend fun setDesignStyle(style: NavaDesignStyle) {
         store.edit { prefs ->
-            when (source) {
-                ThemeSource.Dynamic -> prefs[THEME_SOURCE] = SOURCE_DYNAMIC
-                is ThemeSource.Preset -> {
-                    prefs[THEME_SOURCE] = SOURCE_PRESET
-                    prefs[THEME_PRESET] = source.id
-                }
-                is ThemeSource.Accent -> {
-                    prefs[THEME_SOURCE] = SOURCE_ACCENT
-                    prefs[THEME_ACCENT] = source.argb
-                }
+            prefs[THEME_STYLE] = style.id
+            prefs[GLASS_INTENSITY] = style.defaultGlass
+        }
+    }
+
+    override val accentOverride: Flow<Int?> = store.data.map { prefs -> prefs.accentOverride() }
+
+    override suspend fun setAccentOverride(argb: Int?) {
+        store.edit { prefs ->
+            if (argb == null) {
+                prefs[ACCENT_ON] = false
+                prefs.remove(THEME_ACCENT)
+            } else {
+                prefs[ACCENT_ON] = true
+                prefs[THEME_ACCENT] = argb
             }
         }
+    }
+
+    override val density: Flow<NavaDensity> = store.data.map { prefs -> NavaDensity.fromId(prefs[DENSITY]) }
+
+    override suspend fun setDensity(density: NavaDensity) {
+        store.edit { prefs -> prefs[DENSITY] = density.id }
+    }
+
+    override val animationIntensity: Flow<Float> =
+        store.data.map { prefs -> animationIntensityOf(prefs[ANIMATION_INTENSITY]) }
+
+    override suspend fun setAnimationIntensity(intensity: Float) {
+        store.edit { prefs -> prefs[ANIMATION_INTENSITY] = NavaAnimationIntensity.nearest(intensity) }
     }
 
     // Absence means on, including an install that never stored the switch.
@@ -496,19 +522,17 @@ class DataStoreSettingsRepository(
         }
     }
 
-    private companion object {
-        const val SOURCE_PRESET = "preset"
-        const val SOURCE_DYNAMIC = "dynamic"
-        const val SOURCE_ACCENT = "accent"
-    }
 }
 
 private val HIDE_DUPLICATES = booleanPreferencesKey("hide_duplicates")
 private val THEME_MODE = stringPreferencesKey("theme_mode")
 private val AMOLED = booleanPreferencesKey("amoled")
 private val THEME_SOURCE = stringPreferencesKey("theme_source")
-private val THEME_PRESET = stringPreferencesKey("theme_preset")
+private val THEME_STYLE = stringPreferencesKey("theme_style")
 private val THEME_ACCENT = intPreferencesKey("theme_accent")
+private val ACCENT_ON = booleanPreferencesKey("accent_override")
+private val DENSITY = stringPreferencesKey("density")
+private val ANIMATION_INTENSITY = floatPreferencesKey("animation_intensity")
 private val ARTWORK_COLORS = booleanPreferencesKey("artwork_colors")
 private val ARTWORK_BLUR = floatPreferencesKey("artwork_blur")
 private val REDUCE_MOTION = stringPreferencesKey("reduce_motion")
@@ -647,11 +671,17 @@ private fun Preferences.toLibraryScan(): LibraryScanFilter = LibraryScanFilter(
     excludeFolders = this[EXCLUDE_FOLDERS].orEmpty(),
 )
 
-private fun Preferences.toThemeSource(): ThemeSource {
-    val preset = this[THEME_PRESET] ?: ThemePreset.Nava.id
-    return when (this[THEME_SOURCE]) {
-        "dynamic" -> ThemeSource.Dynamic
-        "accent" -> ThemeSource.Accent(this[THEME_ACCENT] ?: ThemeAccentSwatches.first())
-        else -> ThemeSource.Preset(preset)
-    }
+private fun animationIntensityOf(value: Float?): Float = NavaAnimationIntensity.nearest(value ?: NavaAnimationIntensity.DEFAULT)
+
+private fun Preferences.designStyle(): NavaDesignStyle {
+    val stored = this[THEME_STYLE]
+    if (stored != null) return NavaDesignStyle.fromId(stored)
+    return if (this[THEME_SOURCE] == "dynamic") NavaDesignStyle.Material3 else NavaDesignStyle.ImmersiveAudio
+}
+
+private fun Preferences.accentOverride(): Int? {
+    if (this[ACCENT_ON] == false) return null
+    if (this[ACCENT_ON] == true) return this[THEME_ACCENT]
+    if (this[THEME_STYLE] == null && this[THEME_SOURCE] == "accent") return this[THEME_ACCENT]
+    return null
 }

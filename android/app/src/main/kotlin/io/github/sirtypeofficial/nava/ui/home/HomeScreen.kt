@@ -92,7 +92,7 @@ import io.github.sirtypeofficial.nava.ui.access.audioAccess
 import io.github.sirtypeofficial.nava.ui.access.audioPermission
 import io.github.sirtypeofficial.nava.ui.access.findActivity
 import io.github.sirtypeofficial.nava.ui.components.HomeSkeleton
-import io.github.sirtypeofficial.nava.ui.components.MotionEmphasizedMs
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaMotion
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.components.reducedMotion
@@ -476,17 +476,19 @@ private fun TelegramMusicCard(onOpen: () -> Unit, onDismiss: () -> Unit) {
 
 @Composable
 private fun ShelfEnter(index: Int, reduced: Boolean, content: @Composable () -> Unit) {
+    val motion = LocalNavaMotion.current
     var shown by remember { mutableStateOf(reduced) }
     LaunchedEffect(reduced) {
         if (reduced) {
             shown = true
         } else if (!shown) {
-            delay(index * 40L)
+            delay(index.coerceAtMost(7) * motion.durationMs(motion.staggerMs).toLong())
             shown = true
         }
     }
-    val enter = fadeIn(tween(if (reduced) 0 else MotionEmphasizedMs)) +
-        slideInVertically(tween(if (reduced) 0 else MotionEmphasizedMs)) { it / 5 }
+    val enterMs = motion.durationMs(motion.mediumMs)
+    val enter = fadeIn(tween(enterMs)) +
+        slideInVertically(tween(enterMs)) { it / 5 }
     AnimatedVisibility(visible = shown, enter = enter) {
         content()
     }

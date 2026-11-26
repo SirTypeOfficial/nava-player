@@ -39,8 +39,9 @@ import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.designsystem.NavaCornerScale
 import io.github.sirtypeofficial.nava.designsystem.NavaGlassIntensity
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
-import io.github.sirtypeofficial.nava.designsystem.ThemePreset
-import io.github.sirtypeofficial.nava.designsystem.ThemeSource
+import io.github.sirtypeofficial.nava.designsystem.NavaAnimationIntensity
+import io.github.sirtypeofficial.nava.designsystem.NavaDensity
+import io.github.sirtypeofficial.nava.designsystem.NavaDesignStyle
 import io.github.sirtypeofficial.nava.settings.FolderSort
 import io.github.sirtypeofficial.nava.settings.AudioSettings
 import io.github.sirtypeofficial.nava.settings.EqualizerCatalog
@@ -96,8 +97,10 @@ internal class FakeSettings(initial: Boolean = true) : SettingsRepository {
     private val values = MutableStateFlow(initial)
     private val mode = MutableStateFlow(ThemeMode.Dark)
     private val amoledValues = MutableStateFlow(false)
-    private val source = MutableStateFlow<ThemeSource>(ThemeSource.Preset(ThemePreset.Nava.id))
-    private val preset = MutableStateFlow(ThemePreset.Nava.id)
+    private val style = MutableStateFlow(NavaDesignStyle.ImmersiveAudio)
+    private val accent = MutableStateFlow<Int?>(null)
+    private val densityValues = MutableStateFlow(NavaDensity.Comfortable)
+    private val intensity = MutableStateFlow(NavaAnimationIntensity.DEFAULT)
     private val artwork = MutableStateFlow(true)
     private val blur = MutableStateFlow(0.6f)
     private val motion = MutableStateFlow(ReduceMotionMode.FollowSystem)
@@ -117,11 +120,25 @@ internal class FakeSettings(initial: Boolean = true) : SettingsRepository {
         amoledValues.value = enabled
     }
 
-    override val themeSource: Flow<ThemeSource> = source
-    override val themePresetId: Flow<String> = preset
-    override suspend fun setThemeSource(value: ThemeSource) {
-        source.value = value
-        if (value is ThemeSource.Preset) preset.value = value.id
+    override val designStyle: Flow<NavaDesignStyle> = style
+    override suspend fun setDesignStyle(value: NavaDesignStyle) {
+        style.value = value
+        glass.value = value.defaultGlass
+    }
+
+    override val accentOverride: Flow<Int?> = accent
+    override suspend fun setAccentOverride(argb: Int?) {
+        accent.value = argb
+    }
+
+    override val density: Flow<NavaDensity> = densityValues
+    override suspend fun setDensity(value: NavaDensity) {
+        densityValues.value = value
+    }
+
+    override val animationIntensity: Flow<Float> = intensity
+    override suspend fun setAnimationIntensity(value: Float) {
+        intensity.value = NavaAnimationIntensity.nearest(value)
     }
 
     override val artworkColors: Flow<Boolean> = artwork
