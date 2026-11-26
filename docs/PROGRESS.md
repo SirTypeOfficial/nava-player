@@ -758,6 +758,13 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - ABI: `-Pnava.abiSplits=true` builds arm64-v8a, armeabi-v7a, x86_64, x86, and a universal APK for each flavor. Every split keeps versionCode 14. `libtdjni.so` exists only under `jniLibs/arm64-v8a`. Telegram features need the arm64-v8a or universal build. Other ABI APKs still play local music.
 - Tests: `TdlibNativeLoadTest` (5 tests, 0 failures). `.\gradlew.bat check --no-daemon --console=plain` passed on 2026-11-26 (BUILD SUCCESSFUL in 3m 50s; today's test-results XML is 1108 tests, 0 failures, 0 skipped). `assembleGmsDebug` passed in 1m 13s (`app-gms-debug.apk`, versionCode 14). `assembleFossDebug -Pnava.abiSplits=true` passed in 1m 11s and wrote `nava-foss-{arm64-v8a,armeabi-v7a,x86_64,x86,universal}-debug.apk`, each versionCode 14. `libtdjni.so` is only in the arm64-v8a slice and in the universal APK under `lib/arm64-v8a`.
 
+### 2026-11-26 — 0.9.0 T9 cleanup and performance
+- Status: done on `rel/0.9.0`. Cold start and scroll jank are for the operator; this run measured APK size only.
+- Behavior: 19 unused strings removed in English and Persian. List covers no longer use a subcomposition. Decode size follows the view and stops at 512 px. The debug log file is not read on the main thread during `Application.onCreate`. R8 keep rules were already limited to TDLib JNI and the Shizuku binder names. No library dependency was unused.
+- Files: `strings.xml`, `values-fa/strings.xml`, `SongArtwork.kt`, `Rows.kt`, `DebugLog.kt`, `NavaApplication.kt`, `SortListRoutes.kt`, `docs/perf-0.9.0.md`.
+- Tests: `ArtworkDecodeTest`, `DebugLogStartupTest`. Existing `ArtworkBudgetTest`, `DebugLogTest`, and `StringParityTest` stay as they were.
+- Open: emulator cold start and scroll jank. Universal gms release APK: 30,163,621 bytes before this task, 30,157,009 after. See `docs/perf-0.9.0.md`.
+
 ### 2026-11-26 — 0.9.0 T8 search overlay
 - Status: done on `rel/0.9.0`.
 - Behavior: Search is a focused field. Browse tiles and picked songs are not shown. Enter stores the query; suggestions are that history, with remove and clear. Results wait 200 ms and run off the main thread. The folded index is built once per library change. Playing a result still records Recently picked for the Library row.

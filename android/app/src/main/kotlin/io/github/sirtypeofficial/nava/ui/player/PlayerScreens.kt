@@ -667,6 +667,7 @@ private fun NowPlayingLayout(
                 albumId = state.mediaStoreAlbumId,
                 mediaStoreId = state.mediaStoreId,
                 corner = shapes.large,
+                target = art,
                 modifier = Modifier
                     .size(art)
                     .align(Alignment.CenterHorizontally)

@@ -359,9 +359,15 @@ private fun PinnedFolderCard(
 private fun PinCollage(albumIds: List<Long>, modifier: Modifier, description: String) {
     val covers = albumIds.take(4)
     val shape = RoundedCornerShape(LocalNavaShapes.current.small)
+    val edge = LocalNavaTokens.current.home.rowMin
     when {
         covers.isEmpty() -> ArtworkPlaceholder(modifier.clip(shape), contentDescription = description)
-        covers.size == 1 -> AlbumArt(albumId = covers[0], modifier = modifier, contentDescription = description)
+        covers.size == 1 -> AlbumArt(
+            albumId = covers[0],
+            modifier = modifier,
+            contentDescription = description,
+            target = edge,
+        )
         else -> Column(modifier.clip(shape)) {
             for (row in 0..1) {
                 Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -371,7 +377,7 @@ private fun PinCollage(albumIds: List<Long>, modifier: Modifier, description: St
                         if (album == null) {
                             ArtworkPlaceholder(cell, corner = 0.dp)
                         } else {
-                            AlbumArt(albumId = album, modifier = cell, corner = 0.dp)
+                            AlbumArt(albumId = album, modifier = cell, corner = 0.dp, target = edge / 2)
                         }
                     }
                 }

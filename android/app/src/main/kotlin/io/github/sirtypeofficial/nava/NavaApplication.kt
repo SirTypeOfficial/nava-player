@@ -75,7 +75,10 @@ class NavaApplication : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
-        val debugLog = DebugLog(File(filesDir, "debug-log.txt"))
+        val debugLog = DebugLog(
+            File(applicationInfo.dataDir, "files/debug-log.txt"),
+            loadOnCaller = false,
+        )
         installDebugLog(debugLog)
         val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         if (debuggable) {

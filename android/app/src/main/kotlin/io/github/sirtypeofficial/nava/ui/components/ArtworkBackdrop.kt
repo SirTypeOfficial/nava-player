@@ -68,6 +68,7 @@ internal fun ArtworkBlurPlate(
             albumId = albumId,
             contentDescription = null,
             corner = 0.dp,
+            target = screenArtworkTarget(),
             modifier = Modifier.matchParentSize().then(blur),
         )
         Box(Modifier.matchParentSize().background(scrim))

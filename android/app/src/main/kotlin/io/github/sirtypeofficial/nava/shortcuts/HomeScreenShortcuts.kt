@@ -96,7 +96,10 @@ class HomeScreenShortcuts(private val context: Context) {
 
     private fun iconFor(albumIds: List<Long>): IconCompat? {
         val tiles = albumIds.mapNotNull { albumId ->
-            SongArtworkFetcher(SongArtwork(mediaStoreId = null, albumId = albumId), context).load()
+            SongArtworkFetcher(
+                SongArtwork(mediaStoreId = null, albumId = albumId, edgePx = COLLAGE_PX),
+                context,
+            ).load()
         }
         if (tiles.isEmpty()) return null
         return IconCompat.createWithAdaptiveBitmap(collageBitmap(tiles, COLLAGE_PX))

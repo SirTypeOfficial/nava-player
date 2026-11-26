@@ -211,6 +211,7 @@ private fun TrackCard(
                 corner = artCorner,
                 mediaStoreId = item.mediaStoreId,
                 contentDescription = null,
+                target = home.rowArt,
             )
             Column(
                 Modifier
@@ -244,6 +245,7 @@ private fun TrackCard(
                 corner = artCorner,
                 mediaStoreId = item.mediaStoreId,
                 contentDescription = null,
+                target = home.card,
             )
             Text(
                 text = isolate(title),
@@ -282,6 +284,7 @@ private fun ArtCard(
             Modifier.size(home.card).pressScale(reduced, description, onClick),
             corner = LocalNavaShapes.current.small,
             contentDescription = null,
+            target = home.card,
         )
         Text(
             text = isolate(title),
@@ -366,6 +369,7 @@ private fun ContinueCard(item: HomeItem.Resume, reduced: Boolean, onPlay: () -> 
             contentDescription = null,
             corner = tokens.shapes.small,
             mediaStoreId = item.mediaStoreId,
+            target = tokens.home.rowArt,
         )
         Column(Modifier.weight(1f)) {
             Text(

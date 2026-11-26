@@ -20,13 +20,22 @@ class DebugLog(
     private val cap: Int = DEFAULT_CAP,
     private val clock: () -> Long = System::currentTimeMillis,
     private val zone: TimeZone = TimeZone.getDefault(),
+    loadOnCaller: Boolean = true,
 ) {
     data class Entry(val level: Char, val atMs: Long, val code: String, val message: String, val count: Int)
 
     private val entries = ArrayDeque<Entry>()
+    private var loaded = false
 
     init {
-        load()
+        if (file == null || loadOnCaller) {
+            load()
+            loaded = true
+        } else {
+            Thread({
+                synchronized(this@DebugLog) { ensureLoaded() }
+            }, "nava-debug-log").apply { isDaemon = true }.start()
+        }
     }
 
     @Synchronized
@@ -44,7 +53,10 @@ class DebugLog(
     }
 
     @Synchronized
-    fun lines(): List<String> = entries.map(::format)
+    fun lines(): List<String> {
+        ensureLoaded()
+        return entries.map(::format)
+    }
 
     /** Everything as one block for the Copy button. */
     @Synchronized
@@ -52,11 +64,20 @@ class DebugLog(
 
     @Synchronized
     fun clear() {
+        ensureLoaded()
         entries.clear()
         save()
     }
 
+    /** Caller must already hold the instance lock. */
+    private fun ensureLoaded() {
+        if (loaded) return
+        load()
+        loaded = true
+    }
+
     private fun add(level: Char, code: String, message: String) {
+        ensureLoaded()
         val safeCode = clean(code, 8).ifEmpty { "GEN00" }
         val safeMessage = clean(scrub(message), MAX_MESSAGE)
         val now = clock()

@@ -50,9 +50,6 @@
     <string name="sort_last_played">Last played</string>
     <!-- context: library home, the favourites tile -->
     <string name="library_liked_songs">Liked Songs</string>
-    <string name="sort_name_az">Name A–Z</string>
-    <string name="sort_name_za">Name Z–A</string>
-    <string name="sort_song_count">Song count</string>
     <string name="folder_unknown">Unknown folder</string>
     <string name="sort_ascending">Ascending</string>
     <string name="sort_descending">Descending</string>
@@ -88,8 +85,6 @@
     <string name="album_play_cd">Play album %1$s</string>
     <string name="artist_play_all">Play all</string>
     <string name="artist_play_all_cd">Play all by %1$s</string>
-    <string name="section_albums">Albums</string>
-    <string name="section_songs">Songs</string>
     <!-- context: verb, start playback -->
     <string name="action_play">Play</string>
     <string name="action_pause">Pause</string>
@@ -181,9 +176,6 @@
     <string name="settings_theme_black">Black</string>
     <string name="settings_amoled">Black background</string>
     <string name="settings_amoled_body">Pure black background. Light and Dark follow the choice. System follows the device.</string>
-    <string name="settings_dynamic">Device colors</string>
-    <string name="settings_dynamic_body">Use colors from the wallpaper.</string>
-    <string name="settings_presets">Palettes</string>
     <string name="settings_style">Style</string>
     <string name="style_immersive_audio">Immersive Audio</string>
     <string name="style_material3">Material 3</string>
@@ -235,13 +227,6 @@
     <string name="settings_reduce_motion_system">Follow system</string>
     <string name="settings_reduce_motion_on">On</string>
     <string name="settings_reduce_motion_off">Off</string>
-    <string name="theme_preset_ink">Ink</string>
-    <string name="theme_preset_ocean">Ocean</string>
-    <string name="theme_preset_forest">Forest</string>
-    <string name="theme_preset_sunset">Sunset</string>
-    <string name="theme_preset_rose">Rose</string>
-    <string name="theme_preset_lavender">Lavender</string>
-    <string name="theme_preset_nava">Nava</string>
     <string name="action_back">Back</string>
     <string name="action_retry">Retry</string>
     <string name="playback_error">Playback failed.</string>
@@ -456,7 +441,6 @@
     <string name="settings_crossfade">Crossfade</string>
     <string name="settings_crossfade_body">Fade the end of a track into the next.</string>
     <string name="settings_crossfade_cd">Crossfade, %1$d seconds</string>
-    <string name="settings_crossfade_off_cd">Crossfade, off</string>
     <string name="settings_clear_search">Clear search history</string>
     <string name="settings_clear_search_body">Removes the searches stored on this device.</string>
     <string name="settings_clear_plays">Clear play history</string>
@@ -507,7 +491,6 @@
     <string name="home_greeting_afternoon">Good afternoon</string>
     <string name="home_greeting_evening">Good evening</string>
     <string name="home_greeting_night">Good night</string>
-    <string name="home_jump_back">Jump back in</string>
     <string name="home_continue">Continue listening</string>
     <string name="home_continue_cd">Continue listening, %1$s</string>
     <string name="home_new_telegram">New from Telegram</string>
@@ -517,12 +500,10 @@
     <string name="home_onboarding_body">Allow access to the music on this phone. If Telegram saved songs in a private folder, Shizuku can read that folder too.</string>
     <string name="home_onboarding_allow">Allow music access</string>
     <string name="home_onboarding_shizuku">Set up Shizuku</string>
-    <string name="home_for_you">Made for you</string>
     <string name="home_daily_mix">Daily mix</string>
     <string name="home_daily_mix_cd">Daily mix, %1$s</string>
     <string name="home_open_cd">Open %1$s</string>
     <string name="home_play_cd">Play %1$s</string>
-    <string name="home_loading">Gathering your shelves</string>
     <string name="home_action_scan">Scan music</string>
     <string name="home_action_telegram">Open Telegram</string>
     <string name="home_failed_title">Home did not load</string>

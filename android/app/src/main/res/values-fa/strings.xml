@@ -43,9 +43,6 @@
     <string name="sort_play_count">تعداد پخش</string>
     <string name="sort_last_played">آخرین پخش</string>
     <string name="library_liked_songs">آهنگ‌های پسندیده</string>
-    <string name="sort_name_az">نام الف تا ی</string>
-    <string name="sort_name_za">نام ی تا الف</string>
-    <string name="sort_song_count">تعداد قطعه&#x200c;ها</string>
     <string name="folder_unknown">پوشه نامشخص</string>
     <string name="sort_ascending">صعودی</string>
     <string name="sort_descending">نزولی</string>
@@ -80,8 +77,6 @@
     <string name="album_play_cd">پخش آلبوم %1$s</string>
     <string name="artist_play_all">پخش همه</string>
     <string name="artist_play_all_cd">پخش همهٔ آثار %1$s</string>
-    <string name="section_albums">آلبوم&#x200c;ها</string>
-    <string name="section_songs">قطعه&#x200c;ها</string>
     <string name="action_play">پخش</string>
     <string name="action_pause">مکث</string>
     <string name="action_previous">قبلی</string>
@@ -170,9 +165,6 @@
     <string name="settings_theme_black">سیاه</string>
     <string name="settings_amoled">زمینه سیاه</string>
     <string name="settings_amoled_body">زمینه کاملا سیاه. روشن و تیره همان انتخاب را نگه می&#x200c;دارند. سیستم از دستگاه پیروی می&#x200c;کند.</string>
-    <string name="settings_dynamic">رنگ دستگاه</string>
-    <string name="settings_dynamic_body">رنگ&#x200c;ها از کاغذدیواری دستگاه می&#x200c;آیند.</string>
-    <string name="settings_presets">پالت&#x200c;ها</string>
     <string name="settings_style">سبک</string>
     <string name="style_immersive_audio">صدای فراگیر</string>
     <string name="style_material3">متریال ۳</string>
@@ -224,13 +216,6 @@
     <string name="settings_reduce_motion_system">پیروی از سیستم</string>
     <string name="settings_reduce_motion_on">روشن</string>
     <string name="settings_reduce_motion_off">خاموش</string>
-    <string name="theme_preset_ink">جوهر</string>
-    <string name="theme_preset_ocean">اقیانوس</string>
-    <string name="theme_preset_forest">جنگل</string>
-    <string name="theme_preset_sunset">غروب</string>
-    <string name="theme_preset_rose">رز</string>
-    <string name="theme_preset_lavender">اسطوخودوس</string>
-    <string name="theme_preset_nava">نوا</string>
     <string name="action_back">بازگشت</string>
     <string name="action_retry">تلاش دوباره</string>
     <string name="playback_error">پخش ناموفق بود.</string>
@@ -438,7 +423,6 @@
     <string name="settings_crossfade">محو بین قطعه&#x200c;ها</string>
     <string name="settings_crossfade_body">پایان قطعه در قطعه بعدی محو می&#x200c;شود.</string>
     <string name="settings_crossfade_cd">محو بین قطعه&#x200c;ها، %1$d ثانیه</string>
-    <string name="settings_crossfade_off_cd">محو بین قطعه&#x200c;ها، خاموش</string>
     <string name="settings_clear_search">پاک کردن تاریخچه جستجو</string>
     <string name="settings_clear_search_body">عبارت&#x200c;هایی که روی این دستگاه جستجو شده&#x200c;اند پاک می&#x200c;شوند.</string>
     <string name="settings_clear_plays">پاک کردن تاریخچه پخش</string>
@@ -488,7 +472,6 @@
     <string name="home_greeting_afternoon">ظهر بخیر</string>
     <string name="home_greeting_evening">عصر بخیر</string>
     <string name="home_greeting_night">شب بخیر</string>
-    <string name="home_jump_back">ادامه شنیدن</string>
     <string name="home_continue">ادامه شنیدن</string>
     <string name="home_continue_cd">ادامه شنیدن، %1$s</string>
     <string name="home_new_telegram">تازه‌های تلگرام</string>
@@ -498,12 +481,10 @@
     <string name="home_onboarding_body">اجازه بده موسیقی این گوشی بررسی شود. اگر تلگرام آهنگ‌ها را در پوشهٔ خصوصی ذخیره کرده، شیزوکو می‌تواند همان پوشه را بخواند.</string>
     <string name="home_onboarding_allow">اجازهٔ دسترسی به موسیقی</string>
     <string name="home_onboarding_shizuku">راه‌اندازی شیزوکو</string>
-    <string name="home_for_you">برای تو</string>
     <string name="home_daily_mix">میکس روزانه</string>
     <string name="home_daily_mix_cd">میکس روزانه، %1$s</string>
     <string name="home_open_cd">باز کردن %1$s</string>
     <string name="home_play_cd">پخش %1$s</string>
-    <string name="home_loading">قفسه&#x200c;ها آماده می&#x200c;شوند</string>
     <string name="home_action_scan">بررسی موسیقی</string>
     <string name="home_action_telegram">باز کردن تلگرام</string>
     <string name="home_failed_title">خانه بار نشد</string>

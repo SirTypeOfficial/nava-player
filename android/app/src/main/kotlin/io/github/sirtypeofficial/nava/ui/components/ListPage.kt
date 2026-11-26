@@ -343,6 +343,7 @@ private fun ListPageExpanded(
                 mediaStoreId = mediaStoreId,
                 contentDescription = null,
                 clip = false,
+                target = screenArtworkTarget(),
                 modifier = Modifier
                     .matchParentSize()
                     .graphicsLayer {

@@ -49,4 +49,4 @@ fun sortableListRoutes(): List<String> = buildList {
     add("folder/Music/Rock")
 }
 
-private fun decodeRoute(value: String): String = java.net.URLDecoder.decode(value, Charsets.UTF_8)
+private fun decodeRoute(value: String): String = java.net.URLDecoder.decode(value, Charsets.UTF_8.name())

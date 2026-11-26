@@ -8,10 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Covers are decoded at the size on screen. A song row stays a small thumbnail. The full player and wide headers use a sharper cover, and a huge picture is still sampled down.
+- The debug log is read after the app has opened, so startup does not stop to read that file.
 - Search is a field. Results follow a short pause after typing, and Enter saves that query. Recent searches are those submitted queries, with remove and clear. Browse tiles and picked songs are no longer on Search. Recently picked stays in Library, and playing a result still records it.
 - Home is denser. Continue listening is a compact row with the song's cover, and it appears only when nothing is playing and that song is still in the library. Pinned folders and Recently played are compact rows.
 - Every library list and every playlist sorts from one opaque sheet: Title, Artist, Album, Date added, Play count, Duration, Last played, File name, and Folder, with Ascending and Descending written out. Each list remembers its own choice. Arabic yeh and kaf sort with Persian yeh and kaf.
 - Artist names that are the same person are one artist. A leading track number (`01.Sepehr Khalse`, `01 -`, `1)`) and a site tag such as `- نیک موزیک`, `(www.x.com)`, or `@site` are left off the credit. `feat.`, `ft.`, `&`, a comma, a spaced `x`, and Persian `و` split extra artists. `AC/DC` stays one artist. `Simon & Garfunkel` stays one artist. The saved file is unchanged.
+
+### Removed
+- Leftover text from the old palette list, the old name sort, and Home labels that are no longer on screen.
 
 ## [0.8.5] - 2026-11-26
 
