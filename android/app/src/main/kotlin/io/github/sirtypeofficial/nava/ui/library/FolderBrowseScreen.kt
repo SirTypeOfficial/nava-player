@@ -459,7 +459,7 @@ private class FolderListViewModel(
     }.flowOn(io).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 }
 
-private class FolderSongsViewModel(
+internal class FolderSongsViewModel(
     private val folder: String,
     private val repository: LibraryRepository,
     private val player: PlayerController,
@@ -479,9 +479,13 @@ private class FolderSongsViewModel(
 
     init {
         viewModelScope.launch {
-            settings.hideDuplicates.collect { hideDuplicates = it }
-            _summary.value = folderSummary(orderedRows().map { it.copy.durationMs })
-            _labels.value = orderedRows().map { it.copy.title.ifBlank { songFileName(it) } }
+            combine(settings.hideDuplicates, repository.observeSongs()) { hide, _ -> hide }
+                .collect { hide ->
+                    hideDuplicates = hide
+                    val rows = orderedRows()
+                    _summary.value = folderSummary(rows.map { it.copy.durationMs })
+                    _labels.value = rows.map { it.copy.title.ifBlank { songFileName(it) } }
+                }
         }
     }
 
