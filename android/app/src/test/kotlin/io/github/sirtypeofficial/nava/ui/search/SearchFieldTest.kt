@@ -56,11 +56,6 @@ class SearchFieldTest {
                         onClearRecent = {},
                         onAlbum = {},
                         onArtist = {},
-                        onOpenArtists = {},
-                        onOpenAlbums = {},
-                        onOpenPlaylists = {},
-                        onOpenFolders = {},
-                        onOpenTelegram = {},
                     )
                 }
             }

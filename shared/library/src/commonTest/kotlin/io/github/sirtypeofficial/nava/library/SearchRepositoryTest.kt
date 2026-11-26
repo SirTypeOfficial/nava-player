@@ -132,6 +132,33 @@ class SearchRepositoryTest {
             db.close()
         }
     }
+
+    @Test
+    fun foldedIndexIsBuiltOnceUntilTheLibraryChanges() = runTest {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val repository = LibraryRepositoryImpl(db.libraryDao())
+            repository.replaceMediaStoreScan(
+                drafts = listOf(draft(1, "Hit")),
+                generation = "gen",
+                nowEpochMs = 20,
+            )
+            assertEquals(0, repository.searchIndexBuilds)
+            repository.search("hit", hideDuplicates = false)
+            repository.search("hi", hideDuplicates = false)
+            assertEquals(1, repository.searchIndexBuilds)
+            assertEquals(listOf("Hit"), repository.search("hit", hideDuplicates = false).songs.map { it.copy.title })
+            repository.replaceMediaStoreScan(
+                drafts = listOf(draft(1, "Hit"), draft(2, "Other")),
+                generation = "gen-2",
+                nowEpochMs = 21,
+            )
+            repository.search("other", hideDuplicates = false)
+            assertEquals(2, repository.searchIndexBuilds)
+        } finally {
+            db.close()
+        }
+    }
 }
 
 private fun refresh(loadSize: Int) =

@@ -60,9 +60,13 @@ import io.github.sirtypeofficial.nava.model.TextFold
 import io.github.sirtypeofficial.nava.model.TrackCopy
 import io.github.sirtypeofficial.nava.telegram.TelegramAudio
 import io.github.sirtypeofficial.nava.telegram.TelegramChat
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.channelFlow
@@ -203,6 +207,9 @@ interface LibraryRepository {
         query: LibraryQuery,
         ordered: (List<LibraryRow>) -> List<LibraryRow> = { it },
     ): List<CopyId>
+    /** Builds the folded search index so a later query does not scan on the tap. */
+    suspend fun prepareSearch() {}
+
     suspend fun search(text: String, hideDuplicates: Boolean): LibrarySearch
     suspend fun album(id: AlbumId): AlbumDetails?
     suspend fun artist(id: ArtistId): ArtistDetails?
@@ -258,8 +265,14 @@ interface LibraryRepository {
 class LibraryRepositoryImpl(
     private val dao: LibraryDao,
     private val sharingScope: CoroutineScope? = null,
+    private val searchContext: CoroutineContext = EmptyCoroutineContext,
 ) : LibraryRepository {
     private val hiddenRefresh = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val searchCacheLock = Mutex()
+    private var searchCache: Pair<String, LibrarySearchIndex>? = null
+
+    /** How many times the folded index was built. Tests use this to prove a repeat query does not rebuild. */
+    internal var searchIndexBuilds: Int = 0
     private val sharedVisible: Flow<List<StoredCopyRow>>? = sharingScope?.let { scope ->
         visibleCopiesQuery().distinctUntilChanged().flowOn(Dispatchers.Default)
             .shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 300_000), replay = 1)
@@ -381,44 +394,62 @@ class LibraryRepositoryImpl(
         ordered: (List<LibraryRow>) -> List<LibraryRow>,
     ): List<CopyId> = ordered(songs(query, null, Int.MAX_VALUE).items).map { it.copy.id }
 
+    override suspend fun prepareSearch() {
+        withContext(searchContext) { searchIndex() }
+    }
+
     override suspend fun search(text: String, hideDuplicates: Boolean): LibrarySearch {
         val folded = DisplayMetadataNormalizer.searchKey(text)
         if (folded.isEmpty()) return LibrarySearch(emptyList(), emptyList(), emptyList())
+        return withContext(searchContext) { searchIndex().query(folded, hideDuplicates) }
+    }
+
+    private suspend fun searchIndex(): LibrarySearchIndex = searchCacheLock.withLock {
+        val generation = dao.searchGeneration()
+        searchCache?.let { (stamp, index) ->
+            if (stamp == generation) return@withLock index
+        }
+        val built = buildSearchIndex()
+        val end = dao.searchGeneration()
+        searchIndexBuilds += 1
+        if (generation == end) searchCache = end to built
+        built
+    }
+
+    private suspend fun buildSearchIndex(): LibrarySearchIndex {
         val hidden = dao.hiddenItems()
         val songs = dao.observeCopies().first()
             .asSequence()
             .filter { hidden.isEmpty() || !it.excludedBy(hidden) }
             .filter { it.localCopyId.isNullOrBlank() || it.sourceKind != "telegram" }
-            .filter { !hideDuplicates || it.clusterId == null || it.id == it.preferredCopyId }
-            .mapNotNull { row ->
+            .map { row ->
                 val shown = DisplayMetadataNormalizer.present(row.title, row.artistDisplay, row.albumDisplay, row.displayPath)
-                val titleKey = TextFold.fold(shown.title)
-                val artistKey = TextFold.fold(parsedArtistSearchText(shown.artist))
-                val albumKey = TextFold.fold(shown.album)
-                val rank = when {
-                    titleKey.startsWith(folded) -> 0
-                    artistKey.startsWith(folded) -> 1
-                    albumKey.startsWith(folded) -> 2
-                    titleKey.contains(folded) -> 3
-                    artistKey.contains(folded) -> 4
-                    albumKey.contains(folded) -> 5
-                    else -> return@mapNotNull null
-                }
-                rank to row
+                IndexedSong(
+                    row = row.toLibraryRow(),
+                    storedTitle = row.title,
+                    storedId = row.id,
+                    titleKey = TextFold.fold(shown.title),
+                    artistKey = TextFold.fold(parsedArtistSearchText(shown.artist)),
+                    albumKey = TextFold.fold(shown.album),
+                    preferred = row.clusterId == null || row.id == row.preferredCopyId,
+                )
             }
-            .sortedWith(compareBy({ it.first }, { it.second.title }, { it.second.id }))
-            .map { it.second.toLibraryRow() }
             .toList()
-        val albums = observeAlbums().first().mapNotNull { album ->
-            val rank = bestRank(TextFold.fold(album.title), album.artistName?.let(TextFold::fold), folded)
-                ?: return@mapNotNull null
-            rank to album
-        }.sortedWith(compareBy({ it.first }, { it.second.title }, { it.second.id.value })).map { it.second }
-        val artists = observeArtists().first().mapNotNull { artist ->
-            val rank = bestRank(TextFold.fold(artist.name), null, folded) ?: return@mapNotNull null
-            rank to artist
-        }.sortedWith(compareBy({ it.first }, { it.second.name }, { it.second.id.value })).map { it.second }
-        return LibrarySearch(songs, albums, artists)
+        val albums = if (hidden.isEmpty()) {
+            dao.observeAlbumRows().first().map { it.toAlbum() }
+        } else {
+            observeAlbums().first()
+        }.map { album ->
+            IndexedAlbum(
+                album = album,
+                titleKey = TextFold.fold(album.title),
+                artistKey = album.artistName?.let(TextFold::fold),
+            )
+        }
+        val artists = observeArtists().first().map { artist ->
+            IndexedArtist(artist = artist, nameKey = TextFold.fold(artist.name))
+        }
+        return LibrarySearchIndex(songs, albums, artists)
     }
 
     override suspend fun album(id: AlbumId): AlbumDetails? {
@@ -1285,23 +1316,6 @@ internal fun linkedPlaybackUri(localCopyId: String, documentUri: String?, displa
 
 private fun codecFromStorage(value: String): AudioCodec =
     AudioCodec.entries.find { it.name == value } ?: AudioCodec.Unknown
-
-private fun bestRank(title: String, extra: String?, query: String): Int? {
-    val scores = mutableListOf<Int>()
-    if (title.isNotEmpty()) {
-        when {
-            title.startsWith(query) -> scores += 0
-            title.contains(query) -> scores += 2
-        }
-    }
-    if (!extra.isNullOrEmpty()) {
-        when {
-            extra.startsWith(query) -> scores += 1
-            extra.contains(query) -> scores += 3
-        }
-    }
-    return scores.minOrNull()
-}
 
 private fun DedupSourceRow.toDedupCopy(): DedupCopy {
     var tags = 0

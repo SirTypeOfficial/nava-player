@@ -157,7 +157,6 @@ import io.github.sirtypeofficial.nava.ui.settings.SettingsAnchorState
 import io.github.sirtypeofficial.nava.ui.settings.settingsViewModel
 import io.github.sirtypeofficial.nava.TELEGRAM_LIBRARY_ROUTE
 import io.github.sirtypeofficial.nava.TELEGRAM_SIGN_IN_ROUTE
-import io.github.sirtypeofficial.nava.telegramBrowseRoute
 import io.github.sirtypeofficial.nava.telegramSignInRouteOrNull
 import io.github.sirtypeofficial.nava.ui.telegram.TelegramRoute
 import io.github.sirtypeofficial.nava.ui.player.NowPlayingScreen
@@ -458,11 +457,6 @@ fun NavaApp(
                 SearchRoute(
                     onAlbum = { nav.navigate(albumRoute(it)) },
                     onArtist = { nav.navigate(artistRoute(it)) },
-                    onOpenArtists = { nav.openLibraryList(LibrarySection.Artists) },
-                    onOpenAlbums = { nav.openLibraryList(LibrarySection.Albums) },
-                    onOpenPlaylists = { nav.openLibraryList(LibrarySection.Playlists) },
-                    onOpenFolders = { nav.openTab(ShellTab.Folders.route) },
-                    onOpenTelegram = { nav.navigate(telegramBrowseRoute()) { launchSingleTop = true } },
                 )
                 }
             }
@@ -785,10 +779,6 @@ private fun openFolder(nav: NavHostController, path: String) {
     } else {
         nav.navigate(folderRoute(path))
     }
-}
-
-private fun NavHostController.openTab(route: String) {
-    selectShellDestination(route)
 }
 
 private fun NavHostController.openSettings() {

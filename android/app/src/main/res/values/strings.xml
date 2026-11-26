@@ -123,9 +123,6 @@
     <string name="search_recently_picked">Recently picked</string>
     <string name="search_clear_recent">Clear</string>
     <string name="search_remove_recent">Remove %1$s</string>
-    <string name="search_browse">Browse</string>
-    <string name="search_browse_folders">Folders</string>
-    <string name="search_browse_genres">Genres</string>
     <string name="search_folders_empty">No folders yet</string>
     <string name="search_folder_empty">No songs in this folder</string>
     <string name="empty_search_title">No matches</string>

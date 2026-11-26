@@ -27,6 +27,7 @@ import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,8 +37,13 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Live results wait this long after the last keystroke. Enter does not wait. */
+internal const val SEARCH_DEBOUNCE_MS: Long = 200
 
 data class PickedSong(val copyId: String, val title: String, val artist: String)
 
@@ -60,6 +66,7 @@ class SearchViewModel(
     computeContext: CoroutineContext = EmptyCoroutineContext,
 ) : ViewModel() {
     private val queries = MutableStateFlow("")
+    private val submitted = MutableSharedFlow<String>(extraBufferCapacity = 1)
     private val rankedSongs = MutableStateFlow<List<LibraryRow>>(emptyList())
     private val _state = MutableStateFlow(SearchUiState())
     val state: StateFlow<SearchUiState> = _state.asStateFlow()
@@ -76,6 +83,9 @@ class SearchViewModel(
     private var librarySeen = false
 
     init {
+        viewModelScope.launch {
+            withContext(computeContext) { repository.prepareSearch() }
+        }
         viewModelScope.launch { settings.migrateSearchHistory() }
         viewModelScope.launch {
             settings.searchHistory.collect { history ->
@@ -108,7 +118,7 @@ class SearchViewModel(
             }
         }
         viewModelScope.launch {
-            queries.debounce(200).collectLatest { text ->
+            merge(queries.debounce(SEARCH_DEBOUNCE_MS), submitted).collectLatest { text ->
                 if (text.isBlank()) {
                     rankedSongs.value = emptyList()
                     _state.update {
@@ -122,7 +132,9 @@ class SearchViewModel(
                     }
                     return@collectLatest
                 }
-                val found = repository.search(text, settings.hideDuplicates.first())
+                val found = withContext(computeContext) {
+                    repository.search(text, settings.hideDuplicates.first())
+                }
                 rankedSongs.value = found.songs
                 _state.update {
                     it.copy(
@@ -159,7 +171,11 @@ class SearchViewModel(
     fun clear() = onQueryChange("")
 
     fun submitQuery() {
-        viewModelScope.launch { settings.rememberSearch(queries.value) }
+        val text = queries.value
+        viewModelScope.launch {
+            settings.rememberSearch(text)
+            submitted.emit(text)
+        }
     }
 
     fun removeRecent(query: String) {

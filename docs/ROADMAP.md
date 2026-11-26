@@ -181,6 +181,7 @@ Prepared 2026-11-26 (versionCode 14). The operator signs and publishes.
 
 ## 0.9.0 — Hardening / RC — Next
 
+- Search is a field with the keyboard open. Submitted queries are suggestions, with remove and clear. Results follow a 200 ms pause off the main thread, and Enter searches immediately. Browse tiles and picked songs are not on Search. Recently picked stays a Library row.
 - Home is denser. Continue listening shows only while playback is idle, and only when that song is still in the library, with the song's cover. Pinned folders and Recently played are compact rows sized by the density tokens.
 - Sort is an opaque sheet on every library list and every playlist (user and automatic). Nine fields, ascending or descending, stored per list. Persian collation folds Arabic yeh and kaf.
 - Artist credits drop a leading track number and common site tags, split collaborations, and group the same artist under one id (`ArtistNameParser`). `AC/DC` is not split. `Simon & Garfunkel` stays one artist.

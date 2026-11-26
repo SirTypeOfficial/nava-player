@@ -112,9 +112,6 @@
     <string name="search_recently_picked">اخیراً انتخاب&#x200c;شده</string>
     <string name="search_clear_recent">پاک کردن</string>
     <string name="search_remove_recent">حذف %1$s</string>
-    <string name="search_browse">مرور</string>
-    <string name="search_browse_folders">پوشه‌ها</string>
-    <string name="search_browse_genres">ژانرها</string>
     <string name="search_folders_empty">هنوز پوشه‌ای نیست</string>
     <string name="search_folder_empty">آهنگی در این پوشه نیست</string>
     <string name="empty_search_title">موردی پیدا نشد</string>
