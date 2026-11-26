@@ -758,6 +758,13 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - ABI: `-Pnava.abiSplits=true` builds arm64-v8a, armeabi-v7a, x86_64, x86, and a universal APK for each flavor. Every split keeps versionCode 14. `libtdjni.so` exists only under `jniLibs/arm64-v8a`. Telegram features need the arm64-v8a or universal build. Other ABI APKs still play local music.
 - Tests: `TdlibNativeLoadTest` (5 tests, 0 failures). `.\gradlew.bat check --no-daemon --console=plain` passed on 2026-11-26 (BUILD SUCCESSFUL in 3m 50s; today's test-results XML is 1108 tests, 0 failures, 0 skipped). `assembleGmsDebug` passed in 1m 13s (`app-gms-debug.apk`, versionCode 14). `assembleFossDebug -Pnava.abiSplits=true` passed in 1m 11s and wrote `nava-foss-{arm64-v8a,armeabi-v7a,x86_64,x86,universal}-debug.apk`, each versionCode 14. `libtdjni.so` is only in the arm64-v8a slice and in the universal APK under `lib/arm64-v8a`.
 
+### 2026-11-26 — 0.9.0 T7 Home rewrite
+- Status: done on `rel/0.9.0`.
+- Behavior: Home uses one top bar and density-scaled rows. Continue listening is hidden while audio is playing and when the last song is gone. Its cover uses the track id, then the album id. Pinned folders and Recently played are compact rows. Other shelves use the smaller card token. Shelf titles use the compact title style.
+- Files: `HomeMetrics.kt`, `HomeScreen.kt`, `HomeCards.kt`, `HomeContinue.kt`, `HomeViewModel.kt`, `HomeShelves.kt`, `PinnedFolderCards.kt`, tests, `CHANGELOG.md`, `docs/design/DESIGN_SYSTEM.md`, `docs/features/home.md`.
+- Tests: `HomeContinueTest`, `HomeShelfVisibilityTest` (playing, missing song, real art, compact recently played), `HomeViewModelTest.playback flag follows the player`, `HomeShelvesTest` (cover ids, no continue when nothing was played), `NavaTokenTest.homeRowDensityScalesAndKeepsTheTouchFloor`.
+- Open: not run on a device.
+
 ### 2026-11-26 — 0.9.0 T6 sort sheet
 - Status: done on `rel/0.9.0`.
 - Behavior: opaque sort sheet on songs, albums, artists, folders, folder songs, album tracks, artist tracks, the playlist list, each user playlist, and each automatic playlist. Nine fields. Ascending and Descending are words. Each list stores its own sort. Songs keep the existing song-sort keys. A list with no stored sort keeps its previous order.

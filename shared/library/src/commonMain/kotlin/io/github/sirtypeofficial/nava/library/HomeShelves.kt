@@ -133,6 +133,7 @@ sealed interface HomeItem {
         val copyIds: List<String>,
         val startIndex: Int,
         val mediaStoreAlbumId: Long?,
+        val mediaStoreId: Long? = null,
     ) : HomeItem
 }
 
@@ -303,6 +304,7 @@ private fun resumeList(
         copyIds = ids,
         startIndex = start,
         mediaStoreAlbumId = latest.mediaStoreAlbumId.artwork(),
+        mediaStoreId = latest.mediaStoreId.artwork(),
     )
 }
 

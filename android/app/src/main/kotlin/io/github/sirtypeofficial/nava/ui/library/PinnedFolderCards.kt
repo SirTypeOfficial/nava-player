@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -54,8 +56,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.sirtypeofficial.nava.R
-import io.github.sirtypeofficial.nava.designsystem.NavaRadius
-import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaShapes
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaSpacing
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaTokens
 import io.github.sirtypeofficial.nava.library.HomeItem
 import io.github.sirtypeofficial.nava.library.PinnedFolder
 import io.github.sirtypeofficial.nava.library.PinnedFolderKind
@@ -174,9 +177,10 @@ fun PinnedFolderStrip(
         commit(next)
         return true
     }
+    val spacing = LocalNavaSpacing.current
     LazyRow(
-        contentPadding = PaddingValues(horizontal = NavaSpacing.lg),
-        horizontalArrangement = Arrangement.spacedBy(NavaSpacing.md),
+        contentPadding = PaddingValues(horizontal = spacing.lg),
+        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
         itemsIndexed(order, key = { _, card -> card.key }) { index, card ->
             PinnedFolderCard(
@@ -232,9 +236,14 @@ private fun PinnedFolderCard(
     var width by remember { mutableStateOf(0f) }
     var dragOffset by remember { mutableStateOf(0f) }
     val openLabel = stringResource(R.string.home_open_cd, card.title)
-    Column(
+    val home = LocalNavaTokens.current.home
+    val spacing = LocalNavaSpacing.current
+    Row(
         modifier = Modifier
-            .width(160.dp)
+            .width(home.pinnedRowWidth)
+            .heightIn(min = home.rowMin)
+            .onSizeChanged { width = it.width.toFloat() }
+            .testTag("home_compact_pin")
             .semantics {
                 customActions = listOf(
                     CustomAccessibilityAction(moveUpLabel) {
@@ -251,12 +260,12 @@ private fun PinnedFolderCard(
                     },
                 )
             },
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         PinCollage(
             albumIds = card.albumIds,
             modifier = Modifier
-                .size(160.dp)
-                .onSizeChanged { width = it.width.toFloat() }
+                .size(home.rowMin)
                 .pointerInput(card.key) {
                     detectDragGesturesAfterLongPress(
                         onDragStart = {
@@ -286,28 +295,36 @@ private fun PinnedFolderCard(
                 .clickable(role = Role.Button, onClick = onOpen),
             description = openLabel,
         )
-        Text(
-            text = isolate(card.title),
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (card.parentPath.isNotBlank()) {
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(horizontal = spacing.sm),
+        ) {
             Text(
-                text = isolate(card.parentPath),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = isolate(card.title),
+                style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.testTag("folder_parent_${card.key}"),
             )
-        }
-        if (card.songCount > 0) {
-            Text(
-                text = pluralStringResource(R.plurals.song_count, card.songCount, card.songCount),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (card.parentPath.isNotBlank()) {
+                Text(
+                    text = isolate(card.parentPath),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("folder_parent_${card.key}"),
+                )
+            }
+            if (card.songCount > 0) {
+                Text(
+                    text = pluralStringResource(R.plurals.song_count, card.songCount, card.songCount),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onPlay) {
@@ -341,7 +358,7 @@ private fun PinnedFolderCard(
 @Composable
 private fun PinCollage(albumIds: List<Long>, modifier: Modifier, description: String) {
     val covers = albumIds.take(4)
-    val shape = RoundedCornerShape(NavaRadius.medium)
+    val shape = RoundedCornerShape(LocalNavaShapes.current.small)
     when {
         covers.isEmpty() -> ArtworkPlaceholder(modifier.clip(shape), contentDescription = description)
         covers.size == 1 -> AlbumArt(albumId = covers[0], modifier = modifier, contentDescription = description)

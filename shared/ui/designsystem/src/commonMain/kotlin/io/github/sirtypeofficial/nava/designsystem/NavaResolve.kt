@@ -41,6 +41,7 @@ data class NavaTokenSet(
     val variants: NavaVariants,
     val glass: NavaGlass,
     val header: NavaHeaderMetrics,
+    val home: NavaHomeMetrics,
 )
 
 data class NavaTypeTokens(
@@ -121,6 +122,7 @@ fun resolveNavaTokens(
         variants = navaVariants(settings.style, settings.reduceMotion),
         glass = navaGlass(settings.glassIntensity, settings.style),
         header = navaHeaderMetrics(),
+        home = navaHomeMetrics(settings.style, settings.density),
     )
 }
 

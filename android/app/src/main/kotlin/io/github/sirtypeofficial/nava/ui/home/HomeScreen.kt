@@ -30,11 +30,11 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -55,19 +55,20 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sirtypeofficial.nava.R
-import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
-import io.github.sirtypeofficial.nava.designsystem.NavaTokens
+import io.github.sirtypeofficial.nava.designsystem.HOME_WASH_ALPHA
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaSpacing
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaTokens
 import io.github.sirtypeofficial.nava.library.FavoritesRepository
 import io.github.sirtypeofficial.nava.library.Greeting
 import io.github.sirtypeofficial.nava.library.HomeItem
 import io.github.sirtypeofficial.nava.library.HomeRepository
+import io.github.sirtypeofficial.nava.library.HomeShelfKind
 import io.github.sirtypeofficial.nava.local.ShizukuAvailability
 import io.github.sirtypeofficial.nava.local.platform.ShizukuAudioGate
 import io.github.sirtypeofficial.nava.ENABLE_TELEGRAM_SIGN_IN
@@ -230,8 +231,19 @@ fun HomeScreen(
     onReorderPinned: (List<String>) -> Unit = {},
 ) {
     val reduced = reducedMotion()
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val tokens = LocalNavaTokens.current
+    val spacing = LocalNavaSpacing.current
+    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     val accent = rememberArtworkAccent(state.accentAlbumId)
+    val shownShelves = remember(state.shelves, state.playing) {
+        state.shelves.filter { shelf ->
+            shelf.kind != HomeShelfKind.ContinueListening ||
+                continueListeningVisible(
+                    state.playing,
+                    shelf.items.filterIsInstance<HomeItem.Resume>().firstOrNull(),
+                )
+        }
+    }
     val greeting = greetingLabel(state.greeting)
     val played = stringResource(R.string.snackbar_play_next)
     val queued = stringResource(R.string.snackbar_added_to_queue)
@@ -242,10 +254,10 @@ fun HomeScreen(
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .height(220.dp)
+                        .height(tokens.home.wash)
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color(accent).copy(alpha = 0.45f), Color.Transparent),
+                                listOf(Color(accent).copy(alpha = HOME_WASH_ALPHA), Color.Transparent),
                             ),
                         ),
                 )
@@ -254,8 +266,10 @@ fun HomeScreen(
                 modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
                 containerColor = Color.Transparent,
                 topBar = {
-                    LargeTopAppBar(
-                        title = { Text(greeting) },
+                    TopAppBar(
+                        title = {
+                            Text(greeting, style = MaterialTheme.typography.titleLarge)
+                        },
                         actions = {
                             IconButton(onClick = onSettings) {
                                 Icon(
@@ -265,9 +279,9 @@ fun HomeScreen(
                             }
                         },
                         scrollBehavior = scroll,
-                        colors = TopAppBarDefaults.largeTopAppBarColors(
+                        colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = Color.Transparent,
-                            scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                            scrolledContainerColor = tokens.colors.surface,
                         ),
                     )
                 },
@@ -284,7 +298,7 @@ fun HomeScreen(
                             stringResource(R.string.library_scanning_start)
                         },
                         style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.xs),
+                        modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.xs),
                     )
                 }
                 if (state.showTelegramMusic) {
@@ -321,7 +335,7 @@ fun HomeScreen(
                             .weight(1f)
                             .fillMaxSize(),
                     ) {
-                        itemsIndexed(state.shelves, key = { _, shelf -> shelf.key }, contentType = { _, _ -> "shelf" }) { index, shelf ->
+                        itemsIndexed(shownShelves, key = { _, shelf -> shelf.key }, contentType = { _, _ -> "shelf" }) { index, shelf ->
                             ShelfEnter(index, reduced) {
                                 HomeShelfBlock(
                                     shelf = shelf,
@@ -375,22 +389,23 @@ private fun ScanOnboarding(
     onShizuku: () -> Unit,
     onTelegram: () -> Unit = {},
 ) {
+    val spacing = LocalNavaSpacing.current
     val title = stringResource(R.string.home_onboarding_title)
     val body = stringResource(R.string.home_onboarding_body)
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .padding(NavaSpacing.lg)
+            .padding(spacing.lg)
             .testTag("home_onboarding")
             .semantics { contentDescription = "$title. $body" },
     ) {
-        Column(Modifier.padding(NavaSpacing.lg)) {
+        Column(Modifier.padding(spacing.lg)) {
             Text(text = title, style = MaterialTheme.typography.titleLarge)
             Text(
                 text = body,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = NavaSpacing.sm),
+                modifier = Modifier.padding(top = spacing.sm),
             )
             if (scanning) {
                 Text(
@@ -400,20 +415,20 @@ private fun ScanOnboarding(
                         stringResource(R.string.library_scanning_start)
                     },
                     style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(top = NavaSpacing.md),
+                    modifier = Modifier.padding(top = spacing.md),
                 )
             }
             TextButton(
                 onClick = onAllow,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = NavaSpacing.touch),
+                    .heightIn(min = spacing.touch),
             ) { Text(stringResource(R.string.home_onboarding_allow)) }
             TextButton(
                 onClick = onScan,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = NavaSpacing.touch),
+                    .heightIn(min = spacing.touch),
             ) { Text(stringResource(R.string.home_action_scan)) }
             if (shizuku == ShizukuAvailability.NotInstalled ||
                 shizuku == ShizukuAvailability.NotRunning ||
@@ -423,7 +438,7 @@ private fun ScanOnboarding(
                     onClick = onShizuku,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = NavaSpacing.touch)
+                        .heightIn(min = spacing.touch)
                         .testTag("home_onboarding_shizuku"),
                 ) { Text(stringResource(R.string.home_onboarding_shizuku)) }
             }
@@ -433,7 +448,7 @@ private fun ScanOnboarding(
                     onClick = onTelegram,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = NavaSpacing.touch),
+                        .heightIn(min = spacing.touch),
                 ) { Text(stringResource(R.string.home_action_telegram)) }
             }
         }
@@ -442,33 +457,34 @@ private fun ScanOnboarding(
 
 @Composable
 private fun TelegramMusicCard(onOpen: () -> Unit, onDismiss: () -> Unit) {
+    val spacing = LocalNavaSpacing.current
     val title = stringResource(R.string.home_telegram_music_title)
     val body = stringResource(R.string.home_telegram_music_body)
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm)
+            .padding(horizontal = spacing.lg, vertical = spacing.sm)
             .semantics {
                 role = Role.Button
                 contentDescription = "$title. $body"
             }
             .clickable(onClick = onOpen),
     ) {
-        Column(Modifier.padding(NavaSpacing.lg)) {
+        Column(Modifier.padding(spacing.lg)) {
             Text(text = title, style = MaterialTheme.typography.titleMedium)
             Text(
                 text = body,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = NavaSpacing.xs),
+                modifier = Modifier.padding(top = spacing.xs),
             )
             TextButton(
                 onClick = onOpen,
-                modifier = Modifier.heightIn(min = NavaSpacing.touch),
+                modifier = Modifier.heightIn(min = spacing.touch),
             ) { Text(stringResource(R.string.home_telegram_music_action)) }
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.heightIn(min = NavaSpacing.touch),
+                modifier = Modifier.heightIn(min = spacing.touch),
             ) { Text(stringResource(R.string.home_telegram_music_dismiss)) }
         }
     }

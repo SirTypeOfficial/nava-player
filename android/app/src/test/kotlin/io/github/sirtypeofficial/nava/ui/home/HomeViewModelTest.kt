@@ -175,6 +175,25 @@ class HomeViewModelTest {
         advanceUntilIdle()
         assertEquals(1, reports)
     }
+
+    @Test
+    fun `playback flag follows the player without rebuilding shelves`() = runVmTest {
+        val player = FakePlayerController()
+        val viewModel = homeVm(
+            FakeHome(HomeModel(Greeting.Night, emptyList(), null)),
+            player,
+            FakeScanner(),
+            granted = true,
+        )
+        advanceUntilIdle()
+        assertFalse(viewModel.state.value.playing)
+        player.emit(player.state.value.copy(isPlaying = true))
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value.playing)
+        player.emit(player.state.value.copy(isPlaying = false))
+        advanceUntilIdle()
+        assertFalse(viewModel.state.value.playing)
+    }
 }
 
 private fun track(id: String) = HomeItem.Track(

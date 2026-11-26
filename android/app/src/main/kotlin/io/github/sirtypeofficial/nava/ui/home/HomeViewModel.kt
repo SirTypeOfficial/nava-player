@@ -32,8 +32,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -49,6 +51,7 @@ data class HomeUiState(
     val shelves: List<HomeShelf> = emptyList(),
     val accentAlbumId: Long? = null,
     val showTelegramMusic: Boolean = false,
+    val playing: Boolean = false,
 ) {
     val empty: Boolean get() = !loading && !failed && shelves.isEmpty()
 }
@@ -114,6 +117,12 @@ class HomeViewModel(
         }
         viewModelScope.launch {
             statsChanges.drop(1).collect { refresh() }
+        }
+        viewModelScope.launch {
+            player.state
+                .map { it.isPlaying }
+                .distinctUntilChanged()
+                .collect { playing -> mutable.update { it.copy(playing = playing) } }
         }
     }
 

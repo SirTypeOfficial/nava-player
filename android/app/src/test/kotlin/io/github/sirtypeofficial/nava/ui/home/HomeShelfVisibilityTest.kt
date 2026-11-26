@@ -8,9 +8,12 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import io.github.sirtypeofficial.nava.ui.components.ROW_ARTWORK_PLACEHOLDER_TAG
+import io.github.sirtypeofficial.nava.ui.components.ROW_ARTWORK_TAG
 import io.github.sirtypeofficial.nava.designsystem.NavaTheme
 import io.github.sirtypeofficial.nava.designsystem.ThemeSettings
 import io.github.sirtypeofficial.nava.library.HomeItem
@@ -87,6 +90,53 @@ class HomeShelfVisibilityTest {
         compose.onNodeWithContentDescription("Shuffle Music").assertIsDisplayed()
         compose.onNodeWithText("4 songs").assertIsDisplayed()
         compose.onNodeWithText("New from Telegram").assertDoesNotExist()
+    }
+
+    @Test
+    fun continueListeningHidesWhilePlaying() {
+        show(continueState(playing = true, copyIds = listOf("a"), mediaStoreId = 15L))
+        compose.onNodeWithTag("home_shelf_continue").assertDoesNotExist()
+        compose.onNodeWithTag("home_shelf_pinned").assertIsDisplayed()
+    }
+
+    @Test
+    fun continueListeningHidesWhenTheSongIsGone() {
+        show(continueState(playing = false, copyIds = emptyList(), mediaStoreId = 15L))
+        compose.onNodeWithTag("home_shelf_continue").assertDoesNotExist()
+    }
+
+    @Test
+    fun continueListeningShowsTheSongsArtOnlyWhileIdle() {
+        show(continueState(playing = false, copyIds = listOf("a"), mediaStoreId = 15L))
+        compose.onNodeWithTag("home_shelf_continue").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Continue listening, Night").assertIsDisplayed()
+        compose.onNodeWithTag(ROW_ARTWORK_TAG, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag(ROW_ARTWORK_PLACEHOLDER_TAG, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun recentlyPlayedUsesACompactRow() {
+        show(
+            HomeUiState(
+                loading = false,
+                shelves = listOf(
+                    HomeShelf(
+                        HomeShelfKind.RecentlyPlayed,
+                        "recently-played",
+                        listOf(trackItem("late", "Late")),
+                    ),
+                    HomeShelf(
+                        HomeShelfKind.MostPlayed,
+                        "most-played",
+                        listOf(trackItem("often", "Often")),
+                    ),
+                ),
+            ),
+        )
+        compose.onAllNodesWithTag("home_compact_track").assertCountEquals(1)
+        compose.onNodeWithTag("home_compact_track").assertIsDisplayed()
+        compose.onNodeWithTag("home_shelf_most-played").assertIsDisplayed()
+        compose.onNodeWithText("Often", substring = true, useUnmergedTree = true).assertExists()
     }
 
     @Test
@@ -173,6 +223,53 @@ class HomeShelfVisibilityTest {
         compose.onAllNodesWithContentDescription("Play Music").assertCountEquals(2)
         compose.onAllNodesWithContentDescription("Shuffle Music").assertCountEquals(2)
     }
+
+    private fun continueState(playing: Boolean, copyIds: List<String>, mediaStoreId: Long?) = HomeUiState(
+        loading = false,
+        playing = playing,
+        shelves = listOf(
+            HomeShelf(
+                HomeShelfKind.ContinueListening,
+                "continue",
+                listOf(
+                    HomeItem.Resume(
+                        key = "continue",
+                        title = "Night",
+                        subtitle = "Ada",
+                        copyIds = copyIds,
+                        startIndex = 0,
+                        mediaStoreAlbumId = null,
+                        mediaStoreId = mediaStoreId,
+                    ),
+                ),
+            ),
+            HomeShelf(
+                HomeShelfKind.PinnedFolders,
+                "pinned-folders",
+                listOf(
+                    HomeItem.Folder(
+                        key = "pin:Music",
+                        folderKey = "Music",
+                        kind = PinnedFolderKind.Local,
+                        title = "Music",
+                        albumIds = emptyList(),
+                        songCount = 4,
+                        parentPath = "Songs",
+                    ),
+                ),
+            ),
+        ),
+    )
+
+    private fun trackItem(id: String, title: String) = HomeItem.Track(
+        key = "track:$id",
+        copyId = id,
+        clusterKey = id,
+        title = title,
+        subtitle = "Ada",
+        mediaStoreAlbumId = null,
+        telegram = false,
+    )
 
     private fun show(state: HomeUiState) {
         compose.setContent {

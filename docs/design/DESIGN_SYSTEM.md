@@ -312,6 +312,14 @@ The row used by songs, albums, artists, folders, playlists, and the former tab s
 - Overflow is a 48dp icon button with a content description. Swipe actions may exist beside it; they are not the only way to like, queue, or hide.
 - Lazy list, stable key = the entity id. No full-list recomposition on a press.
 
+### Home
+
+Denser than the 0.8 shelves. One top bar, not an expanding large bar. Shelf titles use `titleCompact`. A card does not repeat its shelf name.
+
+- Continue listening is one full-width row (`rowMin` tall, art `rowArt`). It is shown only while playback is idle and the last-played song is still in the library. Art is the track cover, then the album cover. No generic note when an id exists.
+- Pinned folders and Recently played are compact rows. Other shelves use the `card` size (112dp at comfortable density).
+- Density scales those sizes on the 4dp grid. `rowMin` never goes below 48dp. Comfortable bases: art 48, row 64, recently-played width 200, pinned width 320, card 112, wash 160.
+
 ### Collapsing header
 
 Used by album, artist, playlist, folder, and the same family of lists.

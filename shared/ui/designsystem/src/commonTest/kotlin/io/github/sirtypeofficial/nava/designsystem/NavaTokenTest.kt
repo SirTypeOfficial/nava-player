@@ -155,6 +155,39 @@ class NavaTokenTest {
     }
 
     @Test
+    fun homeRowDensityScalesAndKeepsTheTouchFloor() {
+        val comfortable = navaHomeMetrics(NavaDesignStyle.ImmersiveAudio, NavaDensity.Comfortable)
+        assertEquals(48.dp, comfortable.rowArt)
+        assertEquals(64.dp, comfortable.rowMin)
+        assertEquals(200.dp, comfortable.trackRowWidth)
+        assertEquals(320.dp, comfortable.pinnedRowWidth)
+        assertEquals(112.dp, comfortable.card)
+        assertEquals(160.dp, comfortable.wash)
+        val compact = navaHomeMetrics(NavaDesignStyle.ImmersiveAudio, NavaDensity.Compact)
+        assertEquals(40.dp, compact.rowArt)
+        assertEquals(56.dp, compact.rowMin)
+        assertTrue(compact.card < comfortable.card)
+        assertTrue(compact.trackRowWidth < comfortable.trackRowWidth)
+        val spacious = navaHomeMetrics(NavaDesignStyle.ImmersiveAudio, NavaDensity.Spacious)
+        assertTrue(spacious.rowArt > comfortable.rowArt)
+        assertTrue(spacious.rowMin > comfortable.rowMin)
+        assertTrue(spacious.card > comfortable.card)
+        val fluent = navaHomeMetrics(NavaDesignStyle.Fluent2, NavaDensity.Comfortable)
+        assertEquals(compact.rowArt, fluent.rowArt)
+        assertEquals(compact.rowMin, fluent.rowMin)
+        for (style in NavaDesignStyle.entries) {
+            for (density in NavaDensity.entries) {
+                val metrics = navaHomeMetrics(style, density)
+                assertTrue(metrics.rowMin >= 48.dp, "${style.id} ${density.id} ${metrics.rowMin}")
+                assertTrue(metrics.rowArt >= 4.dp)
+            }
+        }
+        val resolved = resolveNavaTokens(ThemeSettings(), dark = true)
+        assertEquals(comfortable.rowArt, resolved.home.rowArt)
+        assertEquals(comfortable.rowMin, resolved.home.rowMin)
+    }
+
+    @Test
     fun densityTableAndTouchFloor() {
         val comfortable = navaSpacing(NavaDesignStyle.ImmersiveAudio, NavaDensity.Comfortable)
         assertEquals(16.dp, comfortable.lg)
@@ -255,6 +288,7 @@ private fun missing(style: NavaDesignStyle, dark: Boolean, tokens: NavaTokenSet)
     if (tokens.glass.intensity.isNaN()) gaps += "$prefix glass"
     if (tokens.header.expanded != 168.dp || tokens.header.collapsed != 64.dp) gaps += "$prefix header"
     if (tokens.header.parallax != 16.dp || tokens.header.playVisual != 40.dp) gaps += "$prefix header-motion"
+    if (tokens.home.rowMin < 48.dp || tokens.home.rowArt < 4.dp) gaps += "$prefix home"
     return gaps
 }
 

@@ -181,6 +181,7 @@ Prepared 2026-11-26 (versionCode 14). The operator signs and publishes.
 
 ## 0.9.0 — Hardening / RC — Next
 
+- Home is denser. Continue listening shows only while playback is idle, and only when that song is still in the library, with the song's cover. Pinned folders and Recently played are compact rows sized by the density tokens.
 - Sort is an opaque sheet on every library list and every playlist (user and automatic). Nine fields, ascending or descending, stored per list. Persian collation folds Arabic yeh and kaf.
 - Artist credits drop a leading track number and common site tags, split collaborations, and group the same artist under one id (`ArtistNameParser`). `AC/DC` is not split. `Simon & Garfunkel` stays one artist.
 - Telegram sign-in (phone, QR, custom API keys, chat selection) is hidden for 0.8.1+. The code stays behind `ENABLE_TELEGRAM_SIGN_IN` (off). Local files from Telegram apps do not need a session.
