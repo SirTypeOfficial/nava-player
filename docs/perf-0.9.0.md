@@ -12,7 +12,7 @@ Command:
 .\gradlew.bat :android:app:assembleGmsRelease -Pnava.allAbis=true --no-daemon --console=plain
 ```
 
-`apkanalyzer` from `D:\Dev\Android\Sdk\cmdline-tools\latest`. Version in the APK is still 0.8.5 (versionCode 14). T10 changes the version.
+`apkanalyzer` from `D:\Dev\Android\Sdk\cmdline-tools\latest`. The sizes below were measured on versionCode 14 (0.8.5). This release is versionName 0.9.0, versionCode 15. Cold start and scroll jank are still the operator's measurement.
 
 | | Before T9 | After T9 |
 |---|---:|---:|

@@ -800,3 +800,9 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - Tests: `ArtistNameParserTest`, `ArtistGroupingTest`. Existing library and gms unit tests were not weakened.
 - Open: already-split external rows that were stored as two people before this change stay two people until those files are scanned again.
 
+### 2026-11-26 — Release 0.9.0
+- Status: versionName 0.9.0, versionCode 15 on `rel/0.9.0`. Signing and publishing stay with the operator. `smoke-090.ps1` was not run.
+- Files: `android/app/build.gradle.kts`; `CHANGELOG.md` (`[0.9.0] - 2026-11-26`); `fastlane/metadata/android/{en-US,fa-IR}/changelogs/15.txt`; `docs/ROADMAP.md`; `docs/PROJECT_MEMORY.md`; `docs/perf-0.9.0.md`. The checklist scripts are `D:\Dev\nava-work\cursor-090\smoke-090.ps1` and `ui90.ps1`, outside this repo.
+- Tests: `.\gradlew.bat check --no-daemon --console=plain` passed on 2026-11-26 (BUILD SUCCESSFUL in 4m 15s). Result XML: gms 329, foss 329, Android host 428, other debug unit 128; 0 failures, 0 errors, 0 skipped. `assembleGmsDebug` passed in 1m (`app-gms-debug.apk`, versionCode 15). `assembleFossDebug -Pnava.abiSplits=true` passed in 1m 13s and wrote `nava-foss-{arm64-v8a,armeabi-v7a,x86_64,x86,universal}-debug.apk`, each versionCode 15.
+- Open: emulator smoke, cold start, and scroll jank. The operator runs `smoke-090.ps1`.
+
