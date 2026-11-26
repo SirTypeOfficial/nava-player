@@ -24,6 +24,11 @@ interface PlayerClient {
     var listener: ((PlayerClient) -> Unit)?
     var onEnded: (() -> Unit)?
 
+    /** Media3 moved to [mediaId]. [automatic] is true for an auto-advance (song ended), false for seeks/skips. */
+    var onItemTransition: ((mediaId: String, automatic: Boolean) -> Unit)?
+        get() = null
+        set(@Suppress("UNUSED_PARAMETER") value) {}
+
     fun setTrack(mediaId: String, uri: String, playWhenReady: Boolean)
     fun setQueue(
         items: List<ClientItem>,

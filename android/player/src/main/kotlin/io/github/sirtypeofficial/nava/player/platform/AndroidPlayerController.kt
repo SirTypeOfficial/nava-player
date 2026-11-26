@@ -37,6 +37,7 @@ class AndroidPlayerController(
     init {
         client.listener = { publish() }
         client.onEnded = { handleEnded() }
+        client.onItemTransition = { mediaId, automatic -> syncToPlayer(mediaId, automatic) }
     }
 
     override fun play(request: PlayRequest) {
@@ -205,6 +206,30 @@ class AndroidPlayerController(
     fun skipUnavailable() {
         val index = queue.snapshot.value.currentIndex
         show(index.coerceAtLeast(0), client.isPlaying)
+    }
+
+    /** The player moved by itself (gapless auto-advance, Bluetooth, Android Auto). Follow it. */
+    fun syncToPlayer(mediaId: String, automatic: Boolean) {
+        val snap = queue.snapshot.value
+        val current = snap.entries.getOrNull(snap.currentIndex)
+        if (current?.copyId?.value == mediaId) {
+            publish()
+            return
+        }
+        val following = snap.currentIndex + 1
+        val index = if (snap.entries.getOrNull(following)?.copyId?.value == mediaId) {
+            following
+        } else {
+            snap.entries.indexOfFirst { it.copyId.value == mediaId }
+        }
+        if (index < 0) {
+            publish()
+            return
+        }
+        if (automatic && sleep.onTrackEnded() is SleepTick.Fire) client.pause()
+        queue.jump(index)
+        applyGapless(index)
+        publish()
     }
 
     fun polledPosition(): Long = client.pollPosition()

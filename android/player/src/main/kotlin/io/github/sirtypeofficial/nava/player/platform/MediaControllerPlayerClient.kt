@@ -39,6 +39,7 @@ class MediaControllerPlayerClient(
     override var error: NavaError? = null
     override var listener: ((PlayerClient) -> Unit)? = null
     override var onEnded: (() -> Unit)? = null
+    override var onItemTransition: ((String, Boolean) -> Unit)? = null
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(playing: Boolean) {
@@ -50,6 +51,15 @@ class MediaControllerPlayerClient(
         override fun onPlaybackStateChanged(playbackState: Int) {
             pullTimeline()
             if (playbackState == Player.STATE_ENDED) onEnded?.invoke()
+            listener?.invoke(this@MediaControllerPlayerClient)
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            pullTimeline()
+            val id = mediaItem?.mediaId
+            if (!id.isNullOrEmpty()) {
+                onItemTransition?.invoke(id, reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO)
+            }
             listener?.invoke(this@MediaControllerPlayerClient)
         }
 
