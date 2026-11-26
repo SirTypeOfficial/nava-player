@@ -58,7 +58,6 @@ import io.github.sirtypeofficial.nava.library.manualShortcutId
 import io.github.sirtypeofficial.nava.shortcuts.rememberPinShortcut
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.LibraryRow
-import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueContext
@@ -77,10 +76,9 @@ import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import io.github.sirtypeofficial.nava.ui.playback.playVisible
-import io.github.sirtypeofficial.nava.ui.playback.sortedSongs
+import io.github.sirtypeofficial.nava.ui.playback.readPlaybackLibrary
 import io.github.sirtypeofficial.nava.ui.components.TrackMenuButton
 import io.github.sirtypeofficial.nava.ui.playlist.rememberLibraryTrackOpen
-import io.github.sirtypeofficial.nava.settings.SongSort
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -364,19 +362,16 @@ private class TelegramGroupSongsViewModel(
 
     fun play(copyId: String) {
         viewModelScope.launch {
-            val rule = NextUpRule.fromKey(settings.nextUpRule.first())
-            val hide = settings.hideDuplicates.first()
-            val all = repository.observeSongs().first().let { songs -> if (hide) songs.filter { it.isPreferred } else songs }
-            val library = sortedSongs(all, settings.songSort.first())
+            val loaded = readPlaybackLibrary(settings, repository)
             val rows = rows()
             val index = rows.indexOfFirst { it.copy.id.value == copyId }
             if (index < 0) return@launch
             player.playVisible(
                 visible = rows,
                 index = index,
-                rule = rule,
+                rule = loaded.rule,
                 context = QueueContext.Folder(groupId),
-                library = library,
+                library = loaded.songs,
             )
         }
     }

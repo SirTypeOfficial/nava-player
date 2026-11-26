@@ -416,7 +416,8 @@ internal class FakeLibraryRepository(
         searches += text to hideDuplicates
         return searchResult
     }
-    override suspend fun album(id: AlbumId): AlbumDetails? = null
+    var albumDetails: AlbumDetails? = null
+    override suspend fun album(id: AlbumId): AlbumDetails? = albumDetails
     override suspend fun artist(id: ArtistId): ArtistDetails? = null
     override suspend fun copiesInCluster(id: ClusterId): List<TrackCopy> = emptyList()
     override fun observeCopy(id: CopyId): Flow<TrackCopy?> = flowOf(null)
