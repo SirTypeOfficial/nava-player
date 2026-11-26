@@ -253,6 +253,8 @@ private fun missing(style: NavaDesignStyle, dark: Boolean, tokens: NavaTokenSet)
     if (tokens.motion.pressMs != 150 || tokens.motion.longMs != 400) gaps += "$prefix motion"
     if (tokens.colors.textPrimary.alpha <= 0f || tokens.colors.background.alpha <= 0f) gaps += "$prefix color"
     if (tokens.glass.intensity.isNaN()) gaps += "$prefix glass"
+    if (tokens.header.expanded != 168.dp || tokens.header.collapsed != 64.dp) gaps += "$prefix header"
+    if (tokens.header.parallax != 16.dp || tokens.header.playVisual != 40.dp) gaps += "$prefix header-motion"
     return gaps
 }
 

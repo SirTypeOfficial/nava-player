@@ -3,19 +3,8 @@
 
 package io.github.sirtypeofficial.nava.ui.library
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
@@ -30,33 +19,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sirtypeofficial.nava.R
-import io.github.sirtypeofficial.nava.designsystem.NavaRadius
-import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.model.AlbumId
 import io.github.sirtypeofficial.nava.model.ArtistId
-import io.github.sirtypeofficial.nava.ui.components.AdaptiveHeader
 import io.github.sirtypeofficial.nava.ui.components.JumpToNowPlayingButton
+import io.github.sirtypeofficial.nava.ui.components.LIST_PAGE_HEADER_ITEMS
+import io.github.sirtypeofficial.nava.ui.components.ListPage
 import io.github.sirtypeofficial.nava.ui.components.LocalPlayingArt
-import io.github.sirtypeofficial.nava.ui.components.AlbumArt
-import io.github.sirtypeofficial.nava.ui.components.DetailTopBar
-import io.github.sirtypeofficial.nava.ui.components.RoundPlayShuffle
 import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
 import io.github.sirtypeofficial.nava.ui.components.TrackMenuButton
+import io.github.sirtypeofficial.nava.ui.components.listContentIndex
 import io.github.sirtypeofficial.nava.ui.playlist.rememberLibraryTrackOpen
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
+import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.components.navaItemPlacement
 import io.github.sirtypeofficial.nava.ui.components.toSongSwipe
 import io.github.sirtypeofficial.nava.ui.components.trackSourceLabel
-import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
-import io.github.sirtypeofficial.nava.ui.components.detailTitleVisible
 import io.github.sirtypeofficial.nava.ui.components.songActionReporter
 import io.github.sirtypeofficial.nava.ui.format.isolate
 import org.koin.core.context.GlobalContext
@@ -110,107 +92,99 @@ private fun AlbumBody(
     onAddToQueue: (Int) -> Unit,
 ) {
     val playLabel = stringResource(R.string.album_play_cd, state.title)
-    val title = isolate(
-        creditLabel(state.title, stringResource(R.string.credits_unknown), stringResource(R.string.unknown_album)),
-    )
+    val title = creditLabel(state.title, stringResource(R.string.credits_unknown), stringResource(R.string.unknown_album))
+    val artist = state.artistName?.let {
+        creditLabel(it, stringResource(R.string.credits_unknown), stringResource(R.string.unknown_artist))
+    }
+    val ready = !state.loading && !state.missing
     val listState = rememberLazyListState()
-    val showingList = !state.loading && !state.missing
-    Column(modifier = Modifier.fillMaxSize()) {
-        DetailTopBar(
-            title = title,
-            showTitle = detailTitleVisible(listState, showingList),
-            onBack = onBack,
-        )
-        when {
-            state.loading -> SkeletonLines(modifier = Modifier.fillMaxSize())
-            state.missing -> StatusMessage(
-                title = stringResource(R.string.album_missing),
-                body = stringResource(R.string.album_missing_hint),
-                icon = Icons.Filled.Error,
-                modifier = Modifier.fillMaxSize(),
-            )
-            else -> Box(Modifier.fillMaxSize()) {
-                val playingId = LocalPlayingArt.current.copyId
-                val contentIndex = state.tracks.indexOfFirst { it.copy.id.value == playingId }
-                val target = if (contentIndex < 0) null else songIndexWithHeaders(contentIndex) { it == 0 }
-                LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-                item(key = "header", contentType = "header") {
-                    AdaptiveHeader(albumId = state.mediaStoreAlbumId) {
-                        AlbumArt(
-                            albumId = state.mediaStoreAlbumId,
-                            modifier = Modifier.size(200.dp),
-                            corner = NavaRadius.small,
-                        )
+    val playingId = LocalPlayingArt.current.copyId
+    val contentIndex = state.tracks.indexOfFirst { it.copy.id.value == playingId }
+    val target = if (contentIndex < 0) null else listContentIndex(contentIndex)
+    ListPage(
+        title = title,
+        onBack = onBack,
+        subtitle = if (ready) pluralStringResource(R.plurals.song_count, state.tracks.size, state.tracks.size) else null,
+        albumId = state.mediaStoreAlbumId,
+        playEnabled = state.tracks.isNotEmpty(),
+        playDescription = playLabel,
+        onPlay = if (ready) {
+            { onPlayFrom(0) }
+        } else {
+            null
+        },
+        onShuffle = if (ready) onShuffle else null,
+        labels = state.tracks.map { it.copy.title },
+        listState = listState,
+        headerExtras = {
+            if (ready && !artist.isNullOrBlank()) {
+                val artistId = state.artistId
+                if (artistId == null) {
+                    Text(
+                        text = isolate(artist),
+                        style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
+                    )
+                } else {
+                    TextButton(onClick = { onArtist(artistId) }) {
                         Text(
-                            text = title,
-                            style = MaterialTheme.typography.headlineMedium.copy(textDirection = TextDirection.Content),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        val artist = state.artistName?.let {
-                            creditLabel(it, stringResource(R.string.credits_unknown), stringResource(R.string.unknown_artist))
-                        }
-                        if (!artist.isNullOrBlank()) {
-                            val artistId = state.artistId
-                            if (artistId == null) {
-                                Text(
-                                    text = isolate(artist),
-                                    style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
-                                )
-                            } else {
-                                TextButton(onClick = { onArtist(artistId) }) {
-                                    Text(
-                                        text = isolate(artist),
-                                        style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
-                                    )
-                                }
-                            }
-                        }
-                        Text(
-                            text = pluralStringResource(R.plurals.song_count, state.tracks.size, state.tracks.size),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        RoundPlayShuffle(
-                            enabled = state.tracks.isNotEmpty(),
-                            playDescription = playLabel,
-                            onPlay = { onPlayFrom(0) },
-                            onShuffle = onShuffle,
+                            text = isolate(artist),
+                            style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
                         )
                     }
                 }
-                itemsIndexed(state.tracks, key = { _, row -> row.copy.id.value }, contentType = { _, _ -> "song" }) { index, row ->
-                    val openSong = rememberLibraryTrackOpen(
-                        row = row,
-                        onPlayNext = { onPlayNext(index) },
-                        onAddToQueue = { onAddToQueue(index) },
-                    )
-                    TrackRow(
-                        modifier = navaItemPlacement(),
-                        selected = row.copy.id.value == playingId,
-                        title = row.copy.title.ifBlank { stringResource(R.string.unknown_title) },
-                        artist = creditLabel(
-                            row.copy.artists.joinToString(),
-                            stringResource(R.string.credits_unknown),
-                            stringResource(R.string.unknown_artist),
-                        ),
-                        durationMs = row.copy.durationMs,
-                        trackNumber = index + 1,
-                        albumId = row.mediaStoreAlbumId,
-                        mediaStoreId = row.mediaStoreId,
-                        sourceLabel = trackSourceLabel(row.copy.source, row.documentUri),
-                        onClick = { onPlayFrom(index) },
-                        onLongClick = openSong,
-                        trailing = { TrackMenuButton(openSong) },
-                        swipe = row.toSongSwipe(),
-                    )
-                }
-                }
+            }
+        },
+        overlay = {
+            if (ready) {
                 JumpToNowPlayingButton(
                     listState = listState,
                     targetIndex = target,
-                    itemCount = { state.tracks.size + 1 },
+                    itemCount = { state.tracks.size + LIST_PAGE_HEADER_ITEMS },
                     modifier = Modifier.align(Alignment.BottomEnd),
+                )
+            }
+        },
+    ) {
+        when {
+            state.loading -> item(key = "loading", contentType = "loading") {
+                SkeletonLines(modifier = Modifier.fillMaxWidth())
+            }
+            state.missing -> item(key = "missing", contentType = "missing") {
+                StatusMessage(
+                    title = stringResource(R.string.album_missing),
+                    body = stringResource(R.string.album_missing_hint),
+                    icon = Icons.Filled.Error,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            else -> itemsIndexed(
+                state.tracks,
+                key = { _, row -> row.copy.id.value },
+                contentType = { _, _ -> "song" },
+            ) { index, row ->
+                val openSong = rememberLibraryTrackOpen(
+                    row = row,
+                    onPlayNext = { onPlayNext(index) },
+                    onAddToQueue = { onAddToQueue(index) },
+                )
+                TrackRow(
+                    modifier = navaItemPlacement(),
+                    selected = row.copy.id.value == playingId,
+                    title = row.copy.title.ifBlank { stringResource(R.string.unknown_title) },
+                    artist = creditLabel(
+                        row.copy.artists.joinToString(),
+                        stringResource(R.string.credits_unknown),
+                        stringResource(R.string.unknown_artist),
+                    ),
+                    durationMs = row.copy.durationMs,
+                    trackNumber = index + 1,
+                    albumId = row.mediaStoreAlbumId,
+                    mediaStoreId = row.mediaStoreId,
+                    sourceLabel = trackSourceLabel(row.copy.source, row.documentUri),
+                    onClick = { onPlayFrom(index) },
+                    onLongClick = openSong,
+                    trailing = { TrackMenuButton(openSong) },
+                    swipe = row.toSongSwipe(),
                 )
             }
         }
@@ -266,94 +240,72 @@ private fun ArtistBody(
     onAddToQueue: (Int) -> Unit,
 ) {
     val playLabel = stringResource(R.string.artist_play_all_cd, state.name)
-    val title = isolate(
-        creditLabel(state.name, stringResource(R.string.credits_unknown), stringResource(R.string.unknown_artist)),
-    )
-    val listState = rememberLazyListState()
-    val showingList = !state.loading && !state.missing
+    val title = creditLabel(state.name, stringResource(R.string.credits_unknown), stringResource(R.string.unknown_artist))
+    val ready = !state.loading && !state.missing
     val coverAlbum = state.albums.firstOrNull()?.mediaStoreAlbumId
         ?: state.tracks.firstOrNull()?.mediaStoreAlbumId
-    Column(modifier = Modifier.fillMaxSize()) {
-        DetailTopBar(
-            title = title,
-            showTitle = detailTitleVisible(listState, showingList),
-            onBack = onBack,
-        )
+    val listState = rememberLazyListState()
+    val playingId = LocalPlayingArt.current.copyId
+    val trackIndex = state.tracks.indexOfFirst { it.copy.id.value == playingId }
+    val target = if (trackIndex < 0) null else listContentIndex(state.albums.size + trackIndex)
+    val labels = buildList {
+        state.albums.forEach { add(it.title) }
+        state.tracks.forEach { add(it.copy.title) }
+    }
+    ListPage(
+        title = title,
+        onBack = onBack,
+        albumId = coverAlbum,
+        playEnabled = state.tracks.isNotEmpty(),
+        playDescription = playLabel,
+        onPlay = if (ready) {
+            { onPlayFrom(0) }
+        } else {
+            null
+        },
+        onShuffle = if (ready) onShuffle else null,
+        labels = if (ready) labels else emptyList(),
+        listState = listState,
+        overlay = {
+            if (ready) {
+                JumpToNowPlayingButton(
+                    listState = listState,
+                    targetIndex = target,
+                    itemCount = { state.albums.size + state.tracks.size + LIST_PAGE_HEADER_ITEMS },
+                    modifier = Modifier.align(Alignment.BottomEnd),
+                )
+            }
+        },
+    ) {
         when {
-            state.loading -> SkeletonLines(modifier = Modifier.fillMaxSize())
-            state.missing -> StatusMessage(
-                title = stringResource(R.string.artist_missing),
-                body = stringResource(R.string.artist_missing_hint),
-                icon = Icons.Filled.Error,
-                modifier = Modifier.fillMaxSize(),
-            )
-            else -> LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-                item(key = "header", contentType = "header") {
-                    AdaptiveHeader(albumId = coverAlbum) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.headlineMedium.copy(textDirection = TextDirection.Content),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        RoundPlayShuffle(
-                            enabled = state.tracks.isNotEmpty(),
-                            playDescription = playLabel,
-                            onPlay = { onPlayFrom(0) },
-                            onShuffle = onShuffle,
-                        )
-                    }
-                }
-                if (state.albums.isNotEmpty()) {
-                    item(key = "albums-label", contentType = "label") {
-                        Text(
-                            text = stringResource(R.string.section_albums),
-                            modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
-                            style = MaterialTheme.typography.titleLarge,
-                        )
-                    }
-                    item(key = "albums", contentType = "albums") {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = NavaSpacing.lg),
-                            horizontalArrangement = Arrangement.spacedBy(NavaSpacing.md),
-                        ) {
-                            items(state.albums, key = { it.id.value }, contentType = { "album" }) { album ->
-                                Column(
-                                    modifier = Modifier
-                                        .width(140.dp)
-                                        .clickable(role = Role.Button) { onAlbum(album.id.value) },
-                                    verticalArrangement = Arrangement.spacedBy(NavaSpacing.xs),
-                                ) {
-                                    AlbumArt(
-                                        albumId = album.mediaStoreAlbumId,
-                                        modifier = Modifier.size(140.dp),
-                                        corner = NavaRadius.small,
-                                    )
-                                    Text(
-                                        text = isolate(
-                                            creditLabel(
-                                                album.title,
-                                                stringResource(R.string.credits_unknown),
-                                                stringResource(R.string.unknown_album),
-                                            ),
-                                        ),
-                                        style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Content),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-                item(key = "songs-label", contentType = "label") {
-                    Text(
-                        text = stringResource(R.string.section_songs),
-                        modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
-                        style = MaterialTheme.typography.titleLarge,
+            state.loading -> item(key = "loading", contentType = "loading") {
+                SkeletonLines(modifier = Modifier.fillMaxWidth())
+            }
+            state.missing -> item(key = "missing", contentType = "missing") {
+                StatusMessage(
+                    title = stringResource(R.string.artist_missing),
+                    body = stringResource(R.string.artist_missing_hint),
+                    icon = Icons.Filled.Error,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            else -> {
+                items(state.albums.size, key = { index -> "album-${state.albums[index].id.value}" }) { index ->
+                    val album = state.albums[index]
+                    TrackRow(
+                        modifier = navaItemPlacement(),
+                        title = creditLabel(album.title, stringResource(R.string.credits_unknown), stringResource(R.string.unknown_album)),
+                        artist = pluralStringResource(R.plurals.song_count, album.trackCount, album.trackCount),
+                        durationMs = null,
+                        albumId = album.mediaStoreAlbumId,
+                        onClick = { onAlbum(album.id.value) },
                     )
                 }
-                itemsIndexed(state.tracks, key = { _, row -> row.copy.id.value }, contentType = { _, _ -> "song" }) { index, row ->
+                itemsIndexed(
+                    state.tracks,
+                    key = { _, row -> row.copy.id.value },
+                    contentType = { _, _ -> "song" },
+                ) { index, row ->
                     val openSong = rememberLibraryTrackOpen(
                         row = row,
                         onPlayNext = { onPlayNext(index) },
@@ -361,6 +313,7 @@ private fun ArtistBody(
                     )
                     TrackRow(
                         modifier = navaItemPlacement(),
+                        selected = row.copy.id.value == playingId,
                         title = row.copy.title.ifBlank { stringResource(R.string.unknown_title) },
                         artist = creditLabel(
                             row.copy.artists.joinToString(),

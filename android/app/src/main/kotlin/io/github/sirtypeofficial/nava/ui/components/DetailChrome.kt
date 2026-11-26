@@ -6,7 +6,10 @@
 package io.github.sirtypeofficial.nava.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -14,7 +17,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -29,32 +31,24 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import io.github.sirtypeofficial.nava.R
+import io.github.sirtypeofficial.nava.designsystem.ButtonVariant
 import io.github.sirtypeofficial.nava.designsystem.HeaderVariant
 import io.github.sirtypeofficial.nava.designsystem.LocalNavaTokens
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
+import io.github.sirtypeofficial.nava.designsystem.NavaTokens
 import io.github.sirtypeofficial.nava.designsystem.albumArtPalette
-
-@Composable
-fun detailTitleVisible(listState: LazyListState, listShowing: Boolean): Boolean {
-    val collapsed by remember(listState) {
-        derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 48
-        }
-    }
-    return !listShowing || collapsed
-}
 
 @Composable
 fun DetailTopBar(
@@ -128,37 +122,74 @@ fun RoundPlayShuffle(
     onShuffle: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = LocalNavaTokens.current
+    val stroke = tokens.variants.buttons == ButtonVariant.StrokeCircle
     val fade = if (enabled) 1f else 0.38f
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(NavaSpacing.md),
+        horizontalArrangement = Arrangement.spacedBy(tokens.spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(
-            onClick = onPlay,
+        SoftCircleButton(
+            description = playDescription,
+            icon = Icons.Filled.PlayArrow,
+            fill = tokens.colors.primary,
+            tint = tokens.colors.onPrimary,
             enabled = enabled,
-            modifier = Modifier
-                .size(56.dp)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = fade), CircleShape),
-        ) {
-            Icon(
-                Icons.Filled.PlayArrow,
-                contentDescription = playDescription,
-                tint = MaterialTheme.colorScheme.onPrimary,
+            fade = fade,
+            stroke = stroke,
+            glow = tokens.variants.glow && !stroke,
+        ) { onPlay() }
+        SoftCircleButton(
+            description = stringResource(R.string.action_shuffle),
+            icon = Icons.Filled.Shuffle,
+            fill = tokens.colors.elevated,
+            tint = tokens.colors.textPrimary,
+            enabled = enabled,
+            fade = fade,
+            stroke = false,
+            glow = false,
+        ) { onShuffle() }
+    }
+}
+
+@Composable
+private fun SoftCircleButton(
+    description: String,
+    icon: ImageVector,
+    fill: Color,
+    tint: Color,
+    enabled: Boolean,
+    fade: Float,
+    stroke: Boolean,
+    glow: Boolean,
+    onClick: () -> Unit,
+) {
+    val tokens = LocalNavaTokens.current
+    Box(
+        modifier = Modifier
+            .size(tokens.spacing.touch)
+            .semantics { contentDescription = description }
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (glow) {
+            Box(
+                Modifier
+                    .size(tokens.spacing.touch)
+                    .background(tokens.colors.primary.copy(alpha = 0.12f * fade), CircleShape),
             )
         }
-        IconButton(
-            onClick = onShuffle,
-            enabled = enabled,
-            modifier = Modifier
-                .size(NavaSpacing.touch)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = fade), CircleShape),
+        val glyph = if (stroke) {
+            Modifier.border(NavaTokens.Glass.border, fill.copy(alpha = fade), CircleShape)
+        } else {
+            Modifier.background(fill.copy(alpha = fade), CircleShape)
+        }
+        Box(
+            modifier = Modifier.size(tokens.header.playVisual).then(glyph),
+            contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                Icons.Filled.Shuffle,
-                contentDescription = stringResource(R.string.action_shuffle),
-                tint = MaterialTheme.colorScheme.onSurface,
-            )
+            Icon(icon, contentDescription = null, tint = tint.copy(alpha = fade))
         }
     }
 }

@@ -30,20 +30,16 @@ import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
@@ -63,7 +59,6 @@ import androidx.paging.cachedIn
 import androidx.paging.compose.collectAsLazyPagingItems
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
-import io.github.sirtypeofficial.nava.designsystem.NavaTokens
 import io.github.sirtypeofficial.nava.library.LibraryQuery
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.library.PinnedFolderKind
@@ -79,13 +74,14 @@ import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueContext
-import io.github.sirtypeofficial.nava.ui.components.AdaptiveHeader
 import io.github.sirtypeofficial.nava.ui.components.JumpToNowPlayingButton
+import io.github.sirtypeofficial.nava.ui.components.LIST_PAGE_HEADER_ITEMS
+import io.github.sirtypeofficial.nava.ui.components.ListPage
+import io.github.sirtypeofficial.nava.ui.components.listContentIndex
 import io.github.sirtypeofficial.nava.ui.components.LocalPlayingArt
 import io.github.sirtypeofficial.nava.ui.components.ScrollToCopyEffect
 import io.github.sirtypeofficial.nava.ui.components.rememberCopyIndex
 import io.github.sirtypeofficial.nava.ui.components.reducedMotion
-import io.github.sirtypeofficial.nava.ui.components.DetailTopBar
 import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
 import io.github.sirtypeofficial.nava.ui.components.navaItemPlacement
@@ -97,7 +93,6 @@ import io.github.sirtypeofficial.nava.ui.playback.playVisible
 import io.github.sirtypeofficial.nava.ui.playback.readPlaybackLibrary
 import io.github.sirtypeofficial.nava.ui.components.TrackMenuButton
 import io.github.sirtypeofficial.nava.ui.playlist.rememberLibraryTrackOpen
-import io.github.sirtypeofficial.nava.ui.shell.ApplyShellScroll
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
@@ -111,9 +106,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import org.koin.core.context.GlobalContext
-import io.github.sirtypeofficial.nava.ui.components.AlphabetEntry
-import io.github.sirtypeofficial.nava.ui.components.AlphabetScroller
-import io.github.sirtypeofficial.nava.ui.components.alphabetIndex
 
 @Composable
 fun FolderListRoute(
@@ -127,59 +119,47 @@ fun FolderListRoute(
     val pinnedKeys by viewModel.pinnedKeys.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val internal = stringResource(R.string.settings_internal_storage)
-    Column(modifier = Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {
-                Text(
-                    text = stringResource(R.string.nav_folders),
-                    style = NavaTokens.Type.screenTitle,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-        )
+    val cover = folders.firstOrNull()?.covers?.firstOrNull()
+    ListPage(
+        title = stringResource(R.string.nav_folders),
+        albumId = cover?.albumId,
+        mediaStoreId = cover?.mediaStoreId,
+        labels = folders.map { it.name },
+    ) {
         if (folders.isEmpty()) {
-            Text(
-                text = stringResource(R.string.search_folders_empty),
-                modifier = Modifier.padding(NavaSpacing.lg),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        } else {
-            val listState = rememberLazyListState()
-            ApplyShellScroll(listState)
-            val entries = remember(folders) { alphabetIndex(folders.map { it.name }) }
-            Box(Modifier.fillMaxSize()) {
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-                items(folders, key = { it.path }, contentType = { "folder" }) { folder ->
-                    val pinned = isFolderPinned(folder, pinnedKeys)
-                    FolderTreeRow(
-                        folder = folder,
-                        parent = folderSecondary(folder.path, internal),
-                        onOpen = { onFolder(folder.path) },
-                        onPlay = {
-                            scope.launch {
-                                playPinnedFolder(koin.get(), koin.get(), koin.get(), folder.path, PinnedFolderKind.Local, false)
-                            }
-                        },
-                        onShuffle = {
-                            scope.launch {
-                                playPinnedFolder(koin.get(), koin.get(), koin.get(), folder.path, PinnedFolderKind.Local, true)
-                            }
-                        },
-                        pinned = pinned,
-                        onTogglePin = {
-                            scope.launch {
-                                val pins = koin.get<PinnedFolderRepository>()
-                                if (pinned) pins.unpin(normalizePinKey(folder.path))
-                                else pins.pin(normalizePinKey(folder.path), PinnedFolderKind.Local, folder.name)
-                            }
-                        },
-                    )
-                }
+            item(key = "empty", contentType = "empty") {
+                Text(
+                    text = stringResource(R.string.search_folders_empty),
+                    modifier = Modifier.padding(NavaSpacing.lg),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
             }
-            AlphabetScroller(entries, onJump = { index -> scope.launch { listState.scrollToItem(index) } },
-                modifier = Modifier.align(Alignment.CenterEnd))
+        } else {
+            items(folders, key = { it.path }, contentType = { "folder" }) { folder ->
+                val pinned = isFolderPinned(folder, pinnedKeys)
+                FolderTreeRow(
+                    folder = folder,
+                    parent = folderSecondary(folder.path, internal),
+                    onOpen = { onFolder(folder.path) },
+                    onPlay = {
+                        scope.launch {
+                            playPinnedFolder(koin.get(), koin.get(), koin.get(), folder.path, PinnedFolderKind.Local, false)
+                        }
+                    },
+                    onShuffle = {
+                        scope.launch {
+                            playPinnedFolder(koin.get(), koin.get(), koin.get(), folder.path, PinnedFolderKind.Local, true)
+                        }
+                    },
+                    pinned = pinned,
+                    onTogglePin = {
+                        scope.launch {
+                            val pins = koin.get<PinnedFolderRepository>()
+                            if (pinned) pins.unpin(normalizePinKey(folder.path))
+                            else pins.pin(normalizePinKey(folder.path), PinnedFolderKind.Local, folder.name)
+                        }
+                    },
+                )
             }
         }
     }
@@ -217,123 +197,120 @@ fun FolderSongsRoute(
     val unknownArtist = stringResource(R.string.unknown_artist)
     val playNextMessage = stringResource(R.string.snackbar_play_next)
     val queuedMessage = stringResource(R.string.snackbar_added_to_queue)
-    val title = isolate(
-        folderGroupTitle(folder, stringResource(R.string.settings_internal_storage)).ifBlank { folder },
-    )
+    val rawTitle = folderGroupTitle(folder, stringResource(R.string.settings_internal_storage)).ifBlank { folder }
+    val title = isolate(rawTitle)
+    val listState = rememberLazyListState()
+    val playingId = LocalPlayingArt.current.copyId
+    val highlightIndex = rememberCopyIndex(highlightCopyId, viewModel::indexOfCopy)
+    val playingIndex = rememberCopyIndex(playingId, viewModel::indexOfCopy)
+    ScrollToCopyEffect(
+        listState,
+        highlightIndex?.let { listContentIndex(it) },
+        reducedMotion(),
+        highlightCopyId,
+    ) { songs.itemCount + LIST_PAGE_HEADER_ITEMS }
+    val summary by viewModel.summary.collectAsStateWithLifecycle()
+    val labels by viewModel.labels.collectAsStateWithLifecycle()
     WithSnackbar(Modifier.fillMaxSize()) { report ->
         val scope = rememberCoroutineScope()
         val pinShortcut = rememberPinShortcut(report)
-        Column(modifier = Modifier.fillMaxSize()) {
-            DetailTopBar(
-                title = title,
-                showTitle = true,
-                onBack = onBack,
-                actions = {
-                    FolderOverflow(
-                        description = stringResource(R.string.cd_pinned_options, title),
-                        pinned = pinned,
-                        onPin = { scope.launch { pinsRepo.pin(folder, PinnedFolderKind.Local, title) } },
-                        onUnpin = { scope.launch { pinsRepo.unpin(folder) } },
-                        onAddToHome = {
-                            pinShortcut(
-                                manualShortcutId(folder),
-                                title,
-                                folderShortcutUri(folder),
-                                listOfNotNull(songs.peek(0)?.mediaStoreAlbumId),
-                            )
-                        },
-                        onHide = viewModel::hideFolder,
+        ListPage(
+            title = rawTitle,
+            onBack = onBack,
+            albumId = if (songs.itemCount > 0) songs.peek(0)?.mediaStoreAlbumId else null,
+            mediaStoreId = if (songs.itemCount > 0) songs.peek(0)?.mediaStoreId else null,
+            playEnabled = songs.itemCount > 0,
+            playDescription = stringResource(R.string.action_play_all),
+            onPlay = { viewModel.playAll(false) },
+            onShuffle = { viewModel.playAll(true) },
+            labels = labels,
+            listState = listState,
+            actions = {
+                FolderOverflow(
+                    description = stringResource(R.string.cd_pinned_options, title),
+                    pinned = pinned,
+                    onPin = { scope.launch { pinsRepo.pin(folder, PinnedFolderKind.Local, title) } },
+                    onUnpin = { scope.launch { pinsRepo.unpin(folder) } },
+                    onAddToHome = {
+                        pinShortcut(
+                            manualShortcutId(folder),
+                            title,
+                            folderShortcutUri(folder),
+                            listOfNotNull(songs.peek(0)?.mediaStoreAlbumId),
+                        )
+                    },
+                    onHide = viewModel::hideFolder,
+                )
+            },
+            headerExtras = {
+                summary?.takeIf { it.songCount > 0 }?.let { stats ->
+                    val count = pluralStringResource(R.plurals.song_count, stats.songCount, stats.songCount)
+                    val time = if (stats.hours > 0) {
+                        stringResource(R.string.folder_total_hours, stats.hours, stats.minutes)
+                    } else {
+                        stringResource(R.string.folder_total_minutes, stats.minutes)
+                    }
+                    Text(
+                        text = stringResource(R.string.folder_summary_line, count, time),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("folder_summary"),
                     )
-                },
-            )
+                }
+            },
+            overlay = {
+                JumpToNowPlayingButton(
+                    listState = listState,
+                    targetIndex = playingIndex?.let { listContentIndex(it) },
+                    itemCount = { songs.itemCount + LIST_PAGE_HEADER_ITEMS },
+                    modifier = Modifier.align(Alignment.BottomEnd),
+                )
+            },
+        ) {
             when {
                 songs.loadState.refresh is LoadState.Loading && songs.itemCount == 0 ->
-                    SkeletonLines(modifier = Modifier.weight(1f).fillMaxWidth())
+                    item(key = "loading", contentType = "loading") {
+                        SkeletonLines(modifier = Modifier.fillMaxWidth())
+                    }
                 songs.itemCount == 0 && songs.loadState.refresh is LoadState.NotLoading ->
-                    Text(
-                        text = stringResource(R.string.search_folder_empty),
-                        modifier = Modifier.padding(NavaSpacing.lg),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                else -> {
-                    val listState = rememberLazyListState()
-                    val playingId = LocalPlayingArt.current.copyId
-                    val highlightIndex = rememberCopyIndex(highlightCopyId, viewModel::indexOfCopy)
-                    val playingIndex = rememberCopyIndex(playingId, viewModel::indexOfCopy)
-                    ScrollToCopyEffect(
-                        listState,
-                        highlightIndex,
-                        reducedMotion(),
-                        highlightCopyId,
-                    ) { songs.itemCount }
-                    val coverAlbum = songs.peek(0)?.mediaStoreAlbumId
-                    val summary by viewModel.summary.collectAsStateWithLifecycle()
-                    val labels by viewModel.labels.collectAsStateWithLifecycle()
-                    val entries = remember(labels) { alphabetIndex(labels) }
-                    AdaptiveHeader(albumId = coverAlbum) {
+                    item(key = "empty", contentType = "empty") {
                         Text(
-                            text = title,
-                            style = MaterialTheme.typography.headlineMedium.copy(textDirection = TextDirection.Content),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
+                            text = stringResource(R.string.search_folder_empty),
+                            modifier = Modifier.padding(NavaSpacing.lg),
+                            style = MaterialTheme.typography.bodyLarge,
                         )
-                        summary?.takeIf { it.songCount > 0 }?.let { s ->
-                            val count = pluralStringResource(R.plurals.song_count, s.songCount, s.songCount)
-                            val time = if (s.hours > 0) stringResource(R.string.folder_total_hours, s.hours, s.minutes)
-                                       else stringResource(R.string.folder_total_minutes, s.minutes)
-                            Text(
-                                text = stringResource(R.string.folder_summary_line, count, time),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.testTag("folder_summary"),
-                            )
-                        }
-                        if (songs.itemCount > 0) SongPlayActions(viewModel::playAll)
                     }
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
-                    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-                        items(
-                            count = songs.itemCount,
-                            key = { index -> songs.peek(index)?.copy?.id?.value ?: "folder-song-$index" },
-                            contentType = { "song" },
-                        ) { index ->
-                            val row = songs[index] ?: return@items
-                            val openSong = rememberLibraryTrackOpen(
-                                row = row,
-                                onPlayNext = {
-                                    viewModel.playNext(row.copy.id.value)
-                                    report(playNextMessage)
-                                },
-                                onAddToQueue = {
-                                    viewModel.addToQueue(row.copy.id.value)
-                                    report(queuedMessage)
-                                },
-                            )
-                            TrackRow(
-                                modifier = navaItemPlacement(),
-                                selected = row.copy.id.value == highlightCopyId || row.copy.id.value == playingId,
-                                title = row.copy.title.ifBlank { unknownTitle },
-                                artist = creditLabel(row.copy.artists.joinToString(), stringResource(R.string.credits_unknown), unknownArtist),
-                                durationMs = row.copy.durationMs,
-                                albumId = row.mediaStoreAlbumId,
-                                mediaStoreId = row.mediaStoreId,
-                                sourceLabel = trackSourceLabel(row.copy.source, row.documentUri),
-                                onClick = { viewModel.play(row.copy.id.value) },
-                                onLongClick = openSong,
-                                trailing = { TrackMenuButton(openSong) },
-                                swipe = row.toSongSwipe(),
-                            )
-                        }
-                    }
-                    AlphabetScroller(entries, onJump = { index -> scope.launch { listState.scrollToItem(index) } },
-                        modifier = Modifier.align(Alignment.CenterEnd))
-                    JumpToNowPlayingButton(
-                        listState = listState,
-                        targetIndex = playingIndex,
-                        itemCount = { songs.itemCount },
-                        modifier = Modifier.align(Alignment.BottomEnd),
+                else -> items(
+                    count = songs.itemCount,
+                    key = { index -> songs.peek(index)?.copy?.id?.value ?: "folder-song-$index" },
+                    contentType = { "song" },
+                ) { index ->
+                    val row = songs[index] ?: return@items
+                    val openSong = rememberLibraryTrackOpen(
+                        row = row,
+                        onPlayNext = {
+                            viewModel.playNext(row.copy.id.value)
+                            report(playNextMessage)
+                        },
+                        onAddToQueue = {
+                            viewModel.addToQueue(row.copy.id.value)
+                            report(queuedMessage)
+                        },
                     )
-                    }
+                    TrackRow(
+                        modifier = navaItemPlacement(),
+                        selected = row.copy.id.value == highlightCopyId || row.copy.id.value == playingId,
+                        title = row.copy.title.ifBlank { unknownTitle },
+                        artist = creditLabel(row.copy.artists.joinToString(), stringResource(R.string.credits_unknown), unknownArtist),
+                        durationMs = row.copy.durationMs,
+                        albumId = row.mediaStoreAlbumId,
+                        mediaStoreId = row.mediaStoreId,
+                        sourceLabel = trackSourceLabel(row.copy.source, row.documentUri),
+                        onClick = { viewModel.play(row.copy.id.value) },
+                        onLongClick = openSong,
+                        trailing = { TrackMenuButton(openSong) },
+                        swipe = row.toSongSwipe(),
+                    )
                 }
             }
         }

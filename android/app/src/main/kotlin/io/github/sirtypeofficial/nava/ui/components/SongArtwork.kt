@@ -33,6 +33,14 @@ data class SongArtwork(
     val albumId: Long?,
 )
 
+/** Artwork to decode for a row or header. Null when the song or album has no cover id. */
+internal fun rowArtworkRequest(albumId: Long?, mediaStoreId: Long?): SongArtwork? {
+    val media = mediaStoreId?.takeIf { it != 0L }
+    val album = albumId?.takeIf { it != 0L }
+    if (media == null && album == null) return null
+    return SongArtwork(mediaStoreId = media, albumId = album)
+}
+
 internal fun songArtworkCacheKey(mediaStoreId: Long?, albumId: Long?): String =
     "nava-art:${mediaStoreId ?: 0}:${albumId ?: 0}:$ARTWORK_THUMB_PX"
 

@@ -178,7 +178,7 @@ class LibraryFoldersPagingTest {
                     onHiddenItems = {},
                     onAlbum = {},
                     onArtist = {},
-                    playlistContent = {},
+                    playlistContent = { _, _, _ -> },
                     onGrant = {},
                     onRetry = {},
                     onRescan = {},

@@ -40,7 +40,9 @@ import io.github.sirtypeofficial.nava.settings.accessibilitySwipeActions
 import io.github.sirtypeofficial.nava.settings.rowSwipeActive
 import io.github.sirtypeofficial.nava.settings.songSwipeGesturesEnabled
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +53,8 @@ import coil3.compose.SubcomposeAsyncImageContent
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import io.github.sirtypeofficial.nava.R
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaShapes
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaTokens
 import io.github.sirtypeofficial.nava.designsystem.NavaRadius
 import io.github.sirtypeofficial.nava.local.shizukuPlaybackBlocked
 import io.github.sirtypeofficial.nava.model.SourceKind
@@ -67,7 +71,7 @@ fun ArtworkPlaceholder(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(corner))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            .background(LocalNavaTokens.current.colors.elevated),
         contentAlignment = Alignment.Center,
     ) {
         NavaMark(
@@ -93,6 +97,9 @@ fun trackSourceLabel(kind: SourceKind, documentUri: String? = null): String? {
     }
 }
 
+internal const val ROW_ARTWORK_TAG = "row_artwork"
+internal const val ROW_ARTWORK_PLACEHOLDER_TAG = "row_artwork_placeholder"
+
 @Composable
 fun AlbumArt(
     albumId: Long?,
@@ -100,33 +107,46 @@ fun AlbumArt(
     contentDescription: String? = null,
     corner: Dp = NavaRadius.medium,
     mediaStoreId: Long? = null,
+    clip: Boolean = true,
 ) {
-    val album = albumId?.takeIf { it != 0L }
-    val media = mediaStoreId?.takeIf { it != 0L }
-    if (album == null && media == null) {
-        ArtworkPlaceholder(modifier, contentDescription, corner)
+    val request = rowArtworkRequest(albumId, mediaStoreId)
+    if (request == null) {
+        ArtworkPlaceholder(
+            modifier.testTag(ROW_ARTWORK_PLACEHOLDER_TAG),
+            contentDescription,
+            corner,
+        )
         return
     }
     val context = LocalContext.current
-    val model = remember(album, media) {
+    val model = remember(request) {
         ImageRequest.Builder(context)
-            .data(SongArtwork(media, album))
+            .data(request)
             .size(ARTWORK_THUMB_PX)
-            .memoryCacheKey(songArtworkCacheKey(media, album))
+            .memoryCacheKey(songArtworkCacheKey(request.mediaStoreId, request.albumId))
             .crossfade(false)
             .build()
     }
+    val shape = if (clip) RoundedCornerShape(corner) else RectangleShape
     SubcomposeAsyncImage(
         model = model,
         contentDescription = contentDescription,
-        modifier = modifier.clip(RoundedCornerShape(corner)),
+        modifier = modifier.clip(shape).testTag(ROW_ARTWORK_TAG),
         contentScale = ContentScale.Crop,
     ) {
         val state = painter.state.collectAsState().value
-        if (state is AsyncImagePainter.State.Success) {
-            SubcomposeAsyncImageContent()
-        } else {
-            ArtworkPlaceholder(Modifier.fillMaxSize(), contentDescription, corner)
+        when (state) {
+            is AsyncImagePainter.State.Success -> SubcomposeAsyncImageContent()
+            is AsyncImagePainter.State.Error -> ArtworkPlaceholder(
+                Modifier.fillMaxSize(),
+                contentDescription,
+                corner,
+            )
+            else -> Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(LocalNavaTokens.current.colors.elevated),
+            )
         }
     }
 }
@@ -257,7 +277,12 @@ private fun TrackRowContent(
                 style = MaterialTheme.typography.titleMedium,
             )
         }
-        AlbumArt(albumId, Modifier.size(NavaSpacing.touch), mediaStoreId = mediaStoreId)
+        AlbumArt(
+            albumId,
+            Modifier.size(NavaSpacing.touch),
+            corner = LocalNavaShapes.current.small,
+            mediaStoreId = mediaStoreId,
+        )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = isolate(title),
