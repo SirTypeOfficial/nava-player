@@ -89,10 +89,13 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -119,6 +122,7 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.sirtypeofficial.nava.R
@@ -144,7 +148,9 @@ import io.github.sirtypeofficial.nava.ui.format.isolate
 import kotlin.math.abs
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 @Composable
 fun MiniPlayer(
@@ -191,6 +197,10 @@ fun MiniPlayer(
     val rtl = direction == LayoutDirection.Rtl
     val scope = rememberCoroutineScope()
     var rowWidth by remember { mutableIntStateOf(0) }
+    var incoming by remember { mutableStateOf<MiniNeighbor?>(null) }
+    val trackId = rememberUpdatedState(state.copyId)
+    val queueNow = rememberUpdatedState(state.queue)
+    val indexNow = rememberUpdatedState(state.currentIndex)
     GlassSurface(
         color = fill,
         modifier = Modifier.fillMaxWidth(),
@@ -224,31 +234,45 @@ fun MiniPlayer(
                     .heightIn(min = NavaSpacing.touch),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-            Row(
+            Box(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = NavaSpacing.touch)
+                    .clipToBounds()
                     .onSizeChanged { rowWidth = it.width }
-                    .graphicsLayer { translationX = offset.value }
                     .pointerInput(direction, reduced) {
                         playerGestures(
                             threshold = 64.dp.toPx(),
                             limit = size.width.toFloat(),
                             rtl = direction == LayoutDirection.Rtl,
-                            onDrag = { offset.snapTo(it) },
+                            onDrag = { total ->
+                                val width = rowWidth.toFloat().coerceAtLeast(1f)
+                                val skip = if (rtl == (total > 0f)) MiniSkip.Next else MiniSkip.Previous
+                                val neighbor = miniNeighbor(queueNow.value, indexNow.value, skip)
+                                val shown = miniShownDrag(total, width, neighbor != null)
+                                offset.snapTo(shown)
+                                incoming = if (shown == 0f) null else neighbor
+                            },
                             onOpen = onOpen,
                             onSkip = { skip ->
                                 scope.launch {
                                     val width = rowWidth.toFloat().coerceAtLeast(1f)
-                                    if (reduced) {
+                                    val neighbor = miniNeighbor(queueNow.value, indexNow.value, skip)
+                                    if (reduced || neighbor == null) {
                                         if (skip == MiniSkip.Next) onNext() else onPrevious()
                                         offset.snapTo(0f)
+                                        incoming = null
                                         return@launch
                                     }
+                                    val before = trackId.value
+                                    incoming = neighbor
                                     offset.animateTo(miniSlideOut(skip, width, rtl), tween(140))
                                     if (skip == MiniSkip.Next) onNext() else onPrevious()
-                                    offset.snapTo(miniSlideIn(skip, width, rtl))
-                                    offset.animateTo(0f, tween(220))
+                                    val changed = withTimeoutOrNull(500) {
+                                        snapshotFlow { trackId.value }.first { it != before }
+                                    }
+                                    if (changed != null) offset.snapTo(0f) else offset.animateTo(0f, tween(180))
+                                    incoming = null
                                 }
                             },
                             onTick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
@@ -264,43 +288,34 @@ fun MiniPlayer(
                                         ),
                                     )
                                 }
+                                incoming = null
                             },
                         )
-                    }
-                    .padding(horizontal = NavaSpacing.sm, vertical = NavaSpacing.xs),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(NavaSpacing.sm),
+                    },
             ) {
-                AlbumArt(
-                    albumId = state.mediaStoreAlbumId,
-                    mediaStoreId = state.mediaStoreId,
-                    modifier = Modifier
-                        .size(NavaSpacing.touch)
-                        .playerArtwork(sharedTransitionScope, animatedVisibilityScope, reduced),
-                    contentDescription = stringResource(R.string.cd_artwork),
-                    corner = shapes.medium,
-                )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = isolate(state.title.ifBlank { stringResource(R.string.unknown_title) }),
-                        style = NavaTokens.Type.list.copy(textDirection = TextDirection.Content),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = isolate(
-                            creditLabel(
-                                state.artist,
-                                stringResource(R.string.credits_unknown),
-                                stringResource(R.string.unknown_artist),
-                            ),
-                        ),
-                        style = NavaTokens.Type.listCompact.copy(textDirection = TextDirection.Content),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                val slide = incoming
+                if (slide != null) {
+                    MiniTrackRow(
+                        title = slide.title,
+                        artist = slide.artist,
+                        albumId = slide.albumId,
+                        mediaStoreId = slide.mediaStoreId,
+                        corner = shapes.medium,
+                        modifier = Modifier.fillMaxWidth().graphicsLayer {
+                            translationX = offset.value + miniIncomingBase(offset.value, size.width, rtl)
+                        },
                     )
                 }
+                MiniTrackRow(
+                    title = state.title,
+                    artist = state.artist,
+                    albumId = state.mediaStoreAlbumId,
+                    mediaStoreId = state.mediaStoreId,
+                    corner = shapes.medium,
+                    contentDescription = stringResource(R.string.cd_artwork),
+                    modifier = Modifier.fillMaxWidth().graphicsLayer { translationX = offset.value },
+                    artworkModifier = Modifier.playerArtwork(sharedTransitionScope, animatedVisibilityScope, reduced),
+                )
             }
             IconButton(
                 onClick = toggle,
@@ -332,6 +347,71 @@ fun MiniPlayer(
                     .semantics { contentDescription = progressLabel },
                 color = progressColor,
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            )
+        }
+    }
+}
+
+private data class MiniNeighbor(
+    val title: String,
+    val artist: String,
+    val albumId: Long?,
+    val mediaStoreId: Long?,
+)
+
+private fun miniNeighbor(queue: List<QueueItemUi>, index: Int, skip: MiniSkip): MiniNeighbor? {
+    val item = when (skip) {
+        MiniSkip.Next -> queue.getOrNull(index + 1)
+        MiniSkip.Previous -> queue.getOrNull(index - 1)
+        MiniSkip.None -> null
+    } ?: return null
+    return MiniNeighbor(item.title, item.artist, item.mediaStoreAlbumId, item.mediaStoreId)
+}
+
+@Composable
+private fun MiniTrackRow(
+    title: String,
+    artist: String,
+    albumId: Long?,
+    mediaStoreId: Long?,
+    corner: Dp,
+    modifier: Modifier = Modifier,
+    artworkModifier: Modifier = Modifier,
+    contentDescription: String? = null,
+) {
+    Row(
+        modifier = modifier
+            .heightIn(min = NavaSpacing.touch)
+            .padding(horizontal = NavaSpacing.sm, vertical = NavaSpacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(NavaSpacing.sm),
+    ) {
+        AlbumArt(
+            albumId = albumId,
+            mediaStoreId = mediaStoreId,
+            modifier = artworkModifier.size(NavaSpacing.touch),
+            contentDescription = contentDescription,
+            corner = corner,
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = isolate(title.ifBlank { stringResource(R.string.unknown_title) }),
+                style = NavaTokens.Type.list.copy(textDirection = TextDirection.Content),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = isolate(
+                    creditLabel(
+                        artist,
+                        stringResource(R.string.credits_unknown),
+                        stringResource(R.string.unknown_artist),
+                    ),
+                ),
+                style = NavaTokens.Type.listCompact.copy(textDirection = TextDirection.Content),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

@@ -50,6 +50,7 @@ data class ClusterCopyRow(
     val preferred: Int,
     val mediaStoreAlbumId: Long?,
     val mediaStoreId: Long?,
+    val fileName: String? = null,
 )
 
 data class M3uCopyRow(
@@ -251,10 +252,12 @@ abstract class PlaylistDao {
         SELECT c.id AS copyId, COALESCE(c.cluster_id, c.id) AS clusterKey, c.title AS title,
                c.added_at_ms AS addedAtMs, c.source_kind AS sourceKind, c.duration_ms AS durationMs,
                CASE WHEN d.preferred_copy_id IS NULL OR c.id = d.preferred_copy_id THEN 1 ELSE 0 END AS preferred,
-               l.media_store_album_id AS mediaStoreAlbumId, l.media_store_id AS mediaStoreId
+               l.media_store_album_id AS mediaStoreAlbumId, l.media_store_id AS mediaStoreId,
+               COALESCE(NULLIF(l.display_path, ''), t.file_name) AS fileName
         FROM track_copy c
         LEFT JOIN duplicate_cluster d ON d.id = c.cluster_id
         LEFT JOIN local_audio l ON l.copy_id = c.id
+        LEFT JOIN telegram_audio t ON t.copy_id = c.id
         """,
     )
     abstract suspend fun clusterCopies(): List<ClusterCopyRow>

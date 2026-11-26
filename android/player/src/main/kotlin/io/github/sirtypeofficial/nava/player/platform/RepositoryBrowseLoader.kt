@@ -86,12 +86,17 @@ internal class RepositoryBrowseLoader(
             .items
             .associateBy { it.copy.id.value }
         return rows.map { row ->
-            known[row.copyId]?.toBrowseSong() ?: BrowseSong(
-                copyId = row.copyId,
-                title = row.title.ifBlank { row.copyId },
-                artist = null,
-                artworkUri = null,
-            )
+            val knownSong = known[row.copyId]?.toBrowseSong()
+            if (knownSong == null) {
+                BrowseSong(
+                    copyId = row.copyId,
+                    title = row.title,
+                    artist = null,
+                    artworkUri = null,
+                )
+            } else {
+                knownSong.copy(title = row.title.ifBlank { knownSong.title })
+            }
         }
     }
 

@@ -107,7 +107,7 @@ class SmartPlaylists(
                 SmartPlaylistRow(
                     clusterKey = key,
                     copyId = representative.copyId,
-                    title = DisplayMetadataNormalizer.clean(representative.title),
+                    title = bestSongTitle(members),
                     addedAtMs = members.minOf { it.addedAtMs },
                     sourceKind = representative.sourceKind,
                     playCount = stat?.playCount ?: 0,
@@ -125,3 +125,38 @@ private fun hasArtwork(row: ClusterCopyRow): Boolean {
     val media = row.mediaStoreId ?: 0L
     return album != 0L || media != 0L
 }
+
+private fun bestSongTitle(members: List<ClusterCopyRow>): String {
+    val labels = members.map { songDisplayTitle(it.title, it.fileName, it.copyId) }.filter { it.isNotEmpty() }
+    return labels.firstOrNull { !isRawMediaLabel(it) } ?: labels.firstOrNull().orEmpty()
+}
+
+/**
+ * A stored tag wins when it is a real title. A raw media id such as `mp3_89111` falls back to the
+ * file's display title, then to the file name. The copy id itself is never shown.
+ */
+fun songDisplayTitle(storedTitle: String?, fileName: String?, mediaId: String): String {
+    val cleaned = DisplayMetadataNormalizer.clean(storedTitle)
+    if (usableSongTitle(cleaned, mediaId)) return cleaned
+    val credited = DisplayMetadataNormalizer.fileCredit(fileName).title
+    if (usableSongTitle(credited, mediaId)) return credited
+    val stem = plainFileStem(fileName)
+    if (stem.isNotEmpty() && stem != mediaId && !isRawMediaLabel(stem)) return stem
+    if (stem.isNotEmpty() && stem != mediaId) return stem
+    return ""
+}
+
+internal fun isRawMediaLabel(value: String): Boolean = RAW_MEDIA_ID.matches(value)
+
+private fun usableSongTitle(value: String, mediaId: String): Boolean =
+    value.isNotEmpty() && value != mediaId && !isRawMediaLabel(value)
+
+private fun plainFileStem(fileName: String?): String {
+    if (fileName.isNullOrBlank()) return ""
+    val base = fileName.substringBefore('?').substringAfterLast('/').substringAfterLast('\\').trim()
+    if (base.isEmpty()) return ""
+    val dot = base.lastIndexOf('.')
+    return (if (dot > 0) base.substring(0, dot) else base).trim()
+}
+
+private val RAW_MEDIA_ID = Regex("""(?i)^(?:mp3|flac|m4a|aac|ogg|opus|wav|alac|wma|ape)_+\d+$""")

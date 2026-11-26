@@ -18,7 +18,9 @@ import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueContext
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
+import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.ui.playback.playVisible
+import io.github.sirtypeofficial.nava.ui.playback.readPlaybackLibrary
 import io.github.sirtypeofficial.nava.ui.playback.sortedSongs
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -70,6 +72,8 @@ class SearchViewModel(
     private var nextUp = NextUpRule.SameContext
     private var librarySongs = emptyList<LibraryRow>()
     private var pickRows = emptyList<LibraryRow>()
+    private var ruleSeen = false
+    private var librarySeen = false
 
     init {
         viewModelScope.launch { settings.migrateSearchHistory() }
@@ -79,12 +83,18 @@ class SearchViewModel(
             }
         }
         viewModelScope.launch {
-            settings.nextUpRule.collect { nextUp = NextUpRule.fromKey(it) }
+            settings.nextUpRule.collect {
+                nextUp = NextUpRule.fromKey(it)
+                ruleSeen = true
+            }
         }
         viewModelScope.launch {
-            combine(repository.observeSongs(), settings.songSort) { songs, sort ->
-                sortedSongs(songs, sort)
-            }.flowOn(computeContext).collect { librarySongs = it }
+            combine(repository.observeSongs(), settings.songSort, settings.hideDuplicates) { songs, sort, hide ->
+                sortedSongs(if (hide) songs.filter { it.isPreferred } else songs, sort)
+            }.flowOn(computeContext).collect { rows ->
+                librarySongs = rows
+                librarySeen = true
+            }
         }
         viewModelScope.launch {
             combine(settings.searchPicks, repository.observeSongs()) { ids, rows ->
@@ -164,13 +174,7 @@ class SearchViewModel(
         rankedSongs.value.getOrNull(index)?.let { row ->
             viewModelScope.launch { settings.rememberSearchPick(row.copy.id.value) }
         }
-        player.playVisible(
-            visible = rankedSongs.value,
-            index = index,
-            rule = nextUp,
-            context = QueueContext.SearchResults(_state.value.query),
-            library = librarySongs,
-        )
+        playWithRule(rankedSongs.value, index, QueueContext.SearchResults(_state.value.query))
     }
 
     fun playNextAt(index: Int) {
@@ -187,7 +191,37 @@ class SearchViewModel(
         val rows = pickRows
         if (index !in rows.indices) return
         viewModelScope.launch { settings.rememberSearchPick(rows[index].copy.id.value) }
-        player.playVisible(visible = rows, index = index, rule = nextUp, context = QueueContext.SearchResults(""), library = librarySongs)
+        playWithRule(rows, index, QueueContext.SearchResults(""))
+    }
+
+    /**
+     * StateFlow settings (tests, and any hot cache) are read here, so a tap uses the saved rule.
+     * DataStore is not a StateFlow: after the first emission the collector's value is current;
+     * a tap before that emission waits for the stored rule and the whole library.
+     */
+    private fun playWithRule(visible: List<LibraryRow>, index: Int, context: QueueContext) {
+        val liveRule = (settings.nextUpRule as? StateFlow<String>)?.let { NextUpRule.fromKey(it.value) }
+        val liveLibrary = liveLibrary()
+        if (liveRule != null && liveLibrary != null) {
+            player.playVisible(visible, index, liveRule, context, liveLibrary)
+            return
+        }
+        if (ruleSeen && librarySeen) {
+            player.playVisible(visible, index, nextUp, context, librarySongs)
+            return
+        }
+        viewModelScope.launch {
+            val loaded = readPlaybackLibrary(settings, repository)
+            player.playVisible(visible, index, loaded.rule, context, loaded.songs)
+        }
+    }
+
+    private fun liveLibrary(): List<LibraryRow>? {
+        val songs = repository.observeSongs() as? StateFlow<List<LibraryRow>> ?: return null
+        val hideFlow = settings.hideDuplicates as? StateFlow<Boolean> ?: return null
+        val sortFlow = settings.songSort as? StateFlow<SongSort> ?: return null
+        val all = songs.value.let { rows -> if (hideFlow.value) rows.filter { it.isPreferred } else rows }
+        return sortedSongs(all, sortFlow.value)
     }
 
     fun removePick(copyId: String) {

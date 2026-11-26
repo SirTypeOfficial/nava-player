@@ -31,3 +31,24 @@ fun miniSlideIn(skip: MiniSkip, width: Float, rtl: Boolean): Float = when (skip)
     MiniSkip.None -> 0f
     else -> -miniSlideOut(skip, width, rtl)
 }
+
+/**
+ * How far a drag may move the art. A direction with no neighbor only peeks, so the current cover
+ * stays in the slot. [limit] is the art-slot width in px.
+ */
+const val MINI_EDGE_PEEK: Float = 0.12f
+
+fun miniShownDrag(totalX: Float, limit: Float, allowed: Boolean): Float {
+    val cap = if (allowed) limit else limit * MINI_EDGE_PEEK
+    return totalX.coerceIn(-cap, cap)
+}
+
+/**
+ * Extra translation of the incoming cover. The current cover sits at [offset]. The two together
+ * fill the art slot for every offset in `-width..width`.
+ */
+fun miniIncomingBase(offset: Float, width: Float, rtl: Boolean): Float {
+    val towardNext = if (offset == 0f) true else if (rtl) offset > 0f else offset < 0f
+    val skip = if (towardNext) MiniSkip.Next else MiniSkip.Previous
+    return -miniSlideOut(skip, width, rtl)
+}

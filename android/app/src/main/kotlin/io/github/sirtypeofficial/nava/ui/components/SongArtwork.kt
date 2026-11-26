@@ -19,6 +19,7 @@ import coil3.fetch.FetchResult
 import coil3.fetch.Fetcher
 import coil3.fetch.ImageFetchResult
 import coil3.request.Options
+import io.github.sirtypeofficial.nava.model.NavaDiagnostics
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -72,8 +73,10 @@ internal class SongArtworkFetcher(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: OutOfMemoryError) {
+            NavaDiagnostics.error("COV01", "cover too large to decode")
             return null
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            NavaDiagnostics.warn("COV02", "embedded cover unreadable: ${e.javaClass.simpleName}")
             return null
         } finally {
             runCatching { retriever.release() }
@@ -103,6 +106,7 @@ internal class SongArtworkFetcher(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: OutOfMemoryError) {
+            NavaDiagnostics.error("COV01", "cover too large to decode")
             return null
         } catch (_: Exception) {
             return null

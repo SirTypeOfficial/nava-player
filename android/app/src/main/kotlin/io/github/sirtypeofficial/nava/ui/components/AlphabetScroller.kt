@@ -6,8 +6,10 @@
 package io.github.sirtypeofficial.nava.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -33,10 +35,9 @@ fun AlphabetScroller(
     onJump: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (entries.size < 2) return
-
     val selectedIndex = rememberSaveable { mutableStateOf<Int?>(null) }
     val columnHeight = remember { mutableStateOf(0f) }
+    if (entries.size < 2) return
 
     Column(
         modifier = modifier
@@ -46,10 +47,11 @@ fun AlphabetScroller(
             .pointerInput(entries) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    down.consume()
                     var lastIndex: Int? = null
-                    val y = down.position.y
-                    val letterHeight = if (columnHeight.value > 0f) columnHeight.value / entries.size else return@awaitEachGesture
-                    var index = ((y) / letterHeight).toInt().coerceIn(0, entries.lastIndex)
+                    val height = columnHeight.value
+                    if (height <= 0f) return@awaitEachGesture
+                    var index = alphabetTouchIndex(down.position.y, height, entries.size)
                     lastIndex = index
                     selectedIndex.value = index
                     onJump(entries[index].firstIndex)
@@ -60,9 +62,8 @@ fun AlphabetScroller(
                             selectedIndex.value = null
                             break
                         }
-                        val y = change.position.y
-                        val letterHeight = if (columnHeight.value > 0f) columnHeight.value / entries.size else break
-                        index = ((y) / letterHeight).toInt().coerceIn(0, entries.lastIndex)
+                        change.consume()
+                        index = alphabetTouchIndex(change.position.y, columnHeight.value, entries.size)
                         if (index != lastIndex) {
                             lastIndex = index
                             selectedIndex.value = index
@@ -72,21 +73,27 @@ fun AlphabetScroller(
                 }
             }
             .onSizeChanged { size -> columnHeight.value = size.height.toFloat() },
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.Top,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         entries.forEachIndexed { index, entry ->
             val isSelected = selectedIndex.value == index
-            Text(
-                text = entry.letter,
-                style = MaterialTheme.typography.labelSmall,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            Box(
                 modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
                     .testTag("alphabet_${entry.letter}")
                     .clickable { onJump(entry.firstIndex) },
-            )
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = entry.letter,
+                    style = MaterialTheme.typography.labelSmall,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
     }
 }

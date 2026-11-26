@@ -6,6 +6,7 @@ package io.github.sirtypeofficial.nava.ui.playback
 import io.github.sirtypeofficial.nava.library.ClusterPlayStat
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.LibraryRow
+import io.github.sirtypeofficial.nava.model.NavaDiagnostics
 import io.github.sirtypeofficial.nava.player.BuiltQueue
 import io.github.sirtypeofficial.nava.player.FolderIds
 import io.github.sirtypeofficial.nava.player.NextUpRule
@@ -15,11 +16,14 @@ import io.github.sirtypeofficial.nava.player.QueueBuilder
 import io.github.sirtypeofficial.nava.player.QueueCandidate
 import io.github.sirtypeofficial.nava.player.QueueContext
 import io.github.sirtypeofficial.nava.player.naturalCompare
+import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.settings.SongSortField
 import io.github.sirtypeofficial.nava.ui.library.compareFolderThenFile
 import io.github.sirtypeofficial.nava.ui.library.folderCollator
 import java.text.Collator
+import kotlinx.coroutines.flow.first
 
 internal fun LibraryRow.toQueueCandidate(): QueueCandidate {
     val path = locatorSummary
@@ -99,6 +103,27 @@ private fun <T : Comparable<T>> compareNullsLast(left: T?, right: T?, descending
     return if (descending) -cmp else cmp
 }
 
+/** Rule and library read at the moment of play, not from a value cached when the screen opened. */
+internal data class PlaybackLibrary(
+    val rule: NextUpRule,
+    val songs: List<LibraryRow>,
+    val sort: SongSort,
+)
+
+internal suspend fun readPlaybackLibrary(
+    settings: SettingsRepository,
+    repository: LibraryRepository,
+    stats: Map<String, ClusterPlayStat> = emptyMap(),
+): PlaybackLibrary {
+    val rule = NextUpRule.fromKey(settings.nextUpRule.first())
+    val hide = settings.hideDuplicates.first()
+    val sort = settings.songSort.first()
+    val all = repository.observeSongs().first().let { songs ->
+        if (hide) songs.filter { it.isPreferred } else songs
+    }
+    return PlaybackLibrary(rule, sortedSongs(all, sort, stats = stats), sort)
+}
+
 internal fun PlayerController.playVisible(
     visible: List<LibraryRow>,
     index: Int,
@@ -114,6 +139,9 @@ internal fun PlayerController.playVisible(
         rule = rule,
         library = library.map { it.toQueueCandidate() },
     )
+    if (rule != NextUpRule.SameContext && built.ids.size == 1 && visible.size > 1) {
+        NavaDiagnostics.warn("NXT01", "next up ${rule.name} found only the tapped song")
+    }
     play(
         PlayRequest(
             copyIds = built.ids.map(::CopyId),

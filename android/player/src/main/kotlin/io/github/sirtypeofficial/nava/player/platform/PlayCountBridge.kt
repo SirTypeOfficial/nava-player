@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import io.github.sirtypeofficial.nava.model.NavaDiagnostics
 import io.github.sirtypeofficial.nava.player.PlayCountTracker
 import io.github.sirtypeofficial.nava.player.PlayStatsRecorder
 import kotlinx.coroutines.CoroutineScope
@@ -62,6 +63,7 @@ class PlayCountBridge(
             if (sink != null) {
                 scope.launch(Dispatchers.IO) {
                     runCatching { sink.recordStart(visitId, startedAt) }
+                        .onFailure { NavaDiagnostics.error("STA01", "play stats not saved: ${it.javaClass.simpleName}") }
                 }
             }
         }
@@ -73,6 +75,7 @@ class PlayCountBridge(
         val sink = recorder() ?: return
         scope.launch(Dispatchers.IO) {
             runCatching { sink.recordPlay(visitId, at) }
+                .onFailure { NavaDiagnostics.error("STA01", "play stats not saved: ${it.javaClass.simpleName}") }
         }
     }
 

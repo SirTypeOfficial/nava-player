@@ -25,7 +25,6 @@ import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.model.NoopCrashReporter
 import io.github.sirtypeofficial.nava.model.SourceFilter
 import io.github.sirtypeofficial.nava.model.reportSanitized
-import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueContext
@@ -34,6 +33,7 @@ import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.ui.playback.playVisible
+import io.github.sirtypeofficial.nava.ui.playback.readPlaybackLibrary
 import io.github.sirtypeofficial.nava.ui.playback.sortedSongs
 import io.github.sirtypeofficial.nava.ui.access.DevicePermissions
 import io.github.sirtypeofficial.nava.ui.access.LibraryScanner
@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
@@ -89,7 +90,6 @@ class LibraryViewModel(
     val foundSongs: Flow<Int> = found
     private var scanJob: Job? = null
     private val rescanLibrary = RescanLibrary { scanner.scan(it) }
-    private var nextUp = NextUpRule.SameContext
     private var songSort = SongSort()
     private var playFacts: Map<String, ClusterPlayStat> = emptyMap()
     private var hideDuplicates = true
@@ -164,9 +164,6 @@ class LibraryViewModel(
                     }
                 }
             }
-        }
-        viewModelScope.launch {
-            settings.nextUpRule.collect { nextUp = NextUpRule.fromKey(it) }
         }
         viewModelScope.launch {
             settings.songSort.collect { sort ->
@@ -256,15 +253,18 @@ class LibraryViewModel(
 
     fun play(copyId: String) {
         viewModelScope.launch {
+            val loaded = readPlaybackLibrary(settings, repository, playFacts)
+            songSort = loaded.sort
+            hideDuplicates = settings.hideDuplicates.first()
             val rows = orderedRows()
             val index = rows.indexOfFirst { it.copy.id.value == copyId }
             if (index < 0) return@launch
             player.playVisible(
                 visible = rows,
                 index = index,
-                rule = nextUp,
-                context = QueueContext.Library(songSort.token()),
-                library = rows,
+                rule = loaded.rule,
+                context = QueueContext.Library(loaded.sort.token()),
+                library = loaded.songs,
             )
         }
     }

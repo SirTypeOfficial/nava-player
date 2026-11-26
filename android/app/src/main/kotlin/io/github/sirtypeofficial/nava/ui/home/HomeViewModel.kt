@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
@@ -68,6 +69,7 @@ class HomeViewModel(
     private val telegramPrompt: Flow<Boolean> = flowOf(false),
     private val settings: SettingsRepository? = null,
     private val onLibraryReady: () -> Unit = {},
+    private val statsChanges: Flow<Any?> = flowOf(null),
 ) : ViewModel() {
     private val ticks = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val mutable = MutableStateFlow(HomeUiState())
@@ -109,6 +111,9 @@ class HomeViewModel(
                     hideCopies = hide
                     reload()
                 }
+        }
+        viewModelScope.launch {
+            statsChanges.drop(1).collect { refresh() }
         }
     }
 

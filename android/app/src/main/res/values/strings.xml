@@ -587,6 +587,11 @@
     <string name="library_scan_cancel">Cancel</string>
     <string name="settings_scan_report">Scan report</string>
     <string name="settings_scan_report_summary">What the last scan kept and dropped</string>
+    <string name="settings_debug_log">Debug log</string>
+    <string name="settings_debug_log_summary">Errors to copy and send when something goes wrong</string>
+    <string name="settings_debug_log_copy">Copy all</string>
+    <string name="settings_debug_log_clear">Clear</string>
+    <string name="settings_debug_log_empty">No errors logged.</string>
     <string name="scan_report_empty">No scan yet</string>
     <string name="scan_report_time">Last scan</string>
     <string name="scan_report_seen">MediaStore rows seen</string>

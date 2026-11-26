@@ -73,6 +73,7 @@ import io.github.sirtypeofficial.nava.local.platform.ShizukuAudioGate
 import io.github.sirtypeofficial.nava.ENABLE_TELEGRAM_SIGN_IN
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.library.PinnedFolderRepository
+import io.github.sirtypeofficial.nava.library.PlayStatsRepository
 import io.github.sirtypeofficial.nava.library.PlaylistRepository
 import io.github.sirtypeofficial.nava.library.folderShortcutUri
 import io.github.sirtypeofficial.nava.library.manualShortcutId
@@ -135,6 +136,7 @@ fun HomeRoute(
             hideDuplicates = koin.get<SettingsRepository>().hideDuplicates,
             telegramPrompt = koin.get<SettingsRepository>().showTelegramSourcesPrompt,
             settings = koin.get<SettingsRepository>(),
+            statsChanges = koin.get<PlayStatsRepository>().observeStats(),
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

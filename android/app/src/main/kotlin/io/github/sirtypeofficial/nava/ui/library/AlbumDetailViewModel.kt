@@ -8,16 +8,14 @@ import androidx.lifecycle.viewModelScope
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.model.AlbumId
 import io.github.sirtypeofficial.nava.model.LibraryRow
-import io.github.sirtypeofficial.nava.player.NextUpRule
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueContext
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.ui.playback.playVisible
-import io.github.sirtypeofficial.nava.ui.playback.sortedSongs
+import io.github.sirtypeofficial.nava.ui.playback.readPlaybackLibrary
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -35,22 +33,12 @@ class AlbumDetailViewModel(
     private val albumId: AlbumId,
     private val repository: LibraryRepository,
     private val player: PlayerController,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(AlbumUiState())
     val state: StateFlow<AlbumUiState> = _state.asStateFlow()
-    private var nextUp = NextUpRule.SameContext
-    private var librarySongs = emptyList<LibraryRow>()
 
     init {
-        viewModelScope.launch {
-            settings.nextUpRule.collect { nextUp = NextUpRule.fromKey(it) }
-        }
-        viewModelScope.launch {
-            combine(repository.observeSongs(), settings.songSort, settings.hideDuplicates) { songs, sort, hide ->
-                sortedSongs(if (hide) songs.filter { it.isPreferred } else songs, sort)
-            }.collect { librarySongs = it }
-        }
         viewModelScope.launch {
             settings.hideDuplicates.collect { hide ->
                 val details = repository.album(albumId)
@@ -79,14 +67,18 @@ class AlbumDetailViewModel(
     fun playAll(shuffle: Boolean) = start(0, shuffle)
 
     private fun start(index: Int, shuffle: Boolean) {
-        player.playVisible(
-            visible = _state.value.tracks,
-            index = index,
-            rule = nextUp,
-            context = QueueContext.Album(albumId.value),
-            library = librarySongs,
-            shuffle = shuffle,
-        )
+        val tracks = _state.value.tracks
+        viewModelScope.launch {
+            val loaded = readPlaybackLibrary(settings, repository)
+            player.playVisible(
+                visible = tracks,
+                index = index,
+                rule = loaded.rule,
+                context = QueueContext.Album(albumId.value),
+                library = loaded.songs,
+                shuffle = shuffle,
+            )
+        }
     }
 
     fun playNextAt(index: Int) {

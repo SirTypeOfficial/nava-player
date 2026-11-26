@@ -4,6 +4,7 @@
 package io.github.sirtypeofficial.nava.player.platform
 
 import io.github.sirtypeofficial.nava.model.CopyId
+import io.github.sirtypeofficial.nava.model.NavaDiagnostics
 import io.github.sirtypeofficial.nava.model.NavaError
 import io.github.sirtypeofficial.nava.player.DefaultQueueManager
 import io.github.sirtypeofficial.nava.player.GaplessSuccessor
@@ -37,6 +38,7 @@ class AndroidPlayerController(
     init {
         client.listener = { publish() }
         client.onEnded = { handleEnded() }
+        client.onItemTransition = { mediaId, automatic -> syncToPlayer(mediaId, automatic) }
     }
 
     override fun play(request: PlayRequest) {
@@ -207,6 +209,31 @@ class AndroidPlayerController(
         show(index.coerceAtLeast(0), client.isPlaying)
     }
 
+    /** The player moved by itself (gapless auto-advance, Bluetooth, Android Auto). Follow it. */
+    fun syncToPlayer(mediaId: String, automatic: Boolean) {
+        val snap = queue.snapshot.value
+        val current = snap.entries.getOrNull(snap.currentIndex)
+        if (current?.copyId?.value == mediaId) {
+            publish()
+            return
+        }
+        val following = snap.currentIndex + 1
+        val index = if (snap.entries.getOrNull(following)?.copyId?.value == mediaId) {
+            following
+        } else {
+            snap.entries.indexOfFirst { it.copyId.value == mediaId }
+        }
+        if (index < 0) {
+            NavaDiagnostics.warn("PLR01", "player moved to an item not in the queue (size ${snap.entries.size})")
+            publish()
+            return
+        }
+        if (automatic && sleep.onTrackEnded() is SleepTick.Fire) client.pause()
+        queue.jump(index)
+        applyGapless(index)
+        publish()
+    }
+
     fun polledPosition(): Long = client.pollPosition()
 
     private fun handleEnded() {
@@ -341,6 +368,7 @@ class AndroidPlayerController(
     private fun showSingle(entry: QueueEntry, play: Boolean) {
         val uri = uriOf(entry.copyId)
         if (uri == null) {
+            NavaDiagnostics.error("PLR03", "song has no playable uri")
             client.error = NavaError.Playback.NotPlayable
             client.pause()
             loadedIds = emptyList()

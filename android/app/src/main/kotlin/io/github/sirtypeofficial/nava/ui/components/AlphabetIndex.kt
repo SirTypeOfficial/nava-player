@@ -31,6 +31,16 @@ fun alphabetIndex(labels: List<String>): List<AlphabetEntry> {
         .map { AlphabetEntry(it.key, it.value) }
 }
 
+/**
+ * Index of the letter under a finger in a scroller whose letters share the height equally, top to bottom.
+ * Values outside the column clamp to the first or last letter.
+ */
+fun alphabetTouchIndex(y: Float, height: Float, count: Int): Int {
+    if (count <= 0 || height <= 0f) return 0
+    val letterHeight = height / count.toFloat()
+    return (y / letterHeight).toInt().coerceIn(0, count - 1)
+}
+
 /** Letter for one label, or null when the label has no letter or digit at all. Never throws. */
 fun alphabetKey(label: String): String? {
     for (raw in label) {

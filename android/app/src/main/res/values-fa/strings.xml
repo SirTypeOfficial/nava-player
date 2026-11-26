@@ -562,6 +562,11 @@
     <string name="library_scan_cancel">لغو</string>
     <string name="settings_scan_report">گزارش بررسی</string>
     <string name="settings_scan_report_summary">چه چیزهایی در بررسی آخر ماند و چه چیزهایی کنار رفت</string>
+    <string name="settings_debug_log">گزارش خطا</string>
+    <string name="settings_debug_log_summary">خطاها برای کپی و ارسال وقتی مشکلی پیش می&#x200c;آید</string>
+    <string name="settings_debug_log_copy">کپی همه</string>
+    <string name="settings_debug_log_clear">پاک کردن</string>
+    <string name="settings_debug_log_empty">خطایی ثبت نشده است.</string>
     <string name="scan_report_empty">هنوز بررسی‌ای انجام نشده</string>
     <string name="scan_report_time">آخرین بررسی</string>
     <string name="scan_report_seen">ردیف‌های دیده‌شده در MediaStore</string>
