@@ -4,6 +4,8 @@
 package io.github.sirtypeofficial.nava.ui.library
 
 import io.github.sirtypeofficial.nava.library.ClusterPlayStat
+import io.github.sirtypeofficial.nava.ui.playlist.SmartList
+import io.github.sirtypeofficial.nava.ui.playlist.smartPageCount
 import io.github.sirtypeofficial.nava.local.SyncReason
 import io.github.sirtypeofficial.nava.local.SyncReport
 import io.github.sirtypeofficial.nava.model.CopyId
@@ -54,8 +56,6 @@ class LibraryViewModelTest {
         assertEquals(1, request.startIndex)
         assertEquals(listOf(CopyId("ms:1"), CopyId("ms:2")), request.copyIds)
         assertEquals(false, request.shuffle)
-        viewModel.selectTab(LibraryTab.Artists)
-        assertEquals(LibraryTab.Artists, viewModel.state.value.tab)
     }
 
     @Test
@@ -211,8 +211,6 @@ class LibraryViewModelTest {
             settings,
         )
         advanceUntilIdle()
-        viewModel.selectTab(LibraryTab.Folders)
-        assertEquals(LibraryTab.Folders, viewModel.state.value.tab)
         assertEquals(listOf("Music/A", "Music/B", "Podcasts"), viewModel.folders.asSnapshot().map { it.path })
         settings.setLibraryScan(LibraryScanFilter(excludeFolders = setOf("Podcasts")))
         advanceUntilIdle()
@@ -277,6 +275,7 @@ class LibraryViewModelTest {
         val telegram = sampleRow("copy-t", "Wire", folder = "Music/C").let { row ->
             row.copy(copy = row.copy.copy(source = SourceKind.Telegram, clusterId = ClusterId("cluster-t")))
         }
+        val smart = CountingSmartLists(favorites = 2, recentlyPlayed = 3)
         val viewModel = LibraryViewModel(
             FakeLibraryRepository(
                 MutableStateFlow(listOf(quiet, tied, telegram, plain)),
@@ -296,9 +295,12 @@ class LibraryViewModelTest {
                     "cluster-t" to ClusterPlayStat(1, 20L),
                 ),
             ),
+            smartLists = smart,
         )
         advanceUntilIdle()
         val home = viewModel.state.value.home
+        assertEquals(smartPageCount(smart.rows(SmartList.Favorites)), home.liked)
+        assertEquals(smartPageCount(smart.rows(SmartList.RecentlyPlayed)), home.recentlyPlayed)
         assertEquals(2, home.liked)
         assertEquals(3, home.playlists)
         assertEquals(1, home.artists)

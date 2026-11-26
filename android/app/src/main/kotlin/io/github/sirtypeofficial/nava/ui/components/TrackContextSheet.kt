@@ -133,7 +133,11 @@ fun TrackContextHost(
     }
     LaunchedEffect(pending) {
         if (pending == null) return@LaunchedEffect
-        val result = snackbar.showSnackbar(hiddenMessage, actionLabel = undoLabel)
+        val result = snackbar.showSnackbar(
+            message = hiddenMessage,
+            actionLabel = undoLabel,
+            duration = navaSnackbarDuration(),
+        )
         if (result == SnackbarResult.ActionPerformed) hide.undo() else hide.consume()
     }
     if (request != null) {

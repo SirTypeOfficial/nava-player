@@ -109,9 +109,11 @@ import io.github.sirtypeofficial.nava.ui.library.GoToFolderRoute
 import io.github.sirtypeofficial.nava.ui.library.goToFolderRoute
 import io.github.sirtypeofficial.nava.ui.library.goToFolderTarget
 import io.github.sirtypeofficial.nava.ui.library.FolderSongsRoute
+import io.github.sirtypeofficial.nava.ui.components.DismissSnackbarOnNavigation
 import io.github.sirtypeofficial.nava.ui.library.LibraryHomeRoute
-import io.github.sirtypeofficial.nava.ui.library.LibraryRoute
-import io.github.sirtypeofficial.nava.ui.library.LibraryTab
+import io.github.sirtypeofficial.nava.ui.library.LibraryListRoute
+import io.github.sirtypeofficial.nava.ui.library.LibrarySection
+import io.github.sirtypeofficial.nava.ui.library.libraryListRoute
 import io.github.sirtypeofficial.nava.ui.library.TELEGRAM_SECTION_ID
 import io.github.sirtypeofficial.nava.ui.library.TelegramGroupSongsRoute
 import io.github.sirtypeofficial.nava.ui.library.TelegramGroupsRoute
@@ -277,6 +279,7 @@ fun NavaApp(
     val lyricsState by nowPlaying.lyrics.collectAsStateWithLifecycle()
     val savedQueueName = stringResource(R.string.queue_saved_name)
     val routes = nav.shellRoutes()
+    DismissSnackbarOnNavigation(playlistSnackbar, routes.lastOrNull())
     val routeIn = routeEnter()
     val routeOut = routeExit()
     val sheetIn = expandEnter()
@@ -413,11 +416,11 @@ fun NavaApp(
                     onLiked = {
                         nav.navigate(smartPlaylistRoute(SmartList.Favorites)) { launchSingleTop = true }
                     },
-                    onPlaylists = { nav.openLibraryTab(LibraryTab.Playlists) },
-                    onArtists = { nav.openLibraryTab(LibraryTab.Artists) },
-                    onAlbums = { nav.openLibraryTab(LibraryTab.Albums) },
-                    onSongs = { nav.openLibraryTab(LibraryTab.Songs) },
-                    onFolders = { nav.openLibraryTab(LibraryTab.Folders) },
+                    onPlaylists = { nav.openLibraryList(LibrarySection.Playlists) },
+                    onArtists = { nav.openLibraryList(LibrarySection.Artists) },
+                    onAlbums = { nav.openLibraryList(LibrarySection.Albums) },
+                    onSongs = { nav.openLibraryList(LibrarySection.Songs) },
+                    onFolders = { nav.openLibraryList(LibrarySection.Folders) },
                     onTelegram = { nav.navigate(TELEGRAM_MUSIC) { launchSingleTop = true } },
                     onRecentlyPlayed = {
                         nav.navigate(smartPlaylistRoute(SmartList.RecentlyPlayed)) { launchSingleTop = true }
@@ -455,30 +458,32 @@ fun NavaApp(
                 SearchRoute(
                     onAlbum = { nav.navigate(albumRoute(it)) },
                     onArtist = { nav.navigate(artistRoute(it)) },
-                    onOpenArtists = { nav.openLibraryTab(LibraryTab.Artists) },
-                    onOpenAlbums = { nav.openLibraryTab(LibraryTab.Albums) },
-                    onOpenPlaylists = { nav.openLibraryTab(LibraryTab.Playlists) },
+                    onOpenArtists = { nav.openLibraryList(LibrarySection.Artists) },
+                    onOpenAlbums = { nav.openLibraryList(LibrarySection.Albums) },
+                    onOpenPlaylists = { nav.openLibraryList(LibrarySection.Playlists) },
                     onOpenFolders = { nav.openTab(ShellTab.Folders.route) },
                     onOpenTelegram = { nav.navigate(telegramBrowseRoute()) { launchSingleTop = true } },
                 )
                 }
             }
-            composable(
-                route = "library/tab/{tab}",
-                arguments = listOf(navArgument("tab") { type = NavType.StringType }),
-            ) { entry ->
-                val tab = LibraryTab.entries.find { it.name == entry.arguments?.getString("tab") }
-                CompositionLocalProvider(LocalTabScrollToTop provides libraryScroll) {
-                LibraryRoute(
-                    startTab = tab,
-                    onAlbum = { nav.navigate(albumRoute(it)) },
-                    onArtist = { nav.navigate(artistRoute(it)) },
-                    onPlaylist = { nav.navigate(userPlaylistRoute(it)) },
-                    onSmartPlaylist = { nav.navigate(smartPlaylistRoute(it)) },
-                    onFolder = { openFolder(nav, it) },
-                    onHiddenItems = { nav.navigate(HIDDEN_ITEMS_ROUTE) { launchSingleTop = true } },
-                    onSettings = { nav.openSettings() },
-                )
+            LibrarySection.entries.forEach { section ->
+                composable(libraryListRoute(section)) {
+                    CompositionLocalProvider(LocalTabScrollToTop provides libraryScroll) {
+                    LibraryListRoute(
+                        section = section,
+                        onBack = { nav.popBackStack() },
+                        onOpenSongs = {
+                            nav.navigate(libraryListRoute(LibrarySection.Songs)) { launchSingleTop = true }
+                        },
+                        onAlbum = { nav.navigate(albumRoute(it)) },
+                        onArtist = { nav.navigate(artistRoute(it)) },
+                        onPlaylist = { nav.navigate(userPlaylistRoute(it)) },
+                        onSmartPlaylist = { nav.navigate(smartPlaylistRoute(it)) },
+                        onFolder = { openFolder(nav, it) },
+                        onHiddenItems = { nav.navigate(HIDDEN_ITEMS_ROUTE) { launchSingleTop = true } },
+                        onSettings = { nav.openSettings() },
+                    )
+                    }
                 }
             }
             composable(ShellTab.Folders.route) {
@@ -756,11 +761,11 @@ private fun NavHostController.shellRoutes(): List<String?> {
     return entries.map { it.destination.route }
 }
 
-private fun NavHostController.openLibraryTab(tab: LibraryTab) {
+private fun NavHostController.openLibraryList(section: LibrarySection) {
     selectShellDestination(ShellTab.Library.route)
-    val section = "library/tab/${tab.name}"
-    if (currentDestination?.route != section) {
-        navigate(section) { launchSingleTop = true }
+    val route = libraryListRoute(section)
+    if (currentDestination?.route != route) {
+        navigate(route) { launchSingleTop = true }
     }
 }
 

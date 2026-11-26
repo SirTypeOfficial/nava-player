@@ -110,10 +110,10 @@ class ShellBackStackTest {
         assertEquals("search", route())
         compose.runOnIdle {
             nav.selectShellDestination(ShellTab.Library.route)
-            nav.navigate("library/tab/Artists") { launchSingleTop = true }
+            nav.navigate("library/artists") { launchSingleTop = true }
         }
         compose.waitForIdle()
-        assertEquals("library/tab/{tab}", route())
+        assertEquals("library/artists", route())
         tap(ShellTab.Home.route)
         assertEquals("album/{id}", route())
         tap(SHELL_SEARCH_ROUTE)
@@ -148,10 +148,7 @@ class ShellBackStackTest {
                     arguments = listOf(navArgument("path") { type = NavType.StringType }),
                 ) { Text("folder") }
                 composable(SHELL_SEARCH_ROUTE) { Text("search") }
-                composable(
-                    route = "library/tab/{tab}",
-                    arguments = listOf(navArgument("tab") { type = NavType.StringType }),
-                ) { Text("section") }
+                composable("library/artists") { Text("section") }
             }
         }
         compose.waitForIdle()

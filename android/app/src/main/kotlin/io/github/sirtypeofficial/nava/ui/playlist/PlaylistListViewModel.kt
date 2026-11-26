@@ -53,7 +53,7 @@ class PlaylistListViewModel(
     fun refresh() {
         viewModelScope.launch {
             val counts = withContext(ioDispatcher) {
-                SmartList.entries.associateWith { list -> queries.rows(list).size }
+                SmartList.entries.associateWith { list -> smartPageCount(queries.rows(list)) }
             }
             mutable.update { it.copy(counts = counts) }
         }

@@ -154,16 +154,17 @@ class LibraryFoldersPagingTest {
                 ),
             ).collectAsLazyPagingItems()
             NavaTheme {
-                LibraryScreen(
+                LibrarySectionScreen(
+                    section = LibrarySection.Folders,
+                    onBack = {},
+                    onOpenSongs = {},
                     state = LibraryUiState(
                         access = AccessState.Ready,
-                        tab = LibraryTab.Folders,
                         loading = false,
                     ),
                     songs = songs,
                     albums = albums,
                     artists = artists,
-                    onTab = {},
                     onPlay = {},
                     onPlayNext = {},
                     onAddToQueue = {},
@@ -189,5 +190,9 @@ class LibraryFoldersPagingTest {
         }
         compose.waitForIdle()
         compose.onNodeWithText("Night Drive", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Songs").assertDoesNotExist()
+        compose.onNodeWithText("Albums").assertDoesNotExist()
+        compose.onNodeWithText("Artists").assertDoesNotExist()
+        compose.onNodeWithText("Playlists").assertDoesNotExist()
     }
 }

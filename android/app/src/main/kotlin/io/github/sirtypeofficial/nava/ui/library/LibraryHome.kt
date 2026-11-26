@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LibraryAdd
@@ -58,7 +59,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.LocalNavaShapes
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
-import io.github.sirtypeofficial.nava.library.ClusterPlayStat
 import io.github.sirtypeofficial.nava.library.PinnedFolderRepository
 import io.github.sirtypeofficial.nava.library.folderShortcutUri
 import io.github.sirtypeofficial.nava.library.manualShortcutId
@@ -68,10 +68,7 @@ import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.settings.LibraryScanFilter
 import io.github.sirtypeofficial.nava.ui.access.AudioAccessBanner
-import io.github.sirtypeofficial.nava.ui.playback.songClusterKey
-import io.github.sirtypeofficial.nava.ui.playback.songPlayStat
 import io.github.sirtypeofficial.nava.ui.shell.ApplyShellScroll
-import io.github.sirtypeofficial.nava.library.SMART_LIST_SCREEN_LIMIT
 import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 
@@ -95,23 +92,10 @@ internal fun libraryHomeCounts(
     artistCount: Int,
     hideDuplicates: Boolean,
     scan: LibraryScanFilter,
-    favoriteKeys: Set<String>,
     playlistCount: Int,
-    stats: Map<String, ClusterPlayStat>,
-    picks: List<String> = emptyList(),
 ): LibraryHomeCounts {
     val visible = if (hideDuplicates) songs.filter { it.isPreferred } else songs
-    val likedKeys = visible.mapNotNull { row ->
-        val cluster = row.copy.clusterId?.value
-        val liked = (cluster != null && cluster in favoriteKeys) || row.copy.id.value in favoriteKeys
-        if (liked) songClusterKey(row) else null
-    }.distinct()
-    val playedKeys = visible.mapNotNull { row ->
-        if (songPlayStat(row, stats) != null) songClusterKey(row) else null
-    }.distinct()
-    val visibleIds = visible.map { it.copy.id.value }.toHashSet()
     return LibraryHomeCounts(
-        liked = likedKeys.size,
         playlists = playlistCount,
         artists = artistCount,
         albums = albumCount,
@@ -120,10 +104,6 @@ internal fun libraryHomeCounts(
         telegram = visible.count {
             it.copy.source == SourceKind.Telegram || it.copy.source == SourceKind.TelegramDownloaded
         },
-        recentlyPlayed = playedKeys.size.coerceAtMost(SMART_LIST_SCREEN_LIMIT),
-        recentlyAdded = visible.size.coerceAtMost(SMART_LIST_SCREEN_LIMIT),
-        mostPlayed = playedKeys.size.coerceAtMost(SMART_LIST_SCREEN_LIMIT),
-        recentlyPicked = picks.distinct().count { it in visibleIds },
     )
 }
 
@@ -224,6 +204,7 @@ fun LibraryHomeScreen(
         HomeRow("library_section_artists", R.string.library_tab_artists, counts.artists, Icons.Filled.Person, onArtists),
         HomeRow("library_section_albums", R.string.library_tab_albums, counts.albums, Icons.Filled.Album, onAlbums),
         HomeRow("library_section_songs", R.string.library_tab_songs, counts.songs, Icons.Filled.MusicNote, onSongs),
+        HomeRow("library_section_folders", R.string.library_tab_folders, counts.folders, Icons.Filled.Folder, onFolders),
         HomeRow("library_section_telegram", R.string.source_telegram, counts.telegram, Icons.Filled.Forum, onTelegram),
     )
     Column(modifier = Modifier.fillMaxSize()) {

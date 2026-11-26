@@ -48,18 +48,19 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import io.github.sirtypeofficial.nava.library.SmartPlaylistRow
+import io.github.sirtypeofficial.nava.ui.playlist.SmartList
+import io.github.sirtypeofficial.nava.ui.playlist.SmartPlaylistSource
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-enum class LibraryTab { Songs, Albums, Artists, Folders, Playlists }
 
 enum class AccessState { NeedsPermission, Ready }
 
 data class LibraryUiState(
     val access: AccessState = AccessState.NeedsPermission,
-    val tab: LibraryTab = LibraryTab.Songs,
     val loading: Boolean = true,
     val scanning: Boolean = false,
     val scanDone: Int = 0,
@@ -83,6 +84,7 @@ class LibraryViewModel(
     private val favoriteKeys: Flow<Set<String>> = flowOf(emptySet()),
     private val playlistCounts: Flow<Int> = flowOf(0),
     private val clusterStats: Flow<Map<String, ClusterPlayStat>> = flowOf(emptyMap()),
+    private val smartLists: SmartPlaylistSource = EmptySmartPlaylistSource,
 ) : ViewModel() {
     private val _state = MutableStateFlow(LibraryUiState())
     val state: StateFlow<LibraryUiState> = _state.asStateFlow()
@@ -189,18 +191,40 @@ class LibraryViewModel(
             ) { songs, albums, artists, hide, scan ->
                 HomeLibrarySlice(songs, albums.size, artists.size, hide, scan)
             }
-            combine(library, favoriteKeys, playlistCounts, clusterStats, settings.searchPicks) { slice, favorites, playlists, stats, picks ->
-                libraryHomeCounts(
-                    songs = slice.songs,
-                    albumCount = slice.albumCount,
-                    artistCount = slice.artistCount,
-                    hideDuplicates = slice.hideDuplicates,
-                    scan = slice.scan,
-                    favoriteKeys = favorites,
-                    playlistCount = playlists,
-                    stats = stats,
-                    picks = picks,
-                )
+            combine(library, favoriteKeys, playlistCounts, clusterStats, settings.searchPicks) { slice, _, playlists, _, _ ->
+                HomeCountInput(slice, playlists)
+            }.flatMapLatest { input ->
+                flow {
+                    val base = libraryHomeCounts(
+                        songs = input.slice.songs,
+                        albumCount = input.slice.albumCount,
+                        artistCount = input.slice.artistCount,
+                        hideDuplicates = input.slice.hideDuplicates,
+                        scan = input.slice.scan,
+                        playlistCount = input.playlistCount,
+                    )
+                    val aligned = try {
+                        alignedSmartCounts(smartLists)
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        crashReporter.reportSanitized(ErrorArea.Database, error)
+                        null
+                    }
+                    emit(
+                        if (aligned == null) {
+                            base
+                        } else {
+                            base.copy(
+                                liked = aligned.liked,
+                                recentlyPlayed = aligned.recentlyPlayed,
+                                recentlyAdded = aligned.recentlyAdded,
+                                mostPlayed = aligned.mostPlayed,
+                                recentlyPicked = aligned.recentlyPicked,
+                            )
+                        },
+                    )
+                }.flowOn(folderContext)
             }.collect { counts ->
                 _state.update { it.copy(home = counts) }
             }
@@ -215,10 +239,6 @@ class LibraryViewModel(
         val alreadyReady = _state.value.access == AccessState.Ready
         _state.update { it.copy(access = AccessState.Ready) }
         if (!alreadyReady) refresh(SyncReason.AfterPermission)
-    }
-
-    fun selectTab(tab: LibraryTab) {
-        _state.update { it.copy(tab = tab) }
     }
 
     fun retryScan() = refresh(SyncReason.UserRefresh)
@@ -334,6 +354,15 @@ class LibraryViewModel(
 
     private suspend fun orderedRows(): List<LibraryRow> =
         sortedSongs(repository.songs(libraryQuery(), null, Int.MAX_VALUE).items, songSort, stats = playFacts)
+}
+
+private data class HomeCountInput(
+    val slice: HomeLibrarySlice,
+    val playlistCount: Int,
+)
+
+private object EmptySmartPlaylistSource : SmartPlaylistSource {
+    override suspend fun rows(list: SmartList): List<SmartPlaylistRow> = emptyList()
 }
 
 private data class HomeLibrarySlice(
