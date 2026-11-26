@@ -273,12 +273,23 @@ class LibraryRepositoryImpl(
 
     /** How many times the folded index was built. Tests use this to prove a repeat query does not rebuild. */
     internal var searchIndexBuilds: Int = 0
-    private val sharedVisible: Flow<List<StoredCopyRow>>? = sharingScope?.let { scope ->
-        visibleCopiesQuery().distinctUntilChanged().flowOn(Dispatchers.Default)
-            .shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 300_000), replay = 1)
-    }
-    private val sharedSongs: Flow<List<LibraryRow>>? = sharingScope?.let { scope ->
-        visibleCopies().map { rows -> rows.map { it.toLibraryRow() } }.distinctUntilChanged().flowOn(Dispatchers.Default)
+
+    /** How many [LibraryRow]s the warm snapshot has built. A hide must not increase this for songs that stay. */
+    internal val rowMaterializations: Int get() = rowCache.materializations
+    private val visibleCache = IncrementalVisible()
+    private val rowCache = IncrementalLibraryRows()
+
+    /**
+     * One warm snapshot. A hidden-row change keeps the same [StoredCopyRow] instances and reuses
+     * [LibraryRow]s for songs that stay, so a hide does not rebuild the library on the main thread.
+     */
+    private val sharedLibrary: Flow<VisibleLibrary>? = sharingScope?.let { scope ->
+        combine(dao.observeCopies(), dao.observeHidden()) { all, hidden ->
+            val copies = visibleCache.apply(all, hidden)
+            VisibleLibrary(copies, rowCache.apply(copies))
+        }
+            .distinctUntilChanged { previous, next -> previous.rows === next.rows }
+            .flowOn(Dispatchers.Default)
             .shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 300_000), replay = 1)
     }
     override fun observeSummary(): Flow<LibrarySummary> = dao.observeSummaryRows().map { rows ->
@@ -301,7 +312,7 @@ class LibraryRepositoryImpl(
         }
 
     override fun observeSongs(): Flow<List<LibraryRow>> =
-        sharedSongs ?: visibleCopies().map { rows -> rows.map { it.toLibraryRow() } }
+        sharedLibrary?.map { it.rows } ?: coldLibrary().map { it.rows }
 
     override fun observeAlbums(): Flow<List<Album>> = combine(
         dao.observeAlbumRows(),
@@ -333,14 +344,30 @@ class LibraryRepositoryImpl(
     }
 
     override suspend fun songs(query: LibraryQuery, cursor: PageCursor?, limit: Int): Page<LibraryRow> {
-        val copies = visibleSnapshot()
-        var filtered = copies.filter { it.matches(query) }
+        val library = currentLibrary()
+        val matched = ArrayList<Int>(library.copies.size)
+        for (index in library.copies.indices) {
+            if (library.copies[index].matches(query)) matched.add(index)
+        }
         if (query.telegramGroup != null) {
             val titles = dao.chatTitles().associate { it.chatId to it.title }
             val links = localChatIds(dao.observeCopies().first())
-            filtered = filtered.filter { it.telegramGroupOf(links, titles)?.id == query.telegramGroup }
+            val group = query.telegramGroup
+            val kept = ArrayList<Int>(matched.size)
+            for (index in matched) {
+                if (library.copies[index].telegramGroupOf(links, titles)?.id == group) kept.add(index)
+            }
+            matched.clear()
+            matched.addAll(kept)
         }
-        return pageOf(filtered.map { it.toLibraryRow() }, cursor, limit)
+        val rows = if (library.rows.size == library.copies.size) {
+            ArrayList<LibraryRow>(matched.size).also { chosen ->
+                for (index in matched) chosen.add(library.rows[index])
+            }
+        } else {
+            matched.map { library.copies[it].toLibraryRow() }
+        }
+        return pageOf(rows, cursor, limit)
     }
 
     override suspend fun albums(query: LibraryQuery, cursor: PageCursor?, limit: Int): Page<Album> {
@@ -418,9 +445,10 @@ class LibraryRepositoryImpl(
 
     private suspend fun buildSearchIndex(): LibrarySearchIndex {
         val hidden = dao.hiddenItems()
+        val hiddenIndex = if (hidden.isEmpty()) null else HiddenKeyIndex(hidden)
         val songs = dao.observeCopies().first()
             .asSequence()
-            .filter { hidden.isEmpty() || !it.excludedBy(hidden) }
+            .filter { hiddenIndex == null || !hiddenIndex.excludes(it) }
             .filter { it.localCopyId.isNullOrBlank() || it.sourceKind != "telegram" }
             .map { row ->
                 val shown = DisplayMetadataNormalizer.present(row.title, row.artistDisplay, row.albumDisplay, row.displayPath)
@@ -828,7 +856,8 @@ class LibraryRepositoryImpl(
     override suspend fun hiddenCopyIds(): Set<String> {
         val hidden = dao.hiddenItems()
         if (hidden.isEmpty()) return emptySet()
-        return dao.observeCopies().first().filter { it.excludedBy(hidden) }.map { it.id }.toSet()
+        val index = HiddenKeyIndex(hidden)
+        return dao.observeCopies().first().filter { index.excludes(it) }.map { it.id }.toSet()
     }
 
     override suspend fun indexedCopyIds(): Set<String> = visibleSnapshot().map { it.id }.toSet()
@@ -893,14 +922,21 @@ class LibraryRepositoryImpl(
         return true
     }
 
-    private fun visibleCopiesQuery(): Flow<List<StoredCopyRow>> =
-        combine(dao.observeCopies(), dao.observeHidden()) { rows, hidden ->
-            if (hidden.isEmpty()) rows else rows.filterNot { it.excludedBy(hidden) }
+    private fun coldLibrary(): Flow<VisibleLibrary> {
+        val visible = IncrementalVisible()
+        val rows = IncrementalLibraryRows()
+        return combine(dao.observeCopies(), dao.observeHidden()) { all, hidden ->
+            val copies = visible.apply(all, hidden)
+            VisibleLibrary(copies, rows.apply(copies))
         }
+    }
 
-    private fun visibleCopies(): Flow<List<StoredCopyRow>> = sharedVisible ?: visibleCopiesQuery()
+    private fun visibleCopies(): Flow<List<StoredCopyRow>> =
+        sharedLibrary?.map { it.copies } ?: coldLibrary().map { it.copies }
 
-    private suspend fun visibleSnapshot(): List<StoredCopyRow> = visibleCopiesQuery().first()
+    private suspend fun currentLibrary(): VisibleLibrary = sharedLibrary?.first() ?: coldLibrary().first()
+
+    private suspend fun visibleSnapshot(): List<StoredCopyRow> = currentLibrary().copies
 
     private suspend fun preferredRows(): List<StoredCopyRow> =
         visibleSnapshot().filter { row -> row.clusterId == null || row.id == row.preferredCopyId }
@@ -1171,7 +1207,12 @@ private fun OrganisedTrack.albumEntity(): AlbumEntity? {
     )
 }
 
-private fun StoredCopyRow.toLibraryRow(): LibraryRow {
+private data class VisibleLibrary(
+    val copies: List<StoredCopyRow>,
+    val rows: List<LibraryRow>,
+)
+
+internal fun StoredCopyRow.toLibraryRow(): LibraryRow {
     val shown = DisplayMetadataNormalizer.present(title, artistDisplay, albumDisplay, displayPath)
     return LibraryRow(
         copy = toTrackCopy(),

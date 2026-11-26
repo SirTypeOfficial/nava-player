@@ -8,6 +8,8 @@ import androidx.lifecycle.viewModelScope
 import io.github.sirtypeofficial.nava.library.HIDDEN_KIND_SONG
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.library.songHiddenKey
+import io.github.sirtypeofficial.nava.model.CopyId
+import io.github.sirtypeofficial.nava.player.PlayerController
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +21,7 @@ data class PendingHide(val kind: String, val key: String)
 
 class TrackHideViewModel(
     private val library: LibraryRepository,
+    private val player: PlayerController,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val mutable = MutableStateFlow<PendingHide?>(null)
@@ -29,6 +32,7 @@ class TrackHideViewModel(
 
     /**
      * Posts the notice before any database work.
+     * A queued copy is removed by itself. A song that is not queued does not touch the playlist.
      * The sheet can dismiss on this turn; the insert continues on [ioDispatcher].
      */
     fun hide(copyId: String, mediaStoreId: Long?, label: String) {
@@ -36,6 +40,7 @@ class TrackHideViewModel(
         val ticket = ++generation
         undoKey = shown
         mutable.value = PendingHide(HIDDEN_KIND_SONG, shown)
+        player.dropQueued(CopyId(copyId))
         viewModelScope.launch(ioDispatcher) {
             val stored = library.hideSong(copyId, mediaStoreId, label)
             if (undoneTicket == ticket) {

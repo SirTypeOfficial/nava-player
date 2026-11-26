@@ -17,6 +17,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,12 +53,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -236,14 +240,29 @@ fun SearchScreen(
     val shapes = LocalNavaShapes.current
     val colors = LocalNavaTokens.current.colors
     val focusRequester = remember { FocusRequester() }
+    val releaseFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val closeLabel = stringResource(R.string.action_close)
     val scrimInteraction = remember { MutableInteractionSource() }
+    var imeDismiss by remember { mutableIntStateOf(0) }
     val dismiss = {
         focusManager.clearFocus(force = true)
         keyboard?.hide()
         onDismiss()
+    }
+    val submit = {
+        onSubmit()
+        // clearFocus() returns focus to this overlay, which gives it straight back to the field.
+        // Parking focus on another node is what actually drops the IME.
+        imeDismiss++
+        releaseFocus.requestFocus()
+        keyboard?.hide()
+    }
+    LaunchedEffect(imeDismiss) {
+        if (imeDismiss == 0) return@LaunchedEffect
+        releaseFocus.requestFocus()
+        keyboard?.hide()
     }
     LaunchedEffect(focusRequest) {
         withFrameNanos { }
@@ -265,12 +284,20 @@ fun SearchScreen(
                 .fillMaxSize()
                 .imePadding(),
         ) {
+            Box(
+                Modifier
+                    .focusRequester(releaseFocus)
+                    .focusable(),
+            )
             TextField(
                 value = state.query,
                 onValueChange = onQuery,
                 modifier = Modifier
                     .statusBarsPadding()
                     .focusRequester(focusRequester)
+                    .onFocusChanged { state ->
+                        if (state.isFocused) keyboard?.show()
+                    }
                     .fillMaxWidth()
                     .heightIn(min = spacing.touch)
                     .padding(horizontal = spacing.lg, vertical = spacing.sm)
@@ -280,7 +307,7 @@ fun SearchScreen(
                 textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
                 placeholder = { Text(stringResource(R.string.search_hint)) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
+                keyboardActions = KeyboardActions(onSearch = { submit() }),
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = colors.elevated,
                     unfocusedContainerColor = colors.elevated,
@@ -318,7 +345,7 @@ fun SearchScreen(
                         recent = suggestions,
                         onOpenRecent = { query ->
                             onQuery(query)
-                            onSubmit()
+                            submit()
                         },
                         onRemoveRecent = onRemoveRecent,
                         onClearRecent = onClearRecent,

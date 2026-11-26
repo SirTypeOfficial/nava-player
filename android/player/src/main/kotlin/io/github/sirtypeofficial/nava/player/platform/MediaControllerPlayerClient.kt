@@ -107,6 +107,10 @@ class MediaControllerPlayerClient(
         dispatch(Command.Insert(index, item), reset = false)
     }
 
+    override fun removeMediaItem(index: Int) {
+        dispatch(Command.Remove(index), reset = false)
+    }
+
     override fun seekToItem(index: Int, playWhenReady: Boolean) {
         positionMs = 0
         isPlaying = playWhenReady
@@ -188,6 +192,11 @@ class MediaControllerPlayerClient(
                 val at = command.index.coerceIn(0, connected.mediaItemCount)
                 connected.addMediaItem(at, command.item.toMediaItem())
             }
+            is Command.Remove -> {
+                if (command.index in 0 until connected.mediaItemCount) {
+                    connected.removeMediaItem(command.index)
+                }
+            }
             is Command.SetNext -> prepareNext(connected, command.item)
             is Command.SeekItem -> {
                 if (connected.mediaItemCount == 0) return
@@ -241,6 +250,7 @@ class MediaControllerPlayerClient(
         ) : Command
 
         data class Insert(val index: Int, val item: ClientItem) : Command
+        data class Remove(val index: Int) : Command
         data class SetNext(val item: ClientItem?) : Command
         data class SeekItem(val index: Int, val playWhenReady: Boolean) : Command
         data object Play : Command

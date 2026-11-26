@@ -43,6 +43,10 @@ interface PlayerClient {
      */
     fun setNext(item: ClientItem?)
     fun addMediaItem(index: Int, item: ClientItem)
+
+    /** Drops one loaded item. The rest of the playlist stays where it is. */
+    fun removeMediaItem(index: Int) {}
+
     fun seekToItem(index: Int, playWhenReady: Boolean)
     fun play()
     fun pause()

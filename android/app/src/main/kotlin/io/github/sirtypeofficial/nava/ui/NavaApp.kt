@@ -235,6 +235,7 @@ fun NavaApp(
     val trackHide = viewModel {
         TrackHideViewModel(
             library = koin.get(),
+            player = koin.get(),
             ioDispatcher = koin.get<NavaDispatchers>().io,
         )
     }

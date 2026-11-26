@@ -29,6 +29,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.viewModelScope
 import io.github.sirtypeofficial.nava.designsystem.NavaTheme
 import io.github.sirtypeofficial.nava.ui.FakeLibraryRepository
+import io.github.sirtypeofficial.nava.ui.FakePlayerController
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
 import org.junit.Assert.assertTrue
@@ -137,7 +138,7 @@ class TrackContextSheetTest {
         val library = FakeLibraryRepository()
         val release = CompletableDeferred<Unit>()
         library.beforeHideSong = { release.await() }
-        val hideModel = TrackHideViewModel(library)
+        val hideModel = TrackHideViewModel(library, FakePlayerController())
         val controller = TrackContextController()
         controller.open(
             trackContextRequest(
