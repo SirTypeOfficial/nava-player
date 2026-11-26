@@ -11,9 +11,11 @@ import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.model.TrackCopy
+import kotlin.system.measureNanoTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class LibrarySearchIndexTest {
     @Test
@@ -55,6 +57,22 @@ class LibrarySearchIndexTest {
         assertEquals(listOf("Hit"), found.albums.map { it.title })
         assertEquals(emptyList(), index.query("other", hideDuplicates = true).songs)
         assertEquals(listOf("3"), index.query("other", hideDuplicates = false).songs.map { it.copy.id.value })
+    }
+
+    @Test
+    fun fiveThousandSongQueryMedianStaysUnderFiftyMilliseconds() {
+        val songs = List(5_000) { index ->
+            song(index.toString(), "Song $index", titleKey = "song $index")
+        }
+        val index = LibrarySearchIndex(songs, emptyList(), emptyList())
+        repeat(3) { index.query("song", hideDuplicates = false) }
+        val samples = LongArray(9) {
+            measureNanoTime { index.query("song", hideDuplicates = false) }
+        }
+        samples.sort()
+        val medianMs = samples[samples.size / 2] / 1_000_000.0
+        println("NavaSearch medianMs=$medianMs")
+        assertTrue(medianMs <= 50.0, "median ${medianMs}ms")
     }
 }
 

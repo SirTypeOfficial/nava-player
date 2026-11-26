@@ -37,13 +37,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -56,19 +60,20 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaGlass
 import io.github.sirtypeofficial.nava.designsystem.LocalNavaSpacing
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaTokens
 import io.github.sirtypeofficial.nava.designsystem.NavaShell
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.designsystem.NavaTokens
-import io.github.sirtypeofficial.nava.ui.shell.LocalSearchFocusRequest
 import io.github.sirtypeofficial.nava.ui.shell.LocalTabScrollToTop
 import io.github.sirtypeofficial.nava.ui.shell.SHELL_SEARCH_ROUTE
 import io.github.sirtypeofficial.nava.ui.shell.ShellChrome
 import io.github.sirtypeofficial.nava.ui.shell.ShellSelect
 import io.github.sirtypeofficial.nava.ui.shell.ShellTab
 import io.github.sirtypeofficial.nava.ui.shell.activeShellTab
+import io.github.sirtypeofficial.nava.ui.shell.consumeSearchEntry
 import io.github.sirtypeofficial.nava.ui.shell.selectShellDestination
-import io.github.sirtypeofficial.nava.ui.shell.shellStackOwner
 import io.github.sirtypeofficial.nava.local.ShizukuAvailability
 import io.github.sirtypeofficial.nava.local.platform.ShizukuAudioGate
 import io.github.sirtypeofficial.nava.BuildConfig
@@ -142,7 +147,10 @@ import io.github.sirtypeofficial.nava.ui.components.routeExit
 import io.github.sirtypeofficial.nava.ui.player.MiniPlayer
 import io.github.sirtypeofficial.nava.ui.player.openAudioOutput
 import io.github.sirtypeofficial.nava.ui.player.shareLocalTrack
+import io.github.sirtypeofficial.nava.ui.search.SearchEntry
+import io.github.sirtypeofficial.nava.ui.search.SearchOverlayLayer
 import io.github.sirtypeofficial.nava.ui.search.SearchRoute
+import io.github.sirtypeofficial.nava.ui.search.searchBackdropBlur
 import io.github.sirtypeofficial.nava.ui.settings.HIDDEN_ITEMS_ROUTE
 import io.github.sirtypeofficial.nava.ui.settings.HiddenItemsRoute
 import io.github.sirtypeofficial.nava.ui.settings.SETTINGS_ROUTE
@@ -181,11 +189,22 @@ fun NavaApp(
     var homeScroll by remember { mutableIntStateOf(0) }
     var libraryScroll by remember { mutableIntStateOf(0) }
     var foldersScroll by remember { mutableIntStateOf(0) }
-    var searchScroll by remember { mutableIntStateOf(0) }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
     var searchFocus by remember { mutableIntStateOf(0) }
     var sheetOpen by remember { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(searchOpen) {
+        if (!searchOpen) {
+            focusManager.clearFocus(force = true)
+            keyboard?.hide()
+        }
+    }
     LaunchedEffect(openNowPlayingRequest) {
-        if (openNowPlayingRequest > 0) sheetOpen = true
+        if (openNowPlayingRequest > 0) {
+            searchOpen = false
+            sheetOpen = true
+        }
     }
     val koin = remember { GlobalContext.get() }
     val nowPlaying = viewModel {
@@ -373,6 +392,7 @@ fun NavaApp(
         val launch = shortcutLaunch
         LaunchedEffect(launch?.serial) {
             val target = launch?.target ?: return@LaunchedEffect
+            searchOpen = false
             val route = when (target) {
                 is ResolvedPlayback.LocalFolder -> "${folderRoute(target.key)}?play=${target.play}"
                 is ResolvedPlayback.TelegramGroup -> "${telegramGroupRoute(target.key)}?play=${target.play}"
@@ -380,12 +400,22 @@ fun NavaApp(
             }
             nav.navigate(route) { launchSingleTop = true }
         }
+        val searchBlur = if (searchOpen) {
+            searchBackdropBlur(
+                LocalNavaTokens.current.style,
+                Build.VERSION.SDK_INT,
+                LocalNavaGlass.current,
+            )
+        } else {
+            0.dp
+        }
         NavHost(
             navController = nav,
             startDestination = ShellTab.Home.route,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = chromePad),
+                .padding(bottom = chromePad)
+                .then(if (searchBlur > 0.dp) Modifier.blur(searchBlur) else Modifier),
             enterTransition = { routeIn },
             exitTransition = { routeOut },
             popEnterTransition = { routeIn },
@@ -450,14 +480,10 @@ fun NavaApp(
                 popEnterTransition = { EnterTransition.None },
                 popExitTransition = { ExitTransition.None },
             ) {
-                CompositionLocalProvider(
-                    LocalTabScrollToTop provides searchScroll,
-                    LocalSearchFocusRequest provides searchFocus,
-                ) {
-                SearchRoute(
-                    onAlbum = { nav.navigate(albumRoute(it)) },
-                    onArtist = { nav.navigate(artistRoute(it)) },
-                )
+                SearchEntry {
+                    searchOpen = true
+                    searchFocus++
+                    nav.consumeSearchEntry()
                 }
             }
             LibrarySection.entries.forEach { section ->
@@ -622,6 +648,25 @@ fun NavaApp(
                 )
             }
         }
+        SearchOverlayLayer(
+            open = searchOpen,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = chromePad),
+        ) {
+            SearchRoute(
+                focusRequest = searchFocus,
+                onAlbum = { id ->
+                    searchOpen = false
+                    nav.navigate(albumRoute(id))
+                },
+                onArtist = { id ->
+                    searchOpen = false
+                    nav.navigate(artistRoute(id))
+                },
+                onDismiss = { searchOpen = false },
+            )
+        }
         Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -639,7 +684,10 @@ fun NavaApp(
                 ) {
                     MiniPlayer(
                         state = playerState,
-                        onOpen = { sheetOpen = true },
+                        onOpen = {
+                            searchOpen = false
+                            sheetOpen = true
+                        },
                         onToggle = nowPlaying::toggle,
                         onPrevious = nowPlaying::previous,
                         onNext = nowPlaying::next,
@@ -649,9 +697,11 @@ fun NavaApp(
                 }
                 ShellChrome(
                     selected = activeShellTab(routes),
-                    searchSelected = shellStackOwner(routes) == SHELL_SEARCH_ROUTE,
+                    searchSelected = searchOpen,
                     onSelect = { tab ->
-                        if (nav.selectShellDestination(tab.route) == ShellSelect.AtRoot) {
+                        val searching = searchOpen
+                        searchOpen = false
+                        if (nav.selectShellDestination(tab.route) == ShellSelect.AtRoot && !searching) {
                             when (tab) {
                                 ShellTab.Home -> homeScroll++
                                 ShellTab.Library -> libraryScroll++
@@ -660,9 +710,8 @@ fun NavaApp(
                         }
                     },
                     onSearch = {
-                        val atRoot = nav.selectShellDestination(SHELL_SEARCH_ROUTE) == ShellSelect.AtRoot
+                        searchOpen = true
                         searchFocus++
-                        if (atRoot) searchScroll++
                     },
                 )
             }

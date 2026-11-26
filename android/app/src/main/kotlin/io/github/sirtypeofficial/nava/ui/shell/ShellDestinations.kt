@@ -12,6 +12,10 @@ enum class ShellTab(val route: String, @StringRes val label: Int) {
     Folders("folders", R.string.nav_folders),
 }
 
+/**
+ * Shortcut and deep-link id only. The shell opens the search overlay over Home
+ * and removes this route, so it never replaces the screen underneath.
+ */
 const val SHELL_SEARCH_ROUTE = "search"
 
 fun shellTabs(): List<ShellTab> = ShellTab.entries
@@ -35,8 +39,7 @@ fun shellSearchSelected(route: String?): Boolean =
 fun shellRootRoute(route: String?): Boolean =
     route == ShellTab.Home.route ||
         route == ShellTab.Library.route ||
-        route == ShellTab.Folders.route ||
-        route == SHELL_SEARCH_ROUTE
+        route == ShellTab.Folders.route
 
 /** Tab or Search root that still sits under [routes], newest entry last. */
 fun shellStackOwner(routes: List<String?>): String {

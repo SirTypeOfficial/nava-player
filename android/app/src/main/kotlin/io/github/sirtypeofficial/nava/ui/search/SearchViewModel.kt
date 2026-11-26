@@ -64,6 +64,7 @@ class SearchViewModel(
     private val player: PlayerController,
     private val settings: SettingsRepository,
     computeContext: CoroutineContext = EmptyCoroutineContext,
+    private val resultTiming: (Long) -> Unit = {},
 ) : ViewModel() {
     private val queries = MutableStateFlow("")
     private val submitted = MutableSharedFlow<String>(extraBufferCapacity = 1)
@@ -132,9 +133,11 @@ class SearchViewModel(
                     }
                     return@collectLatest
                 }
+                val startedNs = System.nanoTime()
                 val found = withContext(computeContext) {
                     repository.search(text, settings.hideDuplicates.first())
                 }
+                resultTiming((System.nanoTime() - startedNs) / 1_000_000L)
                 rankedSongs.value = found.songs
                 _state.update {
                     it.copy(

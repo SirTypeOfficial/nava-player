@@ -8,7 +8,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -16,8 +15,9 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
+import io.github.sirtypeofficial.nava.designsystem.NavaAnimationIntensity
 import io.github.sirtypeofficial.nava.designsystem.NavaTheme
-import io.github.sirtypeofficial.nava.ui.shell.LocalSearchFocusRequest
+import io.github.sirtypeofficial.nava.designsystem.navaMotion
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -42,22 +42,22 @@ class SearchFieldTest {
         compose.setContent {
             val songs = flowOf(PagingData.empty<io.github.sirtypeofficial.nava.model.LibraryRow>()).collectAsLazyPagingItems()
             NavaTheme {
-                CompositionLocalProvider(LocalSearchFocusRequest provides focus) {
-                    SearchScreen(
-                        state = SearchUiState(query = query),
-                        songs = songs,
-                        onQuery = { query = it },
-                        onSubmit = { submitted++ },
-                        onClear = { query = "" },
-                        onPlay = {},
-                        onPlayNext = {},
-                        onAddToQueue = {},
-                        onRemoveRecent = {},
-                        onClearRecent = {},
-                        onAlbum = {},
-                        onArtist = {},
-                    )
-                }
+                SearchScreen(
+                    state = SearchUiState(query = query),
+                    songs = songs,
+                    focusRequest = focus,
+                    onQuery = { query = it },
+                    onSubmit = { submitted++ },
+                    onClear = { query = "" },
+                    onPlay = {},
+                    onPlayNext = {},
+                    onAddToQueue = {},
+                    onRemoveRecent = {},
+                    onClearRecent = {},
+                    onAlbum = {},
+                    onArtist = {},
+                    onDismiss = {},
+                )
             }
         }
         compose.onNodeWithTag("search-field").assertIsFocused()
@@ -71,9 +71,16 @@ class SearchFieldTest {
     }
 
     @Test
-    fun backConsumesWhileTheFieldOrKeyboardIsUp() {
-        assertTrue(searchBackConsumes(imeBottomPx = 120, fieldFocused = false))
-        assertTrue(searchBackConsumes(imeBottomPx = 0, fieldFocused = true))
-        assertFalse(searchBackConsumes(imeBottomPx = 0, fieldFocused = false))
+    fun reducedMotionAndOffIntensityShowTheOverlayImmediately() {
+        assertEquals(0, searchOverlayDurationMs(navaMotion(reduceMotion = true)))
+        assertEquals(0, searchOverlayDurationMs(navaMotion(intensity = NavaAnimationIntensity.OFF)))
+        assertTrue(searchOverlayDurationMs(navaMotion()) > 0)
+    }
+
+    @Test
+    fun playingASongLeavesTheOverlayOpen() {
+        assertFalse(searchHitClosesOverlay(SearchHit.Song))
+        assertTrue(searchHitClosesOverlay(SearchHit.Album))
+        assertTrue(searchHitClosesOverlay(SearchHit.Artist))
     }
 }

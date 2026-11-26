@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -61,10 +62,12 @@ class RecentlyPickedTest {
                     onClearRecent = { cleared++ },
                     onAlbum = {},
                     onArtist = {},
+                    onDismiss = {},
                 )
             }
         }
-        compose.onNodeWithText("Recent searches").assertIsDisplayed()
+        compose.onNodeWithText("Recent searches").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Recent searches").assertExists()
         compose.onNodeWithText("old typed query", substring = true).assertIsDisplayed()
         assertEquals(0, compose.onAllNodesWithText("Recently picked").fetchSemanticsNodes().size)
         assertEquals(0, compose.onAllNodesWithText("Browse").fetchSemanticsNodes().size)

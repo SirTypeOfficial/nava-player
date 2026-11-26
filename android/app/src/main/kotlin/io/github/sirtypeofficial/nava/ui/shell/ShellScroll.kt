@@ -12,8 +12,6 @@ import io.github.sirtypeofficial.nava.ui.components.reducedMotion
 
 val LocalTabScrollToTop = compositionLocalOf { 0 }
 
-val LocalSearchFocusRequest = compositionLocalOf { 0 }
-
 @Composable
 fun ApplyShellScroll(listState: LazyListState) {
     val request = LocalTabScrollToTop.current
