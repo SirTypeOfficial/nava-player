@@ -15,6 +15,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import io.github.sirtypeofficial.nava.model.NavaDiagnostics
 import io.github.sirtypeofficial.nava.model.NavaError
 import java.util.concurrent.Executor
 
@@ -64,6 +65,7 @@ class MediaControllerPlayerClient(
         }
 
         override fun onPlayerError(playbackError: PlaybackException) {
+            NavaDiagnostics.error("PLR02", "playback error ${playbackError.errorCodeName}")
             error = NavaError.Playback.Decoder
             isPlaying = false
             listener?.invoke(this@MediaControllerPlayerClient)

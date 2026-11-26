@@ -4,6 +4,7 @@
 package io.github.sirtypeofficial.nava.player.platform
 
 import io.github.sirtypeofficial.nava.model.CopyId
+import io.github.sirtypeofficial.nava.model.NavaDiagnostics
 import io.github.sirtypeofficial.nava.model.NavaError
 import io.github.sirtypeofficial.nava.player.DefaultQueueManager
 import io.github.sirtypeofficial.nava.player.GaplessSuccessor
@@ -223,6 +224,7 @@ class AndroidPlayerController(
             snap.entries.indexOfFirst { it.copyId.value == mediaId }
         }
         if (index < 0) {
+            NavaDiagnostics.warn("PLR01", "player moved to an item not in the queue (size ${snap.entries.size})")
             publish()
             return
         }
@@ -366,6 +368,7 @@ class AndroidPlayerController(
     private fun showSingle(entry: QueueEntry, play: Boolean) {
         val uri = uriOf(entry.copyId)
         if (uri == null) {
+            NavaDiagnostics.error("PLR03", "song has no playable uri")
             client.error = NavaError.Playback.NotPlayable
             client.pause()
             loadedIds = emptyList()

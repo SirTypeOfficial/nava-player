@@ -6,6 +6,7 @@ package io.github.sirtypeofficial.nava.ui.playback
 import io.github.sirtypeofficial.nava.library.ClusterPlayStat
 import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.LibraryRow
+import io.github.sirtypeofficial.nava.model.NavaDiagnostics
 import io.github.sirtypeofficial.nava.player.BuiltQueue
 import io.github.sirtypeofficial.nava.player.FolderIds
 import io.github.sirtypeofficial.nava.player.NextUpRule
@@ -114,6 +115,9 @@ internal fun PlayerController.playVisible(
         rule = rule,
         library = library.map { it.toQueueCandidate() },
     )
+    if (rule != NextUpRule.SameContext && built.ids.size == 1 && visible.size > 1) {
+        NavaDiagnostics.warn("NXT01", "next up ${rule.name} found only the tapped song")
+    }
     play(
         PlayRequest(
             copyIds = built.ids.map(::CopyId),
