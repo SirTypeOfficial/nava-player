@@ -5,6 +5,8 @@
 
 package io.github.sirtypeofficial.nava.ui.library
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -41,6 +44,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.getValue
@@ -61,6 +67,7 @@ import io.github.sirtypeofficial.nava.designsystem.NavaTokens
 import io.github.sirtypeofficial.nava.library.LibraryQuery
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.library.PinnedFolderKind
+import io.github.sirtypeofficial.nava.library.normalizePinKey
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.library.PinnedFolderRepository
@@ -115,9 +122,10 @@ fun FolderListRoute(
 ) {
     val koin = remember { GlobalContext.get() }
     val viewModel = viewModel {
-        FolderListViewModel(koin.get(), koin.get(), koin.get<NavaDispatchers>().io)
+        FolderListViewModel(koin.get(), koin.get(), koin.get<NavaDispatchers>().io, koin.get())
     }
     val folders by viewModel.folders.collectAsStateWithLifecycle()
+    val pinnedKeys by viewModel.pinnedKeys.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val internal = stringResource(R.string.settings_internal_storage)
     Column(modifier = Modifier.fillMaxSize()) {
@@ -145,6 +153,7 @@ fun FolderListRoute(
             Box(Modifier.fillMaxSize()) {
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                 items(folders, key = { it.path }, contentType = { "folder" }) { folder ->
+                    val pinned = isFolderPinned(folder, pinnedKeys)
                     FolderTreeRow(
                         folder = folder,
                         parent = folderSecondary(folder.path, internal),
@@ -157,6 +166,14 @@ fun FolderListRoute(
                         onShuffle = {
                             scope.launch {
                                 playPinnedFolder(koin.get(), koin.get(), koin.get(), folder.path, PinnedFolderKind.Local, true)
+                            }
+                        },
+                        pinned = pinned,
+                        onTogglePin = {
+                            scope.launch {
+                                val pins = koin.get<PinnedFolderRepository>()
+                                if (pinned) pins.unpin(normalizePinKey(folder.path))
+                                else pins.pin(normalizePinKey(folder.path), PinnedFolderKind.Local, folder.name)
                             }
                         },
                     )
@@ -330,13 +347,42 @@ internal fun FolderTreeRow(
     onOpen: () -> Unit,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
+    pinned: Boolean = false,
+    onTogglePin: () -> Unit = {},
 ) {
     val count = pluralStringResource(R.plurals.song_count, folder.songCount, folder.songCount)
     val description = stringResource(R.string.home_open_cd, folder.name) + ". " + parent + ". " + count
+    val drag = remember { Animatable(0f) }
+    val rowScope = rememberCoroutineScope()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = NavaSpacing.touch)
+            .graphicsLayer { translationX = drag.value }
+            .pointerInput(onTogglePin) {
+                val dragLimit = 160.dp.toPx()
+                val pinThreshold = 96.dp.toPx()
+                var totalX = 0f
+                var totalY = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { _ ->
+                        totalX = 0f
+                        totalY = 0f
+                    },
+                    onHorizontalDrag = { change, amount ->
+                        totalX += amount
+                        if (totalX > 0f) {
+                            change.consume()
+                            rowScope.launch { drag.snapTo((totalX / 2f).coerceAtMost(dragLimit)) }
+                        }
+                    },
+                    onDragEnd = {
+                        if (folderSwipeTogglesPin(totalX, totalY, pinThreshold)) onTogglePin()
+                        rowScope.launch { drag.animateTo(0f) }
+                    },
+                    onDragCancel = { rowScope.launch { drag.animateTo(0f) } },
+                )
+            }
             .clickable(onClick = onOpen)
             .semantics { contentDescription = description }
             .testTag("folder_row_${folder.path}")
@@ -346,12 +392,26 @@ internal fun FolderTreeRow(
     ) {
         FolderArtwork(folder.covers, Modifier.size(NavaSpacing.touch))
         Column(Modifier.weight(1f)) {
-            Text(
-                text = isolate(folder.name),
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(NavaSpacing.xs),
+            ) {
+                Text(
+                    text = isolate(folder.name),
+                    modifier = Modifier.weight(1f, fill = false),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (pinned) {
+                    Icon(
+                        Icons.Filled.PushPin,
+                        contentDescription = stringResource(R.string.library_pinned_section),
+                        modifier = Modifier.size(16.dp).testTag("folder_pin_${folder.path}"),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
             if (parent.isNotBlank()) {
                 Text(
                     text = isolate(parent),
@@ -381,15 +441,21 @@ private class FolderListViewModel(
     repository: LibraryRepository,
     settings: SettingsRepository,
     io: CoroutineContext,
+    pins: PinnedFolderRepository,
 ) : ViewModel() {
-    val folders = combine(
+    val pinnedKeys: StateFlow<List<String>> = pins.observe().map { list -> list.map { it.key } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val folders: StateFlow<List<LibraryFolder>> = combine(
         repository.observeSongs(),
         settings.libraryScan,
         settings.folderSort,
         settings.hideDuplicates,
-    ) { rows, filter, sort, hide ->
+        pins.observe(),
+    ) { rows, filter, sort, hide, pinRows ->
         val visible = if (hide) rows.filter { it.isPreferred } else rows
-        sortFolders(aggregateFolders(visible, filter), sort, folderCollator())
+        val keys = pinRows.map { it.key }
+        pinnedFoldersFirst(sortFolders(aggregateFolders(visible, filter), sort, folderCollator()), keys)
     }.flowOn(io).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 }
 
