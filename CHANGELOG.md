@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.5] - 2026-11-26
+
+### Added
+- A folder shows how many songs it contains and their total length.
+- An alphabet bar on a folder's songs and on the Folders list jumps only to letters that are in that list, including Persian.
+- Library has Recently picked, the same songs you play from Search, on its own row and page.
+- Swipe up on the full player opens the queue. Swipe down closes it.
+- Settings, Debug log: short coded lines for errors and a few playback diagnostics, with Copy all and Clear. The log is kept across a restart.
+
+### Changed
+- Mini player: swipe left for the next song and right for the previous song. A partial swipe snaps back. The cover and the play and next buttons stay on screen.
+- On the Folders list, swipe right pins or unpins that folder. Pinned folders stay at the top. Swipe left does nothing.
+- Next up uses the mode chosen in Settings, Playback (same list, same folder, same album, file name, or the whole library) when playback starts.
+- A long library scan saves each page of tag and hash work, so songs already read stay in the library.
+- Telegram features need the arm64-v8a or universal build. `libtdjni` is only included for arm64-v8a. A build for another processor still plays music already on the phone, and Telegram stays unavailable instead of closing the app.
+
+### Fixed
+- When a song ends and the next one starts, the full player, the mini player, and Home's Continue listening follow the new song.
+- Recently played and Most played record a play, including when the player advances on its own, and those lists update while they are open.
+- A recently played song is no longer a blank tile with only a raw file id. The row shows the title, or the file name, and a placeholder cover.
+
 ## [0.8.4] - 2026-11-19
 
 ### Added

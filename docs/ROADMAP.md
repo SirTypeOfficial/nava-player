@@ -20,6 +20,7 @@ Feature specs for work that is not finished live in `docs/features/`. There is n
 | 0.7.0 | Premium UI | Done |
 | 0.8.0 | Octave-style redesign, folders & themes | Done |
 | 0.8.1 | Library scan, Telegram files, Home and polish | Done |
+| 0.8.5 | Folders, playback sync, Next up, debug log | Done |
 | 0.9.0 | Hardening / RC | Next |
 | 1.0.0 | Sellable | Later |
 
@@ -168,6 +169,15 @@ Released 2026-11-17 (versionCode 10).
 - Telegram sign-in is hidden. Music already saved by Telegram apps stays in the library and plays locally.
 - Titles and artists hide promo text on screen. A large library shows the first saved songs while the scan continues.
 - Queue swipe, like animation, empty lyrics, resume after a force-stop, Sources back, and one-line setting labels are fixed. English and Persian.
+
+## 0.8.5 — Folders, playback sync, and Next up — Done
+
+Prepared 2026-11-26 (versionCode 14). The operator signs and publishes.
+
+- A folder header shows the song count and total duration. The alphabet scroller on folder songs and the Folders list shows only letters that exist, including Persian.
+- Mini player swipe: left is next, right is previous, and the cover and transport stay visible. Swipe right on a folder pins or unpins it.
+- Library has Recently picked. Swipe up on the full player opens the queue. Auto-advance updates Now Playing, the mini player, and Continue listening. Recently played and Most played record plays and refresh while open. Next up follows the chosen mode. Settings has a compact debug log.
+- Telegram features need the arm64-v8a or universal build. `libtdjni` ships only for arm64-v8a. Other ABI packages still play local music.
 
 ## 0.9.0 — Hardening / RC — Next
 

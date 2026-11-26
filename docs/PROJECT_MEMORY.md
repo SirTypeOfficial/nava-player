@@ -213,6 +213,7 @@ Append new entries at the bottom. Date is the owner's timezone (Asia/Tehran) unl
 | 2026-11-23 | Single-owner workflow: the GramMusic Android agent reviews and merges to `master`, shows him release APKs, takes bug reports, and dispatches on-demand tasks to free workers on his PC (OpenClaw, Hermes, and the CLIs on FreeLLMAPI) on separate branches. No autonomous night schedules. All Nava work is tracked through the GramMusic Android chat. | stated by owner to Primary Nov 23 (all Nava work tracked through GramMusic Android chat; no nightly workers). He skipped confirming this question in the GramMusic Android chat the same day; keep the workflow with this label. |
 | 2026-11-23 | **Nava: no Cursor models/cloud agents; free models via FreeLLMAPI only (confirmed by owner Nov 23, 2026).** There is no grok-4.7 (or any Cursor-model) exception for heavy or architecture work. | Owner answered directly in the GramMusic Android chat, 23 November 2026, 08:06 Asia/Tehran. |
 | 2026-11-23 | Future work follows only his stated requests; no agent or worker starts unrequested or unusual work. Name stays the working name "Nava" until he confirms a final name. Do not contact the GramMusic author for now. Nava Wrapped stays wanted, later, lower priority. Telegram sign-in UI stays hidden until later, after other priorities. Shizuku / on-device Telegram in 0.8.4 is **not** working correctly and is a known issue. | Relayed answers to §13 plus the explicit process rule, 23 November 2026. |
+| 2026-11-26 | owner approved Cursor (grok-4.7-xhigh) for the 0.8.5 release only | Recorded during 0.8.5 release prep. This does not change the 2026-11-23 standing rule for any other work. |
 
 ---
 
@@ -221,6 +222,8 @@ Append new entries at the bottom. Date is the owner's timezone (Asia/Tehran) unl
 Dates below follow `CHANGELOG.md` unless a GitHub timestamp is given (those are converted to Asia/Tehran). GitHub Release pages: [releases](https://github.com/SirTypeOfficial/nava-player/releases). Prefer the `gms` `arm64-v8a` APK on the owner's phone; use `universal` if that does not install. Each release must be signed with the **same certificate** as 0.8.1–0.8.3 so it updates in place.
 
 Current **Latest** is **v0.8.4**: `versionName` 0.8.4, `versionCode` **13**, git tag and `master` commit `e16483b9e3b04859fe9fe2fb50ea292d14dd92c5`. Published 20 November 2026, 03:51 Asia/Tehran (changelog date 19 November 2026).
+
+**0.8.5** is prepared on branch `rel/0.8.5` (`versionName` 0.8.5, `versionCode` 14) and is not published yet. Signing and the GitHub Release stay with the operator. `libtdjni` is arm64-v8a only; Telegram features need the arm64-v8a or universal build.
 
 The annotated tag **v0.8.3** points at commit `41c9cdc7df06b4510891d13d6f5df85aaa67cd2c`. There is **no GitHub Release** for v0.8.3. People should install 0.8.4 Latest only. That tag was pushed on a weaker build before the intended 0.8.3 content.
 
@@ -239,7 +242,7 @@ The annotated tag **v0.8.3** points at commit `41c9cdc7df06b4510891d13d6f5df85aa
 | 0.8.2 | 2026-11-19 | Faster paged/incremental scan and next/previous; Shizuku fork paths; Telegram folder grant no longer aborts the rest of the library scan; folder long-press menu; swipe down anywhere to close the full player. Tool rules for the free CLIs landed in the same period. Search "Recently picked" and some NUL-in-filename work slipped. Resume-from-last-position was confirmed working by the owner (t89u). GitHub Release notes correctly say GPL-3.0-or-later. |
 | 0.8.3 | 2026-11-19 | Library rows: Recently played, Recently added, Most played (up to 1,000). Scroll/jank work on Search, Library, Settings, Folders. A `v0.8.3` tag exists at `41c9cdc` on a weaker build and has **no GitHub Release**; do not install from that tag. |
 | 0.8.4 | 2026-11-19 (published 20 Nov 2026, 03:51 Asia/Tehran) | **Current Latest** (`e16483b`, versionCode 13), signed with the same certificate as 0.8.1–0.8.3. Recently picked in Search (played songs, not typed queries); empty subtitle instead of "Unknown artist"; fewer full rescans; baseline profile. Fixes: playing song's own cover on mini player, notification, lock screen, and widget; tapping the notification opens the full player; huge/damaged covers must not OOM; Telegram helper must not stay running after Nava is closed. Emulator jank numbers were not shown to improve and are not phone-truth; smoothness is judged on his POCO. |
-| 0.8.5 | not started | Backlog in §3.2. Start only after «تموم شد». |
+| 0.8.5 | 2026-11-26 (prepared, not published) | versionName 0.8.5, versionCode 14 on `rel/0.8.5`. Backlog in §3.2 is in this cut (folder header, alphabet scroller, mini-player swipe, Recently picked, auto-advance, queue swipe, play history, folder pin swipe, Next up, debug log) plus page-by-page scan saves. Publication stays with the operator. Telegram features need the arm64-v8a or universal build. |
 
 ---
 

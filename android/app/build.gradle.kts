@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Nava contributors
 
+import com.android.build.api.variant.FilterConfiguration
 import java.util.Properties
 
 plugins {
@@ -9,12 +10,15 @@ plugins {
     alias(libs.plugins.androidx.baselineprofile)
 }
 
+// Opt-in per-ABI APKs: -Pnava.abiSplits=true. Presence is the switch, same as -Pnava.allAbis.
+val abiSplits = providers.gradleProperty("nava.abiSplits").isPresent
+
 android {
     namespace = "io.github.sirtypeofficial.nava"
     defaultConfig {
         applicationId = "io.github.sirtypeofficial.nava"
-        versionCode = 13
-        versionName = "0.8.4"
+        versionCode = 14
+        versionName = "0.8.5"
     }
 
     testOptions.unitTests.isIncludeAndroidResources = true
@@ -45,13 +49,44 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Phones in the target audience are arm64; pass -Pnava.allAbis=true for a universal build.
-            if (!providers.gradleProperty("nava.allAbis").isPresent) {
+            // ndk.abiFilters conflict with ABI splits, so the opt-in split build skips the filter.
+            if (!abiSplits && !providers.gradleProperty("nava.allAbis").isPresent) {
                 ndk { abiFilters += "arm64-v8a" }
             }
             signingConfigs.findByName("release")?.let { signingConfig = it }
             // Release reads only the out-of-repo telegram.properties, never env or local.properties.
             buildConfigField("int", "TELEGRAM_API_ID", releaseKeys.apiId.toString())
             buildConfigField("String", "TELEGRAM_API_HASH", javaStringLiteral(releaseKeys.apiHash))
+        }
+    }
+
+    if (abiSplits) {
+        splits {
+            abi {
+                isEnable = true
+                reset()
+                include("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+                isUniversalApk = true
+            }
+        }
+    }
+}
+
+if (abiSplits) {
+    androidComponents {
+        onVariants { variant ->
+            variant.outputs.forEach { output ->
+                val abi = output.filters
+                    .firstOrNull { it.filterType == FilterConfiguration.FilterType.ABI }
+                    ?.identifier
+                    ?: "universal"
+                // Every split keeps versionCode 14. AGP installs one APK without distinct codes.
+                // Distinct codes are a Play multi-APK rule. Code 14 updates 0.8.4 (code 13) and
+                // any of these APKs can replace another 0.8.5 APK. A higher per-ABI code would
+                // block a later install of the universal APK at 14.
+                val flavor = variant.flavorName?.takeIf { it.isNotEmpty() } ?: "app"
+                output.outputFileName.set("nava-$flavor-$abi-${variant.buildType}.apk")
+            }
         }
     }
 }

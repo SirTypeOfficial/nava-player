@@ -223,7 +223,11 @@ class TdlibTelegramClient(
         synchronized(startLock) {
             if (started) return
             try {
-                TdLibNative.prepare()
+                if (!TdLibNative.prepare()) {
+                    Log.w(TAG, "tdlib native library is unavailable for this device ABI")
+                    auth.value = AuthState.Unavailable
+                    return
+                }
                 val level = if (BuildConfig.DEBUG) 2 else 1
                 Client.execute(TdApi.SetLogVerbosityLevel(level))
                 openClient()
@@ -247,7 +251,7 @@ class TdlibTelegramClient(
     }
 
     private fun openClient() {
-        TdLibNative.prepare()
+        if (!TdLibNative.prepare()) return
         val updates = Client.ResultHandler { update -> incoming.trySend(update) }
         val errors = Client.ExceptionHandler { error ->
             Log.w(TAG, "tdlib callback: ${error.javaClass.simpleName}")
@@ -471,8 +475,10 @@ class TdlibTelegramClient(
 }
 
 /**
- * Touches [Client] once, on one thread. That class loads `libtdjni` in its static initializer.
+ * Touches [Client] once, on one thread. That class loads `libtdjni` in its static initializer
+ * and swallows [UnsatisfiedLinkError], so a missing ABI still initializes the class.
  * A second [System.loadLibrary] races that initializer and Android reports a recursive load.
+ * A native call is the probe: failure means Telegram stays unavailable and local playback continues.
  */
 internal object TdLibNative {
     private val gate = Any()
@@ -480,12 +486,25 @@ internal object TdLibNative {
     @Volatile
     private var ready = false
 
-    fun prepare() {
-        if (ready) return
+    @Volatile
+    private var unavailable = false
+
+    fun prepare(): Boolean {
+        if (unavailable) return false
+        if (ready) return true
         synchronized(gate) {
-            if (ready) return
-            Class.forName("org.drinkless.tdlib.Client")
-            ready = true
+            if (unavailable) return false
+            if (ready) return true
+            val loaded = tdlibNativeCallSucceeded {
+                Class.forName("org.drinkless.tdlib.Client")
+                Client.execute(TdApi.SetLogVerbosityLevel(1))
+            }
+            if (loaded) {
+                ready = true
+            } else {
+                unavailable = true
+            }
+            return loaded
         }
     }
 }
