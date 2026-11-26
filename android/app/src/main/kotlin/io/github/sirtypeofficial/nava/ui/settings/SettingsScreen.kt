@@ -40,6 +40,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
@@ -110,6 +111,7 @@ enum class SettingsDestination {
     Library,
     Folders,
     ScanReport,
+    DebugLog,
     Sources,
     Appearance,
     Privacy,
@@ -122,6 +124,7 @@ enum class SettingsDestination {
             Library -> "settings/library"
             Folders -> "settings/folders"
             ScanReport -> "settings/library/report"
+            DebugLog -> "settings/library/debuglog"
             Sources -> "settings/sources"
             Appearance -> "settings/appearance"
             Privacy -> "settings/privacy"
@@ -308,15 +311,24 @@ fun SettingsDestinationRoute(
     onOpenFolders: () -> Unit,
     onOpenHidden: () -> Unit,
     onOpenScanReport: () -> Unit,
+    onOpenDebugLog: () -> Unit = {},
     viewModel: SettingsViewModel,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     when (destination) {
         SettingsDestination.Playback -> PlaybackSettingsPage(state, onBack, viewModel)
-        SettingsDestination.Library -> LibrarySettingsPage(state, onBack, onOpenFolders, onOpenScanReport, viewModel)
+        SettingsDestination.Library -> LibrarySettingsPage(
+            state,
+            onBack,
+            onOpenFolders,
+            onOpenScanReport,
+            viewModel,
+            onOpenDebugLog,
+        )
         SettingsDestination.Folders -> MusicFoldersRoute(state, onBack, onOpenHidden, viewModel)
         SettingsDestination.ScanReport -> ScanReportRoute(onBack)
-SettingsDestination.Sources -> SourcesSettingsRoute(
+        SettingsDestination.DebugLog -> DebugLogRoute(onBack)
+        SettingsDestination.Sources -> SourcesSettingsRoute(
                 state = state,
                 onBack = onBack,
                 onRescan = viewModel::rescan,
@@ -386,6 +398,7 @@ private fun LibrarySettingsPage(
     onOpenFolders: () -> Unit,
     onOpenScanReport: () -> Unit,
     viewModel: SettingsViewModel,
+    onOpenDebugLog: () -> Unit = {},
 ) {
     SettingsPage(
         title = stringResource(R.string.settings_library_and_folders),
@@ -443,6 +456,14 @@ private fun LibrarySettingsPage(
             onClick = onOpenScanReport,
             showDivider = true,
             anchor = "scan_report",
+        )
+        SettingsCategoryRow(
+            icon = Icons.Filled.BugReport,
+            title = stringResource(R.string.settings_debug_log),
+            summary = stringResource(R.string.settings_debug_log_summary),
+            onClick = onOpenDebugLog,
+            showDivider = true,
+            anchor = "debug_log",
         )
         SectionTitle(stringResource(R.string.settings_music_folders))
         SettingsCategoryRow(

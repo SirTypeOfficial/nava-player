@@ -553,6 +553,7 @@ fun NavaApp(
                         onOpenScanReport = {
                             nav.navigate(SettingsDestination.ScanReport.route) { launchSingleTop = true }
                         },
+                        onOpenDebugLog = { nav.navigate(SettingsDestination.DebugLog.route) { launchSingleTop = true } },
                         viewModel = settingsViewModel(parent),
                     )
                 }

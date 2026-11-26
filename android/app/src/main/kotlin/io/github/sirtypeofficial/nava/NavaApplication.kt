@@ -17,8 +17,10 @@ import io.github.sirtypeofficial.nava.database.NavaDatabase
 import io.github.sirtypeofficial.nava.database.databaseModule
 import io.github.sirtypeofficial.nava.database.dispatchersModule
 import io.github.sirtypeofficial.nava.database.openNavaDatabase
+import io.github.sirtypeofficial.nava.diagnostics.DebugLog
 import io.github.sirtypeofficial.nava.diagnostics.createCrashReporter
 import io.github.sirtypeofficial.nava.diagnostics.crashReporterModule
+import io.github.sirtypeofficial.nava.model.NavaDiagnostics
 import io.github.sirtypeofficial.nava.library.FavoritesRepository
 import io.github.sirtypeofficial.nava.library.PinnedFolderRepository
 import io.github.sirtypeofficial.nava.library.dynamicShortcutSpecs
@@ -52,6 +54,7 @@ import io.github.sirtypeofficial.nava.settings.settingsModule
 import io.github.sirtypeofficial.nava.telegram.TelegramClient
 import io.github.sirtypeofficial.nava.telegram.platform.TelegramCredentialStore
 import io.github.sirtypeofficial.nava.telegram.platform.telegramModule
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -60,6 +63,7 @@ import kotlinx.coroutines.launch
 import kotlin.runCatching
 import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
+import org.koin.dsl.module
 
 class NavaApplication : Application(), SingletonImageLoader.Factory {
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -71,6 +75,8 @@ class NavaApplication : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        val debugLog = DebugLog(File(filesDir, "debug-log.txt"))
+        installDebugLog(debugLog)
         val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         if (debuggable) {
             StrictMode.setThreadPolicy(
@@ -94,6 +100,7 @@ class NavaApplication : Application(), SingletonImageLoader.Factory {
         val dispatchers = DefaultNavaDispatchers()
         val koin = startKoin {
             modules(
+                module { single { debugLog } },
                 crashReporterModule(crashReporter),
                 dispatchersModule(dispatchers),
                 databaseModule { openNavaDatabase(this@NavaApplication, dispatchers.io) },
@@ -194,5 +201,17 @@ class NavaApplication : Application(), SingletonImageLoader.Factory {
                 }
             }
         }
+    }
+}
+
+/** One process-wide log: every module's diagnostics, plus a crash line written before the previous handler. */
+internal fun installDebugLog(debugLog: DebugLog) {
+    NavaDiagnostics.sink = { level, code, message ->
+        if (level == 'W') debugLog.warn(code, message) else debugLog.error(code, message)
+    }
+    val previous = Thread.getDefaultUncaughtExceptionHandler()
+    Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+        runCatching { debugLog.crash("CRS01", error) }
+        previous?.uncaughtException(thread, error)
     }
 }
