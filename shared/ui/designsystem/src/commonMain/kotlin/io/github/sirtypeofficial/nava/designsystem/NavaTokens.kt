@@ -9,7 +9,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Visual tokens for the floating shell. [NavaSpacing] and [NavaRadius] stay for older screens.
+ * Static primitives for screens that have not moved to [LocalNavaTokens] yet.
+ * The resolved set for the active style is [resolveNavaTokens].
  */
 object NavaTokens {
     object Radius {
@@ -45,9 +46,21 @@ object NavaTokens {
     }
 
     object Type {
-        val screenTitle = TextStyle(fontWeight = FontWeight.Bold, fontSize = 32.sp, lineHeight = 40.sp)
-        val sectionTitle = TextStyle(fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 26.sp)
-        val list = TextStyle(fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 22.sp)
-        val listCompact = TextStyle(fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 20.sp)
+        val display = NavaTypeScale.display
+        val screenTitle = NavaTypeScale.title
+        val sectionTitle = NavaTypeScale.headline
+        val list = NavaTypeScale.body
+        val listCompact = NavaTypeScale.bodyCompact
+        val label = NavaTypeScale.label
     }
+}
+
+object NavaTypeScale {
+    val display = TextStyle(fontWeight = FontWeight.Bold, fontSize = 32.sp, lineHeight = 40.sp)
+    val headline = TextStyle(fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 32.sp)
+    val title = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 28.sp)
+    val titleCompact = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 24.sp)
+    val body = TextStyle(fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp)
+    val bodyCompact = TextStyle(fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp)
+    val label = TextStyle(fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp)
 }

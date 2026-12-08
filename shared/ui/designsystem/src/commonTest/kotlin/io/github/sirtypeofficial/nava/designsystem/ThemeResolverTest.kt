@@ -6,11 +6,12 @@ package io.github.sirtypeofficial.nava.designsystem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ThemeResolverTest {
     @Test
-    fun defaultsAreDarkNavaWithoutBlack() {
+    fun defaultsAreDarkImmersiveWithoutBlack() {
         val resolved = resolveTheme(
             settings = ThemeSettings(),
             dynamicColorAvailable = false,
@@ -18,9 +19,13 @@ class ThemeResolverTest {
         )
         assertTrue(resolved.dark)
         assertFalse(resolved.amoled)
-        assertEquals(ThemeSource.Preset(ThemePreset.Nava.id), resolved.source)
+        assertEquals(NavaDesignStyle.ImmersiveAudio, resolved.style)
+        assertNull(resolved.accent)
+        assertFalse(resolved.useDynamic)
         assertEquals(NavaCornerScale.DEFAULT, ThemeSettings().cornerScale)
         assertEquals(NavaGlassIntensity.DEFAULT, ThemeSettings().glassIntensity)
+        assertEquals(NavaDensity.Comfortable, ThemeSettings().density)
+        assertEquals(NavaAnimationIntensity.DEFAULT, ThemeSettings().animationIntensity)
     }
 
     @Test
@@ -63,38 +68,30 @@ class ThemeResolverTest {
     }
 
     @Test
-    fun dynamicUsesWallpaperOnlyWhenAvailable() {
+    fun material3UsesWallpaperOnlyWhenAvailable() {
         val missing = resolveTheme(
-            ThemeSettings(source = ThemeSource.Dynamic),
+            ThemeSettings(style = NavaDesignStyle.Material3),
             dynamicColorAvailable = false,
             systemInDarkTheme = true,
-            rememberedPresetId = ThemePreset.Ocean.id,
         )
-        assertEquals(ThemeSource.Preset(ThemePreset.Ocean.id), missing.source)
+        assertEquals(NavaDesignStyle.Material3, missing.style)
+        assertFalse(missing.useDynamic)
 
         val ready = resolveTheme(
-            ThemeSettings(source = ThemeSource.Dynamic),
-            dynamicColorAvailable = true,
-            systemInDarkTheme = true,
-            rememberedPresetId = ThemePreset.Ocean.id,
-        )
-        assertEquals(ThemeSource.Dynamic, ready.source)
-
-        val unknown = resolveTheme(
-            ThemeSettings(source = ThemeSource.Preset("missing")),
+            ThemeSettings(style = NavaDesignStyle.Material3),
             dynamicColorAvailable = true,
             systemInDarkTheme = true,
         )
-        assertEquals(ThemeSource.Preset(ThemePreset.Nava.id), unknown.source)
+        assertTrue(ready.useDynamic)
 
-        val accent = ThemeSource.Accent(ThemeAccentSwatches[3])
-        val kept = resolveTheme(
-            ThemeSettings(mode = ThemeMode.Amoled, source = accent),
-            dynamicColorAvailable = false,
-            systemInDarkTheme = false,
+        val other = resolveTheme(
+            ThemeSettings(style = NavaDesignStyle.LiquidGlass),
+            dynamicColorAvailable = true,
+            systemInDarkTheme = true,
         )
-        assertEquals(accent, kept.source)
-        assertTrue(kept.amoled)
+        assertFalse(other.useDynamic)
+        assertEquals(NavaDesignStyle.ImmersiveAudio, NavaDesignStyle.fromId("missing"))
+        assertEquals(NavaDesignStyle.Fluent2, NavaDesignStyle.fromId("fluent2"))
     }
 
     @Test
@@ -119,16 +116,16 @@ class ThemeResolverTest {
 
     @Test
     fun widgetPaletteUsesSchemeAndCorner() {
-        val dark = buildColorScheme(ThemeSource.Preset(ThemePreset.Nava.id), dark = true, amoled = false)
+        val dark = buildColorScheme(NavaDesignStyle.ImmersiveAudio, dark = true, amoled = false)
         val palette = widgetPalette(dark, NavaCornerScale.DEFAULT)
-        assertEquals(0xFF121212.toInt(), palette.surface)
-        assertEquals(0xFF1DB954.toInt(), palette.primary)
+        assertEquals(0xFF1C1E23.toInt(), palette.surface)
+        assertEquals(0xFF20C978.toInt(), palette.primary)
         assertEquals(16f, palette.cornerDp)
 
-        val black = buildColorScheme(ThemeSource.Preset(ThemePreset.Nava.id), dark = true, amoled = true)
+        val black = buildColorScheme(NavaDesignStyle.ImmersiveAudio, dark = true, amoled = true)
         val amoled = widgetPalette(black, NavaCornerScale.ROUNDED)
         assertEquals(0xFF000000.toInt(), amoled.surface)
-        assertEquals(0xFF1DB954.toInt(), amoled.primary)
+        assertEquals(0xFF20C978.toInt(), amoled.primary)
         assertEquals(24f, amoled.cornerDp)
     }
 }

@@ -8,7 +8,6 @@ package io.github.sirtypeofficial.nava.ui.settings
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,9 +18,13 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.isSystemInDarkTheme
 import io.github.sirtypeofficial.nava.designsystem.CornerRadiusStep
 import io.github.sirtypeofficial.nava.designsystem.LocalNavaGlass
 import io.github.sirtypeofficial.nava.designsystem.LocalNavaShapes
+import io.github.sirtypeofficial.nava.designsystem.NavaAnimationIntensity
+import io.github.sirtypeofficial.nava.designsystem.NavaDensity
+import io.github.sirtypeofficial.nava.designsystem.NavaDesignStyle
 import io.github.sirtypeofficial.nava.designsystem.ThemeAccents
 import io.github.sirtypeofficial.nava.designsystem.cornerRadiusStepOf
 import io.github.sirtypeofficial.nava.designsystem.displayedThemeMode
@@ -82,8 +85,6 @@ import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
-import io.github.sirtypeofficial.nava.designsystem.ThemePreset
-import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import io.github.sirtypeofficial.nava.designsystem.buildColorScheme
 import io.github.sirtypeofficial.nava.library.PlayStatsRepository
 import io.github.sirtypeofficial.nava.local.TelegramDownloadLocations
@@ -516,17 +517,18 @@ internal fun ThemeSettingsPage(
     state: SettingsUiState,
     onBack: () -> Unit,
     viewModel: SettingsViewModel,
-    dynamicColorAvailable: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
 ) {
     SettingsPage(title = stringResource(R.string.settings_appearance), onBack = onBack) {
         ThemeSettingsBody(
             state = state,
-            dynamicColorAvailable = dynamicColorAvailable,
             onMode = viewModel::setDisplayedThemeMode,
-            onSource = viewModel::setThemeSource,
+            onStyle = viewModel::setDesignStyle,
+            onAccent = viewModel::setAccentOverride,
             onArtwork = viewModel::setArtworkColors,
             onBlur = viewModel::setArtworkBlur,
             onCorner = viewModel::setCornerScale,
+            onDensity = viewModel::setDensity,
+            onIntensity = viewModel::setAnimationIntensity,
             onGlass = viewModel::setGlassIntensity,
             onMotion = viewModel::setReduceMotion,
         )
@@ -536,12 +538,14 @@ internal fun ThemeSettingsPage(
 @Composable
 internal fun ThemeSettingsBody(
     state: SettingsUiState,
-    dynamicColorAvailable: Boolean,
     onMode: (ThemeMode) -> Unit,
-    onSource: (ThemeSource) -> Unit,
+    onStyle: (NavaDesignStyle) -> Unit,
+    onAccent: (Int?) -> Unit,
     onArtwork: (Boolean) -> Unit,
     onBlur: (Float) -> Unit,
     onCorner: (Float) -> Unit,
+    onDensity: (NavaDensity) -> Unit,
+    onIntensity: (Float) -> Unit,
     onGlass: (Float) -> Unit,
     onMotion: (ReduceMotionMode) -> Unit,
 ) {
@@ -563,33 +567,10 @@ internal fun ThemeSettingsBody(
             .settingsAnchor("amoled")
             .padding(horizontal = NavaSpacing.lg),
     )
-    SectionTitle(stringResource(R.string.settings_presets))
-    ThemePaletteRow(
-        selectedId = (state.themeSource as? ThemeSource.Preset)?.id,
-        onSelect = { onSource(ThemeSource.Preset(it)) },
-    )
+    SectionTitle(stringResource(R.string.settings_style))
+    ThemeStyleRow(selected = state.style, onSelect = onStyle)
     SectionTitle(stringResource(R.string.settings_accent))
-    ThemeAccentSwatchesRow(
-        selected = (state.themeSource as? ThemeSource.Accent)?.argb,
-        onSelect = { onSource(ThemeSource.Accent(it)) },
-    )
-    if (dynamicColorAvailable) {
-        SettingSwitch(
-            title = stringResource(R.string.settings_dynamic),
-            body = stringResource(R.string.settings_dynamic_body),
-            checked = state.themeSource is ThemeSource.Dynamic,
-            anchor = "dynamic",
-            onCheckedChange = { enabled ->
-                onSource(
-                    if (enabled) {
-                        ThemeSource.Dynamic
-                    } else {
-                        ThemeSource.Preset(state.rememberedPresetId)
-                    },
-                )
-            },
-        )
-    }
+    ThemeAccentSwatchesRow(selected = state.accent, onSelect = onAccent)
     SettingSwitch(
         title = stringResource(R.string.settings_artwork_colors),
         body = stringResource(R.string.settings_artwork_colors_body),
@@ -617,6 +598,29 @@ internal fun ThemeSettingsBody(
             .settingsAnchor("corner")
             .padding(horizontal = NavaSpacing.lg)
             .semantics { contentDescription = cornerDescription },
+    )
+    SectionTitle(stringResource(R.string.settings_density))
+    val densityDescription = stringResource(R.string.settings_density)
+    SingleLineSegmentRow(
+        options = NavaDensity.entries.map { step -> step to stringResource(step.label()) },
+        selected = state.density,
+        onSelect = onDensity,
+        modifier = Modifier
+            .settingsAnchor("density")
+            .padding(horizontal = NavaSpacing.lg)
+            .semantics { contentDescription = densityDescription },
+    )
+    SectionTitle(stringResource(R.string.settings_animation))
+    val animationDescription = stringResource(R.string.settings_animation)
+    val selectedIntensity = NavaAnimationIntensity.nearest(state.animationIntensity)
+    SingleLineSegmentRow(
+        options = animationSteps.map { step -> step to stringResource(step.label()) },
+        selected = selectedIntensity,
+        onSelect = onIntensity,
+        modifier = Modifier
+            .settingsAnchor("animation")
+            .padding(horizontal = NavaSpacing.lg)
+            .semantics { contentDescription = animationDescription },
     )
     LabeledSlider(
         title = stringResource(R.string.settings_glass),
@@ -742,7 +746,8 @@ internal fun ThemePreviewCard() {
 }
 
 @Composable
-internal fun ThemePaletteRow(selectedId: String?, onSelect: (String) -> Unit) {
+internal fun ThemeStyleRow(selected: NavaDesignStyle, onSelect: (NavaDesignStyle) -> Unit) {
+    val dark = isSystemInDarkTheme()
     Row(
         modifier = Modifier
             .settingsAnchor("presets")
@@ -750,25 +755,29 @@ internal fun ThemePaletteRow(selectedId: String?, onSelect: (String) -> Unit) {
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = NavaSpacing.lg),
     ) {
-        ThemePreset.entries.forEachIndexed { index, preset ->
-            val swatch = buildColorScheme(
-                ThemeSource.Preset(preset.id),
-                dark = false,
-                amoled = false,
-            ).primary
-            val name = stringResource(preset.label())
+        NavaDesignStyle.entries.forEachIndexed { index, style ->
+            val scheme = buildColorScheme(style, dark = dark, amoled = false)
+            val name = stringResource(style.label())
             val description = stringResource(R.string.settings_palette_swatch, name, index + 1)
             FilterChip(
-                selected = selectedId == preset.id,
-                onClick = { onSelect(preset.id) },
+                selected = selected == style,
+                onClick = { onSelect(style) },
                 label = { Text(name) },
                 leadingIcon = {
                     Box(
                         modifier = Modifier
-                            .size(NavaSpacing.md)
+                            .size(NavaSpacing.lg)
                             .clip(CircleShape)
-                            .background(swatch),
-                    )
+                            .background(scheme.background),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(NavaSpacing.sm)
+                                .clip(CircleShape)
+                                .background(scheme.primary),
+                        )
+                    }
                 },
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primary,
@@ -777,6 +786,7 @@ internal fun ThemePaletteRow(selectedId: String?, onSelect: (String) -> Unit) {
                 modifier = Modifier
                     .padding(end = NavaSpacing.sm)
                     .heightIn(min = NavaSpacing.touch)
+                    .testTag("style-chip-${style.id}")
                     .semantics { contentDescription = description },
             )
         }
@@ -784,7 +794,7 @@ internal fun ThemePaletteRow(selectedId: String?, onSelect: (String) -> Unit) {
 }
 
 @Composable
-internal fun ThemeAccentSwatchesRow(selected: Int?, onSelect: (Int) -> Unit) {
+internal fun ThemeAccentSwatchesRow(selected: Int?, onSelect: (Int?) -> Unit) {
     Row(
         modifier = Modifier
             .settingsAnchor("accent")
@@ -792,8 +802,18 @@ internal fun ThemeAccentSwatchesRow(selected: Int?, onSelect: (Int) -> Unit) {
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = NavaSpacing.lg),
     ) {
+        val defaultDescription = stringResource(R.string.settings_accent_default)
+        FilterChip(
+            selected = selected == null,
+            onClick = { onSelect(null) },
+            label = { Text(defaultDescription) },
+            modifier = Modifier
+                .padding(end = NavaSpacing.sm)
+                .heightIn(min = NavaSpacing.touch)
+                .testTag("accent-default"),
+        )
         ThemeAccents.forEachIndexed { index, accent ->
-            val swatch = buildColorScheme(ThemeSource.Accent(accent.argb), dark = false, amoled = false).primary
+            val swatch = androidx.compose.ui.graphics.Color(accent.argb)
             val description = stringResource(
                 R.string.settings_accent_swatch,
                 index + 1,
@@ -893,11 +913,7 @@ internal fun SettingsPage(
 @Composable
 private fun appearanceSummary(state: SettingsUiState): String {
     val mode = stringResource(displayedThemeMode(state.themeMode, state.amoled).label())
-    val look = when (val source = state.themeSource) {
-        ThemeSource.Dynamic -> stringResource(R.string.settings_dynamic)
-        is ThemeSource.Preset -> stringResource(ThemePreset.fromId(source.id).label())
-        is ThemeSource.Accent -> stringResource(R.string.settings_accent)
-    }
+    val look = stringResource(state.style.label())
     return stringResource(R.string.settings_appearance_summary, mode, look)
 }
 
@@ -995,14 +1011,36 @@ private fun accentLabel(index: Int): Int = when (index) {
     else -> R.string.accent_slate
 }
 
-private fun ThemePreset.label(): Int = when (this) {
-    ThemePreset.Nava -> R.string.theme_preset_nava
-    ThemePreset.Ink -> R.string.theme_preset_ink
-    ThemePreset.Ocean -> R.string.theme_preset_ocean
-    ThemePreset.Forest -> R.string.theme_preset_forest
-    ThemePreset.Sunset -> R.string.theme_preset_sunset
-    ThemePreset.Rose -> R.string.theme_preset_rose
-    ThemePreset.Lavender -> R.string.theme_preset_lavender
+private fun NavaDesignStyle.label(): Int = when (this) {
+    NavaDesignStyle.ImmersiveAudio -> R.string.style_immersive_audio
+    NavaDesignStyle.Material3 -> R.string.style_material3
+    NavaDesignStyle.Fluent2 -> R.string.style_fluent2
+    NavaDesignStyle.Cupertino -> R.string.style_cupertino
+    NavaDesignStyle.LiquidGlass -> R.string.style_liquid_glass
+    NavaDesignStyle.DarkMinimal -> R.string.style_dark_minimal
+    NavaDesignStyle.Aurora -> R.string.style_aurora
+    NavaDesignStyle.Bento -> R.string.style_bento
+    NavaDesignStyle.Retro -> R.string.style_retro
+}
+
+private fun NavaDensity.label(): Int = when (this) {
+    NavaDensity.Compact -> R.string.settings_density_compact
+    NavaDensity.Comfortable -> R.string.settings_density_comfortable
+    NavaDensity.Spacious -> R.string.settings_density_spacious
+}
+
+private val animationSteps = listOf(
+    NavaAnimationIntensity.OFF,
+    NavaAnimationIntensity.REDUCED,
+    NavaAnimationIntensity.DEFAULT,
+    NavaAnimationIntensity.EXPRESSIVE,
+)
+
+private fun Float.label(): Int = when (this) {
+    NavaAnimationIntensity.OFF -> R.string.settings_animation_off
+    NavaAnimationIntensity.REDUCED -> R.string.settings_animation_reduced
+    NavaAnimationIntensity.EXPRESSIVE -> R.string.settings_animation_expressive
+    else -> R.string.settings_animation_standard
 }
 
 internal fun telegramDownloadsInitialUri(): Uri = DocumentsContract.buildDocumentUri(

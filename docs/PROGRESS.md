@@ -758,3 +758,51 @@ Handoff log for coding sessions. Append one block when a ticket finishes or stop
 - ABI: `-Pnava.abiSplits=true` builds arm64-v8a, armeabi-v7a, x86_64, x86, and a universal APK for each flavor. Every split keeps versionCode 14. `libtdjni.so` exists only under `jniLibs/arm64-v8a`. Telegram features need the arm64-v8a or universal build. Other ABI APKs still play local music.
 - Tests: `TdlibNativeLoadTest` (5 tests, 0 failures). `.\gradlew.bat check --no-daemon --console=plain` passed on 2026-11-26 (BUILD SUCCESSFUL in 3m 50s; today's test-results XML is 1108 tests, 0 failures, 0 skipped). `assembleGmsDebug` passed in 1m 13s (`app-gms-debug.apk`, versionCode 14). `assembleFossDebug -Pnava.abiSplits=true` passed in 1m 11s and wrote `nava-foss-{arm64-v8a,armeabi-v7a,x86_64,x86,universal}-debug.apk`, each versionCode 14. `libtdjni.so` is only in the arm64-v8a slice and in the universal APK under `lib/arm64-v8a`.
 
+### 2026-11-26 — 0.9.0 T11 search overlay
+- Status: done on `rel/0.9.0`.
+- Behavior: the Search control opens a field over the current screen. The screen stays composed. Back, the scrim, a tab change, and Now Playing close the overlay and leave that screen's scroll. History suggestions (at most 8) show while the query is empty. Typing shows songs, albums, and artists on an opaque panel. Enter still stores the query. Playing a result records Recently picked and keeps the overlay. An album or artist result closes it and opens that page. The `search` route opens the overlay over Home and does not stay on the back stack. Liquid Glass may blur the screen underneath on API 31+; other styles use a plain scrim. Debug builds log `NavaSearch` query time. No Room migration.
+- Files: `SearchScreen.kt`, `SearchViewModel.kt`, `NavaApp.kt`, `ShellDestinations.kt`, `ShellNavigation.kt`, `ShellScroll.kt`, shell and search tests, `LibrarySearchIndexTest.kt`, `docs/PROJECT_MEMORY.md`.
+- Tests: `SearchOverlayTest`, `SearchFieldTest` (focus, reduced motion, play does not close), `RecentlyPickedTest` (no visible history title), `ShellDestinationTest`, `ShellBackStackTest`, `LibrarySearchIndexTest.fiveThousandSongQueryMedianStaysUnderFiftyMilliseconds`. `SearchViewModelTest` was not edited.
+- Open: not run on a device. T8 did not have a folders section, so the overlay does not add one.
+
+### 2026-11-26 — 0.9.0 T9 cleanup and performance
+- Status: done on `rel/0.9.0`. Cold start and scroll jank are for the operator; this run measured APK size only.
+- Behavior: 19 unused strings removed in English and Persian. List covers no longer use a subcomposition. Decode size follows the view and stops at 512 px. The debug log file is not read on the main thread during `Application.onCreate`. R8 keep rules were already limited to TDLib JNI and the Shizuku binder names. No library dependency was unused.
+- Files: `strings.xml`, `values-fa/strings.xml`, `SongArtwork.kt`, `Rows.kt`, `DebugLog.kt`, `NavaApplication.kt`, `SortListRoutes.kt`, `docs/perf-0.9.0.md`.
+- Tests: `ArtworkDecodeTest`, `DebugLogStartupTest`. Existing `ArtworkBudgetTest`, `DebugLogTest`, and `StringParityTest` stay as they were.
+- Open: emulator cold start and scroll jank. Universal gms release APK: 30,163,621 bytes before this task, 30,157,009 after. See `docs/perf-0.9.0.md`.
+
+### 2026-11-26 — 0.9.0 T8 search overlay
+- Status: done on `rel/0.9.0`.
+- Behavior: Search is a focused field. Browse tiles and picked songs are not shown. Enter stores the query; suggestions are that history, with remove and clear. Results wait 200 ms and run off the main thread. The folded index is built once per library change. Playing a result still records Recently picked for the Library row.
+- Files: `SearchScreen.kt`, `SearchViewModel.kt`, `LibrarySearchIndex.kt`, `LibraryRepository.kt`, `LibraryDao.kt` (`searchGeneration`). Deleted `SearchBrowse.kt`.
+- Tests: `LibrarySearchIndexTest`, `SearchRepositoryTest.foldedIndexIsBuiltOnceUntilTheLibraryChanges`, `SearchQueryHistoryTest`, `RecentlyPickedTest` (suggestions, not picks), `SearchViewModelTest` (unchanged).
+- Open: not run on a device. No Room migration.
+
+### 2026-11-26 — 0.9.0 T7 Home rewrite
+- Status: done on `rel/0.9.0`.
+- Behavior: Home uses one top bar and density-scaled rows. Continue listening is hidden while audio is playing and when the last song is gone. Its cover uses the track id, then the album id. Pinned folders and Recently played are compact rows. Other shelves use the smaller card token. Shelf titles use the compact title style.
+- Files: `HomeMetrics.kt`, `HomeScreen.kt`, `HomeCards.kt`, `HomeContinue.kt`, `HomeViewModel.kt`, `HomeShelves.kt`, `PinnedFolderCards.kt`, tests, `CHANGELOG.md`, `docs/design/DESIGN_SYSTEM.md`, `docs/features/home.md`.
+- Tests: `HomeContinueTest`, `HomeShelfVisibilityTest` (playing, missing song, real art, compact recently played), `HomeViewModelTest.playback flag follows the player`, `HomeShelvesTest` (cover ids, no continue when nothing was played), `NavaTokenTest.homeRowDensityScalesAndKeepsTheTouchFloor`.
+- Open: not run on a device.
+
+### 2026-11-26 — 0.9.0 T6 sort sheet
+- Status: done on `rel/0.9.0`.
+- Behavior: opaque sort sheet on songs, albums, artists, folders, folder songs, album tracks, artist tracks, the playlist list, each user playlist, and each automatic playlist. Nine fields. Ascending and Descending are words. Each list stores its own sort. Songs keep the existing song-sort keys. A list with no stored sort keeps its previous order.
+- Files: `ListSort.kt`, `SortSheet.kt`, `SettingsRepository.kt` (`list_sorts`), library and playlist screens. Deleted `GlassSortMenu.kt`.
+- Tests: `ListSortTest`, `SettingsRepositoryTest.listSortIsStoredPerKeyAndSongsShareTheSongSort`, `LibrarySortMenuTest`, `SortListRoutesTest`.
+- Open: not run on a device.
+
+### 2026-11-26 — 0.9.0 T3 artist name parsing
+- Status: done on `rel/0.9.0`. Credits are parsed when artists, artist detail, and song credits are read. No Room migration.
+- Files: `ArtistNameParser.kt`, `ArtistDirectory.kt`, `LibraryRepository.kt`, `HomeRepository.kt`, `ArtistNameParserTest.kt`, `ArtistGroupingTest.kt`, `CHANGELOG.md`, `docs/ROADMAP.md`, `docs/PROJECT_MEMORY.md`.
+- Behavior: leading track numbers and site tags drop; `feat.` / `ft.` / `&` / comma / spaced `x` / Persian `و` split; the same folded name is one artist id. `AC/DC` is not split. `Simon & Garfunkel` stays one artist.
+- Tests: `ArtistNameParserTest`, `ArtistGroupingTest`. Existing library and gms unit tests were not weakened.
+- Open: already-split external rows that were stored as two people before this change stay two people until those files are scanned again.
+
+### 2026-11-26 — Release 0.9.0
+- Status: versionName 0.9.0, versionCode 15 on `rel/0.9.0`. Signing and publishing stay with the operator. `smoke-090.ps1` was not run.
+- Files: `android/app/build.gradle.kts`; `CHANGELOG.md` (`[0.9.0] - 2026-11-26`); `fastlane/metadata/android/{en-US,fa-IR}/changelogs/15.txt`; `docs/ROADMAP.md`; `docs/PROJECT_MEMORY.md`; `docs/perf-0.9.0.md`. The checklist scripts are `D:\Dev\nava-work\cursor-090\smoke-090.ps1` and `ui90.ps1`, outside this repo.
+- Tests: `.\gradlew.bat check --no-daemon --console=plain` passed on 2026-11-26 (BUILD SUCCESSFUL in 4m 15s). Result XML: gms 329, foss 329, Android host 428, other debug unit 128; 0 failures, 0 errors, 0 skipped. `assembleGmsDebug` passed in 1m (`app-gms-debug.apk`, versionCode 15). `assembleFossDebug -Pnava.abiSplits=true` passed in 1m 13s and wrote `nava-foss-{arm64-v8a,armeabi-v7a,x86_64,x86,universal}-debug.apk`, each versionCode 15.
+- Open: emulator smoke, cold start, and scroll jank. The operator runs `smoke-090.ps1`.
+

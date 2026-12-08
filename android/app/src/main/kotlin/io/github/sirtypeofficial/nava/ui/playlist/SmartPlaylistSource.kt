@@ -25,6 +25,9 @@ interface SmartPlaylistSource {
     suspend fun rows(list: SmartList): List<SmartPlaylistRow>
 }
 
+/** Hub badges and list pages both use this size of [SmartPlaylistSource.rows]. */
+fun smartPageCount(rows: List<SmartPlaylistRow>): Int = rows.size
+
 class RoomSmartPlaylistSource(
     private val smart: SmartPlaylists,
     private val picks: suspend () -> List<String> = { emptyList() },

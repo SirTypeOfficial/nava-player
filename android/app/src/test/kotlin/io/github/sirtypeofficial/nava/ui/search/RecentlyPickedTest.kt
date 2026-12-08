@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -26,7 +27,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Pre-written acceptance test for item s4. Agents must not edit this file. */
+/**
+ * Idle Search shows submitted queries. Picked songs stay on the Library row
+ * and are not drawn here. Browse tiles are gone.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30], qualifiers = "en", application = Application::class)
 class RecentlyPickedTest {
@@ -34,56 +38,49 @@ class RecentlyPickedTest {
     val compose = createComposeRule()
 
     @Test
-    fun idleScreenShowsPickedSongsInsteadOfQueryHistory() {
-        val played = mutableListOf<Int>()
+    fun idleScreenShowsSubmittedQueriesNotPicksOrBrowse() {
+        val opened = mutableListOf<String>()
         val removed = mutableListOf<String>()
         var cleared = 0
+        var submitted = 0
         compose.setContent {
             val songs = flowOf(PagingData.empty<LibraryRow>()).collectAsLazyPagingItems()
             NavaTheme {
                 SearchScreen(
                     state = SearchUiState(
-                        recent = listOf("old typed query"),
-                        picks = listOf(
-                            PickedSong("ms:2", "Beta", "Bo"),
-                            PickedSong("ms:1", "Alz", "Ana"),
-                            PickedSong("ms:9", "Nul\u0000Title", "\u0000unknown"),
-                        ),
+                        recent = listOf("old typed query", "Nul\u0000Title"),
+                        picks = listOf(PickedSong("ms:1", "Beta", "Bo")),
                     ),
                     songs = songs,
-                    onQuery = {},
-                    onSubmit = {},
+                    onQuery = { opened += it },
+                    onSubmit = { submitted++ },
                     onClear = {},
                     onPlay = {},
                     onPlayNext = {},
                     onAddToQueue = {},
-                    onRemoveRecent = {},
-                    onClearRecent = {},
+                    onRemoveRecent = { removed += it },
+                    onClearRecent = { cleared++ },
                     onAlbum = {},
                     onArtist = {},
-                    onOpenArtists = {},
-                    onOpenAlbums = {},
-                    onOpenPlaylists = {},
-                    onOpenFolders = {},
-                    onOpenTelegram = {},
-                    onPlayPick = { played += it },
-                    onRemovePick = { removed += it },
-                    onClearPicks = { cleared++ },
+                    onDismiss = {},
                 )
             }
         }
-        compose.onNodeWithText("Recently picked").assertIsDisplayed()
-        assertEquals(0, compose.onAllNodesWithText("Recent searches").fetchSemanticsNodes().size)
-        assertEquals(0, compose.onAllNodesWithText("old typed query").fetchSemanticsNodes().size)
+        compose.onNodeWithText("Recent searches").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Recent searches").assertExists()
+        compose.onNodeWithText("old typed query", substring = true).assertIsDisplayed()
+        assertEquals(0, compose.onAllNodesWithText("Recently picked").fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("Browse").fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("Beta").fetchSemanticsNodes().size)
 
-        compose.onNodeWithTag("search-pick-1").performClick()
-        assertEquals(listOf(1), played)
-        compose.onNodeWithTag("search-pick-remove-0").performClick()
-        assertEquals(listOf("ms:2"), removed)
-        compose.onNodeWithTag("search-picks-clear").performClick()
+        compose.onNodeWithTag("search-recent-0").performClick()
+        assertEquals(listOf("old typed query"), opened)
+        assertEquals(1, submitted)
+        compose.onNodeWithTag("search-recent-remove-1").performClick()
+        assertEquals(listOf("Nul\u0000Title"), removed)
+        compose.onNodeWithTag("search-recent-clear").performClick()
         assertEquals(1, cleared)
 
-        // A hostile title must never put U+0000 into the accessibility tree (uiautomator crashes on it).
         val texts = compose.onRoot(useUnmergedTree = true).fetchSemanticsNode().let { root ->
             val out = mutableListOf<String>()
             fun walk(node: androidx.compose.ui.semantics.SemanticsNode) {

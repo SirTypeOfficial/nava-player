@@ -696,6 +696,28 @@ abstract class LibraryDao {
     )
     abstract suspend fun searchCopies(prefix: String, infix: String, hide: Int): List<StoredCopyRow>
 
+    /**
+     * Changes when tracks, hidden rows, duplicate picks, or album/artist links change.
+     * Search keeps a folded index until this string changes. One row even when the tables are empty.
+     */
+    @Query(
+        """
+        SELECT
+            (SELECT COUNT(*) FROM track_copy) || '|' ||
+            (SELECT COALESCE(SUM(updated_at_ms), 0) FROM track_copy) || '|' ||
+            (SELECT COUNT(*) FROM hidden_items) || '|' ||
+            (SELECT COALESCE(SUM(created_at_ms), 0) FROM hidden_items) || '|' ||
+            (SELECT COUNT(*) FROM duplicate_cluster) || '|' ||
+            (SELECT COALESCE(SUM(updated_at_ms), 0) FROM duplicate_cluster) || '|' ||
+            (SELECT COALESCE(SUM(length(preferred_copy_id)), 0) FROM duplicate_cluster) || '|' ||
+            (SELECT COUNT(*) FROM album) || '|' ||
+            (SELECT COUNT(*) FROM artist) || '|' ||
+            (SELECT COUNT(*) FROM copy_artist) || '|' ||
+            (SELECT COUNT(*) FROM copy_album)
+        """,
+    )
+    abstract suspend fun searchGeneration(): String
+
     @Query(
         """
         SELECT copy_id AS copyId, artist_id AS artistId, position AS position

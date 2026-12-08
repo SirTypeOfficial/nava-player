@@ -34,31 +34,56 @@ fun songHiddenKey(
 
 internal fun HiddenItemEntity.toItem(): HiddenItem = HiddenItem(id, kind, key, label, createdAtMs)
 
-internal fun StoredCopyRow.excludedBy(hidden: List<HiddenItemEntity>): Boolean {
-    if (hidden.isEmpty()) return false
-    val songs = HashSet<String>()
-    val folders = ArrayList<String>(4)
-    for (item in hidden) {
-        when (item.kind) {
-            HIDDEN_KIND_SONG -> songs += item.key
-            HIDDEN_KIND_FOLDER -> {
-                val key = normalizeHiddenFolder(item.key)
-                if (key.isNotEmpty()) folders += key
+/**
+ * One index for a hide pass. Built once, then each row is tested without allocating a key set.
+ */
+internal class HiddenKeyIndex(items: List<HiddenItemEntity>) {
+    private val songs = HashSet<String>(items.size)
+    private val folders = ArrayList<String>(4)
+
+    init {
+        for (item in items) {
+            when (item.kind) {
+                HIDDEN_KIND_SONG -> songs.add(item.key)
+                HIDDEN_KIND_FOLDER -> {
+                    val key = normalizeHiddenFolder(item.key)
+                    if (key.isNotEmpty()) folders.add(key)
+                }
             }
         }
     }
-    if (songs.isNotEmpty() && songKeys().any { it in songs }) return true
-    if (folders.isEmpty()) return false
-    val folder = normalizeHiddenFolder(relativeFolder.orEmpty())
-    if (folder.isEmpty()) return false
-    return folders.any { hiddenFolder -> folder == hiddenFolder || folder.startsWith("$hiddenFolder/") }
+
+    fun excludes(row: StoredCopyRow): Boolean {
+        if (songs.isNotEmpty() && row.matchesHiddenSong(songs)) return true
+        if (folders.isEmpty()) return false
+        val folder = normalizeHiddenFolder(row.relativeFolder.orEmpty())
+        if (folder.isEmpty()) return false
+        for (hiddenFolder in folders) {
+            if (folder == hiddenFolder || folder.startsWith("$hiddenFolder/")) return true
+        }
+        return false
+    }
 }
 
-private fun StoredCopyRow.songKeys(): Set<String> = buildSet {
-    add(songHiddenKey(mediaStoreId, remoteUniqueId, documentUri, id))
-    add("copy:$id")
-    add(id)
-    if (mediaStoreId != null && mediaStoreId != 0L) add("ms:$mediaStoreId")
-    if (!remoteUniqueId.isNullOrBlank()) add("tg:$remoteUniqueId")
-    if (!documentUri.isNullOrBlank()) add("uri:$documentUri")
+internal fun List<StoredCopyRow>.excluding(index: HiddenKeyIndex): List<StoredCopyRow> {
+    val kept = ArrayList<StoredCopyRow>(size)
+    for (row in this) {
+        if (!index.excludes(row)) kept.add(row)
+    }
+    return kept
+}
+
+internal fun StoredCopyRow.excludedBy(hidden: List<HiddenItemEntity>): Boolean {
+    if (hidden.isEmpty()) return false
+    return HiddenKeyIndex(hidden).excludes(this)
+}
+
+private fun StoredCopyRow.matchesHiddenSong(songs: Set<String>): Boolean {
+    if (songHiddenKey(mediaStoreId, remoteUniqueId, documentUri, id) in songs) return true
+    if ("copy:$id" in songs) return true
+    if (id in songs) return true
+    if (mediaStoreId != null && mediaStoreId != 0L && "ms:$mediaStoreId" in songs) return true
+    if (!remoteUniqueId.isNullOrBlank() && "tg:$remoteUniqueId" in songs) return true
+    if (!documentUri.isNullOrBlank() && "uri:$documentUri" in songs) return true
+    return false
 }

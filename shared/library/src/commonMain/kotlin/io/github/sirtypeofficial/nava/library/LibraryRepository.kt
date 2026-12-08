@@ -8,7 +8,6 @@ import androidx.paging.PagingData
 import io.github.sirtypeofficial.nava.database.AlbumEntity
 import io.github.sirtypeofficial.nava.database.AlbumRow
 import io.github.sirtypeofficial.nava.database.ArtistEntity
-import io.github.sirtypeofficial.nava.database.ArtistRow
 import io.github.sirtypeofficial.nava.database.ClusterMemberUpdate
 import io.github.sirtypeofficial.nava.database.CopyArtistEntity
 import io.github.sirtypeofficial.nava.database.DedupSourceRow
@@ -61,9 +60,13 @@ import io.github.sirtypeofficial.nava.model.TextFold
 import io.github.sirtypeofficial.nava.model.TrackCopy
 import io.github.sirtypeofficial.nava.telegram.TelegramAudio
 import io.github.sirtypeofficial.nava.telegram.TelegramChat
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.channelFlow
@@ -204,6 +207,9 @@ interface LibraryRepository {
         query: LibraryQuery,
         ordered: (List<LibraryRow>) -> List<LibraryRow> = { it },
     ): List<CopyId>
+    /** Builds the folded search index so a later query does not scan on the tap. */
+    suspend fun prepareSearch() {}
+
     suspend fun search(text: String, hideDuplicates: Boolean): LibrarySearch
     suspend fun album(id: AlbumId): AlbumDetails?
     suspend fun artist(id: ArtistId): ArtistDetails?
@@ -259,14 +265,31 @@ interface LibraryRepository {
 class LibraryRepositoryImpl(
     private val dao: LibraryDao,
     private val sharingScope: CoroutineScope? = null,
+    private val searchContext: CoroutineContext = EmptyCoroutineContext,
 ) : LibraryRepository {
     private val hiddenRefresh = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    private val sharedVisible: Flow<List<StoredCopyRow>>? = sharingScope?.let { scope ->
-        visibleCopiesQuery().distinctUntilChanged().flowOn(Dispatchers.Default)
-            .shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 300_000), replay = 1)
-    }
-    private val sharedSongs: Flow<List<LibraryRow>>? = sharingScope?.let { scope ->
-        visibleCopies().map { rows -> rows.map { it.toLibraryRow() } }.distinctUntilChanged().flowOn(Dispatchers.Default)
+    private val searchCacheLock = Mutex()
+    private var searchCache: Pair<String, LibrarySearchIndex>? = null
+
+    /** How many times the folded index was built. Tests use this to prove a repeat query does not rebuild. */
+    internal var searchIndexBuilds: Int = 0
+
+    /** How many [LibraryRow]s the warm snapshot has built. A hide must not increase this for songs that stay. */
+    internal val rowMaterializations: Int get() = rowCache.materializations
+    private val visibleCache = IncrementalVisible()
+    private val rowCache = IncrementalLibraryRows()
+
+    /**
+     * One warm snapshot. A hidden-row change keeps the same [StoredCopyRow] instances and reuses
+     * [LibraryRow]s for songs that stay, so a hide does not rebuild the library on the main thread.
+     */
+    private val sharedLibrary: Flow<VisibleLibrary>? = sharingScope?.let { scope ->
+        combine(dao.observeCopies(), dao.observeHidden()) { all, hidden ->
+            val copies = visibleCache.apply(all, hidden)
+            VisibleLibrary(copies, rowCache.apply(copies))
+        }
+            .distinctUntilChanged { previous, next -> previous.rows === next.rows }
+            .flowOn(Dispatchers.Default)
             .shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 300_000), replay = 1)
     }
     override fun observeSummary(): Flow<LibrarySummary> = dao.observeSummaryRows().map { rows ->
@@ -289,7 +312,7 @@ class LibraryRepositoryImpl(
         }
 
     override fun observeSongs(): Flow<List<LibraryRow>> =
-        sharedSongs ?: visibleCopies().map { rows -> rows.map { it.toLibraryRow() } }
+        sharedLibrary?.map { it.rows } ?: coldLibrary().map { it.rows }
 
     override fun observeAlbums(): Flow<List<Album>> = combine(
         dao.observeAlbumRows(),
@@ -310,38 +333,41 @@ class LibraryRepositoryImpl(
     override fun observeArtists(): Flow<List<Artist>> = combine(
         dao.observeArtistRows(),
         dao.observeHidden(),
-    ) { rows, hidden -> rows to hidden }.flatMapLatest { (rows, hidden) ->
-        if (hidden.isEmpty()) {
-            flowOf(rows.map { it.toArtist() })
-        } else {
-            flow {
-                val copies = visibleSnapshot()
-                val visible = copies.map { it.id }.toSet()
-                val albumOf = copies.associate { it.id to it.albumId }
-                val links = dao.copyArtistLinks().filter { it.copyId in visible }
-                val counts = links.groupBy { it.artistId }.mapValues { (_, members) ->
-                    val albums = members.mapNotNull { albumOf[it.copyId] }.toSet().size
-                    members.size to albums
-                }
-                emit(
-                    rows.mapNotNull { row ->
-                        val counted = counts[row.id] ?: return@mapNotNull null
-                        row.toArtist().copy(trackCount = counted.first, albumCount = counted.second)
-                    },
-                )
-            }
+    ) { rows, _ -> rows }.flatMapLatest { rows ->
+        flow {
+            val copies = visibleSnapshot()
+            val visible = copies.map { it.id }.toSet()
+            val albumOf = copies.associate { it.id to it.albumId }
+            val links = dao.copyArtistLinks().filter { it.copyId in visible }
+            emit(ArtistDirectory.assemble(rows, links, albumOf, dropUnlinked = true))
         }
     }
 
     override suspend fun songs(query: LibraryQuery, cursor: PageCursor?, limit: Int): Page<LibraryRow> {
-        val copies = visibleSnapshot()
-        var filtered = copies.filter { it.matches(query) }
+        val library = currentLibrary()
+        val matched = ArrayList<Int>(library.copies.size)
+        for (index in library.copies.indices) {
+            if (library.copies[index].matches(query)) matched.add(index)
+        }
         if (query.telegramGroup != null) {
             val titles = dao.chatTitles().associate { it.chatId to it.title }
             val links = localChatIds(dao.observeCopies().first())
-            filtered = filtered.filter { it.telegramGroupOf(links, titles)?.id == query.telegramGroup }
+            val group = query.telegramGroup
+            val kept = ArrayList<Int>(matched.size)
+            for (index in matched) {
+                if (library.copies[index].telegramGroupOf(links, titles)?.id == group) kept.add(index)
+            }
+            matched.clear()
+            matched.addAll(kept)
         }
-        return pageOf(filtered.map { it.toLibraryRow() }, cursor, limit)
+        val rows = if (library.rows.size == library.copies.size) {
+            ArrayList<LibraryRow>(matched.size).also { chosen ->
+                for (index in matched) chosen.add(library.rows[index])
+            }
+        } else {
+            matched.map { library.copies[it].toLibraryRow() }
+        }
+        return pageOf(rows, cursor, limit)
     }
 
     override suspend fun albums(query: LibraryQuery, cursor: PageCursor?, limit: Int): Page<Album> {
@@ -395,44 +421,63 @@ class LibraryRepositoryImpl(
         ordered: (List<LibraryRow>) -> List<LibraryRow>,
     ): List<CopyId> = ordered(songs(query, null, Int.MAX_VALUE).items).map { it.copy.id }
 
+    override suspend fun prepareSearch() {
+        withContext(searchContext) { searchIndex() }
+    }
+
     override suspend fun search(text: String, hideDuplicates: Boolean): LibrarySearch {
         val folded = DisplayMetadataNormalizer.searchKey(text)
         if (folded.isEmpty()) return LibrarySearch(emptyList(), emptyList(), emptyList())
+        return withContext(searchContext) { searchIndex().query(folded, hideDuplicates) }
+    }
+
+    private suspend fun searchIndex(): LibrarySearchIndex = searchCacheLock.withLock {
+        val generation = dao.searchGeneration()
+        searchCache?.let { (stamp, index) ->
+            if (stamp == generation) return@withLock index
+        }
+        val built = buildSearchIndex()
+        val end = dao.searchGeneration()
+        searchIndexBuilds += 1
+        if (generation == end) searchCache = end to built
+        built
+    }
+
+    private suspend fun buildSearchIndex(): LibrarySearchIndex {
         val hidden = dao.hiddenItems()
+        val hiddenIndex = if (hidden.isEmpty()) null else HiddenKeyIndex(hidden)
         val songs = dao.observeCopies().first()
             .asSequence()
-            .filter { hidden.isEmpty() || !it.excludedBy(hidden) }
+            .filter { hiddenIndex == null || !hiddenIndex.excludes(it) }
             .filter { it.localCopyId.isNullOrBlank() || it.sourceKind != "telegram" }
-            .filter { !hideDuplicates || it.clusterId == null || it.id == it.preferredCopyId }
-            .mapNotNull { row ->
+            .map { row ->
                 val shown = DisplayMetadataNormalizer.present(row.title, row.artistDisplay, row.albumDisplay, row.displayPath)
-                val titleKey = TextFold.fold(shown.title)
-                val artistKey = TextFold.fold(shown.artist)
-                val albumKey = TextFold.fold(shown.album)
-                val rank = when {
-                    titleKey.startsWith(folded) -> 0
-                    artistKey.startsWith(folded) -> 1
-                    albumKey.startsWith(folded) -> 2
-                    titleKey.contains(folded) -> 3
-                    artistKey.contains(folded) -> 4
-                    albumKey.contains(folded) -> 5
-                    else -> return@mapNotNull null
-                }
-                rank to row
+                IndexedSong(
+                    row = row.toLibraryRow(),
+                    storedTitle = row.title,
+                    storedId = row.id,
+                    titleKey = TextFold.fold(shown.title),
+                    artistKey = TextFold.fold(parsedArtistSearchText(shown.artist)),
+                    albumKey = TextFold.fold(shown.album),
+                    preferred = row.clusterId == null || row.id == row.preferredCopyId,
+                )
             }
-            .sortedWith(compareBy({ it.first }, { it.second.title }, { it.second.id }))
-            .map { it.second.toLibraryRow() }
             .toList()
-        val albums = observeAlbums().first().mapNotNull { album ->
-            val rank = bestRank(TextFold.fold(album.title), album.artistName?.let(TextFold::fold), folded)
-                ?: return@mapNotNull null
-            rank to album
-        }.sortedWith(compareBy({ it.first }, { it.second.title }, { it.second.id.value })).map { it.second }
-        val artists = observeArtists().first().mapNotNull { artist ->
-            val rank = bestRank(TextFold.fold(artist.name), null, folded) ?: return@mapNotNull null
-            rank to artist
-        }.sortedWith(compareBy({ it.first }, { it.second.name }, { it.second.id.value })).map { it.second }
-        return LibrarySearch(songs, albums, artists)
+        val albums = if (hidden.isEmpty()) {
+            dao.observeAlbumRows().first().map { it.toAlbum() }
+        } else {
+            observeAlbums().first()
+        }.map { album ->
+            IndexedAlbum(
+                album = album,
+                titleKey = TextFold.fold(album.title),
+                artistKey = album.artistName?.let(TextFold::fold),
+            )
+        }
+        val artists = observeArtists().first().map { artist ->
+            IndexedArtist(artist = artist, nameKey = TextFold.fold(artist.name))
+        }
+        return LibrarySearchIndex(songs, albums, artists)
     }
 
     override suspend fun album(id: AlbumId): AlbumDetails? {
@@ -443,10 +488,17 @@ class LibraryRepositoryImpl(
     }
 
     override suspend fun artist(id: ArtistId): ArtistDetails? {
-        val artist = observeArtists().first().find { it.id == id } ?: return null
-        val albumIds = dao.albumIdsForArtist(id.value).toSet()
+        val rows = dao.observeArtistRows().first()
+        val listed = observeArtists().first()
+        val artist = listed.find { it.id == id }
+            ?: listed.find { candidate ->
+                ArtistDirectory.storedIdsFor(rows, candidate.id.value).contains(id.value)
+            }
+            ?: return null
+        val storedIds = ArtistDirectory.storedIdsFor(rows, artist.id.value)
+        val albumIds = storedIds.flatMap { dao.albumIdsForArtist(it) }.toSet()
         val albums = observeAlbums().first().filter { it.id.value in albumIds }
-        val copyIds = dao.copiesForArtist(id.value).toSet()
+        val copyIds = storedIds.flatMap { dao.copiesForArtist(it) }.toSet()
         val tracks = observeSongs().first().filter { it.copy.id.value in copyIds }
         return ArtistDetails(artist, albums, tracks)
     }
@@ -718,12 +770,18 @@ class LibraryRepositoryImpl(
             dao.upsertMediaStoreBatch(
                 batch.map { (draft, credits) ->
                     val existing = known[draft.documentUri]?.toMediaStoreCopy(draft.mediaStoreId)
+                    val parsed = parsedExternalArtists(draft.albumArtist, draft.artist)
+                    val entities = when {
+                        parsed.isNotEmpty() -> parsed.map { it.toEntity() }
+                        credits.unknown -> listOfNotNull(credits.primaryEntity())
+                        else -> emptyList()
+                    }
                     MediaStoreUpsert(
-                        copy = draft.toCopy(nowEpochMs, existing, credits),
+                        copy = draft.toCopy(nowEpochMs, existing, credits).withExternalArtistCredit(parsed, credits.unknown),
                         local = draft.toLocal(),
-                        artist = credits.primaryEntity(),
-                        album = credits.albumEntity(),
-                        moreArtists = credits.featuredEntities(),
+                        artist = entities.firstOrNull(),
+                        album = credits.albumEntity()?.withArtist(entities.firstOrNull()?.id),
+                        moreArtists = entities.drop(1),
                         trackNumber = credits.trackNumber,
                     )
                 },
@@ -798,7 +856,8 @@ class LibraryRepositoryImpl(
     override suspend fun hiddenCopyIds(): Set<String> {
         val hidden = dao.hiddenItems()
         if (hidden.isEmpty()) return emptySet()
-        return dao.observeCopies().first().filter { it.excludedBy(hidden) }.map { it.id }.toSet()
+        val index = HiddenKeyIndex(hidden)
+        return dao.observeCopies().first().filter { index.excludes(it) }.map { it.id }.toSet()
     }
 
     override suspend fun indexedCopyIds(): Set<String> = visibleSnapshot().map { it.id }.toSet()
@@ -853,7 +912,7 @@ class LibraryRepositoryImpl(
         val text = query.text?.let(DisplayMetadataNormalizer::searchKey)
         if (!text.isNullOrEmpty()) {
             val shown = DisplayMetadataNormalizer.present(title, artistDisplay, albumDisplay, displayPath)
-            val haystack = TextFold.fold("${shown.title} ${shown.artist} ${shown.album}")
+            val haystack = TextFold.fold("${shown.title} ${parsedArtistSearchText(shown.artist)} ${shown.album}")
             if (!haystack.contains(text)) return false
         }
         if (query.unknownCredits && artistDisplay != UNKNOWN_CREDIT_BUCKET && albumDisplay != UNKNOWN_CREDIT_BUCKET) {
@@ -863,14 +922,21 @@ class LibraryRepositoryImpl(
         return true
     }
 
-    private fun visibleCopiesQuery(): Flow<List<StoredCopyRow>> =
-        combine(dao.observeCopies(), dao.observeHidden()) { rows, hidden ->
-            if (hidden.isEmpty()) rows else rows.filterNot { it.excludedBy(hidden) }
+    private fun coldLibrary(): Flow<VisibleLibrary> {
+        val visible = IncrementalVisible()
+        val rows = IncrementalLibraryRows()
+        return combine(dao.observeCopies(), dao.observeHidden()) { all, hidden ->
+            val copies = visible.apply(all, hidden)
+            VisibleLibrary(copies, rows.apply(copies))
         }
+    }
 
-    private fun visibleCopies(): Flow<List<StoredCopyRow>> = sharedVisible ?: visibleCopiesQuery()
+    private fun visibleCopies(): Flow<List<StoredCopyRow>> =
+        sharedLibrary?.map { it.copies } ?: coldLibrary().map { it.copies }
 
-    private suspend fun visibleSnapshot(): List<StoredCopyRow> = visibleCopiesQuery().first()
+    private suspend fun currentLibrary(): VisibleLibrary = sharedLibrary?.first() ?: coldLibrary().first()
+
+    private suspend fun visibleSnapshot(): List<StoredCopyRow> = currentLibrary().copies
 
     private suspend fun preferredRows(): List<StoredCopyRow> =
         visibleSnapshot().filter { row -> row.clusterId == null || row.id == row.preferredCopyId }
@@ -883,10 +949,12 @@ class LibraryRepositoryImpl(
         val visible = rows.map { it.id }.toSet()
         val albumOf = rows.associate { it.id to it.albumId }
         val links = dao.copyArtistLinks().filter { it.copyId in visible }
-        return links.groupBy { it.artistId }.mapValues { (_, members) ->
-            val albums = members.mapNotNull { albumOf[it.copyId] }.toSet().size
-            members.size to albums
-        }
+        return ArtistDirectory.assemble(
+            dao.observeArtistRows().first(),
+            links,
+            albumOf,
+            dropUnlinked = true,
+        ).associate { it.id.value to (it.trackCount to it.albumCount) }
     }
 
     private suspend fun rebuildDuplicates(nowEpochMs: Long) {
@@ -1139,18 +1207,26 @@ private fun OrganisedTrack.albumEntity(): AlbumEntity? {
     )
 }
 
-private fun StoredCopyRow.toLibraryRow(): LibraryRow = LibraryRow(
-    copy = toTrackCopy(),
-    locatorSummary = displayPath.orEmpty(),
-    clusterSize = memberCount,
-    isPreferred = clusterId == null || id == preferredCopyId,
-    mediaStoreAlbumId = mediaStoreAlbumId,
-    mediaStoreId = mediaStoreId,
-    folder = relativeFolder?.trim().orEmpty(),
-    documentUri = documentUri,
-    albumLibraryId = albumId,
-    artistLibraryId = artistId,
+private data class VisibleLibrary(
+    val copies: List<StoredCopyRow>,
+    val rows: List<LibraryRow>,
 )
+
+internal fun StoredCopyRow.toLibraryRow(): LibraryRow {
+    val shown = DisplayMetadataNormalizer.present(title, artistDisplay, albumDisplay, displayPath)
+    return LibraryRow(
+        copy = toTrackCopy(),
+        locatorSummary = displayPath.orEmpty(),
+        clusterSize = memberCount,
+        isPreferred = clusterId == null || id == preferredCopyId,
+        mediaStoreAlbumId = mediaStoreAlbumId,
+        mediaStoreId = mediaStoreId,
+        folder = relativeFolder?.trim().orEmpty(),
+        documentUri = documentUri,
+        albumLibraryId = albumId,
+        artistLibraryId = ArtistNameParser.primaryLibraryId(artistDisplay, shown.artist, artistId),
+    )
+}
 
 private fun StoredCopyRow.toTrackCopy(): TrackCopy {
     val shown = DisplayMetadataNormalizer.present(title, artistDisplay, albumDisplay, displayPath)
@@ -1192,11 +1268,8 @@ private fun TrackCopyEntity.toTrackCopy(): TrackCopy {
     )
 }
 
-private fun displayedArtists(stored: String, shown: String): List<String> = when {
-    stored == UNKNOWN_CREDIT_BUCKET -> listOf(UNKNOWN_CREDIT_BUCKET)
-    shown.isEmpty() || shown == UNKNOWN_CREDIT_BUCKET -> emptyList()
-    else -> listOf(shown)
-}
+private fun displayedArtists(stored: String, shown: String): List<String> =
+    ArtistNameParser.creditList(stored, shown)
 
 private fun displayedAlbum(stored: String?, shown: String): String? = when {
     stored == UNKNOWN_CREDIT_BUCKET -> UNKNOWN_CREDIT_BUCKET
@@ -1207,7 +1280,7 @@ private fun displayedAlbum(stored: String?, shown: String): String? = when {
 private fun AlbumRow.toAlbum(): Album = Album(
     id = AlbumId(id),
     title = displayedCredit(title),
-    artistName = artistName?.let(::displayedCredit)?.ifEmpty { null },
+    artistName = ArtistNameParser.creditLine(artistName),
     year = year,
     artwork = null,
     trackCount = trackCount.toInt(),
@@ -1219,12 +1292,36 @@ private fun displayedCredit(raw: String): String {
     return DisplayMetadataNormalizer.clean(raw)
 }
 
-private fun ArtistRow.toArtist(): Artist = Artist(
-    id = ArtistId(id),
-    name = displayedCredit(name),
-    albumCount = albumCount.toInt(),
-    trackCount = trackCount.toInt(),
+private fun parsedArtistSearchText(shownArtist: String): String =
+    ArtistNameParser.parse(shownArtist).joinToString(" ") { it.name }
+
+private fun parsedExternalArtists(albumArtist: String?, artist: String?): List<ParsedArtist> {
+    val fromAlbum = ArtistNameParser.parse(albumArtist)
+    val fromTag = ArtistNameParser.parse(artist)
+    return (fromAlbum + fromTag).distinctBy { it.groupKey }
+}
+
+private fun ParsedArtist.toEntity(): ArtistEntity = ArtistEntity(
+    id = libraryId,
+    displayName = name,
+    sortKey = groupKey,
 )
+
+private fun TrackCopyEntity.withExternalArtistCredit(parsed: List<ParsedArtist>, unknown: Boolean): TrackCopyEntity {
+    if (unknown || parsed.isEmpty()) return this
+    val credit = MetadataSanitizer.text(storedArtistCredit(parsed))
+    if (credit.isBlank()) return this
+    val shown = DisplayMetadataNormalizer.clean(credit)
+    return copy(artistDisplay = credit, artistFolded = TextFold.fold(shown))
+}
+
+private fun storedArtistCredit(parsed: List<ParsedArtist>): String = when {
+    parsed.size == 1 -> parsed[0].name
+    else -> parsed[0].name + " feat. " + parsed.drop(1).joinToString(", ") { it.name }
+}
+
+private fun AlbumEntity.withArtist(artistId: String?): AlbumEntity =
+    if (artistId == null) copy(artistId = null) else copy(artistId = artistId)
 
 private fun codecOfMime(mime: String): AudioCodec = when (mime.lowercase()) {
     "audio/mpeg", "audio/mp3" -> AudioCodec.Mp3
@@ -1260,23 +1357,6 @@ internal fun linkedPlaybackUri(localCopyId: String, documentUri: String?, displa
 
 private fun codecFromStorage(value: String): AudioCodec =
     AudioCodec.entries.find { it.name == value } ?: AudioCodec.Unknown
-
-private fun bestRank(title: String, extra: String?, query: String): Int? {
-    val scores = mutableListOf<Int>()
-    if (title.isNotEmpty()) {
-        when {
-            title.startsWith(query) -> scores += 0
-            title.contains(query) -> scores += 2
-        }
-    }
-    if (!extra.isNullOrEmpty()) {
-        when {
-            extra.startsWith(query) -> scores += 1
-            extra.contains(query) -> scores += 3
-        }
-    }
-    return scores.minOrNull()
-}
 
 private fun DedupSourceRow.toDedupCopy(): DedupCopy {
     var tags = 0

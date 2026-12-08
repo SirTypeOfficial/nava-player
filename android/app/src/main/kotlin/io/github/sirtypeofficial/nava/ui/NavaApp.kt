@@ -16,22 +16,14 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.CompositionLocalProvider
@@ -41,13 +33,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -60,17 +56,21 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaGlass
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaSpacing
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaTokens
+import io.github.sirtypeofficial.nava.designsystem.NavaShell
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.designsystem.NavaTokens
-import io.github.sirtypeofficial.nava.ui.shell.LocalSearchFocusRequest
 import io.github.sirtypeofficial.nava.ui.shell.LocalTabScrollToTop
 import io.github.sirtypeofficial.nava.ui.shell.SHELL_SEARCH_ROUTE
-import io.github.sirtypeofficial.nava.ui.shell.ShellChrome
+import io.github.sirtypeofficial.nava.ui.shell.ShellDock
+import io.github.sirtypeofficial.nava.ui.shell.shellGestureInset
 import io.github.sirtypeofficial.nava.ui.shell.ShellSelect
 import io.github.sirtypeofficial.nava.ui.shell.ShellTab
 import io.github.sirtypeofficial.nava.ui.shell.activeShellTab
+import io.github.sirtypeofficial.nava.ui.shell.consumeSearchEntry
 import io.github.sirtypeofficial.nava.ui.shell.selectShellDestination
-import io.github.sirtypeofficial.nava.ui.shell.shellStackOwner
 import io.github.sirtypeofficial.nava.local.ShizukuAvailability
 import io.github.sirtypeofficial.nava.local.platform.ShizukuAudioGate
 import io.github.sirtypeofficial.nava.BuildConfig
@@ -111,9 +111,12 @@ import io.github.sirtypeofficial.nava.ui.library.GoToFolderRoute
 import io.github.sirtypeofficial.nava.ui.library.goToFolderRoute
 import io.github.sirtypeofficial.nava.ui.library.goToFolderTarget
 import io.github.sirtypeofficial.nava.ui.library.FolderSongsRoute
+import io.github.sirtypeofficial.nava.ui.components.DismissSnackbarOnNavigation
+import io.github.sirtypeofficial.nava.ui.components.NavaSnackbarHost
 import io.github.sirtypeofficial.nava.ui.library.LibraryHomeRoute
-import io.github.sirtypeofficial.nava.ui.library.LibraryRoute
-import io.github.sirtypeofficial.nava.ui.library.LibraryTab
+import io.github.sirtypeofficial.nava.ui.library.LibraryListRoute
+import io.github.sirtypeofficial.nava.ui.library.LibrarySection
+import io.github.sirtypeofficial.nava.ui.library.libraryListRoute
 import io.github.sirtypeofficial.nava.ui.library.TELEGRAM_SECTION_ID
 import io.github.sirtypeofficial.nava.ui.library.TelegramGroupSongsRoute
 import io.github.sirtypeofficial.nava.ui.library.TelegramGroupsRoute
@@ -135,11 +138,17 @@ import io.github.sirtypeofficial.nava.ui.components.TrackContextController
 import io.github.sirtypeofficial.nava.ui.components.TrackContextHost
 import io.github.sirtypeofficial.nava.ui.components.TrackDestinations
 import io.github.sirtypeofficial.nava.ui.components.TrackHideViewModel
-import io.github.sirtypeofficial.nava.ui.components.reducedMotion
+import io.github.sirtypeofficial.nava.ui.components.expandEnter
+import io.github.sirtypeofficial.nava.ui.components.expandExit
+import io.github.sirtypeofficial.nava.ui.components.routeEnter
+import io.github.sirtypeofficial.nava.ui.components.routeExit
 import io.github.sirtypeofficial.nava.ui.player.MiniPlayer
 import io.github.sirtypeofficial.nava.ui.player.openAudioOutput
 import io.github.sirtypeofficial.nava.ui.player.shareLocalTrack
+import io.github.sirtypeofficial.nava.ui.search.SearchEntry
+import io.github.sirtypeofficial.nava.ui.search.SearchOverlayLayer
 import io.github.sirtypeofficial.nava.ui.search.SearchRoute
+import io.github.sirtypeofficial.nava.ui.search.searchBackdropBlur
 import io.github.sirtypeofficial.nava.ui.settings.HIDDEN_ITEMS_ROUTE
 import io.github.sirtypeofficial.nava.ui.settings.HiddenItemsRoute
 import io.github.sirtypeofficial.nava.ui.settings.SETTINGS_ROUTE
@@ -154,7 +163,6 @@ import io.github.sirtypeofficial.nava.ui.settings.SettingsAnchorState
 import io.github.sirtypeofficial.nava.ui.settings.settingsViewModel
 import io.github.sirtypeofficial.nava.TELEGRAM_LIBRARY_ROUTE
 import io.github.sirtypeofficial.nava.TELEGRAM_SIGN_IN_ROUTE
-import io.github.sirtypeofficial.nava.telegramBrowseRoute
 import io.github.sirtypeofficial.nava.telegramSignInRouteOrNull
 import io.github.sirtypeofficial.nava.ui.telegram.TelegramRoute
 import io.github.sirtypeofficial.nava.ui.player.NowPlayingScreen
@@ -179,11 +187,22 @@ fun NavaApp(
     var homeScroll by remember { mutableIntStateOf(0) }
     var libraryScroll by remember { mutableIntStateOf(0) }
     var foldersScroll by remember { mutableIntStateOf(0) }
-    var searchScroll by remember { mutableIntStateOf(0) }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
     var searchFocus by remember { mutableIntStateOf(0) }
     var sheetOpen by remember { mutableStateOf(false) }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(searchOpen) {
+        if (!searchOpen) {
+            focusManager.clearFocus(force = true)
+            keyboard?.hide()
+        }
+    }
     LaunchedEffect(openNowPlayingRequest) {
-        if (openNowPlayingRequest > 0) sheetOpen = true
+        if (openNowPlayingRequest > 0) {
+            searchOpen = false
+            sheetOpen = true
+        }
     }
     val koin = remember { GlobalContext.get() }
     val nowPlaying = viewModel {
@@ -216,6 +235,7 @@ fun NavaApp(
     val trackHide = viewModel {
         TrackHideViewModel(
             library = koin.get(),
+            player = koin.get(),
             ioDispatcher = koin.get<NavaDispatchers>().io,
         )
     }
@@ -276,8 +296,12 @@ fun NavaApp(
     val lyricsState by nowPlaying.lyrics.collectAsStateWithLifecycle()
     val savedQueueName = stringResource(R.string.queue_saved_name)
     val routes = nav.shellRoutes()
-    val reduced = reducedMotion()
-    val fade = tween<Float>(if (reduced) 0 else 200)
+    DismissSnackbarOnNavigation(playlistSnackbar, routes.lastOrNull())
+    val routeIn = routeEnter()
+    val routeOut = routeExit()
+    val sheetIn = expandEnter()
+    val sheetOut = expandExit()
+    val spacing = LocalNavaSpacing.current
     val rowSwipe by remember { koin.get<SettingsRepository>() }
         .rowSwipe
         .collectAsStateWithLifecycle(initialValue = RowSwipeSettings())
@@ -339,8 +363,8 @@ fun NavaApp(
     val sharedScope = this
     val density = LocalDensity.current
     val showMini = !sheetOpen && playerState.hasTrack
-    val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val fallbackChrome = navInset + NavaTokens.Space.s12 + 64.dp + if (showMini) 72.dp + NavaTokens.Space.s8 else 0.dp
+    val navInset = shellGestureInset()
+    val fallbackChrome = navInset + spacing.xs + NavaShell.navBar + if (showMini) NavaShell.miniPlayer else 0.dp
     var measuredChrome by remember { mutableStateOf(0.dp) }
     val chromePad = maxOf(fallbackChrome, measuredChrome)
     Box(
@@ -367,6 +391,7 @@ fun NavaApp(
         val launch = shortcutLaunch
         LaunchedEffect(launch?.serial) {
             val target = launch?.target ?: return@LaunchedEffect
+            searchOpen = false
             val route = when (target) {
                 is ResolvedPlayback.LocalFolder -> "${folderRoute(target.key)}?play=${target.play}"
                 is ResolvedPlayback.TelegramGroup -> "${telegramGroupRoute(target.key)}?play=${target.play}"
@@ -374,12 +399,26 @@ fun NavaApp(
             }
             nav.navigate(route) { launchSingleTop = true }
         }
+        val searchBlur = if (searchOpen) {
+            searchBackdropBlur(
+                LocalNavaTokens.current.style,
+                Build.VERSION.SDK_INT,
+                LocalNavaGlass.current,
+            )
+        } else {
+            0.dp
+        }
         NavHost(
             navController = nav,
             startDestination = ShellTab.Home.route,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = chromePad),
+                .padding(bottom = chromePad)
+                .then(if (searchBlur > 0.dp) Modifier.blur(searchBlur) else Modifier),
+            enterTransition = { routeIn },
+            exitTransition = { routeOut },
+            popEnterTransition = { routeIn },
+            popExitTransition = { routeOut },
         ) {
             composable(ShellTab.Home.route) {
                 CompositionLocalProvider(LocalTabScrollToTop provides homeScroll) {
@@ -405,11 +444,11 @@ fun NavaApp(
                     onLiked = {
                         nav.navigate(smartPlaylistRoute(SmartList.Favorites)) { launchSingleTop = true }
                     },
-                    onPlaylists = { nav.openLibraryTab(LibraryTab.Playlists) },
-                    onArtists = { nav.openLibraryTab(LibraryTab.Artists) },
-                    onAlbums = { nav.openLibraryTab(LibraryTab.Albums) },
-                    onSongs = { nav.openLibraryTab(LibraryTab.Songs) },
-                    onFolders = { nav.openLibraryTab(LibraryTab.Folders) },
+                    onPlaylists = { nav.openLibraryList(LibrarySection.Playlists) },
+                    onArtists = { nav.openLibraryList(LibrarySection.Artists) },
+                    onAlbums = { nav.openLibraryList(LibrarySection.Albums) },
+                    onSongs = { nav.openLibraryList(LibrarySection.Songs) },
+                    onFolders = { nav.openLibraryList(LibrarySection.Folders) },
                     onTelegram = { nav.navigate(TELEGRAM_MUSIC) { launchSingleTop = true } },
                     onRecentlyPlayed = {
                         nav.navigate(smartPlaylistRoute(SmartList.RecentlyPlayed)) { launchSingleTop = true }
@@ -440,37 +479,30 @@ fun NavaApp(
                 popEnterTransition = { EnterTransition.None },
                 popExitTransition = { ExitTransition.None },
             ) {
-                CompositionLocalProvider(
-                    LocalTabScrollToTop provides searchScroll,
-                    LocalSearchFocusRequest provides searchFocus,
-                ) {
-                SearchRoute(
-                    onAlbum = { nav.navigate(albumRoute(it)) },
-                    onArtist = { nav.navigate(artistRoute(it)) },
-                    onOpenArtists = { nav.openLibraryTab(LibraryTab.Artists) },
-                    onOpenAlbums = { nav.openLibraryTab(LibraryTab.Albums) },
-                    onOpenPlaylists = { nav.openLibraryTab(LibraryTab.Playlists) },
-                    onOpenFolders = { nav.openTab(ShellTab.Folders.route) },
-                    onOpenTelegram = { nav.navigate(telegramBrowseRoute()) { launchSingleTop = true } },
-                )
+                SearchEntry {
+                    searchOpen = true
+                    searchFocus++
+                    nav.consumeSearchEntry()
                 }
             }
-            composable(
-                route = "library/tab/{tab}",
-                arguments = listOf(navArgument("tab") { type = NavType.StringType }),
-            ) { entry ->
-                val tab = LibraryTab.entries.find { it.name == entry.arguments?.getString("tab") }
-                CompositionLocalProvider(LocalTabScrollToTop provides libraryScroll) {
-                LibraryRoute(
-                    startTab = tab,
-                    onAlbum = { nav.navigate(albumRoute(it)) },
-                    onArtist = { nav.navigate(artistRoute(it)) },
-                    onPlaylist = { nav.navigate(userPlaylistRoute(it)) },
-                    onSmartPlaylist = { nav.navigate(smartPlaylistRoute(it)) },
-                    onFolder = { openFolder(nav, it) },
-                    onHiddenItems = { nav.navigate(HIDDEN_ITEMS_ROUTE) { launchSingleTop = true } },
-                    onSettings = { nav.openSettings() },
-                )
+            LibrarySection.entries.forEach { section ->
+                composable(libraryListRoute(section)) {
+                    CompositionLocalProvider(LocalTabScrollToTop provides libraryScroll) {
+                    LibraryListRoute(
+                        section = section,
+                        onBack = { nav.popBackStack() },
+                        onOpenSongs = {
+                            nav.navigate(libraryListRoute(LibrarySection.Songs)) { launchSingleTop = true }
+                        },
+                        onAlbum = { nav.navigate(albumRoute(it)) },
+                        onArtist = { nav.navigate(artistRoute(it)) },
+                        onPlaylist = { nav.navigate(userPlaylistRoute(it)) },
+                        onSmartPlaylist = { nav.navigate(smartPlaylistRoute(it)) },
+                        onFolder = { openFolder(nav, it) },
+                        onHiddenItems = { nav.navigate(HIDDEN_ITEMS_ROUTE) { launchSingleTop = true } },
+                        onSettings = { nav.openSettings() },
+                    )
+                    }
                 }
             }
             composable(ShellTab.Folders.route) {
@@ -615,57 +647,75 @@ fun NavaApp(
                 )
             }
         }
-        Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .onSizeChanged { size ->
-                        measuredChrome = with(density) { size.height.toDp() }
+        SearchOverlayLayer(
+            open = searchOpen,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = chromePad),
+        ) {
+            SearchRoute(
+                focusRequest = searchFocus,
+                onAlbum = { id ->
+                    searchOpen = false
+                    nav.navigate(albumRoute(id))
+                },
+                onArtist = { id ->
+                    searchOpen = false
+                    nav.navigate(artistRoute(id))
+                },
+                onDismiss = { searchOpen = false },
+            )
+        }
+        ShellDock(
+            navigationBarInset = navInset,
+            selected = activeShellTab(routes),
+            searchSelected = searchOpen,
+            onSelect = { tab ->
+                val searching = searchOpen
+                searchOpen = false
+                if (nav.selectShellDestination(tab.route) == ShellSelect.AtRoot && !searching) {
+                    when (tab) {
+                        ShellTab.Home -> homeScroll++
+                        ShellTab.Library -> libraryScroll++
+                        ShellTab.Folders -> foldersScroll++
                     }
-                    .navigationBarsPadding()
-                    .padding(horizontal = NavaTokens.Space.s16)
-                    .padding(bottom = NavaTokens.Space.s12),
-                verticalArrangement = Arrangement.spacedBy(NavaTokens.Space.s8),
-            ) {
-                AnimatedVisibility(
-                    visible = showMini,
-                    enter = fadeIn(fade),
-                    exit = fadeOut(fade),
-                ) {
-                    MiniPlayer(
-                        state = playerState,
-                        onOpen = { sheetOpen = true },
-                        onToggle = nowPlaying::toggle,
-                        onPrevious = nowPlaying::previous,
-                        onNext = nowPlaying::next,
-                        sharedTransitionScope = sharedScope,
-                        animatedVisibilityScope = this,
-                    )
                 }
-                ShellChrome(
-                    selected = activeShellTab(routes),
-                    searchSelected = shellStackOwner(routes) == SHELL_SEARCH_ROUTE,
-                    onSelect = { tab ->
-                        if (nav.selectShellDestination(tab.route) == ShellSelect.AtRoot) {
-                            when (tab) {
-                                ShellTab.Home -> homeScroll++
-                                ShellTab.Library -> libraryScroll++
-                                ShellTab.Folders -> foldersScroll++
-                            }
-                        }
+            },
+            onSearch = {
+                searchOpen = true
+                searchFocus++
+            },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .onSizeChanged { size ->
+                    measuredChrome = with(density) { size.height.toDp() }
+                },
+        ) {
+            AnimatedVisibility(
+                visible = showMini,
+                enter = routeIn,
+                exit = routeOut,
+            ) {
+                MiniPlayer(
+                    state = playerState,
+                    onOpen = {
+                        searchOpen = false
+                        sheetOpen = true
                     },
-                    onSearch = {
-                        val atRoot = nav.selectShellDestination(SHELL_SEARCH_ROUTE) == ShellSelect.AtRoot
-                        searchFocus++
-                        if (atRoot) searchScroll++
-                    },
+                    onToggle = nowPlaying::toggle,
+                    onPrevious = nowPlaying::previous,
+                    onNext = nowPlaying::next,
+                    sharedTransitionScope = sharedScope,
+                    animatedVisibilityScope = this,
                 )
             }
+        }
         }
         AnimatedVisibility(
             visible = sheetOpen,
             modifier = Modifier.fillMaxSize(),
-            enter = fadeIn(fade),
-            exit = fadeOut(fade),
+            enter = sheetIn,
+            exit = sheetOut,
         ) {
             NowPlayingScreen(
                 state = playerState,
@@ -729,7 +779,7 @@ fun NavaApp(
         }
         SongActionsHost(songActions, playlistSnackbar)
         TrackContextHost(trackContext, trackHide, playlistSnackbar)
-        SnackbarHost(
+        NavaSnackbarHost(
             hostState = playlistSnackbar,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -749,11 +799,11 @@ private fun NavHostController.shellRoutes(): List<String?> {
     return entries.map { it.destination.route }
 }
 
-private fun NavHostController.openLibraryTab(tab: LibraryTab) {
+private fun NavHostController.openLibraryList(section: LibrarySection) {
     selectShellDestination(ShellTab.Library.route)
-    val section = "library/tab/${tab.name}"
-    if (currentDestination?.route != section) {
-        navigate(section) { launchSingleTop = true }
+    val route = libraryListRoute(section)
+    if (currentDestination?.route != route) {
+        navigate(route) { launchSingleTop = true }
     }
 }
 
@@ -773,10 +823,6 @@ private fun openFolder(nav: NavHostController, path: String) {
     } else {
         nav.navigate(folderRoute(path))
     }
-}
-
-private fun NavHostController.openTab(route: String) {
-    selectShellDestination(route)
 }
 
 private fun NavHostController.openSettings() {

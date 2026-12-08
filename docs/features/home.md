@@ -10,9 +10,9 @@ Home is the first destination on the floating glass pill (Home, Library, Folders
 
 Empty shelves are omitted. Continue listening is first when there is something to resume. Pinned folders are next, or first when nothing is waiting to resume. Order, when a shelf has items:
 
-1. Continue listening — one large card for the last album, playlist, folder, or track. One tap resumes that list at the last track.
-2. Pinned folders — cover mosaic (up to four artworks), song count, parent path when the folder has one, Play, Shuffle, reorder, and unpin. A hidden or excluded folder is omitted. No songs in the library means this shelf stays hidden.
-3. Recently played — up to 12 tracks.
+1. Continue listening — one compact row for the last album, playlist, folder, or track, with that song's cover. It is shown only while nothing is playing, and only when that song is still in the library. One tap resumes that list at the last track.
+2. Pinned folders — compact rows: cover (one artwork, or up to four), song count, parent path when the folder has one, Play, Shuffle, reorder, and unpin. A hidden or excluded folder is omitted. No songs in the library means this shelf stays hidden.
+3. Recently played — up to 12 tracks, as compact rows.
 4. New from Telegram — up to 12 recently added files whose path is a known Telegram tree. A normal Music folder does not appear here.
 5. Recently added — phone files only, not the Telegram tree, up to 12 tracks.
 6. Most played — play events in the last 30 days, or all-time counts when that window is empty.
@@ -29,7 +29,7 @@ Home shelves always show one row per song, whether or not Hide duplicates is on.
 
 ## Behaviour
 
-The greeting uses the device zone offset and an injectable clock. Morning is 05–11, afternoon 12–16, evening 17–21, and night is every other hour. The expanded title uses the bold headline style. Jump back in is a non-lazy two-column grid inside the home list: each tile is `surfaceContainerHigh`, 6 dp corners, 8 dp gaps, a 56 dp artwork flush to the start, and a bold two-line title. `jumpBackPairs` keeps every row full; a leftover tile spans instead of sitting in a half-width cell. The other shelves are horizontal rows of square cards with 8 dp artwork, a bold title, and a secondary subtitle. Shelf titles are bold. The first load shows `HomeSkeleton` instead of a spinner. Shelf entrance uses `MotionEmphasizedMs` and is skipped when the animator scale is off.
+The greeting uses the device zone offset and an injectable clock. Morning is 05–11, afternoon 12–16, evening 17–21, and night is every other hour. The title sits in one top bar. Continue listening, pinned folders, and Recently played are compact rows whose art and height come from `navaHomeMetrics` (48dp art and 64dp row at comfortable density; the row never goes under 48dp). Other shelves are a horizontal row of smaller cards (112dp at comfortable density). A blank artist line is omitted. Shelf titles use the compact title style. `jumpBackPairs` still pairs an index range so a leftover spans a full row; Home does not draw that grid. The first load shows `HomeSkeleton` instead of a spinner. Shelf entrance uses the motion tokens and is skipped when motion is reduced.
 
 Tapping a track plays that shelf. Tapping a mix plays the mix. Tapping an album or playlist opens it. Long-press on a track opens the song menu (play next, queue, favorite, add to playlist). Album rows have no separate menu.
 

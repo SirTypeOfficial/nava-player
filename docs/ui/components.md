@@ -139,9 +139,9 @@ Jump back in uses equal-width pairs (`weight(1f)` inside a full-width `Row`), 56
 
 Search browse tiles are 96 dp, two columns, 8 dp gaps, rounded with `NavaRadius.small`. Fill colors come from `ThemeAccentSwatches`. The label is black or white from `labelIsBlack`.
 
-## Glass sort menu
+## Sort sheet
 
-`GlassSortMenu` replaces a sort dropdown. The button is the existing Sort action. The menu is a `GlassSurface` (Nava glass tokens: scrim below API 31, blur from API 31). Each option is at least 48 dp, shows an accent check when it is the current choice, and sets `selected` plus a state description (Selected / Not selected). An ascending/descending row toggles direction. Changing either value is the caller's job, including scrolling a song list back to the top.
+`SortSheet` is an opaque bottom sheet (`ModalBottomSheet`, or a dialog with the same body when Reduce motion is on). The container uses the elevated token at full opacity, the top corners use the large shape, and a scrim covers the list underneath. The button is the existing Sort action. Rows are Title, Artist, Album, Date added, Play count, Duration, Last played, File name, and Folder. Each row is at least 48 dp, the label is not clipped, and the check sits at the end with large spacing. The selected row sets `selected` and a state description (Selected / Not selected). Ascending and Descending are words in a segmented control. Choosing a field closes the sheet. Choosing a direction leaves it open. Scrim, swipe, and Close dismiss it. Each list stores its own choice.
 
 ## Track context sheet
 

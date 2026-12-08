@@ -35,6 +35,8 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -151,6 +153,7 @@ internal fun SettingSwitch(
     anchor: String? = null,
 ) {
     val anchored = if (anchor == null) Modifier else Modifier.settingsAnchor(anchor)
+    val haptic = LocalHapticFeedback.current
     Row(
         modifier = anchored
             .fillMaxWidth()
@@ -160,6 +163,7 @@ internal fun SettingSwitch(
                 enabled = enabled,
                 role = Role.Switch,
                 onValueChange = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     applySettingSwitchRowChange(enabled, checked, onCheckedChange)
                 },
             )

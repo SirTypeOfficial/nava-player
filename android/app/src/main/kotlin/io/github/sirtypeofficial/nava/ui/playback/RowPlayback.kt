@@ -15,13 +15,15 @@ import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueBuilder
 import io.github.sirtypeofficial.nava.player.QueueCandidate
 import io.github.sirtypeofficial.nava.player.QueueContext
-import io.github.sirtypeofficial.nava.player.naturalCompare
 import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.library.TrackCollator
+import io.github.sirtypeofficial.nava.library.collationKey
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
 import io.github.sirtypeofficial.nava.settings.SongSort
-import io.github.sirtypeofficial.nava.settings.SongSortField
-import io.github.sirtypeofficial.nava.ui.library.compareFolderThenFile
 import io.github.sirtypeofficial.nava.ui.library.folderCollator
+import io.github.sirtypeofficial.nava.ui.library.orderByTracks
+import io.github.sirtypeofficial.nava.ui.library.toListSort
+import io.github.sirtypeofficial.nava.ui.library.toSortable
 import java.text.Collator
 import kotlinx.coroutines.flow.first
 
@@ -60,47 +62,10 @@ internal fun sortedSongs(
     collator: Collator = folderCollator(),
     stats: Map<String, ClusterPlayStat> = emptyMap(),
 ): List<LibraryRow> {
-    val comparator = Comparator<LibraryRow> { left, right ->
-        when (sort.field) {
-            SongSortField.PlayCount -> comparePlayStat(left, right, sort.descending, stats) { it?.playCount }
-            SongSortField.LastPlayed -> comparePlayStat(left, right, sort.descending, stats) { it?.lastPlayedAtMs }
-            else -> {
-                val cmp = when (sort.field) {
-                    SongSortField.Title -> left.copy.title.compareTo(right.copy.title, ignoreCase = true)
-                    SongSortField.Artist -> artistsOf(left).compareTo(artistsOf(right), ignoreCase = true)
-                    SongSortField.Album -> left.copy.album.orEmpty().compareTo(right.copy.album.orEmpty(), ignoreCase = true)
-                    SongSortField.DateAdded -> left.copy.addedAtEpochMs.compareTo(right.copy.addedAtEpochMs)
-                    SongSortField.Duration -> left.copy.durationMs.compareTo(right.copy.durationMs)
-                    SongSortField.FileName -> naturalCompare(left.toQueueCandidate().fileName, right.toQueueCandidate().fileName)
-                    SongSortField.Folder -> compareFolderThenFile(left, right, collator)
-                    SongSortField.PlayCount, SongSortField.LastPlayed -> 0
-                }
-                if (sort.descending) -cmp else cmp
-            }
-        }
+    val trackCollator = TrackCollator { left, right ->
+        collator.compare(collationKey(left), collationKey(right))
     }
-    return rows.sortedWith(comparator)
-}
-
-private fun <T : Comparable<T>> comparePlayStat(
-    left: LibraryRow,
-    right: LibraryRow,
-    descending: Boolean,
-    stats: Map<String, ClusterPlayStat>,
-    value: (ClusterPlayStat?) -> T?,
-): Int {
-    val cmp = compareNullsLast(value(songPlayStat(left, stats)), value(songPlayStat(right, stats)), descending)
-    if (cmp != 0) return cmp
-    return left.copy.title.compareTo(right.copy.title, ignoreCase = true)
-}
-
-/** A missing stat stays after every real value, in both directions. */
-private fun <T : Comparable<T>> compareNullsLast(left: T?, right: T?, descending: Boolean): Int {
-    if (left == null && right == null) return 0
-    if (left == null) return 1
-    if (right == null) return -1
-    val cmp = left.compareTo(right)
-    return if (descending) -cmp else cmp
+    return orderByTracks(rows, sort.toListSort(), trackCollator) { row -> row.toSortable(stats) }
 }
 
 /** Rule and library read at the moment of play, not from a value cached when the screen opened. */
@@ -160,4 +125,3 @@ internal fun PlayerController.playVisible(
     )
 }
 
-private fun artistsOf(row: LibraryRow): String = row.copy.artists.joinToString()

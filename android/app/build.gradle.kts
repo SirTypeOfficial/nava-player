@@ -17,8 +17,8 @@ android {
     namespace = "io.github.sirtypeofficial.nava"
     defaultConfig {
         applicationId = "io.github.sirtypeofficial.nava"
-        versionCode = 14
-        versionName = "0.8.5"
+        versionCode = 15
+        versionName = "0.9.0"
     }
 
     testOptions.unitTests.isIncludeAndroidResources = true
@@ -80,10 +80,10 @@ if (abiSplits) {
                     .firstOrNull { it.filterType == FilterConfiguration.FilterType.ABI }
                     ?.identifier
                     ?: "universal"
-                // Every split keeps versionCode 14. AGP installs one APK without distinct codes.
-                // Distinct codes are a Play multi-APK rule. Code 14 updates 0.8.4 (code 13) and
-                // any of these APKs can replace another 0.8.5 APK. A higher per-ABI code would
-                // block a later install of the universal APK at 14.
+                // Every split keeps versionCode 15. AGP installs one APK without distinct codes.
+                // Distinct codes are a Play multi-APK rule. Code 15 updates 0.8.5 (code 14) and
+                // any of these APKs can replace another 0.9.0 APK. A higher per-ABI code would
+                // block a later install of the universal APK at 15.
                 val flavor = variant.flavorName?.takeIf { it.isNotEmpty() } ?: "app"
                 output.outputFileName.set("nava-$flavor-$abi-${variant.buildType}.apk")
             }
@@ -110,6 +110,7 @@ dependencies {
     // Manifest class rikka.shizuku.ShizukuProvider is in this artifact.
     implementation(libs.shizuku.provider)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

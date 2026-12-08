@@ -194,9 +194,26 @@ class HomeShelvesTest {
         val resume = shelf(fromAlbum, HomeShelfKind.ContinueListening).items.single() as HomeItem.Resume
         assertEquals("Night", resume.title)
         assertEquals("a2", resume.copyIds[resume.startIndex])
-        val single = buildHome(input(listOf(track(id = "solo", played = 3L)), now = 10L), 8)
+        val single = buildHome(
+            input(
+                listOf(track(id = "solo", played = 3L).copy(mediaStoreId = 9L, mediaStoreAlbumId = 4L)),
+                now = 10L,
+            ),
+            8,
+        )
         val trackResume = shelf(single, HomeShelfKind.ContinueListening).items.single() as HomeItem.Resume
         assertEquals(listOf("solo"), trackResume.copyIds)
+        assertEquals(9L, trackResume.mediaStoreId)
+        assertEquals(4L, trackResume.mediaStoreAlbumId)
+        val never = buildHome(input(listOf(track(id = "quiet")), now = 10L), 8)
+        assertTrue(never.shelves.none { it.kind == HomeShelfKind.ContinueListening })
+        val missingArt = buildHome(
+            input(listOf(track(id = "solo", played = 3L).copy(mediaStoreId = 0L, mediaStoreAlbumId = 0L)), now = 10L),
+            8,
+        )
+        val blankArt = shelf(missingArt, HomeShelfKind.ContinueListening).items.single() as HomeItem.Resume
+        assertNull(blankArt.mediaStoreId)
+        assertNull(blankArt.mediaStoreAlbumId)
         val staleNow = HOME_MOST_PLAYED_WINDOW_MS + 5_000L
         val stale = buildHome(
             input(

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -33,6 +34,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import io.github.sirtypeofficial.nava.R
+import io.github.sirtypeofficial.nava.ui.components.NavaMark
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.player.platform.EqualizerSupport
 import io.github.sirtypeofficial.nava.settings.AudioSettings
@@ -353,6 +355,18 @@ internal fun PrivacyPolicyBlock() {
 
 @Composable
 internal fun AboutSection(versionName: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.md),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        NavaMark(modifier = Modifier.size(NavaSpacing.touch))
+        Text(
+            text = stringResource(R.string.brand_wordmark),
+            style = MaterialTheme.typography.titleLarge,
+        )
+    }
     val version = stringResource(R.string.settings_version, versionName)
     Text(
         text = version,

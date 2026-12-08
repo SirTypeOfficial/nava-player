@@ -39,8 +39,9 @@ import io.github.sirtypeofficial.nava.player.PlayRequest
 import io.github.sirtypeofficial.nava.designsystem.NavaCornerScale
 import io.github.sirtypeofficial.nava.designsystem.NavaGlassIntensity
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
-import io.github.sirtypeofficial.nava.designsystem.ThemePreset
-import io.github.sirtypeofficial.nava.designsystem.ThemeSource
+import io.github.sirtypeofficial.nava.designsystem.NavaAnimationIntensity
+import io.github.sirtypeofficial.nava.designsystem.NavaDensity
+import io.github.sirtypeofficial.nava.designsystem.NavaDesignStyle
 import io.github.sirtypeofficial.nava.settings.FolderSort
 import io.github.sirtypeofficial.nava.settings.AudioSettings
 import io.github.sirtypeofficial.nava.settings.EqualizerCatalog
@@ -68,6 +69,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 internal fun sampleRow(id: String, title: String, artist: String = "Artist", folder: String = ""): LibraryRow = LibraryRow(
     copy = TrackCopy(
@@ -96,8 +98,10 @@ internal class FakeSettings(initial: Boolean = true) : SettingsRepository {
     private val values = MutableStateFlow(initial)
     private val mode = MutableStateFlow(ThemeMode.Dark)
     private val amoledValues = MutableStateFlow(false)
-    private val source = MutableStateFlow<ThemeSource>(ThemeSource.Preset(ThemePreset.Nava.id))
-    private val preset = MutableStateFlow(ThemePreset.Nava.id)
+    private val style = MutableStateFlow(NavaDesignStyle.ImmersiveAudio)
+    private val accent = MutableStateFlow<Int?>(null)
+    private val densityValues = MutableStateFlow(NavaDensity.Comfortable)
+    private val intensity = MutableStateFlow(NavaAnimationIntensity.DEFAULT)
     private val artwork = MutableStateFlow(true)
     private val blur = MutableStateFlow(0.6f)
     private val motion = MutableStateFlow(ReduceMotionMode.FollowSystem)
@@ -117,11 +121,25 @@ internal class FakeSettings(initial: Boolean = true) : SettingsRepository {
         amoledValues.value = enabled
     }
 
-    override val themeSource: Flow<ThemeSource> = source
-    override val themePresetId: Flow<String> = preset
-    override suspend fun setThemeSource(value: ThemeSource) {
-        source.value = value
-        if (value is ThemeSource.Preset) preset.value = value.id
+    override val designStyle: Flow<NavaDesignStyle> = style
+    override suspend fun setDesignStyle(value: NavaDesignStyle) {
+        style.value = value
+        glass.value = value.defaultGlass
+    }
+
+    override val accentOverride: Flow<Int?> = accent
+    override suspend fun setAccentOverride(argb: Int?) {
+        accent.value = argb
+    }
+
+    override val density: Flow<NavaDensity> = densityValues
+    override suspend fun setDensity(value: NavaDensity) {
+        densityValues.value = value
+    }
+
+    override val animationIntensity: Flow<Float> = intensity
+    override suspend fun setAnimationIntensity(value: Float) {
+        intensity.value = NavaAnimationIntensity.nearest(value)
     }
 
     override val artworkColors: Flow<Boolean> = artwork
@@ -173,6 +191,18 @@ internal class FakeSettings(initial: Boolean = true) : SettingsRepository {
     override val songSort: Flow<SongSort> = sort
     override suspend fun setSongSort(value: SongSort) {
         sort.value = value
+    }
+
+    private val listSorts = MutableStateFlow<Map<String, SongSort>>(emptyMap())
+    override fun listSort(key: String): Flow<SongSort?> =
+        if (key == "songs") sort.map { it } else listSorts.map { stored -> stored[key] }
+
+    override suspend fun setListSort(key: String, value: SongSort) {
+        if (key == "songs") {
+            setSongSort(value)
+        } else {
+            listSorts.value = listSorts.value + (key to value)
+        }
     }
 
     private val folders = MutableStateFlow(FolderSort.NameAsc)
@@ -473,7 +503,10 @@ internal class FakeLibraryRepository(
     override suspend fun hideFolder(path: String, label: String) {
         hidden.value = hidden.value + io.github.sirtypeofficial.nava.library.HiddenItem(0, "FOLDER", path, label, 0)
     }
+    var beforeHideSong: (suspend () -> Unit)? = null
+
     override suspend fun hideSong(copyId: String, mediaStoreId: Long?, label: String): String {
+        beforeHideSong?.invoke()
         val key = mediaStoreId?.let { "ms:$it" } ?: "copy:$copyId"
         hidden.value = hidden.value + io.github.sirtypeofficial.nava.library.HiddenItem(0, "SONG", key, label, 0)
         return key

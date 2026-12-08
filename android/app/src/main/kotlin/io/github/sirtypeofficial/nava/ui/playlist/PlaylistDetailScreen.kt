@@ -8,11 +8,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DragIndicator
@@ -20,11 +20,11 @@ import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,8 +40,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -52,6 +50,8 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.library.ListSort
+import io.github.sirtypeofficial.nava.library.ListSortKeys
 import io.github.sirtypeofficial.nava.library.manualShortcutId
 import io.github.sirtypeofficial.nava.library.PlayStatsRepository
 import io.github.sirtypeofficial.nava.library.playlistShortcutUri
@@ -61,31 +61,39 @@ import io.github.sirtypeofficial.nava.model.CopyId
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
 import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.library.FavoriteSource
-import io.github.sirtypeofficial.nava.ui.components.AdaptiveHeader
 import io.github.sirtypeofficial.nava.ui.components.JumpToNowPlayingButton
+import io.github.sirtypeofficial.nava.ui.components.SortSheetButton
+import io.github.sirtypeofficial.nava.ui.components.LIST_PAGE_HEADER_ITEMS
+import io.github.sirtypeofficial.nava.ui.components.ListPage
 import io.github.sirtypeofficial.nava.ui.components.LocalPlayingArt
+import io.github.sirtypeofficial.nava.ui.components.pagingTitles
 import io.github.sirtypeofficial.nava.ui.components.rememberCopyIndex
 import io.github.sirtypeofficial.nava.ui.components.DetailTopBar
 import io.github.sirtypeofficial.nava.ui.components.ReorderableLazyList
 import io.github.sirtypeofficial.nava.ui.components.RoundPlayShuffle
+import io.github.sirtypeofficial.nava.ui.components.listContentIndex
 import io.github.sirtypeofficial.nava.ui.components.SkeletonLines
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
-import io.github.sirtypeofficial.nava.ui.components.detailTitleVisible
 import io.github.sirtypeofficial.nava.ui.components.TrackContextExtra
 import io.github.sirtypeofficial.nava.ui.components.TrackFileFacts
 import io.github.sirtypeofficial.nava.ui.components.TrackMenuButton
 import io.github.sirtypeofficial.nava.ui.components.SongSwipeTarget
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
 import io.github.sirtypeofficial.nava.ui.components.TrackRowKind
+import io.github.sirtypeofficial.nava.ui.components.navaItemPlacement
 import io.github.sirtypeofficial.nava.ui.components.WithSnackbar
 import io.github.sirtypeofficial.nava.ui.components.rememberTrackOpen
 import io.github.sirtypeofficial.nava.ui.components.trackContextRequest
 import io.github.sirtypeofficial.nava.ui.format.isolate
-import io.github.sirtypeofficial.nava.ui.library.songIndexWithHeaders
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
+import io.github.sirtypeofficial.nava.settings.SongSort
+import io.github.sirtypeofficial.nava.ui.library.toListSort
+import io.github.sirtypeofficial.nava.ui.library.toSongSort
+import io.github.sirtypeofficial.nava.ui.library.toSortable
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import org.koin.core.context.GlobalContext
 
@@ -97,16 +105,32 @@ fun PlaylistDetailRoute(
     autoPlay: Boolean = false,
 ) {
     val koin = remember { GlobalContext.get() }
+    val settings = koin.get<SettingsRepository>()
+    val repository = koin.get<LibraryRepository>()
+    val playStats = koin.get<PlayStatsRepository>()
+    val sortKey = when {
+        smart != null -> ListSortKeys.smart(smart.route)
+        !playlistId.isNullOrBlank() -> ListSortKeys.playlist(playlistId)
+        else -> "playlist:"
+    }
+    val songFacts = remember(repository, playStats) {
+        combine(repository.observeSongs(), playStats.observeStats()) { rows, stats ->
+            rows.associate { it.copy.id.value to it.toSortable(stats) }
+        }
+    }
+    val sort by settings.listSort(sortKey).collectAsStateWithLifecycle(null)
     val viewModel = viewModel(key = playlistId ?: smart?.route ?: "missing") {
         PlaylistDetailViewModel(
             playlistId = playlistId,
             smart = smart,
             playlists = koin.get(),
-            queries = RoomSmartPlaylistSource(koin.get(), picks = { koin.get<SettingsRepository>().searchPicks.first() }),
+            queries = RoomSmartPlaylistSource(koin.get(), picks = { settings.searchPicks.first() }),
             player = koin.get(),
             ioDispatcher = koin.get<NavaDispatchers>().io,
-            hiddenCopyIds = { koin.get<LibraryRepository>().hiddenCopyIds() },
-            statsChanges = koin.get<PlayStatsRepository>().observeStats(),
+            hiddenCopyIds = { repository.hiddenCopyIds() },
+            statsChanges = playStats.observeStats(),
+            trackSort = settings.listSort(sortKey),
+            songFacts = songFacts,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -182,6 +206,10 @@ fun PlaylistDetailRoute(
             nameError = state.nameError,
             nameSaved = state.nameSaved,
             onNameSaved = viewModel::consumeNameSaved,
+            sort = sort,
+            onSort = { chosen ->
+                scope.launch { settings.setListSort(sortKey, chosen.toSongSort()) }
+            },
         )
     }
 }
@@ -211,6 +239,8 @@ private fun PlaylistDetailScreen(
     nameSaved: Boolean,
     onNameSaved: () -> Unit,
     copyIndex: suspend (String) -> Int? = { null },
+    sort: SongSort? = null,
+    onSort: (ListSort) -> Unit = {},
 ) {
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -230,7 +260,6 @@ private fun PlaylistDetailScreen(
     val listState = rememberLazyListState()
     val refresh = tracks.loadState.refresh
     val canPlay = if (state.editing) state.editSongs.isNotEmpty() else tracks.itemCount > 0
-    val showingList = !state.missing && !state.editing && tracks.itemCount > 0
     val coverAlbum = if (state.editing) {
         state.editSongs.firstOrNull()?.mediaStoreAlbumId
     } else if (tracks.itemCount > 0) {
@@ -242,106 +271,128 @@ private fun PlaylistDetailScreen(
     val playLabel = stringResource(R.string.action_play_all)
     val emptyTitle = state.smart?.let { stringResource(it.emptyTitleRes()) } ?: stringResource(R.string.empty_playlist_title)
     val emptyBody = state.smart?.let { stringResource(it.emptyBodyRes()) } ?: stringResource(R.string.empty_playlist_body)
-    Column(modifier = Modifier.fillMaxSize()) {
-        DetailTopBar(
-            title = barTitle,
-            showTitle = detailTitleVisible(listState, showingList),
-            onBack = onBack,
-            actions = {
-                if (state.editing) {
-                    TextButton(onClick = onEndEdit) { Text(stringResource(R.string.action_done)) }
-                } else if (state.editable) {
-                    TextButton(onClick = onBeginEdit) { Text(stringResource(R.string.action_reorder)) }
-                }
-                if (state.editable) {
-                    DetailMenu(
-                        onRename = {
-                            onBeginNaming()
-                            renaming = true
-                        },
-                        onExport = onExport,
-                        onAddToHome = onAddToHome,
-                        onDelete = { deleting = true },
-                    )
-                }
-            },
-        )
-        when {
-            state.missing -> StatusMessage(
-                title = stringResource(R.string.playlist_missing),
-                body = stringResource(R.string.playlist_missing_hint),
-                icon = Icons.Filled.Error,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+    val labels = pagingTitles(tracks) { it.title }
+    val pageActions: @Composable RowScope.() -> Unit = {
+        if (!state.editing) {
+            SortSheetButton(
+                sort = (sort ?: SongSort()).toListSort(),
+                onSort = onSort,
             )
-            state.editing -> {
-                AdaptiveHeader(albumId = coverAlbum) {
-                    RoundPlayShuffle(
-                        enabled = canPlay,
-                        playDescription = playLabel,
-                        onPlay = { onPlayAll(false) },
-                        onShuffle = { onPlayAll(true) },
-                    )
-                }
-                ReorderableLazyList(
-                    items = state.editSongs,
-                    key = { it.copyId },
-                    onMove = onMove,
-                    modifier = Modifier.weight(1f),
-                ) { index, song, dragHandle ->
-                    PlaylistSongRow(
-                        song = song,
-                        index = index,
-                        lastIndex = state.editSongs.lastIndex,
-                        dragHandle = dragHandle,
-                        allowRemove = true,
-                        onPlay = { onPlay(song.copyId) },
-                        onPlayNext = { onPlayNext(song.copyId) },
-                        onAddToQueue = { onAddToQueue(song.copyId) },
-                        onMoveUp = { onMoveUp(song.position) },
-                        onMoveDown = { onMoveDown(song.position) },
-                        onRemove = { onRemove(song.position) },
-                    )
-                }
+        }
+        if (state.editing) {
+            TextButton(onClick = onEndEdit) { Text(stringResource(R.string.action_done)) }
+        } else if (state.editable) {
+            TextButton(onClick = onBeginEdit) { Text(stringResource(R.string.action_reorder)) }
+        }
+        if (state.editable) {
+            DetailMenu(
+                onRename = {
+                    onBeginNaming()
+                    renaming = true
+                },
+                onExport = onExport,
+                onAddToHome = onAddToHome,
+                onDelete = { deleting = true },
+            )
+        }
+    }
+    if (state.editing) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            DetailTopBar(
+                title = barTitle,
+                showTitle = true,
+                onBack = onBack,
+                actions = pageActions,
+            )
+            RoundPlayShuffle(
+                enabled = canPlay,
+                playDescription = playLabel,
+                onPlay = { onPlayAll(false) },
+                onShuffle = { onPlayAll(true) },
+                modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
+            )
+            ReorderableLazyList(
+                items = state.editSongs,
+                key = { it.copyId },
+                onMove = onMove,
+                modifier = Modifier.weight(1f),
+            ) { index, song, dragHandle ->
+                PlaylistSongRow(
+                    song = song,
+                    index = index,
+                    lastIndex = state.editSongs.lastIndex,
+                    dragHandle = dragHandle,
+                    allowRemove = true,
+                    onPlay = { onPlay(song.copyId) },
+                    onPlayNext = { onPlayNext(song.copyId) },
+                    onAddToQueue = { onAddToQueue(song.copyId) },
+                    onMoveUp = { onMoveUp(song.position) },
+                    onMoveDown = { onMoveDown(song.position) },
+                    onRemove = { onRemove(song.position) },
+                )
             }
-            tracks.itemCount == 0 && (state.loading || refresh is LoadState.Loading) -> SkeletonLines(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            )
-            tracks.itemCount == 0 && refresh is LoadState.Error -> StatusMessage(
-                title = stringResource(R.string.state_page_error_title),
-                body = stringResource(R.string.state_page_error_body),
-                icon = Icons.Filled.Error,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                action = stringResource(R.string.action_retry),
-                onAction = tracks::retry,
-            )
-            tracks.itemCount == 0 -> StatusMessage(
-                title = emptyTitle,
-                body = emptyBody,
-                icon = Icons.Filled.QueueMusic,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-            )
-            else -> {
-                val playingId = LocalPlayingArt.current.copyId
-                val contentIndex = rememberCopyIndex(playingId, copyIndex)
-                val target = contentIndex?.let { songIndexWithHeaders(it) { song -> song == 0 } }
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-                    item(key = "header", contentType = "header") {
-                        AdaptiveHeader(albumId = coverAlbum) {
-                            Text(
-                                text = barTitle,
-                                style = MaterialTheme.typography.headlineMedium.copy(textDirection = TextDirection.Content),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            RoundPlayShuffle(
-                                enabled = canPlay,
-                                playDescription = playLabel,
-                                onPlay = { onPlayAll(false) },
-                                onShuffle = { onPlayAll(true) },
-                            )
-                        }
+        }
+    } else {
+        val playingId = LocalPlayingArt.current.copyId
+        val contentIndex = rememberCopyIndex(playingId, copyIndex)
+        val target = contentIndex?.let { listContentIndex(it) }
+        val ready = !state.missing && tracks.itemCount > 0
+        ListPage(
+            title = title,
+            onBack = onBack,
+            albumId = coverAlbum,
+            playEnabled = canPlay,
+            playDescription = playLabel,
+            onPlay = if (state.missing) null else {
+                { onPlayAll(false) }
+            },
+            onShuffle = if (state.missing) null else {
+                { onPlayAll(true) }
+            },
+            labels = if (ready) labels else emptyList(),
+            listState = listState,
+            actions = pageActions,
+            overlay = {
+                JumpToNowPlayingButton(
+                    listState = listState,
+                    targetIndex = target,
+                    itemCount = { tracks.itemCount + LIST_PAGE_HEADER_ITEMS },
+                    modifier = Modifier.align(Alignment.BottomEnd),
+                )
+            },
+        ) {
+            when {
+                state.missing -> item(key = "missing", contentType = "missing") {
+                    StatusMessage(
+                        title = stringResource(R.string.playlist_missing),
+                        body = stringResource(R.string.playlist_missing_hint),
+                        icon = Icons.Filled.Error,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                tracks.itemCount == 0 && (state.loading || refresh is LoadState.Loading) ->
+                    item(key = "loading", contentType = "loading") {
+                        SkeletonLines(modifier = Modifier.fillMaxWidth())
                     }
+                tracks.itemCount == 0 && refresh is LoadState.Error -> item(key = "error", contentType = "error") {
+                    StatusMessage(
+                        title = stringResource(R.string.state_page_error_title),
+                        body = stringResource(R.string.state_page_error_body),
+                        icon = Icons.Filled.Error,
+                        modifier = Modifier.fillMaxWidth(),
+                        action = stringResource(R.string.action_retry),
+                        onAction = tracks::retry,
+                    )
+                }
+                tracks.itemCount == 0 -> item(key = "empty", contentType = "empty") {
+                    StatusMessage(
+                        title = emptyTitle,
+                        body = emptyBody,
+                        icon = Icons.Filled.QueueMusic,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                else -> {
                     items(
                         count = tracks.itemCount,
                         key = { index -> tracks.peek(index)?.copyId ?: "song-$index" },
@@ -352,6 +403,7 @@ private fun PlaylistDetailScreen(
                             song = song,
                             index = index,
                             lastIndex = tracks.itemCount - 1,
+                            placement = navaItemPlacement(),
                             dragHandle = null,
                             allowRemove = state.editable,
                             onPlay = { onPlay(song.copyId) },
@@ -365,13 +417,6 @@ private fun PlaylistDetailScreen(
                     item(key = "songs-append", contentType = "append") {
                         PlaylistPagingAppend(tracks.loadState.append, tracks::retry)
                     }
-                }
-                JumpToNowPlayingButton(
-                    listState = listState,
-                    targetIndex = target,
-                    itemCount = { tracks.itemCount + 1 },
-                    modifier = Modifier.align(Alignment.BottomEnd),
-                )
                 }
             }
         }
@@ -404,6 +449,7 @@ private fun PlaylistSongRow(
     lastIndex: Int,
     dragHandle: Modifier?,
     allowRemove: Boolean,
+    placement: Modifier = Modifier,
     onPlay: () -> Unit,
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
@@ -440,7 +486,7 @@ private fun PlaylistSongRow(
             extras = extras,
         ),
     )
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = placement.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (dragHandle != null) {
             Icon(
                 imageVector = Icons.Filled.DragIndicator,

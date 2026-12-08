@@ -11,7 +11,9 @@ import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
 import io.github.sirtypeofficial.nava.designsystem.NavaTheme
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
-import io.github.sirtypeofficial.nava.designsystem.ThemeSource
+import io.github.sirtypeofficial.nava.designsystem.NavaAnimationIntensity
+import io.github.sirtypeofficial.nava.designsystem.NavaDensity
+import io.github.sirtypeofficial.nava.designsystem.NavaDesignStyle
 import io.github.sirtypeofficial.nava.library.PinnedFolder
 import io.github.sirtypeofficial.nava.library.PinnedFolderKind
 import io.github.sirtypeofficial.nava.library.PinnedFolderRepository
@@ -65,9 +67,14 @@ class LibraryFoldersPagingTest {
                             override suspend fun setThemeMode(mode: ThemeMode) = Unit
                             override val amoled = flowOf(false)
                             override suspend fun setAmoled(enabled: Boolean) = Unit
-                            override val themeSource = flowOf(ThemeSource.Preset("nava"))
-                            override val themePresetId = flowOf("nava")
-                            override suspend fun setThemeSource(source: ThemeSource) = Unit
+                            override val designStyle = flowOf(NavaDesignStyle.ImmersiveAudio)
+                            override suspend fun setDesignStyle(style: NavaDesignStyle) = Unit
+                            override val accentOverride = flowOf<Int?>(null)
+                            override suspend fun setAccentOverride(argb: Int?) = Unit
+                            override val density = flowOf(NavaDensity.Comfortable)
+                            override suspend fun setDensity(density: NavaDensity) = Unit
+                            override val animationIntensity = flowOf(NavaAnimationIntensity.DEFAULT)
+                            override suspend fun setAnimationIntensity(intensity: Float) = Unit
                             override val artworkColors = flowOf(true)
                             override suspend fun setArtworkColors(enabled: Boolean) = Unit
                             override val artworkBlur = flowOf(0.6f)
@@ -147,16 +154,17 @@ class LibraryFoldersPagingTest {
                 ),
             ).collectAsLazyPagingItems()
             NavaTheme {
-                LibraryScreen(
+                LibrarySectionScreen(
+                    section = LibrarySection.Folders,
+                    onBack = {},
+                    onOpenSongs = {},
                     state = LibraryUiState(
                         access = AccessState.Ready,
-                        tab = LibraryTab.Folders,
                         loading = false,
                     ),
                     songs = songs,
                     albums = albums,
                     artists = artists,
-                    onTab = {},
                     onPlay = {},
                     onPlayNext = {},
                     onAddToQueue = {},
@@ -170,7 +178,7 @@ class LibraryFoldersPagingTest {
                     onHiddenItems = {},
                     onAlbum = {},
                     onArtist = {},
-                    playlistContent = {},
+                    playlistContent = { _, _, _ -> },
                     onGrant = {},
                     onRetry = {},
                     onRescan = {},
@@ -182,5 +190,9 @@ class LibraryFoldersPagingTest {
         }
         compose.waitForIdle()
         compose.onNodeWithText("Night Drive", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Songs").assertDoesNotExist()
+        compose.onNodeWithText("Albums").assertDoesNotExist()
+        compose.onNodeWithText("Artists").assertDoesNotExist()
+        compose.onNodeWithText("Playlists").assertDoesNotExist()
     }
 }

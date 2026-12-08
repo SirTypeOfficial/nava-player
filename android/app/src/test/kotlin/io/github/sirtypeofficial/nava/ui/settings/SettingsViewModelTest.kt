@@ -3,11 +3,12 @@
 
 package io.github.sirtypeofficial.nava.ui.settings
 
+import io.github.sirtypeofficial.nava.designsystem.NavaAnimationIntensity
 import io.github.sirtypeofficial.nava.designsystem.NavaCornerScale
+import io.github.sirtypeofficial.nava.designsystem.NavaDensity
+import io.github.sirtypeofficial.nava.designsystem.NavaDesignStyle
 import io.github.sirtypeofficial.nava.designsystem.NavaGlassIntensity
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
-import io.github.sirtypeofficial.nava.designsystem.ThemePreset
-import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import io.github.sirtypeofficial.nava.library.PlayStatsRepository
 import io.github.sirtypeofficial.nava.local.SyncReason
 import io.github.sirtypeofficial.nava.player.NextUpRule
@@ -34,7 +35,10 @@ class SettingsViewModelTest {
         advanceUntilIdle()
         assertEquals(ThemeMode.Dark, viewModel.state.value.themeMode)
         assertEquals(false, viewModel.state.value.amoled)
-        assertEquals(ThemeSource.Preset(ThemePreset.Nava.id), viewModel.state.value.themeSource)
+        assertEquals(NavaDesignStyle.ImmersiveAudio, viewModel.state.value.style)
+        assertEquals(null, viewModel.state.value.accent)
+        assertEquals(NavaDensity.Comfortable, viewModel.state.value.density)
+        assertEquals(NavaAnimationIntensity.DEFAULT, viewModel.state.value.animationIntensity)
         assertEquals(true, viewModel.state.value.artworkColors)
         assertEquals(0.6f, viewModel.state.value.artworkBlur, 0.001f)
         assertEquals(NavaCornerScale.DEFAULT, viewModel.state.value.cornerScale)
@@ -46,7 +50,10 @@ class SettingsViewModelTest {
         assertEquals(true, viewModel.state.value.amoled)
 
         viewModel.setDisplayedThemeMode(ThemeMode.Amoled)
-        viewModel.setThemeSource(ThemeSource.Accent(0xFF6750A4.toInt()))
+        viewModel.setDesignStyle(NavaDesignStyle.Aurora)
+        viewModel.setAccentOverride(0xFF6750A4.toInt())
+        viewModel.setDensity(NavaDensity.Compact)
+        viewModel.setAnimationIntensity(NavaAnimationIntensity.OFF)
         viewModel.setArtworkColors(false)
         viewModel.setArtworkBlur(0.25f)
         viewModel.setCornerScale(NavaCornerScale.COMPACT)
@@ -56,7 +63,10 @@ class SettingsViewModelTest {
 
         assertEquals(ThemeMode.Amoled, viewModel.state.value.themeMode)
         assertEquals(true, viewModel.state.value.amoled)
-        assertEquals(ThemeSource.Accent(0xFF6750A4.toInt()), viewModel.state.value.themeSource)
+        assertEquals(NavaDesignStyle.Aurora, viewModel.state.value.style)
+        assertEquals(0xFF6750A4.toInt(), viewModel.state.value.accent)
+        assertEquals(NavaDensity.Compact, viewModel.state.value.density)
+        assertEquals(NavaAnimationIntensity.OFF, viewModel.state.value.animationIntensity)
         assertEquals(false, viewModel.state.value.artworkColors)
         assertEquals(0.25f, viewModel.state.value.artworkBlur, 0.001f)
         assertEquals(NavaCornerScale.COMPACT, viewModel.state.value.cornerScale)

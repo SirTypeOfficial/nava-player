@@ -7,13 +7,20 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.sirtypeofficial.nava.library.PlaylistRepository
 import io.github.sirtypeofficial.nava.library.UserPlaylist
+import io.github.sirtypeofficial.nava.library.sortingCollator
 import io.github.sirtypeofficial.nava.model.PlaylistId
+import io.github.sirtypeofficial.nava.settings.SongSort
+import io.github.sirtypeofficial.nava.ui.library.sortUserPlaylists
+import io.github.sirtypeofficial.nava.ui.library.toListSort
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -37,13 +44,16 @@ class PlaylistListViewModel(
     private val playlists: PlaylistRepository,
     private val queries: SmartPlaylistSource,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val playlistSort: Flow<SongSort?> = flowOf(null),
 ) : ViewModel() {
     private val mutable = MutableStateFlow(PlaylistListUiState())
     val state: StateFlow<PlaylistListUiState> = mutable.asStateFlow()
 
     init {
         viewModelScope.launch {
-            playlists.observeAll().collect { rows ->
+            combine(playlists.observeAll(), playlistSort) { rows, sort ->
+                if (sort == null) rows else sortUserPlaylists(rows, sort.toListSort(), sortingCollator())
+            }.collect { rows ->
                 mutable.update { it.copy(playlists = rows, ready = true) }
             }
         }
@@ -53,7 +63,7 @@ class PlaylistListViewModel(
     fun refresh() {
         viewModelScope.launch {
             val counts = withContext(ioDispatcher) {
-                SmartList.entries.associateWith { list -> queries.rows(list).size }
+                SmartList.entries.associateWith { list -> smartPageCount(queries.rows(list)) }
             }
             mutable.update { it.copy(counts = counts) }
         }

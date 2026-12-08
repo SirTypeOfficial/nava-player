@@ -5,18 +5,13 @@
 
 package io.github.sirtypeofficial.nava.ui.home
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
@@ -29,14 +24,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
+import io.github.sirtypeofficial.nava.ui.components.navaPress
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -44,11 +38,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import io.github.sirtypeofficial.nava.R
-import io.github.sirtypeofficial.nava.designsystem.NavaRadius
-import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
-import io.github.sirtypeofficial.nava.ui.components.MotionPressMs
+import io.github.sirtypeofficial.nava.designsystem.HomeVariant
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaShapes
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaSpacing
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaTokens
 import io.github.sirtypeofficial.nava.ui.library.PinnedFolderStrip
 import io.github.sirtypeofficial.nava.ui.library.creditLabel
 import io.github.sirtypeofficial.nava.ui.library.toCard
@@ -68,11 +62,6 @@ import io.github.sirtypeofficial.nava.ui.playlist.LocalSongActions
 import io.github.sirtypeofficial.nava.ui.playlist.SmartList
 import io.github.sirtypeofficial.nava.ui.playlist.smartTitle
 
-private val cardWidth = 168.dp
-private val shape = RoundedCornerShape(NavaRadius.small)
-private val jumpShape = RoundedCornerShape(6.dp)
-private val jumpArt = 56.dp
-
 @Composable
 internal fun HomeShelfBlock(
     shelf: HomeShelf,
@@ -91,18 +80,16 @@ internal fun HomeShelfBlock(
     onShortcutFolder: (HomeItem.Folder) -> Unit = {},
     onPlayResume: (String) -> Unit = {},
 ) {
+    val spacing = LocalNavaSpacing.current
     if (shelf.kind == HomeShelfKind.ContinueListening) {
         val resume = shelf.items.filterIsInstance<HomeItem.Resume>().firstOrNull() ?: return
-        ContinueCard(resume, onPlay = { onPlayResume(resume.key) })
+        if (!continueListeningVisible(isPlaying = false, resume = resume)) return
+        ContinueCard(resume, reduced, onPlay = { onPlayResume(resume.key) })
         return
     }
     if (shelf.kind == HomeShelfKind.PinnedFolders) {
         Column(modifier = Modifier.fillMaxWidth().testTag("home_shelf_pinned")) {
-            Text(
-                text = shelfTitle(shelf),
-                modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
-                style = MaterialTheme.typography.titleLarge,
-            )
+            ShelfHeading(shelfTitle(shelf))
             val cards = shelf.items.filterIsInstance<HomeItem.Folder>()
             PinnedFolderStrip(
                 cards = cards.map { it.toCard() },
@@ -117,21 +104,19 @@ internal fun HomeShelfBlock(
         }
         return
     }
+    val compactTracks = shelf.kind == HomeShelfKind.RecentlyPlayed
     Column(modifier = Modifier.fillMaxWidth().testTag("home_shelf_${shelf.key}")) {
-        Text(
-            text = shelfTitle(shelf),
-            modifier = Modifier.padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm),
-            style = MaterialTheme.typography.titleLarge,
-        )
+        ShelfHeading(shelfTitle(shelf))
         LazyRow(
-                contentPadding = PaddingValues(horizontal = NavaSpacing.lg),
-                horizontalArrangement = Arrangement.spacedBy(NavaSpacing.md),
+                contentPadding = PaddingValues(horizontal = spacing.lg),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
                 items(shelf.items, key = { it.key }, contentType = { _ -> "home-card" }) { item ->
                     when (item) {
                         is HomeItem.Track -> TrackCard(
                             item = item,
                             reduced = reduced,
+                            compact = compactTracks,
                             onClick = { onPlayTrack(shelf.key, item.copyId) },
                             onPlayNext = { onPlayNext(item.copyId) },
                             onAddToQueue = { onAddToQueue(item.copyId) },
@@ -155,82 +140,22 @@ internal fun HomeShelfBlock(
     }
 
 @Composable
-private fun JumpGrid(
-    shelf: HomeShelf,
-    reduced: Boolean,
-    onAlbum: (String) -> Unit,
-    onPlaylist: (String) -> Unit,
-    onSmart: (SmartList) -> Unit,
-) {
-    val shown = shelf.items.take(JUMP_BACK_CAP)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = NavaSpacing.lg),
-        verticalArrangement = Arrangement.spacedBy(NavaSpacing.sm),
-    ) {
-        jumpBackPairs(shown.size).forEach { range ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(NavaSpacing.sm),
-            ) {
-                for (index in range) {
-                    CompactCard(
-                        item = shown[index],
-                        reduced = reduced,
-                        modifier = Modifier.weight(1f),
-                        onAlbum = onAlbum,
-                        onPlaylist = onPlaylist,
-                        onSmart = onSmart,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CompactCard(
-    item: HomeItem,
-    reduced: Boolean,
-    modifier: Modifier,
-    onAlbum: (String) -> Unit,
-    onPlaylist: (String) -> Unit,
-    onSmart: (SmartList) -> Unit,
-) {
-    val title = itemTitle(item)
-    val description = stringResource(R.string.home_open_cd, title)
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .pressScale(
-                reduced,
-                description,
-                onClick = { open(item, onAlbum, onPlaylist, onSmart) },
-                clipShape = jumpShape,
-            )
-            .clip(jumpShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AlbumArt(item.artwork(), Modifier.size(jumpArt), corner = 0.dp)
-        Text(
-            text = isolate(title),
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = NavaSpacing.sm, vertical = NavaSpacing.xs),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-        )
-    }
+private fun ShelfHeading(title: String) {
+    val spacing = LocalNavaSpacing.current
+    Text(
+        text = title,
+        modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.xs),
+        style = MaterialTheme.typography.titleMedium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable
 private fun TrackCard(
     item: HomeItem.Track,
     reduced: Boolean,
+    compact: Boolean,
     onClick: () -> Unit,
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
@@ -262,29 +187,83 @@ private fun TrackCard(
             onFavorite = actions?.let { controller -> { controller.toggle(item.clusterKey, favoriteSource) } },
         ),
     )
-    Column(modifier = Modifier.width(cardWidth)) {
-        AlbumArt(
-            item.mediaStoreAlbumId,
-            Modifier
-                .size(cardWidth)
-                .pressScale(reduced, description, onClick = onClick, onLongClick = openSong),
-            corner = NavaRadius.small,
-            mediaStoreId = item.mediaStoreId,
-        )
-        Text(
-            text = isolate(title),
-            modifier = Modifier.padding(top = NavaSpacing.xs),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Text(
-            text = isolate(item.subtitle),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    val home = LocalNavaTokens.current.home
+    val spacing = LocalNavaSpacing.current
+    val artCorner = LocalNavaShapes.current.small
+    if (compact) {
+        Row(
+            modifier = Modifier
+                .width(home.trackRowWidth)
+                .heightIn(min = home.rowMin)
+                .testTag("home_compact_track")
+                .pressScale(
+                    reduced,
+                    description,
+                    onClick = onClick,
+                    onLongClick = openSong,
+                    clipShape = RoundedCornerShape(artCorner),
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AlbumArt(
+                item.mediaStoreAlbumId,
+                Modifier.size(home.rowArt),
+                corner = artCorner,
+                mediaStoreId = item.mediaStoreId,
+                contentDescription = null,
+                target = home.rowArt,
+            )
+            Column(
+                Modifier
+                    .weight(1f)
+                    .padding(horizontal = spacing.sm),
+            ) {
+                Text(
+                    text = isolate(title),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                if (item.subtitle.isNotBlank()) {
+                    Text(
+                        text = isolate(item.subtitle),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    } else {
+        Column(modifier = Modifier.width(home.card)) {
+            AlbumArt(
+                item.mediaStoreAlbumId,
+                Modifier
+                    .size(home.card)
+                    .pressScale(reduced, description, onClick = onClick, onLongClick = openSong),
+                corner = artCorner,
+                mediaStoreId = item.mediaStoreId,
+                contentDescription = null,
+                target = home.card,
+            )
+            Text(
+                text = isolate(title),
+                modifier = Modifier.padding(top = spacing.xs),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.titleMedium,
+            )
+            if (item.subtitle.isNotBlank()) {
+                Text(
+                    text = isolate(item.subtitle),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 
@@ -297,15 +276,19 @@ private fun ArtCard(
     description: String,
     onClick: () -> Unit,
 ) {
-    Column(modifier = Modifier.width(cardWidth)) {
+    val home = LocalNavaTokens.current.home
+    val spacing = LocalNavaSpacing.current
+    Column(modifier = Modifier.width(home.card)) {
         AlbumArt(
             albumId,
-            Modifier.size(cardWidth).pressScale(reduced, description, onClick),
-            corner = NavaRadius.small,
+            Modifier.size(home.card).pressScale(reduced, description, onClick),
+            corner = LocalNavaShapes.current.small,
+            contentDescription = null,
+            target = home.card,
         )
         Text(
             text = isolate(title),
-            modifier = Modifier.padding(top = NavaSpacing.xs),
+            modifier = Modifier.padding(top = spacing.xs),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.titleMedium,
@@ -362,39 +345,50 @@ private fun MixCard(
 }
 
 @Composable
-private fun ContinueCard(item: HomeItem.Resume, onPlay: () -> Unit) {
+private fun ContinueCard(item: HomeItem.Resume, reduced: Boolean, onPlay: () -> Unit) {
+    val tokens = LocalNavaTokens.current
+    val spacing = LocalNavaSpacing.current
     val description = stringResource(R.string.home_continue_cd, item.title)
+    val radius = if (tokens.variants.home == HomeVariant.Bento) tokens.shapes.xl else tokens.shapes.medium
+    val shape = RoundedCornerShape(radius)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = NavaSpacing.lg, vertical = NavaSpacing.sm)
-            .heightIn(min = 112.dp)
-            .clip(RoundedCornerShape(NavaRadius.medium))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clickable(role = Role.Button, onClick = onPlay)
-            .semantics { contentDescription = description }
+            .padding(horizontal = spacing.lg, vertical = spacing.xs)
+            .heightIn(min = tokens.home.rowMin)
+            .pressScale(reduced, description, onClick = onPlay, clipShape = shape)
+            .background(tokens.colors.elevated)
             .testTag("home_shelf_continue")
-            .padding(NavaSpacing.md),
+            .padding(horizontal = spacing.sm, vertical = spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(NavaSpacing.md),
+        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
-        AlbumArt(albumId = item.mediaStoreAlbumId, modifier = Modifier.size(96.dp), contentDescription = null)
+        AlbumArt(
+            albumId = item.mediaStoreAlbumId,
+            modifier = Modifier.size(tokens.home.rowArt),
+            contentDescription = null,
+            corner = tokens.shapes.small,
+            mediaStoreId = item.mediaStoreId,
+            target = tokens.home.rowArt,
+        )
         Column(Modifier.weight(1f)) {
             Text(
                 text = stringResource(R.string.home_continue),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelSmall,
+                color = tokens.colors.primaryText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = isolate(item.title),
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 2,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (item.subtitle.isNotBlank()) {
                 Text(
                     text = isolate(item.subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -414,16 +408,6 @@ private fun shelfTitle(shelf: HomeShelf): String = when (shelf.kind) {
     HomeShelfKind.Mixes -> stringResource(R.string.home_top_artists)
     HomeShelfKind.NotHeard -> stringResource(R.string.home_not_heard)
     HomeShelfKind.PinnedFolders -> stringResource(R.string.library_pinned_section)
-}
-
-@Composable
-private fun itemTitle(item: HomeItem): String = when (item) {
-    is HomeItem.Track -> item.title
-    is HomeItem.Album -> item.title
-    is HomeItem.Playlist -> playlistTitle(item)
-    is HomeItem.Mix -> stringResource(R.string.home_daily_mix)
-    is HomeItem.Folder -> item.title
-    is HomeItem.Resume -> item.title
 }
 
 @Composable
@@ -454,36 +438,19 @@ private fun open(
     }
 }
 
-private fun HomeItem.artwork(): Long? = when (this) {
-    is HomeItem.Track -> mediaStoreAlbumId
-    is HomeItem.Album -> mediaStoreAlbumId
-    is HomeItem.Playlist -> mediaStoreAlbumId
-    is HomeItem.Mix -> mediaStoreAlbumId
-    is HomeItem.Folder -> albumIds.firstOrNull()
-    is HomeItem.Resume -> mediaStoreAlbumId
-}
-
 @Composable
 private fun Modifier.pressScale(
     reduced: Boolean,
     description: String,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
-    clipShape: Shape = shape,
+    clipShape: Shape? = null,
 ): Modifier {
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale = animateFloatAsState(
-        targetValue = if (reduced || !pressed) 1f else 0.96f,
-        animationSpec = if (reduced) snap() else tween(durationMillis = MotionPressMs),
-        label = "home-press",
-    )
-    return this
-        .graphicsLayer {
-            scaleX = scale.value
-            scaleY = scale.value
-        }
-        .clip(clipShape)
+    val pressed = if (reduced) this else this.navaPress(interaction)
+    val clip = clipShape ?: RoundedCornerShape(LocalNavaShapes.current.small)
+    return pressed
+        .clip(clip)
         .semantics(mergeDescendants = true) {
             role = Role.Button
             contentDescription = description

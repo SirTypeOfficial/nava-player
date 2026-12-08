@@ -151,8 +151,23 @@ class NowPlayingViewModel(
         }
         viewModelScope.launch {
             repository.observeSongs().collect { rows ->
-                songs = rows.associateBy { it.copy.id.value }
-                _state.value = reduce(latestPlayer, songs, _state.value.sampledAtMs)
+                val next = HashMap<String, LibraryRow>(rows.size)
+                for (row in rows) next[row.copy.id.value] = row
+                val previous = songs
+                var same = previous.isNotEmpty()
+                if (same) {
+                    for (entry in latestPlayer.queue) {
+                        val id = entry.copyId.value
+                        if (previous[id] !== next[id]) {
+                            same = false
+                            break
+                        }
+                    }
+                }
+                songs = next
+                // A hide that leaves every queued row as the same object must not rebuild the queue list.
+                if (same) return@collect
+                _state.value = reduce(latestPlayer, next, _state.value.sampledAtMs)
             }
         }
         val favoritesRepository = favorites
@@ -259,12 +274,12 @@ class NowPlayingViewModel(
 
     fun playNextAt(index: Int) {
         val id = _state.value.queue.getOrNull(index)?.copyId ?: return
-        player.playNext(CopyId(id))
+        viewModelScope.launch(Dispatchers.Main) { player.playNext(CopyId(id)) }
     }
 
     fun addToQueueAt(index: Int) {
         val id = _state.value.queue.getOrNull(index)?.copyId ?: return
-        player.addToQueue(CopyId(id))
+        viewModelScope.launch(Dispatchers.Main) { player.addToQueue(CopyId(id)) }
     }
 
     fun retry() {
@@ -478,32 +493,77 @@ class NowPlayingViewModel(
             stopAtEnd = playerState.stopAtEnd,
             contextLabel = playerState.contextLabel,
             folder = row?.folder.orEmpty(),
-            queue = playerState.queue.mapIndexed { itemIndex, entry ->
-                val song = library[entry.copyId.value]
-                QueueItemUi(
-                    entryId = entry.entryId,
-                    index = itemIndex,
-                    copyId = entry.copyId.value,
-                    clusterKey = song?.copy?.clusterId?.value ?: entry.copyId.value,
-                    source = if (song?.copy?.source == SourceKind.Telegram) FavoriteSource.Telegram else FavoriteSource.Local,
-                    title = song?.copy?.title.orEmpty(),
-                    artist = song?.copy?.artists?.joinToString().orEmpty(),
-                    current = itemIndex == index,
-                    userQueued = entry.origin == QueueOrigin.UserQueue,
-                    sourceKind = song?.copy?.source ?: SourceKind.MediaStore,
-                    mediaStoreAlbumId = song?.mediaStoreAlbumId,
-                    mediaStoreId = song?.mediaStoreId,
-                    documentUri = song?.documentUri,
-                    albumLibraryId = song?.albumLibraryId,
-                    artistLibraryId = song?.artistLibraryId,
-                    folder = song?.folder.orEmpty(),
-                    codec = song?.copy?.codec ?: AudioCodec.Unknown,
-                    bitrateBps = song?.copy?.bitrateBps,
-                    sizeBytes = song?.copy?.sizeBytes,
-                    location = song?.locatorSummary.orEmpty(),
-                )
-            },
+            queue = queueItems(playerState, library, previous.queue),
         )
+    }
+
+    /**
+     * A one-item removal keeps the other row models. Rebuilding every row allocates a full
+     * playlist on the main thread, which is what stalled Hide on a multi-thousand-song queue.
+     */
+    private fun queueItems(
+        playerState: PlayerState,
+        library: Map<String, LibraryRow>,
+        previous: List<QueueItemUi>,
+    ): List<QueueItemUi> {
+        val entries = playerState.queue
+        val index = playerState.currentIndex
+        if (previous.size == entries.size + 1) {
+            val reused = ArrayList<QueueItemUi>(entries.size)
+            var oldIndex = 0
+            var skipped = 0
+            for (itemIndex in entries.indices) {
+                val entryId = entries[itemIndex].entryId
+                while (oldIndex < previous.size && previous[oldIndex].entryId != entryId) {
+                    skipped++
+                    oldIndex++
+                    if (skipped > 1) break
+                }
+                if (skipped > 1 || oldIndex >= previous.size) {
+                    reused.clear()
+                    break
+                }
+                val old = previous[oldIndex]
+                val current = itemIndex == index
+                reused.add(
+                    if (old.index == itemIndex && old.current == current) old
+                    else old.copy(index = itemIndex, current = current),
+                )
+                oldIndex++
+            }
+            if (reused.size == entries.size) {
+                while (oldIndex < previous.size) {
+                    skipped++
+                    oldIndex++
+                }
+                if (skipped == 1) return reused
+            }
+        }
+        return entries.mapIndexed { itemIndex, entry ->
+            val song = library[entry.copyId.value]
+            QueueItemUi(
+                entryId = entry.entryId,
+                index = itemIndex,
+                copyId = entry.copyId.value,
+                clusterKey = song?.copy?.clusterId?.value ?: entry.copyId.value,
+                source = if (song?.copy?.source == SourceKind.Telegram) FavoriteSource.Telegram else FavoriteSource.Local,
+                title = song?.copy?.title.orEmpty(),
+                artist = song?.copy?.artists?.joinToString().orEmpty(),
+                current = itemIndex == index,
+                userQueued = entry.origin == QueueOrigin.UserQueue,
+                sourceKind = song?.copy?.source ?: SourceKind.MediaStore,
+                mediaStoreAlbumId = song?.mediaStoreAlbumId,
+                mediaStoreId = song?.mediaStoreId,
+                documentUri = song?.documentUri,
+                albumLibraryId = song?.albumLibraryId,
+                artistLibraryId = song?.artistLibraryId,
+                folder = song?.folder.orEmpty(),
+                codec = song?.copy?.codec ?: AudioCodec.Unknown,
+                bitrateBps = song?.copy?.bitrateBps,
+                sizeBytes = song?.copy?.sizeBytes,
+                location = song?.locatorSummary.orEmpty(),
+            )
+        }
     }
 }
 

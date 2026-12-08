@@ -12,12 +12,12 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import io.github.sirtypeofficial.nava.designsystem.NavaAnimationIntensity
 import io.github.sirtypeofficial.nava.designsystem.NavaCornerScale
+import io.github.sirtypeofficial.nava.designsystem.NavaDensity
+import io.github.sirtypeofficial.nava.designsystem.NavaDesignStyle
 import io.github.sirtypeofficial.nava.designsystem.NavaGlassIntensity
-import io.github.sirtypeofficial.nava.designsystem.ThemeAccentSwatches
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
-import io.github.sirtypeofficial.nava.designsystem.ThemePreset
-import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -32,9 +32,19 @@ interface SettingsRepository {
     val amoled: Flow<Boolean>
     suspend fun setAmoled(enabled: Boolean)
 
-    val themeSource: Flow<ThemeSource>
-    val themePresetId: Flow<String>
-    suspend fun setThemeSource(source: ThemeSource)
+    val designStyle: Flow<NavaDesignStyle>
+    suspend fun setDesignStyle(style: NavaDesignStyle)
+
+    /** Null keeps the style primary. */
+    val accentOverride: Flow<Int?>
+    suspend fun setAccentOverride(argb: Int?)
+
+    val density: Flow<NavaDensity>
+    suspend fun setDensity(density: NavaDensity)
+
+    /** One of 0, 0.6, 1, or 1.25. */
+    val animationIntensity: Flow<Float>
+    suspend fun setAnimationIntensity(intensity: Float)
 
     val artworkColors: Flow<Boolean>
     suspend fun setArtworkColors(enabled: Boolean)
@@ -50,7 +60,7 @@ interface SettingsRepository {
     val cornerScale: Flow<Float>
     suspend fun setCornerScale(scale: Float)
 
-    /** 0..1. Default 0.6. */
+    /** 0..1. Default 0, which is no glass. */
     val glassIntensity: Flow<Float>
     suspend fun setGlassIntensity(amount: Float)
 
@@ -66,6 +76,14 @@ interface SettingsRepository {
 
     val songSort: Flow<SongSort>
     suspend fun setSongSort(sort: SongSort)
+
+    /**
+     * Sort for one list. [key] `songs` is [songSort]. Any other key is absent until saved.
+     * Examples: `album:<id>`, `playlist:<id>`, `smart:recently_played`, `folder:<path>`.
+     */
+    fun listSort(key: String): Flow<SongSort?> = flowOf(null)
+
+    suspend fun setListSort(key: String, sort: SongSort) {}
 
     val folderSort: Flow<FolderSort>
     suspend fun setFolderSort(sort: FolderSort)
@@ -226,24 +244,40 @@ class DataStoreSettingsRepository(
         store.edit { prefs -> prefs[AMOLED] = enabled }
     }
 
-    override val themeSource: Flow<ThemeSource> = store.data.map { prefs -> prefs.toThemeSource() }
+    override val designStyle: Flow<NavaDesignStyle> = store.data.map { prefs -> prefs.designStyle() }
 
-    override val themePresetId: Flow<String> = store.data.map { prefs -> prefs[THEME_PRESET] ?: ThemePreset.Nava.id }
-
-    override suspend fun setThemeSource(source: ThemeSource) {
+    override suspend fun setDesignStyle(style: NavaDesignStyle) {
         store.edit { prefs ->
-            when (source) {
-                ThemeSource.Dynamic -> prefs[THEME_SOURCE] = SOURCE_DYNAMIC
-                is ThemeSource.Preset -> {
-                    prefs[THEME_SOURCE] = SOURCE_PRESET
-                    prefs[THEME_PRESET] = source.id
-                }
-                is ThemeSource.Accent -> {
-                    prefs[THEME_SOURCE] = SOURCE_ACCENT
-                    prefs[THEME_ACCENT] = source.argb
-                }
+            prefs[THEME_STYLE] = style.id
+            prefs[GLASS_INTENSITY] = style.defaultGlass
+        }
+    }
+
+    override val accentOverride: Flow<Int?> = store.data.map { prefs -> prefs.accentOverride() }
+
+    override suspend fun setAccentOverride(argb: Int?) {
+        store.edit { prefs ->
+            if (argb == null) {
+                prefs[ACCENT_ON] = false
+                prefs.remove(THEME_ACCENT)
+            } else {
+                prefs[ACCENT_ON] = true
+                prefs[THEME_ACCENT] = argb
             }
         }
+    }
+
+    override val density: Flow<NavaDensity> = store.data.map { prefs -> NavaDensity.fromId(prefs[DENSITY]) }
+
+    override suspend fun setDensity(density: NavaDensity) {
+        store.edit { prefs -> prefs[DENSITY] = density.id }
+    }
+
+    override val animationIntensity: Flow<Float> =
+        store.data.map { prefs -> animationIntensityOf(prefs[ANIMATION_INTENSITY]) }
+
+    override suspend fun setAnimationIntensity(intensity: Float) {
+        store.edit { prefs -> prefs[ANIMATION_INTENSITY] = NavaAnimationIntensity.nearest(intensity) }
     }
 
     // Absence means on, including an install that never stored the switch.
@@ -306,6 +340,26 @@ class DataStoreSettingsRepository(
         store.edit { prefs ->
             prefs[SONG_SORT] = sort.field.storageKey()
             prefs[SONG_SORT_DESC] = sort.descending
+        }
+    }
+
+    override fun listSort(key: String): Flow<SongSort?> = store.data.map { prefs ->
+        if (key == SONGS_LIST_KEY) {
+            SongSort(songSortFieldOf(prefs[SONG_SORT]), prefs[SONG_SORT_DESC] ?: false)
+        } else {
+            decodeListSorts(prefs[LIST_SORTS])[key]
+        }
+    }
+
+    override suspend fun setListSort(key: String, sort: SongSort) {
+        if (key == SONGS_LIST_KEY) {
+            setSongSort(sort)
+            return
+        }
+        store.edit { prefs ->
+            val saved = decodeListSorts(prefs[LIST_SORTS]).toMutableMap()
+            saved[key] = sort
+            prefs[LIST_SORTS] = encodeListSorts(saved)
         }
     }
 
@@ -496,19 +550,17 @@ class DataStoreSettingsRepository(
         }
     }
 
-    private companion object {
-        const val SOURCE_PRESET = "preset"
-        const val SOURCE_DYNAMIC = "dynamic"
-        const val SOURCE_ACCENT = "accent"
-    }
 }
 
 private val HIDE_DUPLICATES = booleanPreferencesKey("hide_duplicates")
 private val THEME_MODE = stringPreferencesKey("theme_mode")
 private val AMOLED = booleanPreferencesKey("amoled")
 private val THEME_SOURCE = stringPreferencesKey("theme_source")
-private val THEME_PRESET = stringPreferencesKey("theme_preset")
+private val THEME_STYLE = stringPreferencesKey("theme_style")
 private val THEME_ACCENT = intPreferencesKey("theme_accent")
+private val ACCENT_ON = booleanPreferencesKey("accent_override")
+private val DENSITY = stringPreferencesKey("density")
+private val ANIMATION_INTENSITY = floatPreferencesKey("animation_intensity")
 private val ARTWORK_COLORS = booleanPreferencesKey("artwork_colors")
 private val ARTWORK_BLUR = floatPreferencesKey("artwork_blur")
 private val REDUCE_MOTION = stringPreferencesKey("reduce_motion")
@@ -538,6 +590,62 @@ private val NEXT_UP = stringPreferencesKey("next_up_rule")
 private val AUTOPLAY = booleanPreferencesKey("autoplay")
 private val SONG_SORT = stringPreferencesKey("song_sort")
 private val SONG_SORT_DESC = booleanPreferencesKey("song_sort_desc")
+private val LIST_SORTS = stringPreferencesKey("list_sorts")
+
+/** Same string as [io.github.sirtypeofficial.nava.library.ListSortKeys.SONGS]. Settings does not depend on library. */
+private const val SONGS_LIST_KEY = "songs"
+
+internal fun encodeListSorts(sorts: Map<String, SongSort>): String = buildString {
+    for ((key, sort) in sorts.entries.sortedBy { it.key }) {
+        val token = sort.token()
+        append(key.length).append(':').append(key)
+        append(token.length).append(':').append(token)
+        append(';')
+    }
+}
+
+internal fun decodeListSorts(raw: String?): Map<String, SongSort> {
+    if (raw.isNullOrEmpty()) return emptyMap()
+    val out = linkedMapOf<String, SongSort>()
+    var index = 0
+    while (index < raw.length) {
+        val key = readListSortField(raw, index) ?: return out
+        index = key.second
+        val token = readListSortField(raw, index) ?: return out
+        index = token.second
+        if (index < raw.length && raw[index] == ';') index++
+        val sort = songSortOfToken(token.first) ?: continue
+        out[key.first] = sort
+    }
+    return out
+}
+
+private fun readListSortField(raw: String, start: Int): Pair<String, Int>? {
+    val colon = raw.indexOf(':', start)
+    if (colon < 0) return null
+    val length = raw.substring(start, colon).toIntOrNull() ?: return null
+    if (length < 0) return null
+    val from = colon + 1
+    val to = from + length
+    if (to > raw.length) return null
+    return raw.substring(from, to) to to
+}
+
+private fun songSortOfToken(token: String): SongSort? {
+    val split = token.lastIndexOf(':')
+    if (split <= 0) return null
+    val fieldKey = token.substring(0, split)
+    val direction = token.substring(split + 1)
+    if (direction != "asc" && direction != "desc") return null
+    val known = when (fieldKey) {
+        "title", "artist", "album", "date_added", "play_count",
+        "duration", "last_played", "file_name", "folder",
+        -> true
+        else -> false
+    }
+    if (!known) return null
+    return SongSort(songSortFieldOf(fieldKey), direction == "desc")
+}
 private val FOLDER_SORT = stringPreferencesKey("folder_sort")
 private val TELEGRAM_CHATS = stringSetPreferencesKey("telegram_music_chats")
 private val TELEGRAM_CURSORS = stringPreferencesKey("telegram_sync_cursors")
@@ -647,11 +755,17 @@ private fun Preferences.toLibraryScan(): LibraryScanFilter = LibraryScanFilter(
     excludeFolders = this[EXCLUDE_FOLDERS].orEmpty(),
 )
 
-private fun Preferences.toThemeSource(): ThemeSource {
-    val preset = this[THEME_PRESET] ?: ThemePreset.Nava.id
-    return when (this[THEME_SOURCE]) {
-        "dynamic" -> ThemeSource.Dynamic
-        "accent" -> ThemeSource.Accent(this[THEME_ACCENT] ?: ThemeAccentSwatches.first())
-        else -> ThemeSource.Preset(preset)
-    }
+private fun animationIntensityOf(value: Float?): Float = NavaAnimationIntensity.nearest(value ?: NavaAnimationIntensity.DEFAULT)
+
+private fun Preferences.designStyle(): NavaDesignStyle {
+    val stored = this[THEME_STYLE]
+    if (stored != null) return NavaDesignStyle.fromId(stored)
+    return if (this[THEME_SOURCE] == "dynamic") NavaDesignStyle.Material3 else NavaDesignStyle.ImmersiveAudio
+}
+
+private fun Preferences.accentOverride(): Int? {
+    if (this[ACCENT_ON] == false) return null
+    if (this[ACCENT_ON] == true) return this[THEME_ACCENT]
+    if (this[THEME_STYLE] == null && this[THEME_SOURCE] == "accent") return this[THEME_ACCENT]
+    return null
 }

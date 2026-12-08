@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
+import io.github.sirtypeofficial.nava.ui.components.navaItemPlacement
 import io.github.sirtypeofficial.nava.ui.format.isolate
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -54,6 +55,7 @@ fun SongActionsHost(
             LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
                 items(state.playlists, key = { it.id.value }, contentType = { "playlist" }) { playlist ->
                     TrackRow(
+                        modifier = navaItemPlacement(),
                         title = isolate(playlist.name),
                         artist = "",
                         durationMs = null,

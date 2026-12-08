@@ -89,6 +89,13 @@ interface PlayerController {
     fun addToQueue(copyId: CopyId)
     fun move(from: Int, to: Int)
     fun removeAt(index: Int)
+
+    /**
+     * Drops every queued copy of [copyId], one item at a time.
+     * When [copyId] is not queued this returns false and does not replace the playlist.
+     */
+    fun dropQueued(copyId: CopyId): Boolean = false
+
     fun setShuffle(enabled: Boolean)
     fun cycleRepeat()
     fun setAutoplay(enabled: Boolean)

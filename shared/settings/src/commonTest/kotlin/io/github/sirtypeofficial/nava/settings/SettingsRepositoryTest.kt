@@ -7,10 +7,12 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import io.github.sirtypeofficial.nava.designsystem.NavaAnimationIntensity
+import io.github.sirtypeofficial.nava.designsystem.NavaDensity
+import io.github.sirtypeofficial.nava.designsystem.NavaDesignStyle
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
-import io.github.sirtypeofficial.nava.designsystem.ThemePreset
-import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -82,28 +84,32 @@ class SettingsRepositoryTest {
         assertEquals(ThemeMode.System, repository.themeMode.first())
         repository.setThemeMode(ThemeMode.Dark)
         assertEquals(false, repository.amoled.first())
-        assertEquals(ThemeSource.Preset(ThemePreset.Nava.id), repository.themeSource.first())
-        assertEquals(ThemePreset.Nava.id, repository.themePresetId.first())
+        assertEquals(NavaDesignStyle.ImmersiveAudio, repository.designStyle.first())
+        assertEquals(null, repository.accentOverride.first())
+        assertEquals(NavaDensity.Comfortable, repository.density.first())
+        assertEquals(NavaAnimationIntensity.DEFAULT, repository.animationIntensity.first())
         assertEquals(true, repository.artworkColors.first())
 
         repository.setThemeMode(ThemeMode.Dark)
         repository.setAmoled(true)
-        repository.setThemeSource(ThemeSource.Preset(ThemePreset.Ocean.id))
+        repository.setDesignStyle(NavaDesignStyle.Fluent2)
+        repository.setDensity(NavaDensity.Spacious)
+        repository.setAnimationIntensity(NavaAnimationIntensity.EXPRESSIVE)
         repository.setArtworkColors(true)
         assertEquals(ThemeMode.Dark, repository.themeMode.first())
         assertEquals(true, repository.amoled.first())
-        assertEquals(ThemeSource.Preset(ThemePreset.Ocean.id), repository.themeSource.first())
-        assertEquals(ThemePreset.Ocean.id, repository.themePresetId.first())
+        assertEquals(NavaDesignStyle.Fluent2, repository.designStyle.first())
+        assertEquals(NavaDesignStyle.Fluent2.defaultGlass, repository.glassIntensity.first())
+        assertEquals(NavaDensity.Spacious, repository.density.first())
+        assertEquals(NavaAnimationIntensity.EXPRESSIVE, repository.animationIntensity.first())
         assertEquals(true, repository.artworkColors.first())
 
-        repository.setThemeSource(ThemeSource.Dynamic)
-        assertEquals(ThemeSource.Dynamic, repository.themeSource.first())
-        assertEquals(ThemePreset.Ocean.id, repository.themePresetId.first())
-
         val accent = 0xFF6750A4.toInt()
-        repository.setThemeSource(ThemeSource.Accent(accent))
-        assertEquals(ThemeSource.Accent(accent), repository.themeSource.first())
-        assertEquals(ThemePreset.Ocean.id, repository.themePresetId.first())
+        repository.setAccentOverride(accent)
+        assertEquals(accent, repository.accentOverride.first())
+        assertEquals(NavaDesignStyle.Fluent2, repository.designStyle.first())
+        repository.setAccentOverride(null)
+        assertEquals(null, repository.accentOverride.first())
 
         repository.setThemeMode(ThemeMode.Light)
         repository.setAmoled(false)
@@ -117,7 +123,7 @@ class SettingsRepositoryTest {
     fun themeCornerGlassAndAmoledRoundTrip() = runTest {
         val repository = DataStoreSettingsRepository(InMemoryPreferencesStore())
         assertEquals(1f, repository.cornerScale.first())
-        assertEquals(0.6f, repository.glassIntensity.first())
+        assertEquals(0f, repository.glassIntensity.first())
         repository.setCornerScale(1.5f)
         repository.setGlassIntensity(0f)
         repository.setThemeMode(ThemeMode.Amoled)
@@ -138,6 +144,23 @@ class SettingsRepositoryTest {
             }
         }
         assertEquals(ThemeMode.Amoled, DataStoreSettingsRepository(stored).themeMode.first())
+
+        val legacy = InMemoryPreferencesStore()
+        legacy.updateData { prefs ->
+            prefs.toMutablePreferences().apply {
+                this[stringPreferencesKey("theme_source")] = "dynamic"
+            }
+        }
+        assertEquals(NavaDesignStyle.Material3, DataStoreSettingsRepository(legacy).designStyle.first())
+        val legacyAccent = InMemoryPreferencesStore()
+        legacyAccent.updateData { prefs ->
+            prefs.toMutablePreferences().apply {
+                this[stringPreferencesKey("theme_source")] = "accent"
+                this[intPreferencesKey("theme_accent")] = 0xFF20C978.toInt()
+            }
+        }
+        assertEquals(0xFF20C978.toInt(), DataStoreSettingsRepository(legacyAccent).accentOverride.first())
+        assertEquals(NavaDesignStyle.ImmersiveAudio, DataStoreSettingsRepository(legacyAccent).designStyle.first())
     }
 
     @Test
@@ -195,6 +218,35 @@ class SettingsRepositoryTest {
         assertEquals(SongSort(SongSortField.PlayCount, descending = true), repository.songSort.first())
         repository.setSongSort(SongSort(SongSortField.LastPlayed, descending = false))
         assertEquals(SongSort(SongSortField.LastPlayed, descending = false), repository.songSort.first())
+    }
+
+    @Test
+    fun listSortIsStoredPerKeyAndSongsShareTheSongSort() = runTest {
+        val repository = DataStoreSettingsRepository(InMemoryPreferencesStore())
+        assertEquals(SongSort(), repository.listSort("songs").first())
+        assertEquals(null, repository.listSort("album:1").first())
+        assertEquals(null, repository.listSort("smart:recently_played").first())
+        repository.setListSort("album:1", SongSort(SongSortField.Artist, descending = true))
+        repository.setListSort("playlist:9", SongSort(SongSortField.Duration, descending = false))
+        repository.setListSort("smart:recently_played", SongSort(SongSortField.PlayCount, descending = true))
+        repository.setListSort("folder:Music/Rock", SongSort(SongSortField.FileName, descending = false))
+        repository.setListSort("album:a=b", SongSort(SongSortField.Folder, descending = true))
+        assertEquals(SongSort(SongSortField.Artist, descending = true), repository.listSort("album:1").first())
+        assertEquals(SongSort(SongSortField.Duration, descending = false), repository.listSort("playlist:9").first())
+        assertEquals(
+            SongSort(SongSortField.PlayCount, descending = true),
+            repository.listSort("smart:recently_played").first(),
+        )
+        assertEquals(SongSort(SongSortField.FileName, descending = false), repository.listSort("folder:Music/Rock").first())
+        assertEquals(SongSort(SongSortField.Folder, descending = true), repository.listSort("album:a=b").first())
+        assertEquals(SongSort(), repository.songSort.first())
+        repository.setListSort("songs", SongSort(SongSortField.Album, descending = true))
+        assertEquals(SongSort(SongSortField.Album, descending = true), repository.songSort.first())
+        assertEquals(SongSort(SongSortField.Album, descending = true), repository.listSort("songs").first())
+        assertEquals(SongSort(SongSortField.Artist, descending = true), repository.listSort("album:1").first())
+        repository.setSongSort(SongSort(SongSortField.Title, descending = false))
+        assertEquals(SongSort(), repository.listSort("songs").first())
+        assertEquals(SongSort(SongSortField.Duration, descending = false), repository.listSort("playlist:9").first())
     }
 
     @Test

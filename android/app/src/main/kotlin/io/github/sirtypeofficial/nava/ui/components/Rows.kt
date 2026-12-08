@@ -5,6 +5,7 @@
 
 package io.github.sirtypeofficial.nava.ui.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -19,10 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.collectAsState
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +30,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -42,16 +43,20 @@ import io.github.sirtypeofficial.nava.settings.accessibilitySwipeActions
 import io.github.sirtypeofficial.nava.settings.rowSwipeActive
 import io.github.sirtypeofficial.nava.settings.songSwipeGesturesEnabled
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImagePainter
-import coil3.compose.SubcomposeAsyncImage
-import coil3.compose.SubcomposeAsyncImageContent
+import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import io.github.sirtypeofficial.nava.R
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaShapes
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaTokens
 import io.github.sirtypeofficial.nava.designsystem.NavaRadius
 import io.github.sirtypeofficial.nava.local.shizukuPlaybackBlocked
 import io.github.sirtypeofficial.nava.model.SourceKind
@@ -68,13 +73,14 @@ fun ArtworkPlaceholder(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(corner))
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .background(LocalNavaTokens.current.colors.elevated),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = Icons.Filled.MusicNote,
+        NavaMark(
+            modifier = Modifier
+                .fillMaxSize(0.72f)
+                .graphicsLayer { alpha = 0.4f },
             contentDescription = contentDescription,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -93,6 +99,16 @@ fun trackSourceLabel(kind: SourceKind, documentUri: String? = null): String? {
     }
 }
 
+internal const val ROW_ARTWORK_TAG = "row_artwork"
+internal const val ROW_ARTWORK_PLACEHOLDER_TAG = "row_artwork_placeholder"
+
+/** Width of the window, used for a full-bleed cover. Zero becomes the row default. */
+@Composable
+internal fun screenArtworkTarget(): Dp {
+    val width = LocalWindowInfo.current.containerSize.width
+    return with(LocalDensity.current) { width.toDp() }
+}
+
 @Composable
 fun AlbumArt(
     albumId: Long?,
@@ -100,34 +116,45 @@ fun AlbumArt(
     contentDescription: String? = null,
     corner: Dp = NavaRadius.medium,
     mediaStoreId: Long? = null,
+    clip: Boolean = true,
+    target: Dp = NavaSpacing.touch,
 ) {
-    val album = albumId?.takeIf { it != 0L }
-    val media = mediaStoreId?.takeIf { it != 0L }
-    if (album == null && media == null) {
-        ArtworkPlaceholder(modifier, contentDescription, corner)
+    val edgePx = artworkDecodeEdge(with(LocalDensity.current) { target.roundToPx() })
+    val request = rowArtworkRequest(albumId, mediaStoreId, edgePx)
+    if (request == null) {
+        ArtworkPlaceholder(
+            modifier.testTag(ROW_ARTWORK_PLACEHOLDER_TAG),
+            contentDescription,
+            corner,
+        )
         return
     }
     val context = LocalContext.current
-    val model = remember(album, media) {
+    val model = remember(request) {
         ImageRequest.Builder(context)
-            .data(SongArtwork(media, album))
-            .size(ARTWORK_THUMB_PX)
-            .memoryCacheKey(songArtworkCacheKey(media, album))
+            .data(request)
+            .size(request.edgePx)
+            .memoryCacheKey(songArtworkCacheKey(request.mediaStoreId, request.albumId, request.edgePx))
             .crossfade(false)
             .build()
     }
-    SubcomposeAsyncImage(
-        model = model,
-        contentDescription = contentDescription,
-        modifier = modifier.clip(RoundedCornerShape(corner)),
-        contentScale = ContentScale.Crop,
-    ) {
-        val state = painter.state.collectAsState().value
-        if (state is AsyncImagePainter.State.Success) {
-            SubcomposeAsyncImageContent()
-        } else {
-            ArtworkPlaceholder(Modifier.fillMaxSize(), contentDescription, corner)
-        }
+    val painter = rememberAsyncImagePainter(model = model)
+    val state = painter.state.collectAsState().value
+    val shape = if (clip) RoundedCornerShape(corner) else RectangleShape
+    val framed = modifier.clip(shape).testTag(ROW_ARTWORK_TAG)
+    when (state) {
+        is AsyncImagePainter.State.Success -> Image(
+            painter = painter,
+            contentDescription = contentDescription,
+            modifier = framed,
+            contentScale = ContentScale.Crop,
+        )
+        is AsyncImagePainter.State.Error -> ArtworkPlaceholder(
+            framed,
+            contentDescription,
+            corner,
+        )
+        else -> Box(framed.background(LocalNavaTokens.current.colors.elevated))
     }
 }
 
@@ -147,25 +174,24 @@ fun TrackRow(
     onLongClick: (() -> Unit)? = null,
     swipe: SongSwipeTarget? = null,
 ) {
-    val controller = LocalSongSwipe.current
-    val gestures = swipe != null && controller != null &&
-        songSwipeGesturesEnabled(swipe.reorderMode, swipe.inQueue) &&
-        rowSwipeActive(controller.settings)
-    val swipeActions = if (gestures && swipe != null && controller != null) {
-        accessibilitySwipeActions(controller.settings).map { action ->
+    val activeSwipe = swipe
+    val activeController = LocalSongSwipe.current
+    val marked = modifier.nowPlayingHighlight(selected)
+    if (
+        activeSwipe != null &&
+        activeController != null &&
+        songSwipeGesturesEnabled(activeSwipe.reorderMode, activeSwipe.inQueue) &&
+        rowSwipeActive(activeController.settings)
+    ) {
+        val swipeActions = accessibilitySwipeActions(activeController.settings).map { action ->
             CustomAccessibilityAction(swipeActionLabel(action)) {
-                controller.perform(swipe, action)
+                activeController.perform(activeSwipe, action)
                 true
             }
         }
-    } else {
-        emptyList()
-    }
-    val marked = modifier.nowPlayingHighlight(selected)
-    if (gestures && swipe != null && controller != null) {
         SongSwipeBox(
-            settings = controller.settings,
-            onAction = { controller.perform(swipe, it) },
+            settings = activeController.settings,
+            onAction = { activeController.perform(activeSwipe, it) },
             modifier = marked,
         ) {
             TrackRowContent(
@@ -217,6 +243,7 @@ private fun TrackRowContent(
     extraActions: List<CustomAccessibilityAction> = emptyList(),
     selected: Boolean = false,
 ) {
+    val interaction = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -226,6 +253,7 @@ private fun TrackRowContent(
         Row(
             modifier = Modifier
                 .weight(1f)
+                .navaPress(interaction)
                 .semantics(mergeDescendants = true) {
                     // Compose maps SemanticsProperties.Selected to AccessibilityNodeInfo.isSelected
                     // only when the role is Tab. Button maps it to checked, so UiAutomator stays false.
@@ -235,9 +263,10 @@ private fun TrackRowContent(
                 }
                 .then(
                     if (onLongClick == null) {
-                        Modifier.clickable(onClick = onClick)
+                        Modifier.clickable(interactionSource = interaction, onClick = onClick)
                     } else {
                         Modifier.combinedClickable(
+                            interactionSource = interaction,
                             onClick = onClick,
                             onLongClick = onLongClick,
                         )
@@ -254,7 +283,12 @@ private fun TrackRowContent(
                 style = MaterialTheme.typography.titleMedium,
             )
         }
-        AlbumArt(albumId, Modifier.size(NavaSpacing.touch), mediaStoreId = mediaStoreId)
+        AlbumArt(
+            albumId,
+            Modifier.size(NavaSpacing.touch),
+            corner = LocalNavaShapes.current.small,
+            mediaStoreId = mediaStoreId,
+        )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = isolate(title),

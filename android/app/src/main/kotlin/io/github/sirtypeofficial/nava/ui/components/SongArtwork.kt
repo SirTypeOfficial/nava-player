@@ -24,17 +24,39 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-internal const val ARTWORK_THUMB_PX = 192
+/** Row covers stay near this edge when the caller has not measured a size yet. */
+internal const val ARTWORK_ROW_PX = 192
+
+/** Full player and wide headers stop here so one cover cannot decode a multi-megapixel bitmap. */
+internal const val ARTWORK_MAX_PX = 512
 internal const val MAX_DECODE_PIXELS: Long = 4_000_000L
 internal const val MAX_EMBEDDED_ART_BYTES: Int = 16 * 1024 * 1024
 
 data class SongArtwork(
     val mediaStoreId: Long?,
     val albumId: Long?,
+    val edgePx: Int,
 )
 
-internal fun songArtworkCacheKey(mediaStoreId: Long?, albumId: Long?): String =
-    "nava-art:${mediaStoreId ?: 0}:${albumId ?: 0}:$ARTWORK_THUMB_PX"
+/**
+ * Pixel edge for one cover. Zero or negative means the row default.
+ * Larger targets, including the full player, never exceed [ARTWORK_MAX_PX].
+ */
+internal fun artworkDecodeEdge(targetPx: Int): Int = when {
+    targetPx <= 0 -> ARTWORK_ROW_PX
+    else -> targetPx.coerceAtMost(ARTWORK_MAX_PX)
+}
+
+/** Artwork to decode for a row or header. Null when the song or album has no cover id. */
+internal fun rowArtworkRequest(albumId: Long?, mediaStoreId: Long?, edgePx: Int = ARTWORK_ROW_PX): SongArtwork? {
+    val media = mediaStoreId?.takeIf { it != 0L }
+    val album = albumId?.takeIf { it != 0L }
+    if (media == null && album == null) return null
+    return SongArtwork(mediaStoreId = media, albumId = album, edgePx = artworkDecodeEdge(edgePx))
+}
+
+internal fun songArtworkCacheKey(mediaStoreId: Long?, albumId: Long?, edgePx: Int): String =
+    "nava-art:${mediaStoreId ?: 0}:${albumId ?: 0}:${artworkDecodeEdge(edgePx)}"
 
 internal class SongArtworkFetcher(
     private val data: SongArtwork,
@@ -52,24 +74,25 @@ internal class SongArtworkFetcher(
     internal fun load(): Bitmap? {
         val mediaId = data.mediaStoreId?.takeIf { it != 0L }
         val albumId = data.albumId?.takeIf { it != 0L }
+        val edge = artworkDecodeEdge(data.edgePx)
         if (mediaId != null) {
-            embedded(mediaId)?.let { return it }
+            embedded(mediaId, edge)?.let { return it }
             if (Build.VERSION.SDK_INT >= 29) {
-                thumbnail(mediaId)?.let { return it }
+                thumbnail(mediaId, edge)?.let { return it }
             }
         }
         if (albumId != null) {
-            albumArt(albumId)?.let { return it }
+            albumArt(albumId, edge)?.let { return it }
         }
         return null
     }
 
-    private fun embedded(mediaId: Long): Bitmap? {
+    private fun embedded(mediaId: Long, edge: Int): Bitmap? {
         val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mediaId)
         val retriever = MediaMetadataRetriever()
         return try {
             retriever.setDataSource(context, uri)
-            retriever.embeddedPicture?.let { decodeSampled(it, ARTWORK_THUMB_PX) }
+            retriever.embeddedPicture?.let { decodeSampled(it, edge) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: OutOfMemoryError) {
@@ -83,11 +106,11 @@ internal class SongArtworkFetcher(
         }
     }
 
-    private fun thumbnail(mediaId: Long): Bitmap? {
+    private fun thumbnail(mediaId: Long, edge: Int): Bitmap? {
         if (Build.VERSION.SDK_INT < 29) return null
         val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mediaId)
         return try {
-            val bitmap = context.contentResolver.loadThumbnail(uri, Size(ARTWORK_THUMB_PX, ARTWORK_THUMB_PX), null)
+            val bitmap = context.contentResolver.loadThumbnail(uri, Size(edge, edge), null)
             if (bitmap.config == Bitmap.Config.HARDWARE) bitmap.copy(Bitmap.Config.ARGB_8888, false) else bitmap
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -96,12 +119,12 @@ internal class SongArtworkFetcher(
         }
     }
 
-    private fun albumArt(albumId: Long): Bitmap? {
+    private fun albumArt(albumId: Long, edge: Int): Bitmap? {
         val uri = ContentUris.withAppendedId(Uri.parse("content://media/external/audio/albumart"), albumId)
         return try {
             context.contentResolver.openInputStream(uri)?.use { input ->
                 val bytes = input.readBytes()
-                if (bytes.isEmpty()) null else decodeSampled(bytes, ARTWORK_THUMB_PX)
+                if (bytes.isEmpty()) null else decodeSampled(bytes, edge)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled

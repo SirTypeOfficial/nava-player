@@ -1,0 +1,17 @@
+---
+description: Nava 0.9.0 design system. Auto-attaches for android/app/**/ui/** and shared/ui/**. Full spec in docs/design/DESIGN_SYSTEM.md.
+globs: ["android/app/**/ui/**", "shared/ui/**"]
+alwaysApply: false
+---
+# Nava 0.9.0 design system
+
+Standing rules: `AGENTS.md`, section "0.9.0 design system". Spec: `docs/design/DESIGN_SYSTEM.md`. `docs/ui/design-system.md` describes the shipped 0.8 theme until a 0.9.0 task migrates that code.
+
+- Tokens only. No hardcoded dp, sp, color, shape, or duration in a screen. Read `MaterialTheme` and `LocalNavaSpacing`, `LocalNavaShapes`, `LocalNavaGlass`, `LocalNavaMotion`. A new style is a token delta in `:shared:ui:designsystem`, not a one-off value at the call site.
+- Motion comes from `NavaMotion`. Scale durations by the user's animation intensity. When system "remove animations" is on (animator scale 0) or reduce-motion is set, durations are 0 and the UI shows the final state. Animate on `graphicsLayer` (transform, opacity). Do not animate list width, height, or padding. Stable `Lazy` keys. Scroll-linked UI uses `derivedStateOf`.
+- Touch targets are at least 48dp. Gap between targets is at least 8dp. Text contrast is at least 4.5:1 (3:1 for large text). `onPrimary` on `#20C978` is `#101114` (white on that green fails). `secondary` `#8B5CF6` is not a small label color. Icon buttons have content descriptions. Decorative art is hidden from TalkBack. `fontScale` stays on; the shell must work at 1.3.
+- RTL and Persian are first-class. Use start/end, never left/right, except where the spec names a physical axis. Persian strings use ZWNJ. The alphabet scroller shows only letters present in that list, including Persian letters. Strings land in `values` and `values-fa` together.
+- Display song text through `isolate()` and `DisplayMetadataNormalizer`. Never show the unknown-credit sentinel. An empty artist is an empty subtitle.
+- Glass blurs only chrome (navigation bar, mini player, sheets, dialogs), and only on API 31+. Below that, use the opaque scrim. Do not blur list rows.
+- Do not use the GramMusic name, logo, or brand. The launcher mark is the three-bar pulse in the design-system doc.
+- Telegram sign-in stays commented out. Do not touch `feat/m4-telegram`.

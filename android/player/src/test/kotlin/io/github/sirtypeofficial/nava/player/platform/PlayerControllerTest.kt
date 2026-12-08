@@ -284,11 +284,48 @@ class PlayerControllerTest {
         assertEquals(50, fake.items.size)
         assertTrue("metadata reads per skip should be tiny, was $metaCalls", metaCalls <= 3)
     }
+
+    @Test
+    fun hidingOneSongInALargeQueueDoesNotReplaceThePlaylist() {
+        val fake = FakePlayerClient()
+        var metaCalls = 0
+        val controller = AndroidPlayerController(
+            DefaultQueueManager(),
+            fake,
+            uriOf = { copyId -> "content://nava/${copyId.value}" },
+            metaOf = {
+                metaCalls++
+                null
+            },
+        )
+        val ids = ArrayList<CopyId>(5_000)
+        for (index in 1..5_000) ids.add(CopyId("ms:$index"))
+        controller.play(PlayRequest(ids, 0, "Songs", false))
+        val replacements = fake.replacements
+        val metas = metaCalls
+        assertEquals(1, replacements)
+        assertEquals(5_000, controller.state.value.queue.size)
+
+        assertEquals(false, controller.dropQueued(CopyId("not-in-the-library")))
+        assertEquals(replacements, fake.replacements)
+        assertEquals(0, fake.removedIndexes.size)
+        assertEquals(metas, metaCalls)
+        assertEquals(5_000, controller.state.value.queue.size)
+
+        assertEquals(true, controller.dropQueued(CopyId("ms:2500")))
+        assertEquals(replacements, fake.replacements)
+        assertEquals(listOf(2499), fake.removedIndexes)
+        assertEquals(4_999, controller.state.value.queue.size)
+        assertTrue(metaCalls - metas <= 1)
+        assertEquals(false, controller.state.value.queue.any { it.copyId.value == "ms:2500" })
+    }
 }
 
 private class FakePlayerClient : PlayerClient {
     val items = mutableListOf<ClientItem>()
     val inserts = mutableListOf<Pair<Int, ClientItem>>()
+    val removedIndexes = mutableListOf<Int>()
+    var replacements = 0
     var mediaId: String? = null
     var uri: String? = null
     override var isPlaying: Boolean = false
@@ -314,6 +351,7 @@ private class FakePlayerClient : PlayerClient {
         playWhenReady: Boolean,
         startPositionMs: Long,
     ) {
+        replacements++
         this.items.clear()
         this.items += items
         nextItem = null
@@ -329,6 +367,11 @@ private class FakePlayerClient : PlayerClient {
         val at = index.coerceIn(0, items.size)
         items.add(at, item)
         inserts += at to item
+    }
+
+    override fun removeMediaItem(index: Int) {
+        removedIndexes += index
+        if (index in items.indices) items.removeAt(index)
     }
 
     override fun seekToItem(index: Int, playWhenReady: Boolean) {

@@ -3,6 +3,7 @@ agp = "9.4.1"
 kotlin = "2.4.21"
 compose = "1.12.2"
 activityCompose = "1.13.0"
+coreSplashscreen = "1.0.1"
 junit = "4.13.2"
 compileSdk = "37"
 minSdk = "26"
@@ -44,6 +45,7 @@ compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", v
 compose-material = { module = "org.jetbrains.compose.material:material", version.ref = "compose" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
+androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "coreSplashscreen" }
 junit = { module = "junit:junit", version.ref = "junit" }
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }

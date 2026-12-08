@@ -9,14 +9,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlaylistAdd
@@ -47,12 +46,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.sirtypeofficial.nava.R
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
+import io.github.sirtypeofficial.nava.library.ListSortKeys
 import io.github.sirtypeofficial.nava.library.UserPlaylist
 import io.github.sirtypeofficial.nava.model.NavaDispatchers
+import io.github.sirtypeofficial.nava.settings.SettingsRepository
+import io.github.sirtypeofficial.nava.ui.components.ListPage
 import io.github.sirtypeofficial.nava.ui.components.StatusMessage
 import io.github.sirtypeofficial.nava.ui.components.TrackRow
+import io.github.sirtypeofficial.nava.ui.components.navaItemPlacement
 import io.github.sirtypeofficial.nava.ui.format.isolate
-import io.github.sirtypeofficial.nava.ui.shell.ApplyShellScroll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -63,6 +65,9 @@ fun PlaylistsPane(
     onOpenUser: (String) -> Unit,
     onOpenSmart: (SmartList) -> Unit,
     report: (String) -> Unit,
+    onBack: () -> Unit,
+    notice: @Composable () -> Unit = {},
+    actions: @Composable RowScope.() -> Unit = {},
 ) {
     val context = LocalContext.current
     val koin = remember { GlobalContext.get() }
@@ -71,6 +76,7 @@ fun PlaylistsPane(
             playlists = koin.get(),
             queries = RoomSmartPlaylistSource(koin.get()),
             ioDispatcher = koin.get<NavaDispatchers>().io,
+            playlistSort = koin.get<SettingsRepository>().listSort(ListSortKeys.PLAYLISTS),
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -124,6 +130,9 @@ fun PlaylistsPane(
     }
     PlaylistListBody(
         state = state,
+        onBack = onBack,
+        notice = notice,
+        actions = actions,
         onOpenUser = onOpenUser,
         onOpenSmart = onOpenSmart,
         onCreate = {
@@ -178,6 +187,9 @@ private sealed interface Naming {
 @Composable
 private fun PlaylistListBody(
     state: PlaylistListUiState,
+    onBack: () -> Unit,
+    notice: @Composable () -> Unit,
+    actions: @Composable RowScope.() -> Unit,
     onOpenUser: (String) -> Unit,
     onOpenSmart: (SmartList) -> Unit,
     onCreate: () -> Unit,
@@ -186,9 +198,34 @@ private fun PlaylistListBody(
     onDelete: (UserPlaylist) -> Unit,
     onExport: (UserPlaylist) -> Unit,
 ) {
-    val listState = rememberLazyListState()
-    ApplyShellScroll(listState)
-    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+    val builtin = stringResource(R.string.playlist_section_builtin)
+    val yours = stringResource(R.string.playlist_section_yours)
+    val smartNames = listOf(
+        smartTitle(SmartList.Favorites),
+        smartTitle(SmartList.RecentlyPlayed),
+        smartTitle(SmartList.MostPlayed),
+        smartTitle(SmartList.RecentlyPicked),
+        smartTitle(SmartList.RecentlyAdded),
+        smartTitle(SmartList.NeverPlayed),
+    )
+    val labels = buildList {
+        add("")
+        add(builtin)
+        addAll(smartNames)
+        add(yours)
+        when {
+            !state.ready -> add("")
+            state.playlists.isEmpty() -> add("")
+            else -> state.playlists.forEach { add(it.name) }
+        }
+    }
+    ListPage(
+        title = stringResource(R.string.library_tab_playlists),
+        onBack = onBack,
+        labels = labels,
+        belowBar = notice,
+        actions = actions,
+    ) {
         item(key = "actions", contentType = "actions") {
             Row(
                 modifier = Modifier
@@ -214,6 +251,7 @@ private fun PlaylistListBody(
         items(SmartList.entries, key = { it.route }, contentType = { "smart" }) { list ->
             val count = state.counts[list] ?: 0
             TrackRow(
+                modifier = navaItemPlacement(),
                 title = smartTitle(list),
                 artist = pluralStringResource(R.plurals.song_count, count, count),
                 durationMs = null,
@@ -243,6 +281,7 @@ private fun PlaylistListBody(
         }
         items(state.playlists, key = { it.id.value }, contentType = { "playlist" }) { playlist ->
             TrackRow(
+                modifier = navaItemPlacement(),
                 title = isolate(playlist.name),
                 artist = pluralStringResource(R.plurals.song_count, playlist.entryCount, playlist.entryCount),
                 durationMs = null,

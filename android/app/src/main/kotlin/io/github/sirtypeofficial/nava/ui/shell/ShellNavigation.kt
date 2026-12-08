@@ -77,3 +77,14 @@ fun NavHostController.selectShellDestination(route: String): ShellSelect {
     val popped = popBackStack(route, inclusive = false)
     return if (popped) ShellSelect.PoppedToRoot else ShellSelect.AtRoot
 }
+
+/**
+ * A navigation entry for [SHELL_SEARCH_ROUTE] is not a screen.
+ * Leave it and show Home, which is the screen the overlay covers.
+ */
+@SuppressLint("RestrictedApi")
+fun NavHostController.consumeSearchEntry() {
+    if (!shellSearchSelected(currentDestination?.route)) return
+    selectShellDestination(ShellTab.Home.route)
+    if (shellSearchSelected(currentDestination?.route)) popBackStack()
+}

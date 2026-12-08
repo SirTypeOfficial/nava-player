@@ -21,7 +21,7 @@ Feature specs for work that is not finished live in `docs/features/`. There is n
 | 0.8.0 | Octave-style redesign, folders & themes | Done |
 | 0.8.1 | Library scan, Telegram files, Home and polish | Done |
 | 0.8.5 | Folders, playback sync, Next up, debug log | Done |
-| 0.9.0 | Hardening / RC | Next |
+| 0.9.0 | Design system and hardening | Done |
 | 1.0.0 | Sellable | Later |
 
 ## 0.1.0 — Foundation — Done
@@ -179,13 +179,23 @@ Prepared 2026-11-26 (versionCode 14). The operator signs and publishes.
 - Library has Recently picked. Swipe up on the full player opens the queue. Auto-advance updates Now Playing, the mini player, and Continue listening. Recently played and Most played record plays and refresh while open. Next up follows the chosen mode. Settings has a compact debug log.
 - Telegram features need the arm64-v8a or universal build. `libtdjni` ships only for arm64-v8a. Other ABI packages still play local music.
 
-## 0.9.0 — Hardening / RC — Next
+## 0.9.0 — Design system and hardening — Done
 
+Prepared 2026-11-26 (versionCode 15) on `rel/0.9.0`. The operator signs, publishes, and runs `D:\Dev\nava-work\cursor-090\smoke-090.ps1`. That harness was not run for this prep.
+
+- Search opens over the current screen. The page underneath stays, including its scroll. Enter saves the query. Back, the dimmed area, or another tab closes search. Suggestions are at most eight submitted queries. Playing a result records Recently picked and leaves search open. An album or artist result opens that page. The `search` route only opens the overlay over Home.
+- Home is denser. Continue listening shows only while playback is idle, and only when that song is still in the library, with the song's cover. Pinned folders and Recently played are compact rows sized by the density tokens.
+- Albums are compact rows with an alphabet bar. Library is one hub. A hidden-song notice leaves on its own and when the screen changes. Play and Shuffle on a list are small circles.
+- Sort is an opaque sheet on every library list and every playlist (user and automatic). Nine fields, ascending or descending, stored per list. Persian collation folds Arabic yeh and kaf.
+- Nine visual styles. Immersive Audio is the default. New launcher icon.
+- Artist credits drop a leading track number and common site tags, split collaborations, and group the same artist under one id (`ArtistNameParser`). `AC/DC` is not split. `Simon & Garfunkel` stays one artist.
 - Telegram sign-in (phone, QR, custom API keys, chat selection) is hidden for 0.8.1+. The code stays behind `ENABLE_TELEGRAM_SIGN_IN` (off). Local files from Telegram apps do not need a session.
 - Settings, Sources, Back does not crash when Settings is not on the stack. Segmented setting labels stay on one line and the row scrolls.
 - Accessibility: TalkBack labels were reviewed in code (`docs/accessibility.md`). A device TalkBack pass and font scale are still open. Contrast for built-in themes is `ContrastTest`.
 - RTL and Persian string keys are checked by `StringParityTest`. A device pass is still open.
 - Performance budgets (the 1.0 numbers below). Cold-start measurement: `docs/performance/baseline-profile.md`. The library scan commits pages of 150 before tag reads (`perf/progressive-scan`). Device cold-start numbers are still open.
+
+These checks stay open for 1.0:
 
 - Crash-free rate on opt-in `gms` data.
 - F-Droid reproducibility for `foss`. A draft recipe is in `docs/release/fdroid.md` (not submitted). It builds the `foss` flavor and builds TDLib from source, because `.so` files are not committed.

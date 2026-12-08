@@ -121,15 +121,24 @@ class AndroidPlayerController(
     }
 
     override fun removeAt(index: Int) {
-        queue.removeAt(index)
-        val after = queue.snapshot.value
-        if (after.entries.isEmpty()) {
-            loadedIds = emptyList()
-            sleep.onStop()
-            client.stop()
-            publish()
-        } else {
-            show(after.currentIndex, client.isPlaying)
+        if (index !in queue.snapshot.value.entries.indices) return
+        removeLoadedAt(index)
+    }
+
+    override fun dropQueued(copyId: CopyId): Boolean {
+        var removed = false
+        while (true) {
+            val entries = queue.snapshot.value.entries
+            var index = -1
+            for (i in entries.indices.reversed()) {
+                if (entries[i].copyId == copyId) {
+                    index = i
+                    break
+                }
+            }
+            if (index < 0) return removed
+            removeLoadedAt(index)
+            removed = true
         }
     }
 
@@ -291,6 +300,38 @@ class AndroidPlayerController(
         client.addMediaItem(at, itemFor(copyId, uri))
         loadedIds = snap.entries.map { it.copyId.value }
         publish()
+    }
+
+    /**
+     * Drops one queue slot. When the loaded playlist matches the queue, the player removes that
+     * index only. Replacing the playlist would read metadata for every remaining song and resend
+     * the session queue.
+     */
+    private fun removeLoadedAt(index: Int) {
+        val before = queue.snapshot.value
+        val beforeIds = loadedIds
+        val current = before.currentIndex
+        queue.removeAt(index)
+        val after = queue.snapshot.value
+        if (after.entries.isEmpty()) {
+            loadedIds = emptyList()
+            sleep.onStop()
+            client.stop()
+            publish()
+            return
+        }
+        if (beforeIds.size == before.entries.size && index in beforeIds.indices) {
+            client.removeMediaItem(index)
+            val nextIds = ArrayList<String>(beforeIds.size - 1)
+            for (i in beforeIds.indices) {
+                if (i != index) nextIds.add(beforeIds[i])
+            }
+            loadedIds = nextIds
+            if (index == current || index == current + 1) applyGapless(after.currentIndex)
+            publish()
+            return
+        }
+        show(after.currentIndex, client.isPlaying)
     }
 
     private fun show(index: Int, play: Boolean, stripping: Boolean = true, startPositionMs: Long = 0L) {

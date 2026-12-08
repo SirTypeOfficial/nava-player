@@ -15,7 +15,6 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -24,8 +23,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -130,6 +127,7 @@ import io.github.sirtypeofficial.nava.model.SourceKind
 import io.github.sirtypeofficial.nava.ui.library.goToFolderTarget
 import io.github.sirtypeofficial.nava.designsystem.LocalNavaMotion
 import io.github.sirtypeofficial.nava.designsystem.LocalNavaShapes
+import io.github.sirtypeofficial.nava.designsystem.NavaShell
 import io.github.sirtypeofficial.nava.designsystem.NavaSpacing
 import io.github.sirtypeofficial.nava.designsystem.NavaTokens
 import io.github.sirtypeofficial.nava.ui.components.GlassSurface
@@ -139,7 +137,6 @@ import io.github.sirtypeofficial.nava.designsystem.headerContrast
 import io.github.sirtypeofficial.nava.player.RepeatMode
 import io.github.sirtypeofficial.nava.ui.components.AlbumArt
 import io.github.sirtypeofficial.nava.ui.components.ArtworkBackdrop
-import io.github.sirtypeofficial.nava.ui.components.MotionEmphasizedMs
 import io.github.sirtypeofficial.nava.ui.components.reducedMotion
 import io.github.sirtypeofficial.nava.ui.format.formatClock
 import io.github.sirtypeofficial.nava.ui.settings.LabeledSlider
@@ -179,9 +176,10 @@ fun MiniPlayer(
         accentColor,
         MaterialTheme.colorScheme.onSurface,
     )
+    val tintMs = motion.durationMs(motion.mediumMs)
     val fill by animateColorAsState(
         targetValue = fillTarget,
-        animationSpec = if (reduced) snap() else tween(motion.emphasizedMs, easing = motion.emphasizedEasing),
+        animationSpec = if (tintMs == 0) snap() else tween(tintMs, easing = motion.emphasizedEasing),
         label = "mini-tint",
     )
     val progressColor = readableAccent(
@@ -198,16 +196,22 @@ fun MiniPlayer(
     val scope = rememberCoroutineScope()
     var rowWidth by remember { mutableIntStateOf(0) }
     var incoming by remember { mutableStateOf<MiniNeighbor?>(null) }
+    val slideMs = motion.durationMs(motion.shortMs)
+    val settleMs = motion.durationMs(motion.exitMs)
+    val springSettle = motion.springActive()
     val trackId = rememberUpdatedState(state.copyId)
     val queueNow = rememberUpdatedState(state.queue)
     val indexNow = rememberUpdatedState(state.currentIndex)
     GlassSurface(
         color = fill,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = NavaShell.miniPlayer),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = NavaShell.miniPlayer)
                 .semantics {
                     role = Role.Button
                     testTag = "nava-mini-player"
@@ -240,9 +244,9 @@ fun MiniPlayer(
                     .heightIn(min = NavaSpacing.touch)
                     .clipToBounds()
                     .onSizeChanged { rowWidth = it.width }
-                    .pointerInput(direction, reduced) {
+                    .pointerInput(direction, slideMs, settleMs, springSettle, motion.snapDamping, motion.snapStiffness) {
                         playerGestures(
-                            threshold = 64.dp.toPx(),
+                            threshold = miniCommitPx(size.width.toFloat()),
                             limit = size.width.toFloat(),
                             rtl = direction == LayoutDirection.Rtl,
                             onDrag = { total ->
@@ -258,7 +262,7 @@ fun MiniPlayer(
                                 scope.launch {
                                     val width = rowWidth.toFloat().coerceAtLeast(1f)
                                     val neighbor = miniNeighbor(queueNow.value, indexNow.value, skip)
-                                    if (reduced || neighbor == null) {
+                                    if (slideMs == 0 || neighbor == null) {
                                         if (skip == MiniSkip.Next) onNext() else onPrevious()
                                         offset.snapTo(0f)
                                         incoming = null
@@ -266,27 +270,24 @@ fun MiniPlayer(
                                     }
                                     val before = trackId.value
                                     incoming = neighbor
-                                    offset.animateTo(miniSlideOut(skip, width, rtl), tween(140))
+                                    offset.animateTo(miniSlideOut(skip, width, rtl), tween(slideMs))
                                     if (skip == MiniSkip.Next) onNext() else onPrevious()
                                     val changed = withTimeoutOrNull(500) {
                                         snapshotFlow { trackId.value }.first { it != before }
                                     }
-                                    if (changed != null) offset.snapTo(0f) else offset.animateTo(0f, tween(180))
+                                    if (changed != null) offset.snapTo(0f) else offset.animateTo(0f, tween(settleMs))
                                     incoming = null
                                 }
                             },
                             onTick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
                             onSettle = {
-                                if (reduced) {
-                                    offset.snapTo(0f)
-                                } else {
-                                    offset.animateTo(
+                                when {
+                                    settleMs == 0 -> offset.snapTo(0f)
+                                    springSettle -> offset.animateTo(
                                         0f,
-                                        spring(
-                                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                                            stiffness = Spring.StiffnessMedium,
-                                        ),
+                                        spring(dampingRatio = motion.snapDamping, stiffness = motion.snapStiffness),
                                     )
+                                    else -> offset.animateTo(0f, tween(settleMs))
                                 }
                                 incoming = null
                             },
@@ -300,7 +301,7 @@ fun MiniPlayer(
                         artist = slide.artist,
                         albumId = slide.albumId,
                         mediaStoreId = slide.mediaStoreId,
-                        corner = shapes.medium,
+                        corner = shapes.small,
                         modifier = Modifier.fillMaxWidth().graphicsLayer {
                             translationX = offset.value + miniIncomingBase(offset.value, size.width, rtl)
                         },
@@ -311,8 +312,8 @@ fun MiniPlayer(
                     artist = state.artist,
                     albumId = state.mediaStoreAlbumId,
                     mediaStoreId = state.mediaStoreId,
-                    corner = shapes.medium,
-                    contentDescription = stringResource(R.string.cd_artwork),
+                        corner = shapes.small,
+                        contentDescription = stringResource(R.string.cd_artwork),
                     modifier = Modifier.fillMaxWidth().graphicsLayer { translationX = offset.value },
                     artworkModifier = Modifier.playerArtwork(sharedTransitionScope, animatedVisibilityScope, reduced),
                 )
@@ -343,7 +344,7 @@ fun MiniPlayer(
                 progress = { fraction },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(2.dp)
+                    .height(NavaShell.progress)
                     .semantics { contentDescription = progressLabel },
                 color = progressColor,
                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -461,8 +462,9 @@ fun NowPlayingScreen(
         val accent = LocalArtworkAccent.current
         val background = MaterialTheme.colorScheme.background
         val contrast = headerContrast(accent, background, MaterialTheme.colorScheme.onSurface)
+        val motion = LocalNavaMotion.current
         val spec: AnimationSpec<Color> =
-            if (reduced) snap() else tween(MotionEmphasizedMs, easing = FastOutSlowInEasing)
+            if (reduced) snap() else tween(motion.durationMs(motion.mediumMs), easing = motion.emphasizedEasing)
         val top by animateColorAsState(targetValue = contrast.top, animationSpec = spec, label = "np-accent")
         val onTop by animateColorAsState(targetValue = contrast.onTop, animationSpec = spec, label = "np-on")
         val wash = if (accent == null) top else top.copy(alpha = 0.88f)
@@ -665,6 +667,7 @@ private fun NowPlayingLayout(
                 albumId = state.mediaStoreAlbumId,
                 mediaStoreId = state.mediaStoreId,
                 corner = shapes.large,
+                target = art,
                 modifier = Modifier
                     .size(art)
                     .align(Alignment.CenterHorizontally)
@@ -968,13 +971,16 @@ private fun SheetAction(
 
 @Composable
 private fun PlayPauseIcon(playing: Boolean, reduced: Boolean, playLabel: String, pauseLabel: String) {
+    val motion = LocalNavaMotion.current
+    val enterMs = motion.durationMs(motion.shortMs)
+    val exitMs = motion.durationMs(motion.exitMs)
     AnimatedContent(
         targetState = playing,
         transitionSpec = {
-            if (reduced) {
+            if (reduced || enterMs == 0) {
                 EnterTransition.None togetherWith ExitTransition.None
             } else {
-                (fadeIn() + scaleIn(initialScale = 0.82f)) togetherWith (fadeOut() + scaleOut(targetScale = 0.82f))
+                fadeIn(tween(enterMs)) togetherWith fadeOut(tween(exitMs))
             }
         },
         label = "playPause",
@@ -1002,11 +1008,12 @@ private fun Modifier.playerArtwork(
     reduced: Boolean,
 ): Modifier {
     if (shared == null || visibility == null) return this
+    val ms = LocalNavaMotion.current.durationMs(LocalNavaMotion.current.mediumMs)
     return with(shared) {
         this@playerArtwork.sharedElement(
             rememberSharedContentState(key = "nava-player-artwork"),
             animatedVisibilityScope = visibility,
-            boundsTransform = { _, _ -> if (reduced) snap<Rect>() else tween<Rect>(280) },
+            boundsTransform = { _, _ -> if (reduced || ms == 0) snap<Rect>() else tween<Rect>(ms) },
         )
     }
 }

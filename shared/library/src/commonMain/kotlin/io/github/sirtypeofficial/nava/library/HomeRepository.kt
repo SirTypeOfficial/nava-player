@@ -11,7 +11,6 @@ import io.github.sirtypeofficial.nava.database.PlaylistDao
 import io.github.sirtypeofficial.nava.database.StoredCopyRow
 import io.github.sirtypeofficial.nava.model.DisplayMetadataNormalizer
 import io.github.sirtypeofficial.nava.model.UNKNOWN_CREDIT_BUCKET
-import io.github.sirtypeofficial.nava.model.mediaCreditOrNull
 import kotlinx.coroutines.flow.first
 
 interface HomeRepository {
@@ -49,7 +48,7 @@ class HomeRepositoryImpl(
             HomeAlbum(
                 id = row.id,
                 title = displayCredit(row.title),
-                artistName = row.artistName?.let(::displayCredit)?.ifEmpty { null },
+                artistName = ArtistNameParser.creditLine(row.artistName),
                 mediaStoreAlbumId = row.mediaStoreAlbumId,
             )
         }
@@ -118,9 +117,9 @@ private fun StoredCopyRow.toHomeTrack(
         artistName = if (artistDisplay == UNKNOWN_CREDIT_BUCKET) {
             UNKNOWN_CREDIT_BUCKET
         } else {
-            mediaCreditOrNull(shown.artist).orEmpty()
+            ArtistNameParser.creditLine(shown.artist).orEmpty()
         },
-        artistId = artistOf[id],
+        artistId = ArtistNameParser.primaryLibraryId(artistDisplay, shown.artist, artistOf[id]),
         albumId = albumId,
         albumTitle = if (albumDisplay == UNKNOWN_CREDIT_BUCKET) {
             UNKNOWN_CREDIT_BUCKET

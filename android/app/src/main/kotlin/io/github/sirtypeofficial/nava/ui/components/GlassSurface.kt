@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import io.github.sirtypeofficial.nava.designsystem.GlassRender
 import io.github.sirtypeofficial.nava.designsystem.LocalNavaGlass
 import io.github.sirtypeofficial.nava.designsystem.LocalNavaShapes
+import io.github.sirtypeofficial.nava.designsystem.LocalNavaTokens
 import io.github.sirtypeofficial.nava.designsystem.NavaTokens
 import io.github.sirtypeofficial.nava.designsystem.glassLayers
 import io.github.sirtypeofficial.nava.designsystem.glassRender
@@ -39,6 +40,7 @@ fun GlassSurface(
 ) {
     val glassShape = shape ?: RoundedCornerShape(LocalNavaShapes.current.pill)
     val layers = glassLayers(Build.VERSION.SDK_INT, LocalNavaGlass.current)
+    val shadow = LocalNavaTokens.current.variants.shadowDp.dp
     val top = color.copy(alpha = layers.gradientTopAlpha)
     val bottom = color.copy(alpha = layers.gradientBottomAlpha)
     val blur = if (layers.render == GlassRender.Blur && layers.blur > 0.dp) {
@@ -47,7 +49,7 @@ fun GlassSurface(
         Modifier
     }
     Box(
-        modifier = modifier.shadow(NavaTokens.Elevation.floating, glassShape, clip = false),
+        modifier = if (shadow > 0.dp) modifier.shadow(shadow, glassShape, clip = false) else modifier,
         contentAlignment = Alignment.Center,
     ) {
         Box(

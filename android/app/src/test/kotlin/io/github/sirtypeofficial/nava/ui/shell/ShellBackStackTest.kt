@@ -5,6 +5,7 @@ package io.github.sirtypeofficial.nava.ui.shell
 
 import android.app.Application
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsDisplayed
@@ -103,21 +104,17 @@ class ShellBackStackTest {
     }
 
     @Test
-    fun searchAndLibrarySectionKeepTheOtherTab() {
+    fun searchRouteOpensOverHomeAndLeavesTheStack() {
         showShell()
         open("album/1")
-        tap(SHELL_SEARCH_ROUTE)
-        assertEquals("search", route())
-        compose.runOnIdle {
-            nav.selectShellDestination(ShellTab.Library.route)
-            nav.navigate("library/tab/Artists") { launchSingleTop = true }
-        }
+        open(SHELL_SEARCH_ROUTE)
+        assertEquals("home", route())
+        tap(ShellTab.Library.route)
+        compose.runOnIdle { nav.navigate("library/artists") { launchSingleTop = true } }
         compose.waitForIdle()
-        assertEquals("library/tab/{tab}", route())
+        assertEquals("library/artists", route())
         tap(ShellTab.Home.route)
-        assertEquals("album/{id}", route())
-        tap(SHELL_SEARCH_ROUTE)
-        assertEquals("search", route())
+        assertEquals("home", route())
     }
 
     private fun showShell() {
@@ -147,11 +144,11 @@ class ShellBackStackTest {
                     route = "folder/{path}",
                     arguments = listOf(navArgument("path") { type = NavType.StringType }),
                 ) { Text("folder") }
-                composable(SHELL_SEARCH_ROUTE) { Text("search") }
-                composable(
-                    route = "library/tab/{tab}",
-                    arguments = listOf(navArgument("tab") { type = NavType.StringType }),
-                ) { Text("section") }
+                composable(SHELL_SEARCH_ROUTE) {
+                    LaunchedEffect(Unit) { nav.consumeSearchEntry() }
+                    Text("search")
+                }
+                composable("library/artists") { Text("section") }
             }
         }
         compose.waitForIdle()

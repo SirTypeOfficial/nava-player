@@ -10,34 +10,14 @@ enum class ThemeMode {
     Amoled,
 }
 
-sealed interface ThemeSource {
-    data class Preset(val id: String) : ThemeSource
-
-    data object Dynamic : ThemeSource
-
-    data class Accent(val argb: Int) : ThemeSource
-}
-
-enum class ThemePreset(val id: String) {
-    Nava("nava"),
-    Ink("ink"),
-    Ocean("ocean"),
-    Forest("forest"),
-    Sunset("sunset"),
-    Rose("rose"),
-    Lavender("lavender"),
-    ;
-
-    companion object {
-        fun fromId(id: String): ThemePreset = entries.firstOrNull { it.id == id } ?: Nava
-    }
-}
-
 data class ThemeSettings(
     val mode: ThemeMode = ThemeMode.Dark,
     val amoled: Boolean = false,
-    val source: ThemeSource = ThemeSource.Preset(ThemePreset.Nava.id),
+    val style: NavaDesignStyle = NavaDesignStyle.ImmersiveAudio,
+    val accent: Int? = null,
     val cornerScale: Float = NavaCornerScale.DEFAULT,
+    val density: NavaDensity = NavaDensity.Comfortable,
+    val animationIntensity: Float = NavaAnimationIntensity.DEFAULT,
     val glassIntensity: Float = NavaGlassIntensity.DEFAULT,
     val reduceMotion: Boolean = false,
 )

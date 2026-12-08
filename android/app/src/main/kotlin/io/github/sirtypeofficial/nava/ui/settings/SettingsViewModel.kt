@@ -5,11 +5,12 @@ package io.github.sirtypeofficial.nava.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.sirtypeofficial.nava.designsystem.NavaAnimationIntensity
 import io.github.sirtypeofficial.nava.designsystem.NavaCornerScale
+import io.github.sirtypeofficial.nava.designsystem.NavaDensity
+import io.github.sirtypeofficial.nava.designsystem.NavaDesignStyle
 import io.github.sirtypeofficial.nava.designsystem.NavaGlassIntensity
 import io.github.sirtypeofficial.nava.designsystem.ThemeMode
-import io.github.sirtypeofficial.nava.designsystem.ThemePreset
-import io.github.sirtypeofficial.nava.designsystem.ThemeSource
 import io.github.sirtypeofficial.nava.library.LibraryRepository
 import io.github.sirtypeofficial.nava.library.PlayStatsRepository
 import io.github.sirtypeofficial.nava.local.RescanLibrary
@@ -63,8 +64,10 @@ data class SettingsUiState(
     val duplicateGroups: Int = 0,
     val themeMode: ThemeMode = ThemeMode.Dark,
     val amoled: Boolean = false,
-    val themeSource: ThemeSource = ThemeSource.Preset(ThemePreset.Nava.id),
-    val rememberedPresetId: String = ThemePreset.Nava.id,
+    val style: NavaDesignStyle = NavaDesignStyle.ImmersiveAudio,
+    val accent: Int? = null,
+    val density: NavaDensity = NavaDensity.Comfortable,
+    val animationIntensity: Float = NavaAnimationIntensity.DEFAULT,
     val artworkColors: Boolean = true,
     val artworkBlur: Float = 0.6f,
     val cornerScale: Float = NavaCornerScale.DEFAULT,
@@ -117,14 +120,34 @@ class SettingsViewModel(
         ArtworkLook(colors, blur, motion, corner, glass)
     }
 
+    private val personalization = combine(
+        settings.designStyle,
+        settings.accentOverride,
+        settings.density,
+        settings.animationIntensity,
+    ) { style, accent, density, intensity ->
+        Personalization(style, accent, density, intensity)
+    }
+
     private val appearance = combine(
         settings.themeMode,
         settings.amoled,
-        settings.themeSource,
-        settings.themePresetId,
+        personalization,
         artworkLook,
-    ) { mode, amoled, source, presetId, art ->
-        Appearance(mode, amoled, source, presetId, art.colors, art.blur, art.corner, art.glass, art.motion)
+    ) { mode, amoled, personal, art ->
+        Appearance(
+            mode,
+            amoled,
+            personal.style,
+            personal.accent,
+            personal.density,
+            personal.intensity,
+            art.colors,
+            art.blur,
+            art.corner,
+            art.glass,
+            art.motion,
+        )
     }
 
     private val base = combine(
@@ -139,8 +162,10 @@ class SettingsViewModel(
             duplicateGroups = summary.clusterCount,
             themeMode = look.mode,
             amoled = look.amoled,
-            themeSource = look.source,
-            rememberedPresetId = look.presetId,
+            style = look.style,
+            accent = look.accent,
+            density = look.density,
+            animationIntensity = look.animationIntensity,
             artworkColors = look.artworkColors,
             artworkBlur = look.artworkBlur,
             cornerScale = look.cornerScale,
@@ -215,8 +240,20 @@ class SettingsViewModel(
         viewModelScope.launch { settings.setAmoled(enabled) }
     }
 
-    fun setThemeSource(source: ThemeSource) {
-        viewModelScope.launch { settings.setThemeSource(source) }
+    fun setDesignStyle(style: NavaDesignStyle) {
+        viewModelScope.launch { settings.setDesignStyle(style) }
+    }
+
+    fun setAccentOverride(argb: Int?) {
+        viewModelScope.launch { settings.setAccentOverride(argb) }
+    }
+
+    fun setDensity(density: NavaDensity) {
+        viewModelScope.launch { settings.setDensity(density) }
+    }
+
+    fun setAnimationIntensity(intensity: Float) {
+        viewModelScope.launch { settings.setAnimationIntensity(intensity) }
     }
 
     fun setArtworkColors(enabled: Boolean) {
@@ -390,11 +427,20 @@ private data class ArtworkLook(
     val glass: Float,
 )
 
+private data class Personalization(
+    val style: NavaDesignStyle,
+    val accent: Int?,
+    val density: NavaDensity,
+    val intensity: Float,
+)
+
 private data class Appearance(
     val mode: ThemeMode,
     val amoled: Boolean,
-    val source: ThemeSource,
-    val presetId: String,
+    val style: NavaDesignStyle,
+    val accent: Int?,
+    val density: NavaDensity,
+    val animationIntensity: Float,
     val artworkColors: Boolean,
     val artworkBlur: Float,
     val cornerScale: Float,

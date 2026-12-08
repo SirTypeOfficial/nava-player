@@ -5,14 +5,22 @@ package io.github.sirtypeofficial.nava.ui.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.sirtypeofficial.nava.library.ClusterPlayStat
 import io.github.sirtypeofficial.nava.library.LibraryRepository
+import io.github.sirtypeofficial.nava.library.ListSortKeys
 import io.github.sirtypeofficial.nava.model.AlbumId
 import io.github.sirtypeofficial.nava.model.LibraryRow
 import io.github.sirtypeofficial.nava.player.PlayerController
 import io.github.sirtypeofficial.nava.player.QueueContext
 import io.github.sirtypeofficial.nava.settings.SettingsRepository
+import io.github.sirtypeofficial.nava.settings.SongSort
 import io.github.sirtypeofficial.nava.ui.playback.playVisible
 import io.github.sirtypeofficial.nava.ui.playback.readPlaybackLibrary
+import io.github.sirtypeofficial.nava.ui.playback.sortedSongs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,6 +35,7 @@ data class AlbumUiState(
     val artistId: String? = null,
     val tracks: List<LibraryRow> = emptyList(),
     val mediaStoreAlbumId: Long? = null,
+    val sort: SongSort? = null,
 )
 
 class AlbumDetailViewModel(
@@ -34,22 +43,28 @@ class AlbumDetailViewModel(
     private val repository: LibraryRepository,
     private val player: PlayerController,
     private val settings: SettingsRepository,
+    private val playStats: Flow<Map<String, ClusterPlayStat>> = flowOf(emptyMap()),
 ) : ViewModel() {
     private val _state = MutableStateFlow(AlbumUiState())
     val state: StateFlow<AlbumUiState> = _state.asStateFlow()
 
     init {
         viewModelScope.launch {
-            settings.hideDuplicates.collect { hide ->
+            combine(
+                settings.hideDuplicates,
+                settings.listSort(ListSortKeys.album(albumId.value)),
+                playStats,
+            ) { hide, sort, stats -> Triple(hide, sort, stats) }.collect { (hide, sort, stats) ->
                 val details = repository.album(albumId)
                 if (details == null) {
-                    _state.value = AlbumUiState(loading = false, missing = true)
+                    _state.value = AlbumUiState(loading = false, missing = true, sort = sort)
                     return@collect
                 }
                 val artistId = details.album.artistName?.let { name ->
                     repository.observeArtists().first().find { it.name == name }?.id?.value
                 }
-                val tracks = if (hide) details.tracks.filter { it.isPreferred } else details.tracks
+                val visible = if (hide) details.tracks.filter { it.isPreferred } else details.tracks
+                val tracks = if (sort == null) visible else sortedSongs(visible, sort, stats = stats)
                 _state.value = AlbumUiState(
                     loading = false,
                     title = details.album.title,
@@ -57,9 +72,14 @@ class AlbumDetailViewModel(
                     artistId = artistId,
                     tracks = tracks,
                     mediaStoreAlbumId = details.album.mediaStoreAlbumId,
+                    sort = sort,
                 )
             }
         }
+    }
+
+    fun setSort(sort: SongSort) {
+        viewModelScope.launch { settings.setListSort(ListSortKeys.album(albumId.value), sort) }
     }
 
     fun playFrom(index: Int) = start(index, shuffle = false)
@@ -83,11 +103,11 @@ class AlbumDetailViewModel(
 
     fun playNextAt(index: Int) {
         val id = _state.value.tracks.getOrNull(index)?.copy?.id ?: return
-        player.playNext(id)
+        viewModelScope.launch(Dispatchers.Main) { player.playNext(id) }
     }
 
     fun addToQueueAt(index: Int) {
         val id = _state.value.tracks.getOrNull(index)?.copy?.id ?: return
-        player.addToQueue(id)
+        viewModelScope.launch(Dispatchers.Main) { player.addToQueue(id) }
     }
 }
