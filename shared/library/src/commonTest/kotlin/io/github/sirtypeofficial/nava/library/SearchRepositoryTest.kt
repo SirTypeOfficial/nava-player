@@ -134,6 +134,44 @@ class SearchRepositoryTest {
     }
 
     @Test
+    fun emojiAndMarkupTitlesMatchTheirWords() = runTest {
+        val db = openInMemoryNavaDatabase(Dispatchers.IO)
+        try {
+            val repository = LibraryRepositoryImpl(db.libraryDao())
+            repository.replaceMediaStoreScan(
+                drafts = listOf(
+                    draft(
+                        1,
+                        title = "\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 Family \uD83C\uDF35",
+                        artist = "Ada",
+                        path = "/Music/h07_emoji_zwj.mp3",
+                    ),
+                    draft(
+                        2,
+                        title = "<b>Bold</b> &amp; \"quotes\" 'x' %s %n {0} \${x}",
+                        artist = "Bob",
+                        path = "/Music/h16_markup.mp3",
+                    ),
+                ),
+                generation = "gen",
+                nowEpochMs = 20,
+            )
+            val family = repository.search("Family", hideDuplicates = false)
+            assertEquals(
+                listOf("\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67 Family \uD83C\uDF35"),
+                family.songs.map { it.copy.title },
+            )
+            val bold = repository.search("Bold", hideDuplicates = false)
+            assertEquals(
+                listOf("<b>Bold</b> &amp; \"quotes\" 'x' %s %n {0} \${x}"),
+                bold.songs.map { it.copy.title },
+            )
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun foldedIndexIsBuiltOnceUntilTheLibraryChanges() = runTest {
         val db = openInMemoryNavaDatabase(Dispatchers.IO)
         try {
